@@ -4,6 +4,8 @@
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
+**欢迎来提第一个 PR！** [给录屏实验室加一个「复制本轮数据」按钮（#1）](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/1)，用浏览器就能完成。想先试试引擎？也欢迎[贴一组性能数据](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/new?template=performance.md)，告诉我们哪种画法在你的设备上更流畅。
+
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 直接看效果 | 下载仓库，解压后双击 [录屏实验室](recording.html) 或 [马匹演示](demo.html)。两个页面都能离线运行 |
@@ -11,11 +13,13 @@
 | 画骨架、轨道和环 | [原生 Canvas 投影](lib/tubes.js) 和 [四环示例](examples/tubes.js) |
 | 画有遮挡的模型 | [三角形光栅器](lib/mono3d.js)、[立方体](examples/cube.js) 和 [马匹](examples/horse.js) |
 | 控制帧率或减面 | [帧率调度](lib/pacing.js) 和 [离线网格简化](lib/lod.js) |
-| 一起完善 | [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [许可证](LICENSE) |
+| 一起完善 | [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [致谢](#致谢) · [许可证](LICENSE) |
 
 ## 录屏实验室
 
 用同一份四环运动轨迹试三种画法。精细网格 6,144 面，轻量网格 1,536 面，原生线段 96 段。拖动改变视角，双击回正。可以选自动、固定 30 或固定 60。暂停后切换画法，容易看清遮挡和边缘差异。
+
+**想挑战渲染算法？** 试试只拆分交叉处的线段，让四环的前后遮挡更接近精细网格。欢迎带着同一视角下的对比图、线段数和绘制耗时[提交 PR](CONTRIBUTING.md)。
 
 在一副 RG 的普通录屏中，两段原生线段各提交 **298 帧 / 10 秒**。视频中间 8 秒分别为 **29.80、30.05 帧/秒**。这个例子只绘制四个环。线段按中点深度近似排序，厚物体互穿、布料遮挡或近距离特写请使用三角形路径。设备、模型与相机混录的差异会影响结果。[查看数据与限制](reports/录屏与帧率.md)
 
@@ -113,6 +117,20 @@ node check.mjs
 ```
 
 `demo.html` 是随包演示快照，自带构建时的内核。改动源码并编译后，用 `node check.mjs` 和 `node bench.mjs` 测试更新后的 `assets/mono3d.wasm`。无需重建演示页即可运行这两项测试。
+
+## 致谢
+
+在眼镜上边录屏边画三维场景，哪些计算可以省，哪些细节得留下？优化跑步大师、整理 Mono3D 时，我们带着这个问题读了下面几个项目的源码。谢谢各位作者和贡献者把实现细节公开，让我们有机会在单色眼镜上试验这些思路。
+
+| 项目 | 作者与贡献者 | 我们参考的思路 |
+| --- | --- | --- |
+| [Filament](https://github.com/google/filament) | Google 的 Filament 团队及贡献者 | [先判断整组物体是否在视野内](https://github.com/google/filament/blob/main/filament/src/Culler.cpp)，跳过完全不可见的部分 |
+| [ozz-animation](https://github.com/guillaumeblanc/ozz-animation) | [Guillaume Blanc](https://github.com/guillaumeblanc) 及贡献者 | [复用动画采样结果](https://github.com/guillaumeblanc/ozz-animation/blob/master/src/animation/runtime/sampling_job.cc)，减少相邻帧的重复计算 |
+| [TGX](https://github.com/vindar/tgx) | [Arvind Singh](https://github.com/vindar) 及贡献者 | [软件渲染时先检查面的可见性](https://github.com/vindar/tgx/blob/main/src/Renderer3D.inl)，再花时间计算明暗 |
+| [bgfx](https://github.com/bkaradzic/bgfx) 和 [bx](https://github.com/bkaradzic/bx) | [Branimir Karadžić](https://github.com/bkaradzic) 及贡献者 | 结合[绘制排序](https://github.com/bkaradzic/bgfx/blob/master/src/bgfx.cpp)与[基数排序](https://github.com/bkaradzic/bx/blob/master/include/bx/inline/sort.inl)，思考如何降低关节按深度排序的成本 |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | [Arseny Kapoulkine](https://github.com/zeux) 及贡献者 | 从[按位置生成索引](https://github.com/zeux/meshoptimizer#shadow-indexing)出发，检查合并同位置顶点会不会丢掉不同的法线 |
+
+以上项目是研发时的技术参考，各自的源码沿用原仓库的许可。也谢谢每一位愿意在自己的设备上跑一遍四环、反馈掉帧或提交修复的朋友。
 
 ## 示例资源
 

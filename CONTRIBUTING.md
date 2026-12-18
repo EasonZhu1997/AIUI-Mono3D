@@ -2,7 +2,17 @@
 
 无需眼镜也可以参与。先解压，在根目录运行 `npm test`，再打开 `recording.html`。代码采用 MIT 许可，提交前请确认拥有分享权限。
 
-## 适合从这里开始
+## 第一次提 PR
+
+想用浏览器做一个小改动，可以从 [#1 · 复制本轮性能数据](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/1) 开始。录屏实验室的页面模板在 [examples/lab.html.in](examples/lab.html.in)。
+
+1. 看看 Issue 里有没有人正在做。愿意接手就留个言，或从[其他入门任务](https://github.com/EasonZhu1997/AIUI-Mono3D/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)里挑一个。
+2. Fork 仓库，克隆自己的副本，从最新的 `main` 新建分支。按下方清单测试后，把分支推到自己的仓库。
+3. 向 `EasonZhu1997/AIUI-Mono3D` 的 `main` 发起 PR。写清楚怎么复现和验证。完整解决某个 Issue 时，在描述里写上 `Closes #编号`，例如 `Closes #1`。
+
+如果只是发现某个角度会穿模，或一打开录屏就掉帧，也欢迎直接[提交性能反馈](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/new?template=performance.md)。能让别人复现的一小段操作就很有用。
+
+## 想试试渲染和调度
 
 1. **遮挡**。打开四环演示，暂停并拖动视角。找出线段中点排序与网格深度测试产生不同遮挡的例子。可以尝试只在交叉附近拆分线段，给出拆分前后的段数、耗时和画面。
 2. **预备动作**。用 `FramePacer.idleMs` 写一个按截止时间分批完成的小任务。在模拟显示时钟中加入唤醒延迟、回调丢失、连续换动作，统计迟到次数和最长等待。
@@ -15,5 +25,3 @@
 - 修改 MoonBit 后按 README 编译并更新 `assets/mono3d.wasm`，同时提交源代码。历史马匹演示内嵌旧内核，测新内核请使用命令行基准。
 - 说明测试机型、采样和录屏状态。浏览器、普通录屏和带相机混录的数据分别写。性能比较用同一设备、相同场景、前后交换顺序。没有真机时直接说明本机结果。
 - 不提交设备序列号、绝对路径、令牌、隐私影像、未授权角色或商业应用包。可用新建的几何示例重现。不要用重复帧或跳动作来提高数字。
-
-提交体验问题时，可以复制 [.github 的性能反馈模板](.github/ISSUE_TEMPLATE/performance.md)。
