@@ -1,0 +1,11 @@
+node_modules/
+moon/_build/
+.DS_Store
+*.log
+*.mp4
+*.webm
+*.aix
+.env
+.env.*
+*.pem
+*.key

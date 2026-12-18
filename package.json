@@ -1,0 +1,22 @@
+{
+  "name": "aiui-mono3d",
+  "version": "0.13.0",
+  "private": true,
+  "type": "module",
+  "description": "480x352 monochrome 3D rendering, native canvas tubes and frame pacing for AIUI",
+  "exports": {
+    ".": "./lib/mono3d.js",
+    "./matrix": "./lib/matrix.js",
+    "./orientation": "./lib/orientation.js",
+    "./mono3d.wasm": "./assets/mono3d.wasm",
+    "./lod": "./lib/lod.js",
+    "./pacing": "./lib/pacing.js",
+    "./tubes": "./lib/tubes.js"
+  },
+  "scripts": {
+    "test": "node check.mjs && node --test recording.test.mjs && node tools/demo.mjs --check",
+    "bench": "node bench.mjs",
+    "demo": "node tools/demo.mjs"
+  },
+  "license": "MIT"
+}

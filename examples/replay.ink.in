@@ -1,0 +1,34 @@
+<script def>{"navigationBarTitleText":"Mono3D"}</script>
+<script setup>
+import wx from 'wx';
+// BUNDLE
+const bytes=new Uint8Array(BINARY);
+const clock=()=>typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
+const pathTest=true;
+export default {
+ data:{label:'准备中'},
+ onReady(){
+   this.visible=true;
+   const canvas=wx.createCanvasContext('track');
+   orbitTest(bytes.buffer,canvas,clock,(i,n)=>this.setData({label:(i+1)+'/4   '+n}),pathTest).then(tick=>{
+     if(!this.visible)return;
+     const beginAt=clock()+3000;
+     console.log('MONO3D ready');
+     const run=()=>{
+       if(!this.visible)return;
+       const t=clock(),result=t>=beginAt&&tick(t);
+       if(result){
+         for(const row of result)console.log('MONO3D '+JSON.stringify(row));
+         this.setData({label:'已结束'});return;
+       }
+       this.raf=requestAnimationFrame(run);
+     };
+     run();
+   }).catch(e=>{if(this.visible)this.setData({label:'加载失败'});console.error(String(e))});
+ },
+ onHide(){this.visible=false;if(this.raf!=null)cancelAnimationFrame(this.raf)},
+ onUnload(){this.onHide()}
+}
+</script>
+<page><view class="body"><canvas id="track" class="plane" width="480" height="352"/><text class="title">Mono3D</text><text class="version">{{label}}</text></view></page>
+<style>.body{width:480px;height:352px;background-color:#000000;}.plane{position:absolute;left:0;top:0;width:480px;height:352px;}.title{position:absolute;left:12px;top:7px;font-size:21px;color:#57ff88;}.version{position:absolute;right:12px;top:7px;font-size:16px;color:#85ff99;}</style>

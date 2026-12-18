@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mono3D · 录屏实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080d0d;color:#e2eeeb;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1100px;padding:20px clamp(15px,4vw,40px);margin:auto}header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:6px 0 14px;border-bottom:1px solid #253632;letter-spacing:.06em}header strong{font-size:19px}strong span,a,.live{color:#8afca1} #error{color:#ff9e80}
+p,footer,header small,small,.hud{color:#a1b9b2}h1{font-size:clamp(26px,3vw,40px);line-height:1.2;letter-spacing:-.03em;margin:28px 0 10px}p{margin:8px 0 19px}
+section{display:grid;grid-template-columns:1.5fr 1fr;gap:24px}article{min-width:0}.controls{display:grid;gap:9px;margin-top:10px}
+button,select{cursor:pointer;background:#121f1c;color:inherit;border:1px solid #395049;font:inherit;border-radius:9px;padding:9px 15px}
+button:hover,button:focus-visible,select:focus-visible{border-color:#8afca1}
+button[aria-pressed=true]{background:#1c3627;border-color:#7af397;color:#b1ffc1}button[aria-pressed=true] small{color:#b1ffc1}
+button small{font-size:13px}canvas{display:block;background:black;width:100%;height:auto;border-radius:14px;touch-action:none;cursor:grab}
+.frame{position:relative}.hud{position:absolute;font:12px/1.6 ui-monospace,monospace;letter-spacing:.1em;top:16px;left:16px;pointer-events:none}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 0;border-block:1px solid #253632;margin:15px 0}
+dd{margin:0;font:600 clamp(22px,2.6vw,32px) ui-monospace,monospace;color:#abfbbc}dt{font-size:13px;color:#a1b9b2}label{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:15px 0}
+input{accent-color:#7af397;max-width:58%;width:100%}footer{border-top:1px solid #253632;padding:15px 0;font-size:14px}a{text-underline-offset:5px}
+@media(max-width:720px){section{grid-template-columns:1fr;gap:10px}h1{margin-top:14px}dl{margin:8px 0}.controls button{padding:6px 10px}}
+</style></head><body><main>
+<header><strong>AIUI <span>Mono3D</span></strong><small>v0.13.0　／　480 × 352</small></header>
+<h1>同一段动作，三种画法</h1>
+<p>拖动陀螺改变视角，双击回正。切换画法时，四个环的运动相位保持一致。</p>
+<section><article>
+<div class="frame"><canvas width="480" height="352" aria-label="单绿三维陀螺"></canvas><div class="hud">LIVE · LOCAL<br><span id="hud"></span></div></div>
+<dl><div><dt>绘制帧/秒</dt><dd id="fps">—</dd></div><div><dt>耗时 P95 · ms</dt><dd id="cost">—</dd></div><div><dt>间隔 P95 · ms</dt><dd id="gap">—</dd></div></dl>
+</article><article>
+<div class="bar"><strong>绘制方式</strong><span class="live" id="tier">录屏优先</span></div>
+<div class="controls">
+<button class="bar" data-mode="tube" aria-pressed="true">原生线段 <small>96 段</small></button>
+<button class="bar" data-mode="lite" aria-pressed="false">轻量网格 <small>1,536 面</small></button>
+<button class="bar" data-mode="full" aria-pressed="false">精细网格 <small>6,144 面</small></button>
+</div>
+<label>目标帧率<select id="limit"><option value="0">自动 · 最高 30</option><option value="30">固定 30</option><option value="60">固定 60</option></select></label>
+<label>视角<input id="yaw" type="range" min="-110" max="110" value="0"></label>
+<div class="bar"><button id="pause">暂停</button><button id="turn">自动转头</button><button id="reset">回正</button></div>
+<p id="note"></p></article></section>
+<footer><span>当前浏览器的实测数据，仅统计绘制。未调用相机或录屏。</span><a href="demo.html">马匹演示 ↗</a></footer>
+<p id="error"></p></main>
+<script type="module">
+const {sin,cos}=Math;
+function transform(x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1){
+  const a=sin(rx),b=sin(ry),c=sin(rz),d=cos(rx),e=cos(ry),f=cos(rz);
+  return [s*e*f,s*(a*b*f-d*c),s*(d*b*f+a*c),x,
+    s*e*c,s*(a*b*c+d*f),s*(d*b*c-a*f),y,
+    -s*b,s*a*e,s*d*e,z];
+}
+function product(a,b) {
+  const m=[];
+  for(let i=0;i<12;i+=4){
+    for(let j=0;j<4;j++)m.push(a[i]*b[j]+a[i+1]*b[j+4]+a[i+2]*b[j+8]+(j===3?a[i+3]:0));
+  }
+  return m;
+}
+
+// AIUI single-green pinhole renderer. The 30° diagonal is a nominal FOV;
+// use the calibrated active display diagonal here when available.
+const focalFor=(fov=30)=>Math.hypot(240,176)/Math.tan(fov*Math.PI/360);
+const pixelBytes=480*352*4;
+const workBytes=scale=>480*352*5*scale*scale;
+async function loadMono3D(bytes,memory,scratch,out){
+  const library=await WebAssembly.instantiate(bytes,{env:{memory}});
+  return new Mono3D((library.instance||library).exports,memory,scratch,out);
+}
+class Mono3D{
+  constructor(kernel,memory,scratch,out){
+    this.wasm=kernel;this.memory=memory;
+    this.scratch=scratch;this.out=out;
+    if((scratch|out)&3||scratch<0||out<0||out+pixelBytes>memory.buffer.byteLength)throw Error('invalid frame storage');
+    this.pixels=new Uint8Array(memory.buffer,out,pixelBytes);
+  }
+  begin(scale=1){
+    const end=this.scratch+workBytes(scale);
+    if((scale!==1&&scale!==2)||end>this.memory.buffer.byteLength||
+      (end>this.out&&this.scratch<this.out+pixelBytes))throw Error('invalid depth storage');
+    this.scale=scale;
+    this.wasm.begin(this.scratch,scale);
+  }
+  // XYZ + intensity [0,255] Float32 vertices, rewritten to screen space.
+  // Validated Uint16 triangles: closed front-facing shells before open sheets.
+  draw(mesh,matrix,focal){
+    this.wasm.draw(this.scratch,this.scale,mesh.vertices,mesh.count,
+      mesh.indices,mesh.solid,mesh.length,focal,...matrix);
+  }
+  finish(){
+    return this.wasm.finish(this.scratch,this.scale,this.out);
+  }
+}
+
+// A 3DoF eye rotates without translating. At fixed eye position the set of
+// visible surfaces is constant. Keep an overscan rendering and transform its
+// rays. Subdividing gives the local pinhole Jacobian, including pitch & roll.
+function offAxis(m,l,cx,cy){
+  const r=m.slice();
+  for(let k=0;k<4;k++){
+    r[k]-=(cx-240)/l*m[k+8];
+    r[k+4]+=(cy-176)/l*m[k+8];
+  }
+  return r;
+}
+function reproject(c,source,m,lens){
+  const {surface,l,cx,cy}=source;
+  if(m[10]<.24)return false;
+  const straight=Math.abs(m[0]-1)+Math.abs(m[5]-1)+Math.abs(m[10]-1)<.00000025;
+  if(straight){
+    const s=lens/l;
+    c.drawImage(surface,240-cx*s,176-cy*s,480*s,352*s);
+    return true;
+  }
+  let any=false;
+  const w=48,h=44;
+  for(let j=0;j<352;j+=h)for(let k=0;k<480;k+=w){
+    const x=k+w*.5-cx,y=cy-j-h*.5,z=l*m[10]-m[8]*x-m[9]*y;
+    if(z<l*.28)continue;
+    const u=(m[0]*x+m[1]*y-m[2]*l)/z,v=(m[4]*x+m[5]*y-m[6]*l)/z;
+    const X=240+u*lens,Y=176-v*lens,rate=lens/z;
+    const a=(m[0]+u*m[8])*rate,b=-(m[4]+v*m[8])*rate;
+    const d=(m[5]+v*m[9])*rate,e=-(m[1]+u*m[9])*rate;
+    if(Math.abs(X-240)>241+(Math.abs(a)*w+Math.abs(e)*h)*.5||
+       Math.abs(Y-176)>177+(Math.abs(b)*w+Math.abs(d)*h)*.5)continue;
+    // Pad tangents so adjacent tiles cover shared boundary samples.
+    const u0=k?1:0,v0=j?1:0,ww=w+u0+(k+w<480?1:0),hh=h+v0+(j+h<352?1:0);
+    c.save();c.transform(a,b,e,d,X,Y);
+    c.drawImage(surface,k-u0,j-v0,ww,hh,-w/2-u0,-h/2-v0,ww,hh);
+    c.restore();any=true;
+  }
+  return any;
+}
+
+// Render cadence and motion time are independent. Feed a monotonic clock (ms).
+// Use one instance per foreground scene. No dependency on wx or a browser.
+class FramePacer {
+  constructor({rates=[30,20,15,10], recoveryMs=4500}={}) {
+    if (!Array.isArray(rates)||!rates.length||rates.some((h,i)=>
+        !Number.isFinite(h)||h<1||h>240||(i&&rates[i-1]<=h)) ||
+        !Number.isFinite(recoveryMs)||recoveryMs<1500)
+      throw new RangeError('rates must descend and recovery must be >= 1500 ms');
+    this.rates=rates.slice();
+    this.recoveryMs=recoveryMs;
+    this.reset();
+  }
+  get hz(){return this.rates[this.level]}
+  reset(){
+    this.level=0;
+    this.due=this.last=this.stable=this.now=null;
+    this.skips=0;this.accepted=false;
+    this.clearWindow();
+  }
+  clearWindow(){
+    this.n=this.span=this.work=this.late=this.stalls=this.excess=this.repeated=this.spare=0;
+    this.pose=undefined;
+  }
+  // Call once per display opportunity. Keep phase through small jitter,
+  // never submit a catch-up burst after suspension.
+  ready(now){
+    if(!Number.isFinite(now))throw new RangeError('time');
+    if(this.now!=null&&now<this.now)this.reset();
+    this.now=now;this.accepted=false;
+    const period=1000/this.hz;
+    if(this.due!=null&&now<this.due-Math.min(7,period*.22)){
+      this.skips++;
+      return false;
+    }
+    if(this.due==null||now-this.due>period*.55)this.due=now;
+    this.due+=period;this.accepted=true;
+    return true;
+  }
+  // A bounded preparation budget, usable after either a draw or a skip.
+  idleMs(now,limit=6,reserve=6){
+    if(![now,limit,reserve].every(Number.isFinite)||limit<0||reserve<0)
+      throw new RangeError('invalid budget');
+    return this.due==null?0:Math.max(0,Math.min(limit,this.due-now-reserve));
+  }
+  // Call exactly once after a successful ready(). Only pass a pose ID
+  // when the actor is supposed to move. A held pose is not a dropped frame.
+  submit(cost,pose,warm=true){
+    if(!Number.isFinite(cost)||cost<0)throw new RangeError('cost');
+    if(!this.accepted||this.last===this.now)throw new Error('call ready before submit');
+    this.accepted=false;
+    const now=this.now,previous=this.last;
+    this.last=now;
+    const repeats=pose!=null&&pose===this.pose;
+    this.pose=pose;
+    if(previous==null)return this.hz;
+    const gap=now-previous,period=1000/this.hz,n=++this.n;
+    this.span+=gap;
+    this.work+=Math.min(2*period,cost);
+    this.spare+=this.skips;this.skips=0;
+    if(repeats)this.repeated++;
+    if(gap>period*1.36)this.late++;
+    if(gap>=Math.max(90,period*1.8)){this.stalls++;this.excess=gap-period}
+    // One delayed wake should not throttle a whole sequence. Count it at
+    // its normal budget. Two or more stalls restore the original span.
+    const elapsed=this.span-(this.stalls===1?this.excess:0);
+    const urgent=gap>=600||this.stalls>=3||(n>=5&&this.repeated===n);
+    const busy=(n>=5&&this.repeated>=n*.6)||(elapsed>=650&&(
+      elapsed>period*n*1.28||this.work>n*period*.72||
+      (this.late>=3&&this.late>n*.25&&elapsed>period*n*1.1)||
+      this.repeated>n*(elapsed<1200?.30:.15)));
+    const before=this.level;
+    if(urgent||busy){
+      this.level=Math.min(this.rates.length-1,urgent?this.rates.length-1:this.level+1);
+      this.stable=null;
+    }else{
+      if(!warm)this.stable=null;
+      if(this.span<1500)return this.hz;
+      const higher=this.rates[this.level-1];
+      if(higher&&warm&&this.stalls===0&&this.late<=n*.1&&
+         this.work<n*710/higher&&this.spare>=n*.4&&this.repeated<=1){
+        if(this.stable==null)this.stable=now-this.span;
+        if(now-this.stable>=this.recoveryMs){this.level--;this.stable=null}
+      }else this.stable=null;
+    }
+    if(this.level!==before)this.due=now+1000/this.hz;
+    this.clearWindow();
+    return this.hz;
+  }
+}
+
+// Native Canvas path for narrow, opaque 3D tubes viewed in a small display.
+// Sort whole segments by midpoint depth. Use the triangle rasterizer instead
+// for sheets, near-plane intersections or exact interpenetrating surfaces.
+
+const ink=Array.from({length:256},(_,i)=>
+  '#'+(0x1000000+(i>>3)*65536+i*256+(i>>2)).toString(16).slice(1));
+function createTubes(capacity=128,lens=focalFor()){
+  if(!Number.isInteger(capacity)||capacity<1||!Number.isFinite(lens)||lens<=0)
+    throw new RangeError('invalid tube workspace');
+  const data=new Float32Array(7*capacity);
+  const ids=new Uint32Array(capacity);
+  let n=0;
+  function begin(){n=0}
+  // A path stores triples of object coordinates. Width is in world units.
+  function path(points,matrix,width,light=225,closed=false){
+    if(points.length%3||points.length<6||matrix.length!==12||!(width>0)||!Number.isFinite(light))
+      throw new RangeError('invalid path');
+    const end=points.length;
+    let x=0,y=0,z=0;
+    for(let j=0;j<end+(closed?3:0);j+=3){
+      const k=j%end,u=points[k],v=points[k+1],w=points[k+2],a=matrix;
+      const depth=-(a[8]*u+a[9]*v+a[10]*w+a[11]);
+      const scale=depth>=.14?lens/depth:0;
+      const X=240+scale*(a[0]*u+a[1]*v+a[2]*w+a[3]);
+      const Y=176-scale*(a[4]*u+a[5]*v+a[6]*w+a[7]);
+      if(j&&scale&&z>=.14){
+        const r=width*lens/(depth+z);
+        if(Math.max(X,x)>=-r&&Math.min(X,x)<480+r&&Math.max(Y,y)>=-r&&Math.min(Y,y)<352+r){
+          if(n===capacity)throw new RangeError('tube capacity');
+          const p=n*7;
+          ids[n++]=p;
+          data[p]=x;data[p+1]=y;data[p+2]=X;data[p+3]=Y;
+          data[p+4]=Math.max(1,2*r);data[p+5]=(depth+z)*.5;
+          data[p+6]=Math.max(1,Math.min(255,light));
+        }
+      }
+      x=X;y=Y;z=depth;
+    }
+  }
+  function draw(ctx,shine=false){
+    // Small fixed buffers. No per-segment objects or per-pixel JS work.
+    for(let i=1;i<n;i++){
+      const b=ids[i];let j=i;
+      while(j>0&&data[ids[j-1]+5]<data[b+5]){ids[j]=ids[j-1];j--}
+      ids[j]=b;
+    }
+    ctx.save();
+    ctx.lineCap='round';
+    for(let i=0;i<n;i++){
+      const p=ids[i],r=data[p+4],l=(data[p+6]*(.42+.5*(i+1)/n))|0;
+      ctx.beginPath();ctx.moveTo(data[p],data[p+1]);ctx.lineTo(data[p+2],data[p+3]);
+      ctx.lineWidth=r;ctx.strokeStyle=ink[l];ctx.stroke();
+      if(shine&&r>=5){
+        ctx.lineWidth=r*.38;ctx.strokeStyle=ink[Math.min(255,l+49)];ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return n;
+  }
+  return {begin,path,draw};
+}
+
+// Procedural gyroscope. No textures, character rigs or external data.
+
+
+
+// Generate two tessellations of the same surfaces. Phases and radii never
+// depend on the current LOD. The bright stripe moves with the outer rings.
+function ring(radius,tube,rows,cols,tone){
+  const vertices=new Float32Array(4*rows*cols);
+  const indices=new Uint16Array(6*rows*cols);
+  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+    const u=2*Math.PI*i/rows,v=2*Math.PI*j/cols;
+    const r=radius+tube*Math.cos(v);
+    const light=Math.max(0,.8*Math.sin(v)+.5*Math.cos(u)*Math.cos(v));
+    const g=Math.min(255,tone*(.29+.68*light)+(i<rows*.08?73:0));
+    const a=i*cols+j,b=((i+1)%rows)*cols+j,c=(j+1)%cols-j;
+    vertices.set([r*Math.cos(u),r*Math.sin(u),tube*Math.sin(v),g],4*a);
+    indices.set([a,b,b+c,a,b+c,a+c],6*a);
+  }
+  return {vertices,indices};
+}
+const rings=[[.58,.021,212],[.445,.033,246],[.315,.047,190],[.115,.085,255]];
+function pose(i,seconds){
+  const t=seconds*(i%2?-1:1)*(.47+.23*i);
+  return transform(0,0,-4.45,.22+i*.56+t*.45,.6*Math.sin(t+i*.37),t+.5*i);
+}
+async function createOrbit(bytes){
+  const scratch=131072,out=scratch+workBytes(1);
+  const pages=Math.ceil((out+pixelBytes)/65536);
+  const memory=new WebAssembly.Memory({initial:pages,maximum:pages});
+  const core=await loadMono3D(bytes,memory,scratch,out);
+  const sizes=rings;
+  let next=32768;
+  const detail=[false,true].map(lean=>sizes.map(([r,t,tone],i)=>{
+    const {vertices,indices}=ring(r,t,lean?32:64,lean?6:12,tone);
+    const mesh={vertices:4096,indices:next,count:vertices.length/4,
+      length:indices.length,solid:indices.length};
+    if(next+indices.byteLength>scratch)throw Error('geometry overflow');
+    new Uint16Array(memory.buffer,next,indices.length).set(indices);
+    next+=indices.byteLength;
+    return {mesh,source:vertices,work:new Float32Array(memory.buffer,4096,vertices.length)};
+  }));
+  const lens=focalFor();
+  return {pixels:core.pixels,memory,triangles:detail.map(parts=>
+    parts.reduce((n,p)=>n+p.mesh.length/3,0)),
+    draw(seconds,lean=true,yaw=0){
+      const view=transform(0,0,0,0,yaw);
+      core.begin();
+      let i=0;
+      for(const {mesh,work,source} of detail[lean?1:0]){
+        // A projection overwrites its working vertices. Immutable object
+        // coordinates and the output image stay allocated across frames.
+        work.set(source);
+        const local=pose(i,seconds);
+        core.draw(mesh,product(view,local),lens);
+        i++;
+      }
+      return core.finish();
+    }
+  };
+}
+
+
+
+
+
+function tubeOrbit(ctx,steps=24){
+  if(!Number.isInteger(steps)||steps<6||steps>128)throw new RangeError('steps');
+  const tubes=createTubes(steps*rings.length);
+  const loops=rings.map(([r])=>{
+    const points=new Float32Array(steps*3);
+    for(let j=0;j<steps;j++){
+      points[j*3]=r*Math.cos(j*2*Math.PI/steps);
+      points[j*3+1]=r*Math.sin(j*2*Math.PI/steps);
+    }
+    return points;
+  });
+  return (seconds,yaw=0,shine=false)=>{
+    ctx.clearRect(0,0,480,352);
+    tubes.begin();
+    const view=transform(0,0,0,0,yaw);
+    for(let i=0;i<rings.length;i++)
+      tubes.path(loops[i],product(view,pose(i,seconds)),2*rings[i][1],rings[i][2],true);
+    return tubes.draw(ctx,shine);
+  };
+}
+
+const $=s=>document.querySelector(s);
+async function run(){
+ const ctx=$('canvas').getContext('2d');
+ const native=tubeOrbit(ctx), model=await createOrbit(Uint8Array.from(atob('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'),ch=>ch.charCodeAt(0)));
+ const frame=ctx.createImageData(480,352);
+ let mode='tube',pacer=new FramePacer(),turn=false,paused=false,drag=null;
+ let begin=performance.now(),base=0,prev=null,req,clock=0;
+ const costs=[],gaps=[];
+ const p95=values=>values.sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1];
+ function reset(){
+  pacer.reset();costs.length=gaps.length=0;prev=null;
+  for(const id of ['fps','cost','gap'])$('#'+id).textContent='—';
+ }
+ function draw(t){
+  const yaw=+$('#yaw').value*.001+(turn?.045*Math.sin(t*1.4):0);
+  if(mode==='tube')native(t,yaw);
+  else{model.draw(t,mode==='lite',yaw);frame.data.set(model.pixels);ctx.putImageData(frame,0,0)}
+ }
+ function loop(){
+  if(paused||document.hidden)return;
+  req=requestAnimationFrame(loop);
+  const now=performance.now();
+  if(!pacer.ready(now))return;
+  clock=base+(now-begin)/1000;
+  draw(clock);
+  const cost=performance.now()-now;
+  pacer.submit(cost);
+  if(prev!=null)gaps.push(now-prev);
+  costs.push(cost);prev=now;
+  if(gaps.length>=Math.max(6,pacer.hz-1)){
+   $('#fps').textContent=(1000*gaps.length/gaps.reduce((a,b)=>a+b)).toFixed(1);
+   $('#cost').textContent=p95(costs).toFixed(2);
+   $('#gap').textContent=p95(gaps).toFixed(1);
+   costs.length=gaps.length=0;
+  }
+  $('#tier').textContent=pacer.hz+' Hz 档';
+ }
+ function start(){
+  cancelAnimationFrame(req);base=clock;begin=performance.now();reset();
+  if(paused)draw(clock);else req=requestAnimationFrame(loop);
+ }
+ function choose(button){
+  mode=button.dataset.mode;
+  for(const x of document.querySelectorAll('[data-mode]'))x.setAttribute('aria-pressed',String(x===button));
+  $('#hud').textContent=button.querySelector('small').textContent;
+  $('#note').textContent=mode==='tube'?'直接投影环的中心线，按深度近似排序。适合骨架、细杆和环形装饰。':'网格有完整深度测试。对比前后交叉的位置，观察环的遮挡和边缘。';
+  start();
+ }
+ for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>choose(b);
+ $('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'继续':'暂停';start()};
+ $('#limit').onchange=e=>{const rate=+e.target.value;pacer=new FramePacer(rate?{rates:[rate]}:{});start()};
+ $('#turn').onclick=()=>{turn=!turn;$('#turn').textContent=turn?'停止转头':'自动转头';start()};
+ $('#yaw').oninput=()=>{if(paused)draw(clock)};
+ $('#reset').onclick=$('canvas').ondblclick=()=>{turn=false;$('#turn').textContent='自动转头';$('#yaw').value=0;start()};
+ $('canvas').onpointerdown=e=>{drag=[e.clientX,+$('#yaw').value];e.target.setPointerCapture(e.pointerId)};
+ $('canvas').onpointermove=e=>{if(drag){$('#yaw').value=drag[1]+(e.clientX-drag[0])*.5;if(paused)draw(clock)}};
+ $('canvas').onlostpointercapture=()=>{drag=null};
+ document.addEventListener('visibilitychange',start);
+ choose($('[data-mode]'));
+}
+run().catch(e=>$('#error').textContent=e.message);
+</script></body></html>

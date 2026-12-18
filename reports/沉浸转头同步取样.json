@@ -1,0 +1,22 @@
+{
+  "sha256": "385491c8a6fc8a2c42caa6a6a4f23aa9a1b22c55bff44ae766f1d4e8f43ded4d",
+  "preview": "ea75bebfc0893952aab71cf0f2d5419dd4eea1d96591a2b4f0b77eddd510fa21",
+  "turns": [
+    {
+      "target": 30,
+      "staticChanges": 0,
+      "motionChanges": 160,
+      "sampleFrames": 321,
+      "ms": 6297,
+      "visibleFps": 25.41
+    },
+    {
+      "target": 60,
+      "staticChanges": 0,
+      "motionChanges": 177,
+      "sampleFrames": 294,
+      "ms": 6274,
+      "visibleFps": 28.21
+    }
+  ]
+}

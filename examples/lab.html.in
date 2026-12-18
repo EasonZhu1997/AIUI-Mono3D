@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mono3D · 录屏实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080d0d;color:#e2eeeb;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1100px;padding:20px clamp(15px,4vw,40px);margin:auto}header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:6px 0 14px;border-bottom:1px solid #253632;letter-spacing:.06em}header strong{font-size:19px}strong span,a,.live{color:#8afca1} #error{color:#ff9e80}
+p,footer,header small,small,.hud{color:#a1b9b2}h1{font-size:clamp(26px,3vw,40px);line-height:1.2;letter-spacing:-.03em;margin:28px 0 10px}p{margin:8px 0 19px}
+section{display:grid;grid-template-columns:1.5fr 1fr;gap:24px}article{min-width:0}.controls{display:grid;gap:9px;margin-top:10px}
+button,select{cursor:pointer;background:#121f1c;color:inherit;border:1px solid #395049;font:inherit;border-radius:9px;padding:9px 15px}
+button:hover,button:focus-visible,select:focus-visible{border-color:#8afca1}
+button[aria-pressed=true]{background:#1c3627;border-color:#7af397;color:#b1ffc1}button[aria-pressed=true] small{color:#b1ffc1}
+button small{font-size:13px}canvas{display:block;background:black;width:100%;height:auto;border-radius:14px;touch-action:none;cursor:grab}
+.frame{position:relative}.hud{position:absolute;font:12px/1.6 ui-monospace,monospace;letter-spacing:.1em;top:16px;left:16px;pointer-events:none}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 0;border-block:1px solid #253632;margin:15px 0}
+dd{margin:0;font:600 clamp(22px,2.6vw,32px) ui-monospace,monospace;color:#abfbbc}dt{font-size:13px;color:#a1b9b2}label{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:15px 0}
+input{accent-color:#7af397;max-width:58%;width:100%}footer{border-top:1px solid #253632;padding:15px 0;font-size:14px}a{text-underline-offset:5px}
+@media(max-width:720px){section{grid-template-columns:1fr;gap:10px}h1{margin-top:14px}dl{margin:8px 0}.controls button{padding:6px 10px}}
+</style></head><body><main>
+<header><strong>AIUI <span>Mono3D</span></strong><small>v0.13.0　／　480 × 352</small></header>
+<h1>同一段动作，三种画法</h1>
+<p>拖动陀螺改变视角，双击回正。切换画法时，四个环的运动相位保持一致。</p>
+<section><article>
+<div class="frame"><canvas width="480" height="352" aria-label="单绿三维陀螺"></canvas><div class="hud">LIVE · LOCAL<br><span id="hud"></span></div></div>
+<dl><div><dt>绘制帧/秒</dt><dd id="fps">—</dd></div><div><dt>耗时 P95 · ms</dt><dd id="cost">—</dd></div><div><dt>间隔 P95 · ms</dt><dd id="gap">—</dd></div></dl>
+</article><article>
+<div class="bar"><strong>绘制方式</strong><span class="live" id="tier">录屏优先</span></div>
+<div class="controls">
+<button class="bar" data-mode="tube" aria-pressed="true">原生线段 <small>96 段</small></button>
+<button class="bar" data-mode="lite" aria-pressed="false">轻量网格 <small>1,536 面</small></button>
+<button class="bar" data-mode="full" aria-pressed="false">精细网格 <small>6,144 面</small></button>
+</div>
+<label>目标帧率<select id="limit"><option value="0">自动 · 最高 30</option><option value="30">固定 30</option><option value="60">固定 60</option></select></label>
+<label>视角<input id="yaw" type="range" min="-110" max="110" value="0"></label>
+<div class="bar"><button id="pause">暂停</button><button id="turn">自动转头</button><button id="reset">回正</button></div>
+<p id="note"></p></article></section>
+<footer><span>当前浏览器的实测数据，仅统计绘制。未调用相机或录屏。</span><a href="demo.html">马匹演示 ↗</a></footer>
+<p id="error"></p></main>
+<script type="module">
+// BUNDLE
+const $=s=>document.querySelector(s);
+async function run(){
+ const ctx=$('canvas').getContext('2d');
+ const native=tubeOrbit(ctx), model=await createOrbit(Uint8Array.from(atob('WASM'),ch=>ch.charCodeAt(0)));
+ const frame=ctx.createImageData(480,352);
+ let mode='tube',pacer=new FramePacer(),turn=false,paused=false,drag=null;
+ let begin=performance.now(),base=0,prev=null,req,clock=0;
+ const costs=[],gaps=[];
+ const p95=values=>values.sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1];
+ function reset(){
+  pacer.reset();costs.length=gaps.length=0;prev=null;
+  for(const id of ['fps','cost','gap'])$('#'+id).textContent='—';
+ }
+ function draw(t){
+  const yaw=+$('#yaw').value*.001+(turn?.045*Math.sin(t*1.4):0);
+  if(mode==='tube')native(t,yaw);
+  else{model.draw(t,mode==='lite',yaw);frame.data.set(model.pixels);ctx.putImageData(frame,0,0)}
+ }
+ function loop(){
+  if(paused||document.hidden)return;
+  req=requestAnimationFrame(loop);
+  const now=performance.now();
+  if(!pacer.ready(now))return;
+  clock=base+(now-begin)/1000;
+  draw(clock);
+  const cost=performance.now()-now;
+  pacer.submit(cost);
+  if(prev!=null)gaps.push(now-prev);
+  costs.push(cost);prev=now;
+  if(gaps.length>=Math.max(6,pacer.hz-1)){
+   $('#fps').textContent=(1000*gaps.length/gaps.reduce((a,b)=>a+b)).toFixed(1);
+   $('#cost').textContent=p95(costs).toFixed(2);
+   $('#gap').textContent=p95(gaps).toFixed(1);
+   costs.length=gaps.length=0;
+  }
+  $('#tier').textContent=pacer.hz+' Hz 档';
+ }
+ function start(){
+  cancelAnimationFrame(req);base=clock;begin=performance.now();reset();
+  if(paused)draw(clock);else req=requestAnimationFrame(loop);
+ }
+ function choose(button){
+  mode=button.dataset.mode;
+  for(const x of document.querySelectorAll('[data-mode]'))x.setAttribute('aria-pressed',String(x===button));
+  $('#hud').textContent=button.querySelector('small').textContent;
+  $('#note').textContent=mode==='tube'?'直接投影环的中心线，按深度近似排序。适合骨架、细杆和环形装饰。':'网格有完整深度测试。对比前后交叉的位置，观察环的遮挡和边缘。';
+  start();
+ }
+ for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>choose(b);
+ $('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'继续':'暂停';start()};
+ $('#limit').onchange=e=>{const rate=+e.target.value;pacer=new FramePacer(rate?{rates:[rate]}:{});start()};
+ $('#turn').onclick=()=>{turn=!turn;$('#turn').textContent=turn?'停止转头':'自动转头';start()};
+ $('#yaw').oninput=()=>{if(paused)draw(clock)};
+ $('#reset').onclick=$('canvas').ondblclick=()=>{turn=false;$('#turn').textContent='自动转头';$('#yaw').value=0;start()};
+ $('canvas').onpointerdown=e=>{drag=[e.clientX,+$('#yaw').value];e.target.setPointerCapture(e.pointerId)};
+ $('canvas').onpointermove=e=>{if(drag){$('#yaw').value=drag[1]+(e.clientX-drag[0])*.5;if(paused)draw(clock)}};
+ $('canvas').onlostpointercapture=()=>{drag=null};
+ document.addEventListener('visibilitychange',start);
+ choose($('[data-mode]'));
+}
+run().catch(e=>$('#error').textContent=e.message);
+</script></body></html>

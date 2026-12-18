@@ -1,0 +1,123 @@
+# AIUI Mono3D · 单绿 3D 引擎
+
+**v0.13.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly
+
+给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
+
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 直接看效果 | 下载仓库，解压后双击 [录屏实验室](recording.html) 或 [马匹演示](demo.html)。两个页面都能离线运行 |
+| 在眼镜上跑对照 | 用 AIUI 单页调试打开 [recording.ink](recording.ink)，观察四轮各 10 秒的输出。详见 [测试记录](reports/录屏与帧率.md) |
+| 画骨架、轨道和环 | [原生 Canvas 投影](lib/tubes.js) 和 [四环示例](examples/tubes.js) |
+| 画有遮挡的模型 | [三角形光栅器](lib/mono3d.js)、[立方体](examples/cube.js) 和 [马匹](examples/horse.js) |
+| 控制帧率或减面 | [帧率调度](lib/pacing.js) 和 [离线网格简化](lib/lod.js) |
+| 一起完善 | [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [许可证](LICENSE) |
+
+## 录屏实验室
+
+用同一份四环运动轨迹试三种画法。精细网格 6,144 面，轻量网格 1,536 面，原生线段 96 段。拖动改变视角，双击回正。可以选自动、固定 30 或固定 60。暂停后切换画法，容易看清遮挡和边缘差异。
+
+在一副 RG 的普通录屏中，两段原生线段各提交 **298 帧 / 10 秒**。视频中间 8 秒分别为 **29.80、30.05 帧/秒**。这个例子只绘制四个环。线段按中点深度近似排序，厚物体互穿、布料遮挡或近距离特写请使用三角形路径。设备、模型与相机混录的差异会影响结果。[查看数据与限制](reports/录屏与帧率.md)
+
+## 运行和修改
+
+需要 Node.js 22 或 24。基础检查不联网，无需安装 npm 依赖。
+
+```sh
+npm test
+npm run bench
+```
+
+改动 `lib/` 或 `examples/` 后，执行 `npm run demo` 重建离线实验室和 AIUI 单页，再跑测试。旧版马匹页单独保留原始快照。每次提交会检查演示页是否和源代码一致。
+
+## 用原生 Canvas 画三维环
+
+```js
+import {tubeOrbit} from './examples/tubes.js'
+import {FramePacer} from './lib/pacing.js'
+
+export function start(ctx) {
+  const draw = tubeOrbit(ctx, 24)
+  const pace = new FramePacer()
+  const clock = () => performance.now()
+  const start = clock()
+  let job, stopped = false
+  function next() {
+    if (stopped) return
+    const t = clock()
+    if (pace.ready(t)) {
+      const seconds = (t - start) / 1000
+      draw(seconds, .05 * Math.sin(1.4 * seconds))
+      if (ctx.flush) ctx.flush()
+      pace.submit(clock() - t)
+    }
+    job = requestAnimationFrame(next)
+  }
+  next()
+  return () => { stopped = true; cancelAnimationFrame(job) }
+}
+```
+
+把 480 × 352 的 Canvas 2D 上下文传给 `start`，页面隐藏或退出时调用返回的清理函数。上例需要显示回调和单调时钟。宿主有自己的调度器时，直接用现有回调驱动 `ready` 即可。
+
+- `createTubes(capacity, focal)` 预分配线段工作区。每帧先 `begin()`，再调用一次或多次 `path(xyz, matrix, width, light, closed)`，最后 `draw(ctx, shine)`。坐标和线宽使用相同世界单位，矩阵为行主序 3 × 4 刚体变换。跨过 0.14 米近面的段会跳过。中点深度排序适合几十到几百段。
+- `new FramePacer()` 默认依次使用 30、20、15、10 Hz。传入 `{rates:[30]}` 可固定档位。每次 `ready(nowMs)` 为真后调用一次 `submit(costMs, poseId, warm)`。只在连续运动期间提供姿势编号，静止时省略。动作还没备齐时传 `warm=false`。在 `idleMs(nowMs, limitMs, reserveMs)` 返回的时间内小步准备下一动作。重新进入页面时 `reset()`。录屏开关由宿主控制。
+- `reducePatch(xyz, indices, targetFaces, {locked:[0,3]})` 用于离线处理单一刚体和单一材质的小网格。返回保留顶点的原编号 `sources`、新三角形 `indices` 和每个旧点的归属 `root`。按 `sources` 复制属性。先分开不同骨骼、材质和 UV 接缝，锁定边界、眼角和握点。目标为软约束，按实际三角形数和轮廓验收。该工具不保证大网格拓扑或无自交。
+- 测录屏文件时可选用 `node tools/video.mjs local.mp4 4 12`。需将 ffprobe 加入 PATH。用首个有效视频时间戳为零点，计算左闭右开的秒数区间。工具只读取本机文件。
+
+## 三角形光栅器
+
+核心为固定分辨率单绿软件光栅器。运行时只需要 `assets/mono3d.wasm`、`lib/mono3d.js` 和 `lib/matrix.js`。可选的 `lib/orientation.js` 用于 3DoF 转头。1× 和 2× 指光栅化采样，最终都输出 480 × 352。
+
+## 先画出一个立方体
+
+把 `assets`、`lib` 和 `examples/cube.js` 按包内目录结构放入 AIUI 工程。以下示例假设页面位于 `pages/index/index.ink`，调用时传入已有的 480 × 352 Canvas 2D 上下文。
+
+```js
+import mono from '../../assets/mono3d.wasm';
+import {bindCube} from '../../examples/cube.js';
+
+async function initCube(ctx) {
+  const paint = await bindCube(ctx, await mono.arrayBuffer(), 1);
+  paint(0);
+  return paint;
+}
+```
+
+保存返回的 `paint` 函数。在页面已有的绘制回调里传入经过的秒数，如 `paint((Date.now() - start) / 1000)`。每次绘制会更新整个画布，需要叠加文字时先绘制模型。页面退出时停止绘制并释放引用。切换精细采样时将第三个参数改为 2 并重新初始化一次。
+
+需要 3DoF 时可以创建 `new Headset()`，调用 `start()`，在视线稳定后轮询 `lock()` 至首次成功。此后用 `view()` 读取相对旋转矩阵，传给 `paint(seconds, matrix)`。传感器不可用或数据过期时 `view()` 返回 null，可切换到固定视角。重新校准调用 `recenter()` 后再次锁定，页面退出时调用 `stop()`。该模式只支持固定眼点的旋转。
+
+## 复用核心
+
+`assets/mono3d.wasm` 和 `lib/mono3d.js` 组成绘制模块，`lib/matrix.js` 负责矩阵。核心不包含马术内容。运行 `node check.mjs` 可在没有浏览器、传感器和网络的情况下核对前后遮挡、画面边界、清屏和两档采样。
+
+AIUI 页面通过相对路径导入 wasm 资源，用 `await asset.arrayBuffer()` 取得字节，再调用 `loadMono3D(bytes, memory, scratch, out)`。马术大师使用场景模块导出的固定大小内存，核心通过 `env.memory` 共用这段内存。不要在绘制中途扩展它。示例内存布局见 `check.mjs`。
+
+1. 给每个顶点写入连续四个 Float32，依次为米制 XYZ 和 0 至 255 的亮度。相机朝向负 Z，正 Y 向上。三角形使用 Uint16 索引。只接收开发者校验过的本地网格，位置、长度和索引必须在分配区间内。
+2. 调用 `begin(1)` 或 `begin(2)` 清空深度和亮度。每帧只调用一次。
+3. 调用 `draw(mesh, matrix, focal)` 可绘制多个物体。mesh 的 vertices 和 indices 是内存字节偏移，count 是顶点数，length 是索引数，solid 是可做背面剔除的连续前缀索引数。非闭合物体建议设为 0。矩阵是 3 行 4 列的行主序，焦距以输出像素为单位。投影会覆盖输入的顶点工作区，每次绘制前重填工作区。
+4. 调用 `finish()` 返回发光像素数。从 `pixels` 读取共享 RGBA 视图，复制到 ImageData 后提交画布。黑色区域使用透明背景。多次绘制可共用同一片深度缓冲。
+5. 固定眼点转头可选用 `offAxis` 和 `reproject` 做视野缓存。观察点、网格、光照或物体姿势改变时必须重新绘制。缓存只适用于 3DoF。视线停稳时，马术大师会再用精细网格计算一次。
+
+本版针对已知大小、固定观察范围的模型。深度小于 0.14 米的顶点会令相应三角形被舍弃，不做近裁剪面的三角形拆分。没有材质贴图、透明排序、物理碰撞、双目视差与空间定位。纹理和光照可由场景转换成顶点亮度，光栅化核心只负责单绿投影与遮挡。
+
+## 编译与校验
+
+源码在 `moon` 中。原始 0.12.0 内核构建使用 moon 0.1.20261207 和 moonc v1.0.0-rc2。使用 [MoonBit](https://www.moonbitlang.com/) 的 [Wasm 线性内存后端](https://docs.moonbitlang.com/en/latest/toolchain/moon/package.html) 编译。重新编译会生成文件，位于 `moon/_build/wasm/release/build/mono3d.wasm`。
+
+```powershell
+moon -C moon build --target wasm --release
+Copy-Item -LiteralPath 'moon/_build/wasm/release/build/mono3d.wasm' -Destination 'assets/mono3d.wasm'
+node check.mjs
+```
+
+`demo.html` 是随包演示快照，自带构建时的内核。改动源码并编译后，用 `node check.mjs` 和 `node bench.mjs` 测试更新后的 `assets/mono3d.wasm`。无需重建演示页即可运行这两项测试。
+
+## 示例资源
+
+演示马匹基于 Mint 的 [Black Stallion Horse](https://mint.gg/free-3d-models/black-stallion-horse)，底模按 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 授权。此说明只涉及马匹底模。马术大师的课程、业务流程、账号配置和 AIX 安装包均未包含在本包内。
+
+## 许可
+
+本仓库的原创代码采用 [MIT](LICENSE) 许可。马匹底模保留上面的 CC0 来源说明。原演示页内的品牌图标不属于代码许可范围。贡献时请只提交有权公开的代码与素材。

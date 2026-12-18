@@ -1,0 +1,123 @@
+{
+  "date": "2026-12-18",
+  "host": "RG",
+  "capture": "ADB screenrecord 480x640 4 Mbps",
+  "target": "480x352",
+  "cadence": 30,
+  "mesh": [
+    {
+      "workload": "6144 triangles",
+      "draw_fps": 6.0,
+      "draw_p50_ms": 157.87,
+      "draw_p95_ms": 175.07,
+      "gap_p95_ms": 200.11,
+      "video": {
+        "frames": 149,
+        "fps": 18.57,
+        "p50_ms": 51.6,
+        "p95_ms": 92.37,
+        "max_ms": 102.49
+      }
+    },
+    {
+      "workload": "1536 triangles",
+      "draw_fps": 7.3,
+      "draw_p50_ms": 125.75,
+      "draw_p95_ms": 147.25,
+      "gap_p95_ms": 165.95,
+      "video": {
+        "frames": 151,
+        "fps": 18.9,
+        "p50_ms": 34.07,
+        "p95_ms": 100.45,
+        "max_ms": 167.58
+      }
+    },
+    {
+      "workload": "1536 triangles",
+      "draw_fps": 7.3,
+      "draw_p50_ms": 125.38,
+      "draw_p95_ms": 151.08,
+      "gap_p95_ms": 167.09,
+      "video": {
+        "frames": 160,
+        "fps": 19.96,
+        "p50_ms": 34.05,
+        "p95_ms": 99.83,
+        "max_ms": 110.34
+      }
+    },
+    {
+      "workload": "6144 triangles",
+      "draw_fps": 6.1,
+      "draw_p50_ms": 152.02,
+      "draw_p95_ms": 172.78,
+      "gap_p95_ms": 185.75,
+      "video": {
+        "frames": 148,
+        "fps": 18.57,
+        "p50_ms": 67.05,
+        "p95_ms": 96.09,
+        "max_ms": 119.52
+      }
+    }
+  ],
+  "path": [
+    {
+      "workload": "1536 triangles",
+      "draw_fps": 7.5,
+      "draw_p50_ms": 125.36,
+      "draw_p95_ms": 133.1,
+      "gap_p95_ms": 150.71,
+      "video": {
+        "frames": 166,
+        "fps": 20.7,
+        "p50_ms": 34,
+        "p95_ms": 100.32,
+        "max_ms": 134.99
+      }
+    },
+    {
+      "workload": "96 segments",
+      "draw_fps": 29.8,
+      "draw_p50_ms": 10.61,
+      "draw_p95_ms": 11.55,
+      "gap_p95_ms": 33.75,
+      "video": {
+        "frames": 238,
+        "fps": 29.8,
+        "p50_ms": 33.41,
+        "p95_ms": 47.91,
+        "max_ms": 66.27
+      }
+    },
+    {
+      "workload": "96 segments",
+      "draw_fps": 29.8,
+      "draw_p50_ms": 10.54,
+      "draw_p95_ms": 11.58,
+      "gap_p95_ms": 33.79,
+      "video": {
+        "frames": 240,
+        "fps": 30.05,
+        "p50_ms": 33.36,
+        "p95_ms": 47.87,
+        "max_ms": 67.65
+      }
+    },
+    {
+      "workload": "1536 triangles",
+      "draw_fps": 7.5,
+      "draw_p50_ms": 123.56,
+      "draw_p95_ms": 137.21,
+      "gap_p95_ms": 150.78,
+      "video": {
+        "frames": 167,
+        "fps": 20.87,
+        "p50_ms": 33.93,
+        "p95_ms": 97.37,
+        "max_ms": 116.32
+      }
+    }
+  ]
+}
