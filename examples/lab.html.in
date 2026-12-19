@@ -17,7 +17,7 @@ dd{margin:0;font:600 clamp(22px,2.6vw,32px) ui-monospace,monospace;color:#abfbbc
 input{accent-color:#7af397;max-width:58%;width:100%}footer{border-top:1px solid #253632;padding:15px 0;font-size:14px}a{text-underline-offset:5px}
 @media(max-width:720px){section{grid-template-columns:1fr;gap:10px}h1{margin-top:14px}dl{margin:8px 0}.controls button{padding:6px 10px}}
 </style></head><body><main>
-<header><strong>AIUI <span>Mono3D</span></strong><small>v0.13.0　／　480 × 352</small></header>
+<header><strong>AIUI <span>Mono3D</span></strong><small>v0.14.0　／　480 × 352</small></header>
 <h1>同一段动作，三种画法</h1>
 <p>拖动陀螺改变视角，双击回正。切换画法时，四个环的运动相位保持一致。</p>
 <section><article>
