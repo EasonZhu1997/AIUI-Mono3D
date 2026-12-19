@@ -6,6 +6,17 @@
 
 **欢迎来提第一个 PR！** [给录屏实验室加一个「复制本轮数据」按钮（#1）](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/1)，用浏览器就能完成。想先试试引擎？也欢迎[贴一组性能数据](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/new?template=performance.md)，告诉我们哪种画法在你的设备上更流畅。
 
+## 画风推荐
+
+想让单绿眼镜上的运动角色接近 60 FPS，可以先试**圆角四肢、明暗分层、头部特征鲜明**的轻量骨架。下图来自同一副 RG 的普通录屏，数字为录屏期间眼镜上实际呈现的平均帧率。
+
+| 眼镜教练 · Misa | 圆耳吉祥物 · 小猴子 | 太空伙伴 | 极简表情 · 天翼 |
+| :---: | :---: | :---: | :---: |
+| [![Misa 抬膝示范](reports/rg-styles/misa.png)](reports/rg-styles/misa.png) | [![小猴子侧身摆臂](reports/rg-styles/monkey.png)](reports/rg-styles/monkey.png) | [![太空伙伴的面罩和天线](reports/rg-styles/space.png)](reports/rg-styles/space.png) | [![天翼的偏分发型和短线表情](reports/rg-styles/tianyi.png)](reports/rg-styles/tianyi.png) |
+| 动作示范 · **59.53 FPS** | 趣味跟练 · **59.53 FPS** | 科幻引导 · **59.70 FPS** | 剧情互动 · **59.30 FPS** |
+
+**[看四款画风的画法、适用场景和真机数据](reports/rg-style-guide.md)**。单人短测每段统计 10 或 15 秒，最低一秒出现过 56 帧。完整网格、体素、多人和 AR 混录需另测。
+
 ## RG 场景预算 · 480 × 352
 
 **交付建议：动态实体场景先按每帧合计 1,500 个三角形以内制作，录屏优先准备一档 750 面以内的模型。** 这是给美术的起始预算，750 面是待测的减面目标。两档都不保证 30 FPS。按每帧实际提交的所有实例累计，四边面拆成两个三角形，背面剔除前计数。
@@ -33,6 +44,7 @@
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
+| 选角色画风 | [四款轻量角色的真机画面与画法](reports/rg-style-guide.md) · [逐秒测试数据](reports/rg-styles/results.json) |
 | 直接看效果 | 下载仓库，解压后双击 [录屏实验室](recording.html) 或 [马匹演示](demo.html)。两个页面都能离线运行 |
 | 在眼镜上跑对照 | 用 AIUI 单页调试打开 [recording.ink](recording.ink)，观察四轮各 10 秒的输出。详见 [测试记录](reports/录屏与帧率.md) |
 | 画骨架、轨道和环 | [原生 Canvas 投影](lib/tubes.js) 和 [四环示例](examples/tubes.js) |
