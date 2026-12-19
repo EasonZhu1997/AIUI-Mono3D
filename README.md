@@ -43,7 +43,7 @@ node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey
 - 用 AIX CLI 预览 `mono3d-demo/app`，轻点或按 Enter 换角色。
 - 复用 `mono3d-demo/mono3d-runner.js` 和 `LICENSE`，调用 `createRunner(ctx, 'monkey')`，每帧传入经过的秒数。可选 `misa`、`monkey`、`space`、`tianyi`。
 
-四款共用原地跑动作，默认跟随显示刷新。上面的帧率来自原始测试页。请在自己的完整场景中重新测量。
+四款共用原地跑动作。Skill 生成的眼镜示例和浏览器预览默认目标为 **40 FPS**。在仓库根目录运行 `node skills/aiui-mono3d/scripts/create.mjs demo --fps 60` 可改为 60 FPS（目录须不存在，支持 1–240 的整数）。生成后也可分别修改 `app/pages/index/index.ink` 和 `preview.html` 的 `TARGET_FPS`。单独使用 `mono3d-runner.js` 时由宿主控制帧率。上面的帧率来自原始测试页，请在自己的完整场景中重新测量。
 
 ## 角色模型
 
@@ -141,7 +141,7 @@ export function start(ctx) {
 把 480 × 352 的 Canvas 2D 上下文传给 `start`，页面隐藏或退出时调用返回的清理函数。上例需要显示回调和单调时钟。宿主有自己的调度器时，直接用现有回调驱动 `ready` 即可。
 
 - `createTubes(capacity, focal)` 预分配线段工作区。每帧先 `begin()`，再调用一次或多次 `path(xyz, matrix, width, light, closed)`，最后 `draw(ctx, shine)`。坐标和线宽使用相同世界单位，矩阵为行主序 3 × 4 刚体变换。跨过 0.14 米近面的段会跳过。中点深度排序适合几十到几百段。
-- `new FramePacer()` 默认依次使用 30、20、15、10 Hz。传入 `{rates:[30]}` 可固定档位。每次 `ready(nowMs)` 为真后调用一次 `submit(costMs, poseId, warm)`。只在连续运动期间提供姿势编号，静止时省略。动作还没备齐时传 `warm=false`。在 `idleMs(nowMs, limitMs, reserveMs)` 返回的时间内小步准备下一动作。重新进入页面时 `reset()`。录屏开关由宿主控制。
+- `new FramePacer()` 默认依次使用 40、30、20、15、10 Hz。传入 `{rates:[30]}` 可固定档位，传入 `{rates:[60,40,30,20,15,10]}` 可从 60 Hz 起自适应。每次 `ready(nowMs)` 为真后调用一次 `submit(costMs, poseId, warm)`。只在连续运动期间提供姿势编号，静止时省略。动作还没备齐时传 `warm=false`。在 `idleMs(nowMs, limitMs, reserveMs)` 返回的时间内小步准备下一动作。重新进入页面时 `reset()`。录屏开关由宿主控制。
 - `reducePatch(xyz, indices, targetFaces, {locked:[0,3]})` 用于离线处理单一刚体和单一材质的小网格。返回保留顶点的原编号 `sources`、新三角形 `indices` 和每个旧点的归属 `root`。按 `sources` 复制属性。先分开不同骨骼、材质和 UV 接缝，锁定边界、眼角和握点。目标为软约束，按实际三角形数和轮廓验收。该工具不保证大网格拓扑或无自交。
 - 测录屏文件时可选用 `node tools/video.mjs local.mp4 4 12`。需将 ffprobe 加入 PATH。用首个有效视频时间戳为零点，计算左闭右开的秒数区间。工具只读取本机文件。
 

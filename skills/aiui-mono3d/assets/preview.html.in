@@ -107,20 +107,25 @@ const byId = id => document.getElementById(id)
 const ctx = byId('stage').getContext('2d')
 const runner = createRunner(ctx, styles[first].id)
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
-let time = .23, last = null, job = null
+const TARGET_FPS = __FPS__
+const period = 1000 / TARGET_FPS
+let time = .23, last = null, job = null, due = null
 function paint() {
   ctx.clearRect(0, 0, 480, 352)
   runner.draw(time, .05 * Math.sin(1.4 * time) + Number(byId('yaw').value) * Math.PI / 180)
 }
 function tick(now) {
+  job = requestAnimationFrame(tick)
+  if (due == null) due = now
+  if (now + 0.001 < due) return
+  due += (1 + Math.floor((now + 0.001 - due) / period)) * period
   if (last != null) time += (now - last) / 1000
   last = now
   paint()
-  job = requestAnimationFrame(tick)
 }
 function sync() {
   if (job != null) cancelAnimationFrame(job)
-  job = last = null
+  job = last = due = null
   if (playing && !document.hidden) job = requestAnimationFrame(tick)
   byId('play').textContent = playing ? '暂停' : '播放'
 }

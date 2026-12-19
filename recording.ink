@@ -94,7 +94,7 @@ function reproject(c,source,m,lens){
 // Render cadence and motion time are independent. Feed a monotonic clock (ms).
 // Use one instance per foreground scene. No dependency on wx or a browser.
 class FramePacer {
-  constructor({rates=[30,20,15,10], recoveryMs=4500}={}) {
+  constructor({rates=[40,30,20,15,10], recoveryMs=4500}={}) {
     if (!Array.isArray(rates)||!rates.length||rates.some((h,i)=>
         !Number.isFinite(h)||h<1||h>240||(i&&rates[i-1]<=h)) ||
         !Number.isFinite(recoveryMs)||recoveryMs<1500)

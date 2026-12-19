@@ -30,7 +30,7 @@ input{accent-color:#7af397;max-width:58%;width:100%}footer{border-top:1px solid 
 <button class="bar" data-mode="lite" aria-pressed="false">轻量网格 <small>1,536 面</small></button>
 <button class="bar" data-mode="full" aria-pressed="false">精细网格 <small>6,144 面</small></button>
 </div>
-<label>目标帧率<select id="limit"><option value="0">自动 · 最高 30</option><option value="30">固定 30</option><option value="60">固定 60</option></select></label>
+<label>目标帧率<select id="limit"><option value="0">自动 · 最高 40</option><option value="30">固定 30</option><option value="60">固定 60</option></select></label>
 <label>视角<input id="yaw" type="range" min="-110" max="110" value="0"></label>
 <div class="bar"><button id="pause">暂停</button><button id="turn">自动转头</button><button id="reset">回正</button></div>
 <p id="note"></p></article></section>
@@ -130,7 +130,7 @@ function reproject(c,source,m,lens){
 // Render cadence and motion time are independent. Feed a monotonic clock (ms).
 // Use one instance per foreground scene. No dependency on wx or a browser.
 class FramePacer {
-  constructor({rates=[30,20,15,10], recoveryMs=4500}={}) {
+  constructor({rates=[40,30,20,15,10], recoveryMs=4500}={}) {
     if (!Array.isArray(rates)||!rates.length||rates.some((h,i)=>
         !Number.isFinite(h)||h<1||h>240||(i&&rates[i-1]<=h)) ||
         !Number.isFinite(recoveryMs)||recoveryMs<1500)

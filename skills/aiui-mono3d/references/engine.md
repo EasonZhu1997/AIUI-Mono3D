@@ -37,7 +37,7 @@ async function initCube(ctx) {
 ## 帧率与录屏
 
 - 使用同一设备和动作，分别测不录屏、普通录屏、带相机的 AR 混录。写清时长、分辨率、应用是否限帧及冷热机。没有设备时保留待测项。
-- `lib/pacing.js` 的 `new FramePacer()` 默认从 30 Hz 起步。测自然上限时使用显示回调直接绘制。需要节能调度时再选档位，成对使用 `ready(nowMs)` 与 `submit(costMs)`。
+- `lib/pacing.js` 的 `new FramePacer()` 默认从 40 Hz 起步，可用 `new FramePacer({rates:[60,40,30,20,15,10]})` 自定义档位。成对使用 `ready(nowMs)` 与 `submit(costMs)`。Skill 生成的示例独立按目标帧率绘制，不自动降档。测自然上限时使用显示回调直接绘制。
 - 区分应用绘制提交、前台图层呈现、视频帧率。对已去重的呈现时间戳用 `(帧数 - 1) / 首末帧相隔秒数`，同时看最低一秒、P95 间隔和超过 25 ms 的次数。CPU 标明单核 100% 口径，区分宿主与录屏进程。
 - 若已安装 ffprobe，可在引擎根目录运行 `node tools/video.mjs local.mp4 4 12` 查看视频第 4 到 12 秒。额外观察相邻画面的关节变化，排除重复帧。
 - [RG 画风实测与限制](https://github.com/EasonZhu1997/AIUI-Mono3D/blob/main/reports/rg-style-guide.md) 记录原单人轻量骨架短测。该数据不涵盖叠加轨道、多人、实体网格、长课或 AR 混录。

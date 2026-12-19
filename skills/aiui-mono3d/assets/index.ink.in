@@ -17,16 +17,21 @@ function stop(page) {
 function play(page) {
   if (!page.runner || page.playing) return
   page.playing = true
-  let previous = clock()
+  const TARGET_FPS = __FPS__
+  const period = 1000 / TARGET_FPS
+  let previous = clock(), due = previous
   const tick = () => {
     if (!page.playing) return
     const now = clock()
+    page.frame = requestAnimationFrame(tick)
+    if (now + 0.001 < due) return
+    // Keep phase across uneven refresh intervals; skip missed slots.
+    due += (1 + Math.floor((now + 0.001 - due) / period)) * period
     page.seconds += Math.max(0, now - previous) / 1000
     previous = now
     page.ctx.clearRect(0, 0, 480, 352)
     page.runner.draw(page.seconds, .05 * Math.sin(1.4 * page.seconds))
     if (page.ctx.flush) page.ctx.flush()
-    page.frame = requestAnimationFrame(tick)
   }
   tick()
 }

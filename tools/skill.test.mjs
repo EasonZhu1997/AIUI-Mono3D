@@ -55,6 +55,7 @@ test('runner styles share a moving pose without clearing or submitting their hos
 test('generator validates arguments and never overwrites an existing output', t => {
   const { generate, read, root } = demo(t)
   assert.notEqual(generate('demo', '--style', 'missing').status, 0)
+  for (const fps of ['0','241','1.5','abc']) assert.notEqual(generate('demo', '--fps', fps).status, 0)
   const first = generate('demo', '--style', 'monkey')
   assert.equal(first.status, 0, first.stderr)
   const manifest = read('app/agent.json')
@@ -112,4 +113,53 @@ test('generated page has one animation loop, cycles four actors and resumes with
   page.onUnload()
   assert.equal(jobs.size, 0)
   assert.equal(page.runner, null)
+})
+
+for (const fps of [1, 240]) test(`generator accepts ${fps} FPS in both templates`, t => {
+  const { generate, read } = demo(t)
+  const result = generate('demo', '--fps', String(fps))
+  assert.equal(result.status, 0, result.stderr)
+  for (const file of ['preview.html', 'app/pages/index/index.ink']) {
+    assert.match(read(file), new RegExp(`const TARGET_FPS = ${fps}\\b`))
+  }
+})
+
+for (const fps of [40, 30, 60]) test(`generated animation loops: ${fps} FPS`, t => {
+  const { generate, read } = demo(t)
+  const result = generate('demo', ...(fps === 40 ? [] : ['--fps', String(fps)]))
+  assert.equal(result.status, 0, result.stderr)
+  for (const hz of [60, 120]) for (const preview of [false, true]) {
+    let now = 0, next, frames = 0
+    const ctx = new Proxy({ clearRect() { frames++ } }, { get: (obj, key) => obj[key] ?? (() => {}) })
+    const element = { getContext: () => ctx, append() {}, setAttribute() {}, value: 0 }
+    const env = {
+      performance: { now: () => now }, wx: { createCanvasContext: () => ctx },
+      requestAnimationFrame(fn) { next = fn; return 1 }, cancelAnimationFrame() { next = null },
+      matchMedia: () => ({ matches: false }),
+      document: { getElementById: () => element, createElement: () => element,
+        querySelectorAll: () => [], addEventListener() {} },
+    }
+    const script = preview
+      ? read('preview.html').split('<script>')[1].split('</script>')[0] + '\n;({ seconds:()=>time, pause:()=>{playing=false;sync()}, resume:()=>{playing=true;sync()} })'
+      : read('app/pages/index/index.ink').split('<script setup>')[1].split('</script>')[0]
+        .replace("import wx from 'wx'", '').replace('export default', 'const page =') +
+        '\n;page.onReady(); ({ seconds:()=>page.seconds, pause:()=>page.onHide(), resume:()=>page.onShow() })'
+    const loop = runInNewContext(script, env)
+    const start = loop.seconds()
+    if (preview) frames = 0 // Exclude the static style selection before playback.
+    for (let i = preview ? 0 : 1; i < hz * 10; i++) {
+      now = i * 1000 / hz
+      next(now)
+    }
+    t.diagnostic(`${preview ? 'preview' : 'ink'} ${hz} Hz: ${frames} draws in 10 s`)
+    assert.equal(frames, fps * 10)
+    assert.ok(Math.abs(loop.seconds() - start - 10) <= 1 / fps + 1e-6)
+    const before = loop.seconds()
+    loop.pause()
+    assert.equal(next, null)
+    now += 8000
+    loop.resume()
+    if (preview) next(now)
+    assert.equal(loop.seconds(), before)
+  }
 })
