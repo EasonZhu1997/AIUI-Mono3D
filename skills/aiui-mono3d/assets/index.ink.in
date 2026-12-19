@@ -1,0 +1,85 @@
+<script def>{"navigationBarTitleText":"AIUI Mono3D"}</script>
+<script setup>
+import wx from 'wx'
+/* __LICENSE__ */
+// __RUNNER__
+
+const styles = __STYLES__
+const first = __FIRST__
+const clock = () => typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()
+
+function stop(page) {
+  page.playing = false
+  if (page.frame != null) cancelAnimationFrame(page.frame)
+  page.frame = null
+}
+
+function play(page) {
+  if (!page.runner || page.playing) return
+  page.playing = true
+  let previous = clock()
+  const tick = () => {
+    if (!page.playing) return
+    const now = clock()
+    page.seconds += Math.max(0, now - previous) / 1000
+    previous = now
+    page.ctx.clearRect(0, 0, 480, 352)
+    page.runner.draw(page.seconds, .05 * Math.sin(1.4 * page.seconds))
+    if (page.ctx.flush) page.ctx.flush()
+    page.frame = requestAnimationFrame(tick)
+  }
+  tick()
+}
+
+export default {
+  data: { label: styles[first].name },
+  onReady() {
+    this.ctx = wx.createCanvasContext('stage')
+    this.index = first
+    this.seconds = 0
+    this.runner = createRunner(this.ctx, styles[first].id)
+    if (!this.hidden) play(this)
+  },
+  onShow() {
+    this.hidden = false
+    play(this)
+  },
+  onHide() {
+    this.hidden = true
+    stop(this)
+  },
+  onUnload() {
+    stop(this)
+    this.runner = null
+    this.ctx = null
+  },
+  next() {
+    if (!this.runner) return
+    this.index = (this.index + 1) % styles.length
+    const style = styles[this.index]
+    this.runner.setStyle(style.id)
+    this.setData({ label: style.name })
+  },
+  onKeyUp(e) {
+    if (!e.repeat && e.code === 'Enter') {
+      e.preventDefault()
+      this.next()
+    }
+  }
+}
+</script>
+<page>
+  <view class="screen" bindtap="next">
+    <canvas id="stage" class="stage" width="480" height="352"/>
+    <text class="brand">Mono3D</text>
+    <text class="name">{{label}}</text>
+    <text class="hint">单击切换角色</text>
+  </view>
+</page>
+<style>
+.screen{width:480px;height:352px;background-color:#000000;}
+.stage{position:absolute;left:0;top:0;width:480px;height:352px;}
+.brand{position:absolute;left:15px;top:10px;font-size:18px;color:#55db78;}
+.name{position:absolute;right:15px;top:9px;font-size:20px;color:#a4ffb7;}
+.hint{position:absolute;bottom:10px;left:0;width:480px;text-align:center;font-size:16px;color:#55db78;}
+</style>

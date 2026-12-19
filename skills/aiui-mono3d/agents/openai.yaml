@@ -1,0 +1,4 @@
+interface:
+  display_name: "AIUI Mono3D 单绿角色"
+  short_description: "给乐奇眼镜接入四款单绿运动角色，生成离线预览与 AIUI 示例工程"
+  default_prompt: "使用 $aiui-mono3d 为当前项目接入一位单绿运动教练，先给我看可切换四款画风的离线预览。"

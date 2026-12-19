@@ -1,6 +1,6 @@
 # AIUI Mono3D · 单绿 3D 引擎
 
-**v0.14.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly
+**v0.14.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
@@ -16,6 +16,34 @@
 | 动作示范 · **59.53 FPS** | 趣味跟练 · **59.53 FPS** | 科幻引导 · **59.70 FPS** | 剧情互动 · **59.30 FPS** |
 
 **[看四款画风的画法、适用场景和真机数据](reports/rg-style-guide.md)**。单人短测每段统计 10 或 15 秒，最低一秒出现过 56 帧。完整网格、体素、多人和 AR 混录需另测。
+
+## AI Skill
+
+[aiui-mono3d](skills/aiui-mono3d/SKILL.md) 把上面四款画风做成了可运行的角色。用 [Skills CLI](https://skills.sh/docs/cli) 安装到开发项目。
+
+```sh
+npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
+```
+
+也可以直接告诉 Codex「请用 `$skill-installer` 安装 https://github.com/EasonZhu1997/AIUI-Mono3D/tree/main/skills/aiui-mono3d 」。
+
+**安装后试一句**
+
+> 使用 $aiui-mono3d，给我一个能切换四款角色的离线预览，默认显示小猴子。先别改现有工程。
+
+选好后可以接着说「把小猴子放到我的 AIUI 页面里，复用现有绘制循环，保留原来的 HUD」。
+
+**直接跑示例**　下载仓库后，在根目录用 Node.js 22 或 24 运行下面的命令。无需安装 npm 依赖。请使用一个尚不存在的输出目录。
+
+```sh
+node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey
+```
+
+- 打开 `mono3d-demo/preview.html`，离线切换画风、暂停看动作、调整视角、复制代码。
+- 用 AIX CLI 预览 `mono3d-demo/app`，轻点或按 Enter 换角色。
+- 复用 `mono3d-demo/mono3d-runner.js` 和 `LICENSE`，调用 `createRunner(ctx, 'monkey')`，每帧传入经过的秒数。可选 `misa`、`monkey`、`space`、`tianyi`。
+
+四款共用原地跑动作，默认跟随显示刷新。上面的帧率来自原始测试页。请在自己的完整场景中重新测量。
 
 ## RG 场景预算 · 480 × 352
 
