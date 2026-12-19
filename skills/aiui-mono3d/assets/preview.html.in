@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mono3D · 单绿角色预览</title>
+<style>
+:root {color-scheme:dark;--green:#7cf6ac;--rule:#29342f;--muted:#a1aea9;--panel:#111714}
+* {box-sizing:border-box}
+body {margin:0;color:#f0f5f2;background:radial-gradient(ellipse at 18% 0,#102219,transparent 63%),#090d0b;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;min-height:100vh}
+main {max-width:940px;margin:auto;padding:32px 24px 48px}
+header, .row, .choice, .controls, .brand {display:flex;align-items:center;gap:12px}
+header, .row {justify-content:space-between}
+header {padding-bottom:19px;border-bottom:1px solid var(--rule);margin-bottom:30px}
+.brand {font-size:22px;font-weight:700;letter-spacing:-.8px}
+.brand svg {width:30px;color:var(--green)}
+small, .mono, pre {font-family:ui-monospace,Consolas,monospace;font-size:13px}
+small,.muted {color:var(--muted)}
+h1 {font-size:clamp(25px,4vw,33px);margin:0 0 19px;letter-spacing:-.5px}
+h2 {font-size:16px;margin:0}
+.grid {display:grid;grid-template-columns:minmax(0,522px) minmax(248px,1fr);gap:18px}
+.panel {background:var(--panel);border:1px solid var(--rule);border-radius:18px;padding:20px;min-width:0}
+.player {display:flex;flex-direction:column;justify-content:center;gap:19px}
+.screen {position:relative;background:black;border-radius:10px;overflow:hidden}
+.screen canvas {display:block;width:100%;height:auto}
+.screen span {position:absolute;left:16px;top:14px;color:var(--green);font-size:14px;font-weight:600}
+.screen .mono {left:auto;right:16px;color:#8bb29a;font-size:12px;font-weight:400}
+button,input {font:inherit;color:inherit;cursor:pointer;accent-color:var(--green)}
+button {border:1px solid #32433a;border-radius:10px;padding:8px 13px;background:#19231e}
+button:hover {border-color:#61947b}
+:focus-visible {outline:2px solid var(--green);outline-offset:3px}
+#play {width:88px;color:#0c281b;border:none;background:var(--green);font-weight:650;white-space:nowrap}
+.controls label {color:var(--muted);font-size:14px;margin-left:auto}
+input {width:34%;min-width:38px}
+#angle {font:14px ui-monospace,monospace;width:34px;text-align:right;color:var(--green)}
+#zero {font-size:13px;padding:8px 10px}
+.list {display:grid;gap:11px;grid-template-rows:auto repeat(4,1fr)}
+.list .row {margin-bottom:4px}
+.choice {text-align:left;width:100%;border:1px solid #26352c;padding:9px 14px;background:#151d19;border-radius:12px}
+.choice:hover {background:#1b2922}
+.choice canvas {display:block;border-radius:50%;background:#040905;flex:none}
+.choice strong {font-size:16px;display:block}
+.choice span {display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.choice:after {content:"";border:1px solid #536359;width:16px;height:16px;border-radius:50%;margin-left:auto}
+.choice[aria-pressed="true"] {border-color:var(--green);background:#152f21;color:var(--green)}
+.choice[aria-pressed="true"]:after {background:var(--green);box-shadow:inset 0 0 0 4px #152f21;border-color:var(--green)}
+.code {margin-top:18px;padding:16px 21px}
+.code button {color:var(--green);font-size:13px;padding:6px 12px}
+.code pre {color:#b3f8ce;overflow-x:auto;line-height:1.7;margin:11px 0}
+.code p {color:var(--muted);margin:6px 0 0;font-size:13px}
+@media(max-width:730px) {
+  main {max-width:528px;padding:18px 14px}
+  header {margin-bottom:20px}
+  .grid {grid-template-columns:1fr;gap:12px}
+  .panel {padding:13px;border-radius:14px}
+  .list {grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto repeat(2,auto);gap:8px}
+  .list .row {grid-column:1/-1}
+  .choice {padding:8px;gap:7px}
+  .choice canvas {width:40px;height:40px}
+  .choice:after {display:none}
+  .choice strong {font-size:14px}
+  .choice span {font-size:12px}
+  .controls {gap:6px;white-space:nowrap}
+  .controls input {flex:1;width:0;margin:0}
+  .code pre {font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+  #play {width:66px;padding:8px 2px}
+  .controls label {font-size:13px}
+  #zero {padding:8px 7px}
+  h2 {font-size:15px}
+  .code {margin-top:12px}
+}
+@media(max-width:350px){.choice canvas{width:30px;height:30px}.choice{padding:5px}.controls label{display:none}}
+</style>
+<main>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2 30 9 16 16 2 9Z" fill="currentColor"/><path d="m2 15 14 7 14-7M2 22l14 7 14-7" stroke="currentColor" stroke-width="2.4"/></svg>Mono3D</div>
+  <small>AIUI &nbsp; / &nbsp; RG</small>
+</header>
+<h1>单绿角色预览</h1>
+<div class="grid">
+  <section class="panel player" aria-label="动作预览">
+    <div class="screen">
+      <canvas width="480" height="352" id="stage" aria-label="原地跑步示范"></canvas>
+      <span id="label" aria-live="polite"></span><span class="mono">480 × 352</span>
+    </div>
+    <div class="controls">
+      <button id="play">暂停</button>
+      <label for="yaw">视角</label><input id="yaw" type="range" min="-18" max="18" step="1" value="0">
+      <output id="angle" for="yaw">0°</output><button id="zero">回正</button>
+    </div>
+  </section>
+  <section class="panel list" aria-label="角色画风" id="styles">
+    <div class="row"><h2>选择画风</h2><small id="counter"></small></div>
+  </section>
+</div>
+<section class="panel code">
+  <div class="row"><h2>接入现有画布</h2><button id="copy">复制代码</button></div>
+  <pre id="source"></pre>
+  <p>将 mono3d-runner.js 和 LICENSE 放进项目。独立眼镜示例位于 app 目录。浏览器只预览画风，帧率请在眼镜上测量。</p>
+</section>
+</main>
+<script>
+/* __LICENSE__ */
+// __RUNNER__
+const styles = __STYLES__
+const first = __FIRST__
+const byId = id => document.getElementById(id)
+const ctx = byId('stage').getContext('2d')
+const runner = createRunner(ctx, styles[first].id)
+let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
+let time = .23, last = null, job = null
+function paint() {
+  ctx.clearRect(0, 0, 480, 352)
+  runner.draw(time, .05 * Math.sin(1.4 * time) + Number(byId('yaw').value) * Math.PI / 180)
+}
+function tick(now) {
+  if (last != null) time += (now - last) / 1000
+  last = now
+  paint()
+  job = requestAnimationFrame(tick)
+}
+function sync() {
+  if (job != null) cancelAnimationFrame(job)
+  job = last = null
+  if (playing && !document.hidden) job = requestAnimationFrame(tick)
+  byId('play').textContent = playing ? '暂停' : '播放'
+}
+function select(index) {
+  const style = styles[index]
+  runner.setStyle(style.id)
+  document.querySelectorAll('.choice').forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
+  byId('label').textContent = style.name
+  byId('counter').textContent = '0' + (index + 1) + ' / 04'
+  byId('copy').textContent = '复制代码'
+  byId('source').textContent = "import { createRunner } from './mono3d-runner.js'\n\n" +
+    "const runner = createRunner(ctx, '" + style.id + "')\n" +
+    "// 在现有绘制回调中调用，seconds 为经过的秒数\n" +
+    "function drawActor(seconds) { runner.draw(seconds) }"
+  paint()
+}
+styles.forEach((style, i) => {
+  const button = document.createElement('button')
+  button.className = 'choice'
+  const portrait = document.createElement('canvas')
+  portrait.width = portrait.height = 54
+  portrait.setAttribute('aria-hidden', 'true')
+  const icon = portrait.getContext('2d')
+  icon.translate(27, 27)
+  icon.scale(.47, .47)
+  icon.translate(-240, -93)
+  createRunner(icon, style.id).draw(.45, -.32)
+  const title = document.createElement('strong'), detail = document.createElement('span')
+  title.textContent = style.name
+  detail.textContent = style.detail
+  const text = document.createElement('div')
+  text.append(title, detail)
+  button.append(portrait, text)
+  button.onclick = () => select(i)
+  byId('styles').append(button)
+})
+byId('play').onclick = () => { playing = !playing; sync() }
+byId('yaw').oninput = () => { byId('angle').textContent = byId('yaw').value + '°'; paint() }
+byId('zero').onclick = () => { byId('yaw').value = 0; byId('yaw').oninput() }
+byId('copy').onclick = async () => {
+  const source = byId('source')
+  try {
+    await navigator.clipboard.writeText(source.textContent)
+    byId('copy').textContent = '已复制'
+  } catch {
+    const r = document.createRange()
+    r.selectNodeContents(source)
+    getSelection().removeAllRanges()
+    getSelection().addRange(r)
+    byId('copy').textContent = '已选中，请复制'
+  }
+}
+document.addEventListener('visibilitychange', sync)
+select(first)
+sync()
+</script>
+</html>

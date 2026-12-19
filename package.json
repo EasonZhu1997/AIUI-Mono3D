@@ -14,7 +14,7 @@
     "./tubes": "./lib/tubes.js"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs && node tools/demo.mjs --check",
+    "test": "node check.mjs && node --test recording.test.mjs tools/skill.test.mjs && node tools/demo.mjs --check",
     "bench": "node bench.mjs",
     "demo": "node tools/demo.mjs"
   },
