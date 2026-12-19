@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.wasm binary
+*.glb binary
+examples/characters/**/*.png binary
+examples/characters/preview.js linguist-generated=true
 demo.html -text

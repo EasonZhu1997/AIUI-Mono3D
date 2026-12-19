@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rokid 小猴 · 背面与动态试镜</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font:
+        16px system-ui,
+        'Microsoft YaHei',
+        sans-serif;
+      background: #09120f;
+      color: #effaf4;
+      max-width: 1700px;
+      margin: 0 auto;
+      padding: 18px 2% 26px;
+    }
+    header,
+    nav,
+    h2,
+    div {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid #254232;
+      padding-bottom: 15px;
+    }
+    h1 {
+      font-size: 21px;
+      margin: 0;
+    }
+    h2 {
+      font-size: 17px;
+      grid-column: 1/-1;
+      margin: 10px 0 2px;
+    }
+    h2 span {
+      font: 13px system-ui;
+      color: #86bba2;
+    }
+    section {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 8px 0;
+    }
+    article {
+      text-align: center;
+      background: #14251f;
+      overflow: hidden;
+      border-radius: 12px;
+    }
+    label {
+      display: block;
+      padding: 7px;
+      font-size: 14px;
+      color: #c4e2d1;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+    }
+    input {
+      width: 145px;
+      accent-color: #85f7b6;
+    }
+    button {
+      font: 600 14px system-ui;
+      color: #d1f8e0;
+      background: #14251f;
+      cursor: pointer;
+      border: 1px solid #244837;
+      border-radius: 8px;
+      padding: 7px 13px;
+    }
+    button:hover {
+      border-color: #85f7b6;
+    }
+    button[aria-pressed='true'] {
+      background: #95f7ba;
+      color: #051e11;
+    }
+    p {
+      color: #8aaf9c;
+      font-size: 14px;
+    }
+    div {
+      font-size: 14px;
+      color: #a1ceba;
+    }
+    @media (max-width: 900px) {
+      section {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+  <header>
+    <h1>Rokid 小猴</h1>
+    <nav>
+      <button data-mode="ink">漫画描边</button><button data-mode="smooth">柔光</button
+      ><button data-mode="compare">并排对比</button>
+    </nav>
+    <div>
+      <button id="play">暂停</button>跟练视角<input
+        id="slider"
+        type="range"
+        aria-label="跟练视角"
+        min="-180"
+        max="180"
+        value="38"
+      /><button data-angle="38">斜前</button><button data-angle="180">背面</button>
+    </div>
+  </header>
+  <main></main>
+  <p>拖动滑杆查看跟练动作。选「背面」可观察尾巴和步伐。漫画描边由预览页实时绘制，GLB 保留柔光模型和动作。</p>
+  <script data-actor="monkey-v3" src="../preview.js"></script>
+</html>

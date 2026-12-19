@@ -1,6 +1,6 @@
 # AIUI Mono3D · 单绿 3D 引擎
 
-**v0.14.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)
+**v0.14.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
@@ -44,6 +44,17 @@ node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey
 - 复用 `mono3d-demo/mono3d-runner.js` 和 `LICENSE`，调用 `createRunner(ctx, 'monkey')`，每帧传入经过的秒数。可选 `misa`、`monkey`、`space`、`tianyi`。
 
 四款共用原地跑动作，默认跟随显示刷新。上面的帧率来自原始测试页。请在自己的完整场景中重新测量。
+
+## 角色模型
+
+[Misa V4 与黄色小猴子 Honey V3](examples/characters/) 提供原色和单绿 GLB、建模源码与离线交互预览。解压仓库后打开对应目录的 `index.html`。GLB 可单独下载，已内嵌动作和贴图。
+
+| 角色 | 原色 | 单绿 | 动作 |
+| --- | --- | --- | --- |
+| Misa · 3,660 面 | [Misa Retro](examples/characters/misa-v4/Misa_Retro.glb) | [Misa Green](examples/characters/misa-v4/Misa_Green.glb) | 慢跑、快走、打招呼 |
+| 小猴子 · 500 面 | [黄色 Honey](examples/characters/monkey-v3/Honey.glb) | [Mint](examples/characters/monkey-v3/Mint.glb) | 抬膝踏步 |
+
+上方接近 60 FPS 的数据仅适用于轻量骨架。完整的 Misa 单绿网格在 RG 独立测试页上平均呈现 6.85 FPS，普通录屏时为 6.78 FPS。小猴子网格版待测。[查看测试条件与模型预览](examples/characters/)
 
 ## RG 场景预算 · 480 × 352
 
