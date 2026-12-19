@@ -1,0 +1,61 @@
+# Misa 与小猴子 · 可动模型
+
+想改动作或研究网格，请下载下表中的 GLB。四份文件均按 glTF 2.0 导出，每份都内嵌贴图与动作，可单独拖入支持 glTF 的 3D 工具。想在 RG 上先试接近 60 FPS 的轻量骨架，可从 [AI Skill](../../README.md#ai-skill) 开始。
+
+| 角色 | 原色 | 单绿 | 每个模型的三角面 | 动作 |
+| --- | --- | --- | ---: | --- |
+| Misa V4 | [运动服](misa-v4/Misa_Retro.glb) | [单绿](misa-v4/Misa_Green.glb) | 3,660 | 慢跑、快走、打招呼 |
+| 小猴子 V3 | [黄色 Honey](monkey-v3/Honey.glb) | [单绿 Mint](monkey-v3/Mint.glb) | 500 | 抬膝踏步 |
+
+## 离线看动作
+
+下载并解压仓库，在支持 WebGL 2 的浏览器里双击下列页面。保留目录结构和共用的 `preview.js`，无需安装依赖。页面由建模源码直接绘制，漫画描边、灯光和转台效果只在浏览器中展示。导入 GLB 后，请在查看器里选择对应的动画片段。
+
+### Misa V4
+
+![Misa 正面、招手与单绿跑姿](misa-v4/Misa.png)
+
+打开 [misa-v4/index.html](misa-v4/index.html)，拖动角色或按左右键转身，按空格暂停。可切换复古、柔光和单绿等显示效果。模型有 63 个网格，使用节点变换驱动，三个动作可分别循环。
+
+| 片段 | 动作 | 一轮时长 |
+| --- | --- | ---: |
+| `MisaJog` | 慢跑 | 0.80 秒 |
+| `MisaWalk` | 快走 | 1.13 秒 |
+| `MisaWave` | 打招呼 | 2.10 秒 |
+
+### 小猴子 V3
+
+![黄色与单绿小猴子的正面、侧面、背面和踏步](monkey-v3/view.png)
+
+打开 [monkey-v3/index.html](monkey-v3/index.html)，选「背面」观察尾巴和脚步，选「并排对比」查看柔光和漫画描边。躯干、双腿和尾巴共用连续网格。导入时保留蒙皮，播放 `KneeLift`，每秒循环一次。
+
+## RG 上的性能边界
+
+2026 年 12 月 19 日，使用 RG 眼镜上的独立 AIUI 测试页，按显示回调播放单人 `MisaJog`，画布 480 × 352，不限帧。测试使用 Mono3D v0.14.0 的 1× Wasm 软件光栅器与额外的 UV 采样模块，保留原来的 7 张贴图。每段 45 秒，剔除首尾各 2 秒。两种状态分别测两段，取两段平均值。
+
+| Misa 单绿版 | 图层实际呈现 | 宿主 CPU | 录屏进程 CPU |
+| --- | ---: | ---: | ---: |
+| 不录屏 | 6.85 FPS | 95.6% | — |
+| 系统普通录屏 | 6.78 FPS | 95.6% | 6.3% |
+
+呈现帧率按 SurfaceFlinger 去重时间戳计算，CPU 以一个核心为 100%。**这个模型适合作为精细造型参考和性能对照，尚未达到 60 FPS。** 当前引擎需要调用方处理 glTF 解析、动作插值与贴图采样，本目录不包含真机测试页。小猴子 V3 的网格版未做同条件实测。两款均未验证带相机的 AR 混录。
+
+## 修改预览
+
+[Misa 建模](misa-v4/misa.js) · [小猴子建模与动作](monkey-v3/main.js) · [躯干与尾巴蒙皮](monkey-v3/lower.js) · [漫画描边](monkey-v3/comic.js)
+
+改动预览源码后，在本目录用 Node.js 22 或 24 重建共用的浏览器脚本。
+
+```sh
+npm install --no-package-lock
+npm run build
+```
+
+构建只更新 `preview.js`，GLB 和 PNG 保持原样。要导出新的模型，可在对应页面的浏览器控制台调用下表中的方法，返回 GLB 字节数组。
+
+| 页面 | 原色 | 单绿 |
+| --- | --- | --- |
+| Misa | `await window.exportMisa(false)` | `await window.exportMisa(true)` |
+| 小猴子 | `await window.exportOne(0)` | `await window.exportOne(1)` |
+
+[项目许可](../../LICENSE) · [Three.js r164 许可](THREE-LICENSE.txt)

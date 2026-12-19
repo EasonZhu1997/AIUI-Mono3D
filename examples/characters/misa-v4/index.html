@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Misa · 复古跑者</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        --bg: #e8f3ef;
+        --light: #fafffa;
+        --ink: #102e2b;
+        --line: #c9ded6;
+        --hint: #5a776f;
+        --sel: #163c35;
+        --on: #dcfff1;
+        --panel: #ffffffba;
+        --accent: #00b882;
+        --shadow: rgba(22, 64, 56, 0.12);
+        --type: #9acdbf36;
+        --track: #78b8a872;
+        --floor: #143d375e;
+        color: var(--ink);
+        font:
+          16px/1.35 'Segoe UI',
+          'Microsoft YaHei',
+          sans-serif;
+        margin: 0;
+        overflow: hidden;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: radial-gradient(ellipse at 50% 52%, var(--light) 5%, var(--bg) 78%);
+        user-select: none;
+      }
+      body[data-style='1'] {
+        --bg: #000;
+        --light: #011304;
+        --ink: #aaffb2;
+        --line: #134c24;
+        --hint: #51ad63;
+        --on: #04150a;
+        --sel: #53fb78;
+        --panel: #001f0bee;
+        --accent: #70ff90;
+        --shadow: #00ff4312;
+        --type: #08501836;
+        --track: #0e692b;
+        --floor: #3bfd3830;
+      }
+      body[data-style='2'] {
+        --bg: #f8eacc;
+        --light: #fffdf7;
+        --ink: #282732;
+        --hint: #6c6055;
+        --sel: #242534;
+        --on: #fff8e7;
+        --line: #e7d6ad;
+        --accent: #ec6e41;
+        --type: #ffc66f42;
+        --track: #e0b15985;
+        --floor: #6447314d;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        color: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        background: transparent;
+        border: 0;
+        white-space: nowrap;
+        transition:
+          color 0.16s,
+          background 0.16s,
+          transform 0.16s;
+      }
+      button:hover {
+        background: var(--line);
+      }
+      button:active {
+        transform: scale(0.94);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      svg {
+        height: 1.3em;
+        width: 1.3em;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      header {
+        padding: 0 clamp(18px, 3.6vw, 60px);
+        height: clamp(72px, 11.3vh, 112px);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        z-index: 2;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        font-weight: 800;
+        font-size: 22px;
+        letter-spacing: -0.6px;
+      }
+      .brand b {
+        height: 40px;
+        width: 40px;
+        display: grid;
+        place-items: center;
+        background: var(--sel);
+        color: var(--on);
+        border-radius: 13px;
+      }
+      .brand b svg {
+        width: 31px;
+        height: 31px;
+        stroke-width: 2.5;
+      }
+      nav,
+      footer > div {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        padding: 5px;
+        display: flex;
+        align-items: center;
+        border-radius: 100px;
+        gap: 2px;
+      }
+      nav button {
+        padding: 9px 19px;
+        border-radius: 70px;
+        font-size: 14px;
+        min-width: 70px;
+      }
+      button[aria-pressed='true'] {
+        background: var(--sel);
+        color: var(--on);
+      }
+      main {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        isolation: isolate;
+        width: 100%;
+        display: grid;
+        place-items: center;
+      }
+      #preview {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+        z-index: 2;
+      }
+      #preview:active {
+        cursor: grabbing;
+      }
+      #name {
+        position: absolute;
+        top: 23%;
+        font:
+          italic 1000 min(31vw, 43vh) / 0.88 'Arial Black',
+          Arial,
+          sans-serif;
+        letter-spacing: -0.088em;
+        color: var(--type);
+        transform: translateX(-0.06em) skewX(-3deg);
+        pointer-events: none;
+      }
+      .orbit {
+        width: min(60vw, 76vh);
+        height: min(8vw, 9vh);
+        position: absolute;
+        bottom: 6.6%;
+        border: 1px solid var(--track);
+        border-radius: 100%;
+        transform: translateY(50%);
+        z-index: 1;
+      }
+      .orbit:before,
+      .orbit:after {
+        content: '';
+        position: absolute;
+        inset: 18% 10%;
+        border: 1px solid var(--track);
+        border-radius: 50%;
+      }
+      .orbit:after {
+        border: none;
+        inset: 15% 19%;
+        background: radial-gradient(ellipse closest-side, var(--floor), transparent);
+      }
+      .step {
+        position: absolute;
+        z-index: 3;
+        width: 54px;
+        height: 54px;
+        border-radius: 100%;
+        color: var(--ink);
+        border: 1px solid var(--line);
+        background: var(--panel);
+        top: 49%;
+        transform: translateY(-50%);
+      }
+      .step:active {
+        transform: translateY(-50%) scale(0.93);
+      }
+      #back {
+        left: max(4vw, 50vw - 44vh);
+      }
+      #forth {
+        right: max(4vw, 50vw - 44vh);
+      }
+      footer {
+        display: flex;
+        gap: 14px;
+        justify-content: center;
+        align-items: center;
+        padding: 5px 0 max(21px, 4vh);
+        z-index: 2;
+      }
+      footer > div {
+        box-shadow: 0 7px 17px -7px var(--shadow);
+      }
+      footer button {
+        height: 46px;
+        min-width: 46px;
+        letter-spacing: 0.35px;
+        border-radius: 64px;
+        font-size: 16px;
+      }
+      footer button[data-move] {
+        padding: 0 22px;
+      }
+      #play[data-running='true'] .go,
+      #play[data-running='false'] .stop {
+        display: none;
+      }
+      @media (max-width: 650px), (max-height: 520px) {
+        header {
+          height: 58px;
+          padding: 0 14px;
+        }
+        .brand {
+          font-size: 17px;
+          gap: 7px;
+        }
+        .brand b {
+          height: 29px;
+          width: 29px;
+          border-radius: 10px;
+        }
+        .brand b svg {
+          height: 24px;
+          width: 24px;
+        }
+        nav button {
+          padding: 6px 9px;
+          font-size: 13px;
+          min-width: 0;
+        }
+        nav,
+        footer > div {
+          padding: 3px;
+        }
+        .step {
+          width: 36px;
+          height: 36px;
+        }
+        footer {
+          padding: 3px 0 13px;
+          gap: 6px;
+        }
+        footer button {
+          font-size: 14px;
+          height: 34px;
+          min-width: 34px;
+          gap: 4px;
+        }
+        footer button[data-move] {
+          padding: 0 12px;
+        }
+        footer button[data-move] svg {
+          display: none;
+        }
+      }
+      @media (max-width: 380px) {
+        footer button[data-move] {
+          padding: 0 9px;
+        }
+        .brand {
+          font-size: 15px;
+        }
+        nav button {
+          padding: 6px 7px;
+        }
+        #name {
+          font-size: 32vw;
+        }
+      }
+
+      body.clean {
+        --light: #fff;
+        --bg: #eef7f3;
+      }
+      .detail {
+        margin-right: auto;
+        margin-left: 24px;
+      }
+      .detail button {
+        font-size: 13px;
+        padding: 7px 15px;
+        letter-spacing: 0;
+      }
+      .detail button[aria-pressed='true'] {
+        color: var(--ink);
+        background: var(--line);
+      }
+      @media (max-width: 750px) {
+        .brand span {
+          display: none;
+        }
+        .detail {
+          margin-left: 10px;
+        }
+        .detail button {
+          padding: 6px 10px;
+        }
+      }
+      @media (max-width: 540px) {
+        .brand {
+          display: none;
+        }
+        .detail {
+          margin-left: 0;
+        }
+        .detail button {
+          padding: 6px 8px;
+        }
+      }
+      @media (max-width: 340px) {
+        header {
+          padding: 0 5px;
+        }
+        nav button,
+        .detail button {
+          font-size: 12px;
+          padding: 6px;
+        }
+      }
+      body.clean header,
+      body.clean footer,
+      body.clean .step,
+      body.clean #name {
+        display: none;
+      }
+      body.clean[data-style='1'] {
+        --light: #000;
+        --bg: #000;
+      }
+      body.clean #name,
+      body.clean .orbit:before {
+        display: none;
+      }
+      body.clean .orbit {
+        border: 0;
+      }
+      @media (max-width: 520px) {
+        footer button {
+          padding: 8px 9px;
+          font-size: 13px;
+          gap: 3px;
+        }
+        footer > div:first-child svg {
+          display: none;
+        }
+      }
+      @media (max-width: 670px) {
+        footer button[data-move] {
+          padding: 0 9px;
+          font-size: 14px;
+          min-width: 35px;
+        }
+        footer button[data-move] svg {
+          display: none;
+        }
+      }
+      @media (max-width: 360px) {
+        header {
+          padding: 0 7px;
+        }
+        nav button {
+          padding: 5px 6px;
+        }
+        footer button[data-move] {
+          padding: 0 7px;
+          font-size: 13px;
+        }
+        footer {
+          gap: 4px;
+        }
+      }
+      @media (max-width: 326px) {
+        .brand span {
+          display: none;
+        }
+      }
+      @media (max-height: 400px) {
+        #name {
+          font-size: 26vw;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <b
+          ><svg viewBox="0 0 32 32">
+            <circle cx="21" cy="6" r="2.6" fill="currentColor" stroke="none" />
+            <path d="M6 14l7-5 6 3 3 4 5-2m-9-2-6 7 7 2-2 6m-5-8-8 8" /></svg></b
+        ><span>Misa</span>
+      </div>
+      <nav class="detail" aria-label="模型精度">
+        <button data-fine="0">复古</button><button data-fine="1">柔光</button>
+      </nav>
+      <nav aria-label="显示风格">
+        <button data-look="0">原色</button><button data-look="1" title="桌面模拟镜片色调">单绿</button
+        ><button data-look="2">漫画</button>
+      </nav>
+    </header>
+    <main>
+      <div id="name">MISA</div>
+      <div class="orbit"></div>
+      <canvas id="preview" aria-label="Misa 三维角色，左右拖动可旋转"></canvas>
+      <button class="step" id="back" aria-label="左转">
+        <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg>
+      </button>
+      <button class="step" id="forth" aria-label="右转">
+        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+      </button>
+    </main>
+    <footer>
+      <div>
+        <button data-move="still">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="4" r="2" />
+            <path d="M6 14l2-6h8l2 6M10 9v6l-1 6m5-12v6l1 6" /></svg
+          >站姿</button
+        ><button data-move="jog">
+          <svg viewBox="0 0 24 24">
+            <circle cx="15" cy="4" r="1.45" />
+            <path d="m5 10 4-3 5 2 3 3 4-2m-7-1-5 5 6 2-2 5m-4-7-6 6" /></svg
+          >慢跑
+        </button>
+        <button data-move="walk">
+          <svg viewBox="0 0 24 24">
+            <circle cx="13" cy="4" r="1.45" />
+            <path d="m6 14 1-5 5-2 3 5 4 1M12 7l-2 7 4 2 1 5m-5-7-4 7" /></svg
+          >快走
+        </button>
+        <button data-move="wave">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="m5 14-1-2q-1-3 2-2l3 3-4-8q0-2 2-1l5 7-3-8q1-2 2 0l4 7-2-6q1-2 2-1l4 9q2 7-4 9-5 2-10-7m14-10 2 3M3 17l3 4"
+            /></svg
+          >打招呼
+        </button>
+      </div>
+      <div>
+        <button id="play" aria-label="暂停" data-running="true">
+          <svg viewBox="0 0 24 24">
+            <path class="go" d="M6 4l13 8-13 8z" fill="currentColor" />
+            <path class="stop" d="M8 5v14M16 5v14" stroke-width="3.7" />
+          </svg>
+        </button>
+        <button id="spin" aria-pressed="false" aria-label="自动转身" title="自动转身">
+          <svg viewBox="0 0 24 24">
+            <path d="M15 16c4-.4 7-2.2 7-5s-4-5-10-5-10 2.3-10 5c0 2.6 3 4.6 8 5m-3-3 3.4 3L7 19" />
+          </svg>
+        </button>
+      </div>
+    </footer>
+    <script data-actor="misa-v4" src="../preview.js"></script>
+  </body>
+</html>
