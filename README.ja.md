@@ -8,6 +8,14 @@ Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するため
 
 [クイックスタート](#クイックスタート) · [キャラクターモデル](#キャラクターモデル) · [描画負荷の目安](#描画負荷の目安) · [実装例](#canvas-でリングを描く) · [開発に参加する](CONTRIBUTING.ja.md) · [変更履歴](CHANGELOG.ja.md)
 
+## Misa 3DoF · 空間フレームキャッシュ
+
+`npm run demo:spatial -- ../misa-spatial` で 3 言語の AIUI プロジェクトを生成します。端末で描画したポーズを再利用し、動作の一時停止中も頭の向きに合わせて再投影します。[使い方と制限](examples/dynamic/SPATIAL.md#日本語)
+
+[RG 実機比較とテスト手順](reports/rg-comparison.ja.md) · [秒ごとのデータ](reports/rg-comparison.json) · [展示用 API](lib/showcase.js)
+
+トレーニングでは最新の視点を使い、スナップショットが使えない場合はポーズの先読みも停止します。`npm run demo:trajectory -- ../misa-replay` で軌道再生用のテストアプリを生成できます。`npm run demo:showcase -- ../mono-showcase` では直接描画とダブルバッファを比較できます。四重リングは 19.92 から 53.86 FPS、馬は 4.03 から 4.21 FPS になりました。シーンごとに実測してください。
+
 ## Misa Live · 端末内フレームキャッシュ
 
 [日本語ガイド](reports/dynamic.ja.md) · [オフライン体験版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) · [日本語版 AIX](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-ja.aix) · [ダウンロード一覧](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
@@ -203,11 +211,15 @@ npm test
 
 | プロジェクトと開発者 | 参考にした点 |
 | --- | --- |
+| [Steven](https://github.com/1977744311) 氏の [AIUI Canvas Boost](https://github.com/1977744311/aiui-canvas-boost) | [描画タイミングとオフスクリーン画像の転送](https://github.com/1977744311/aiui-canvas-boost/blob/main/canvas-boost.js)、[RG での Mono3D の比較手法](https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/mono3d.md) |
+| [Steven](https://github.com/1977744311) 氏の [AIUI Chuzhao3D](https://github.com/1977744311/aiui-chuzhao3d) | [小さな画像を再利用し、投影変換を個別に更新する仕組み](https://github.com/1977744311/aiui-chuzhao3d/blob/main/src/paint.js)とメモリ使用量の制御 |
 | Google の [Filament](https://github.com/google/filament) チーム | [描画前に視野外の物体群を除外する](https://github.com/google/filament/blob/main/filament/src/Culler.cpp) |
 | [Guillaume Blanc](https://github.com/guillaumeblanc) 氏らの [ozz-animation](https://github.com/guillaumeblanc/ozz-animation) | [アニメーションのサンプルを再利用する](https://github.com/guillaumeblanc/ozz-animation/blob/master/src/animation/runtime/sampling_job.cc) |
 | [Arvind Singh](https://github.com/vindar) 氏らの [TGX](https://github.com/vindar/tgx) | [陰影を計算する前に可視性を判定する](https://github.com/vindar/tgx/blob/main/src/Renderer3D.inl) |
 | [Branimir Karadžić](https://github.com/bkaradzic) 氏らの [bgfx](https://github.com/bkaradzic/bgfx) と [bx](https://github.com/bkaradzic/bx) | [描画順序](https://github.com/bkaradzic/bgfx/blob/master/src/bgfx.cpp)と[基数ソート](https://github.com/bkaradzic/bx/blob/master/include/bx/inline/sort.inl) |
 | [Arseny Kapoulkine](https://github.com/zeux) 氏らの [meshoptimizer](https://github.com/zeux/meshoptimizer) | [位置に基づくインデックス生成](https://github.com/zeux/meshoptimizer#shadow-indexing)と頂点統合時の法線の確認 |
+
+展示用モジュールに Steven 氏の [Canvas Boost 0.4.0](vendor/canvas-boost/canvas-boost.js) と[元の MIT ライセンス](vendor/canvas-boost/LICENSE)を収録しています。Misa と軌道再生用アプリには含まれません。Chuzhao3D は比較に使用し、同梱していません。
 
 本リポジトリ独自のコードには [MIT ライセンス](LICENSE)が適用されます。Mint の [Black Stallion Horse](https://mint.gg/free-3d-models/black-stallion-horse) のベースメッシュは [CC0](https://creativecommons.org/publicdomain/zero/1.0/) です。CC0 の対象はベースメッシュのみです。元のデモのブランドアイコンはコードのライセンス対象外です。馬術アプリのレッスン、業務フロー、アカウント設定、AIX パッケージは含まれていません。
 

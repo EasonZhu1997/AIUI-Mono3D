@@ -99,17 +99,25 @@ function offAxis(m,l,cx,cy){
   return r;
 }
 function reproject(c,source,m,lens){
-  const {surface,l,cx,cy}=source;
+  // cx, cy are relative to the top-left of the source, which may be
+  // just a small transparent actor rectangle from a larger reference frame.
+  const {surface,l,cx,cy,width=480,height=352}=source;
   if(m[10]<.24)return false;
-  const straight=Math.abs(m[0]-1)+Math.abs(m[5]-1)+Math.abs(m[10]-1)<.00000025;
+  const straight=Math.abs(m[0]-1)+Math.abs(m[5]-1)+Math.abs(m[10]-1)<1e-14;
   if(straight){
     const s=lens/l;
-    c.drawImage(surface,240-cx*s,176-cy*s,480*s,352*s);
+    c.drawImage(surface,240-cx*s,176-cy*s,width*s,height*s);
     return true;
   }
+  // A cropped pose can supply a single immutable Canvas snapshot for all
+  // patches. This path owns a stage with an identity transform. The public
+  // drawImage path also supports an existing caller transform.
+  const pattern=source.pattern;
+  const tw=source.tileWidth>=1?source.tileWidth:48,th=source.tileHeight>=1?source.tileHeight:44;
   let any=false;
-  const w=48,h=44;
-  for(let j=0;j<352;j+=h)for(let k=0;k<480;k+=w){
+  if(pattern){c.save();c.fillStyle=pattern;}
+  for(let j=0;j<height;j+=th)for(let k=0;k<width;k+=tw){
+    const w=Math.min(tw,width-k),h=Math.min(th,height-j);
     const x=k+w*.5-cx,y=cy-j-h*.5,z=l*m[10]-m[8]*x-m[9]*y;
     if(z<l*.28)continue;
     const u=(m[0]*x+m[1]*y-m[2]*l)/z,v=(m[4]*x+m[5]*y-m[6]*l)/z;
@@ -119,11 +127,19 @@ function reproject(c,source,m,lens){
     if(Math.abs(X-240)>241+(Math.abs(a)*w+Math.abs(e)*h)*.5||
        Math.abs(Y-176)>177+(Math.abs(b)*w+Math.abs(d)*h)*.5)continue;
     // Pad tangents so adjacent tiles cover shared boundary samples.
-    const u0=k?1:0,v0=j?1:0,ww=w+u0+(k+w<480?1:0),hh=h+v0+(j+h<352?1:0);
-    c.save();c.transform(a,b,e,d,X,Y);
-    c.drawImage(surface,k-u0,j-v0,ww,hh,-w/2-u0,-h/2-v0,ww,hh);
-    c.restore();any=true;
+    const u0=k?1:0,v0=j?1:0,ww=w+u0+(k+w<width?1:0),hh=h+v0+(j+h<height?1:0);
+    if(pattern){
+      const tx=k+w*.5,ty=j+h*.5;
+      c.setTransform(a,b,e,d,X-a*tx-e*ty,Y-b*tx-d*ty);
+      c.fillRect(k-u0,j-v0,ww,hh);
+    }else{
+      c.save();c.transform(a,b,e,d,X,Y);
+      c.drawImage(surface,k-u0,j-v0,ww,hh,-w/2-u0,-h/2-v0,ww,hh);
+      c.restore();
+    }
+    any=true;
   }
+  if(pattern)c.restore();
   return any;
 }
 

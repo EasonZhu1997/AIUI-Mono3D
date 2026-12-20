@@ -10,6 +10,8 @@
     "./orientation": "./lib/orientation.js",
     "./mono3d.wasm": "./assets/mono3d.wasm",
     "./dynamic": "./lib/dynamic.js",
+    "./spatial": "./lib/spatial.js",
+    "./showcase": "./lib/showcase.js",
     "./transition": "./lib/transition.js",
     "./pose-cache": "./lib/pose-cache.js",
     "./rows": "./lib/rows.js",
@@ -21,7 +23,7 @@
     "./tubes": "./lib/tubes.js"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
+    "test": "node check.mjs && node --test recording.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
     "bake:glb": "node tools/glb/bake.mjs",
     "test:glb": "node --test tools/glb/bake.test.mjs",
     "bench": "node bench.mjs",
@@ -29,6 +31,9 @@
     "demo": "node tools/demo.mjs",
     "demo:motion": "node tools/motion.mjs",
     "demo:dynamic": "node tools/dynamic.mjs",
+    "demo:showcase": "node tools/showcase.mjs",
+    "demo:trajectory": "node tools/dynamic.mjs --trajectory",
+    "demo:spatial": "node tools/dynamic.mjs --spatial",
     "test:dynamic": "node --test tools/dynamic.test.mjs && node tools/check-dynamic.mjs"
   },
   "license": "MIT"

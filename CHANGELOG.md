@@ -4,6 +4,7 @@
 
 ## 未发布
 
+- 增加 [Misa 3DoF 空间缓存](examples/dynamic/SPATIAL.md)、独立轨迹回放和可选的 Canvas Boost 双缓冲展示模块。快照失效时关闭姿势预加载。附 [RG 对照数据和实机测试方案](reports/rg-comparison.md)。
 - 新增 [Misa Live](reports/dynamic.md) 端上动态缓存和[动作切换试用](reports/motion.md)，提供 4,062 面模型、8 个动作、三语示例和测量记录。
 - 新增 [GLB 转换与混合渲染](reports/hybrid.md)，支持自动选择关键帧、空闲预加载和实时视角切换。
 - 新增可选的序列帧回放，支持 256 色、循环衔接、按关键帧跳转和打包预算。附带固定机位的对照实验与 RG 实测。

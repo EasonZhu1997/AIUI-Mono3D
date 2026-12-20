@@ -2,6 +2,8 @@
 
 [简体中文](../../reports/dynamic.md) · [English](../../reports/dynamic.en.md) · [日本語](../../reports/dynamic.ja.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
 
+**[Misa 3DoF · 空间动态缓存 / Spatial frame cache / 空間フレームキャッシュ](SPATIAL.md)**　`npm run demo:spatial -- ../misa-spatial`
+
 固定镜头跟练。眼镜端生成画面，只保留当前动作。用下方命令从仓库根目录生成离线网页和三语 AIX 工程。需使用尚不存在的输出目录。
 
 Fixed-view motion playback. Each device renders the poses and caches the current motion. From the repository root, use Node 22 or 24 and a new output directory to generate the offline HTML and all three AIX projects.

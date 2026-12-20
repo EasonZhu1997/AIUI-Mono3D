@@ -10,8 +10,9 @@ export default {
   data:{brand:scene.name,title:text.loading,seq:'',hint:''},
   async onReady(){
     try{
+      const spatial=/* TRACKING */null
       const player=await livePlayer({
-        ctx:wx.createCanvasContext('stage'),clips:scene.clips,
+        ctx:wx.createCanvasContext('stage'),clips:scene.clips,spatial,
         kernel:await kernel.arrayBuffer(),model:await model.arrayBuffer(),clock,
         request:typeof requestAnimationFrame==='function'?cb=>requestAnimationFrame(cb):null,
         cancel:typeof cancelAnimationFrame==='function'?id=>cancelAnimationFrame(id):null,
@@ -26,6 +27,7 @@ export default {
         }
       })
       if(this.dead){player.dispose();return}
+      this.spatial=spatial
       this.player=player
       this.trim=()=>player.pressure()
       try{
@@ -33,18 +35,25 @@ export default {
           wx.onMemoryWarning(this.trim)
         }
       }catch(e){}
-      if(!this.hidden)player.show()
+      if(!this.hidden)this.resume()
     }catch(e){
       console.error('Misa initialization failed',String(e))
       if(!this.dead)this.setData({title:text.failed})
     }
   },
-  onShow(){
-    this.hidden=false
-    if(this.player)this.player.show()
+  resume(){
+    if(!this.player||this.running||this.dead)return
+    this.running=true
+    if(this.spatial)this.spatial.start()
+    try{this.player.show()}catch(e){this.onHide();throw e}
   },
-  onHide(){this.hidden=true;if(this.player)this.player.hide()},
-  onUnload(){this.dead=true;if(this.player)this.player.dispose();this.player=null
+  onShow(){this.hidden=false;this.resume()},
+  onHide(){
+    this.hidden=true;this.running=false
+    if(this.player)this.player.hide()
+    if(this.spatial)this.spatial.stop()
+  },
+  onUnload(){this.dead=true;this.onHide();if(this.player)this.player.dispose();this.player=null
     try{if(this.trim&&typeof wx.offMemoryWarning==='function')wx.offMemoryWarning(this.trim)}catch(e){}
     this.trim=null
   },
