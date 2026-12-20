@@ -12,10 +12,13 @@
     "./lod": "./lib/lod.js",
     "./pacing": "./lib/pacing.js",
     "./sequence": "./lib/sequence.js",
+    "./hybrid": "./lib/hybrid.js",
     "./tubes": "./lib/tubes.js"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs tools/sequence.test.mjs tools/skill.test.mjs tools/characters.test.mjs && node tools/demo.mjs --check",
+    "test": "node check.mjs && node --test recording.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs && node tools/demo.mjs --check",
+    "bake:glb": "node tools/glb/bake.mjs",
+    "test:glb": "node --test tools/glb/bake.test.mjs",
     "bench": "node bench.mjs",
     "bench:sequence": "node tools/sequence-bench.mjs",
     "demo": "node tools/demo.mjs"

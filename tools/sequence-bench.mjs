@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {transform} from '../lib/matrix.js';
 import {preparePasture,stations} from '../examples/horse.js';
 import {bakeSequence,SequencePlayer} from '../lib/sequence.js';
+import {wrapSequence} from './sequence-asset.mjs';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url));
 const scene=read('demo.html').toString().match(/const scene=.*?bytes\('([A-Za-z0-9+/=]+)'\)/)[1];
@@ -51,24 +52,28 @@ if(process.argv.length===2){
   console.log('Node '+process.version+' | 480 × 352 | '+room.mesh.length/3+' triangles | 1x');
   console.table(stations.map((_,i)=>benchmark(i)));
   console.log('Mean ms per frame including one RGBA copy. 8 × 40 per path. No canvas or display.');
-}else if(process.argv[2]==='--app'&&process.argv.length===4){
+}else if(['--app','--hybrid'].includes(process.argv[2])&&process.argv.length===4){
+  const hybrid=process.argv[2]==='--hybrid';
   const dir=process.argv[3];
   mkdirSync(dir);
   for(const name of ['pages/index','assets','lib','examples'])mkdirSync(join(dir,name),{recursive:true});
   const put=(file,content)=>writeFileSync(join(dir,file),content,{flag:'wx'});
-  put('app.json',JSON.stringify({pages:['pages/index/index'],agentName:'Mono3D 回放测试',
+  put('app.json',JSON.stringify({pages:['pages/index/index'],agentName:hybrid?'Mono3D 混合渲染':'Mono3D 回放测试',
     nativeVersion:'0.0.1',engine:'>=0.20.0'}));
   for(const name of ['lib/matrix.js','lib/mono3d.js','lib/pacing.js','lib/sequence.js','examples/horse.js','LICENSE'])
     put(name,read(name));
   put('assets/scene.wasm',Buffer.from(scene,'base64'));
   put('assets/mono3d.wasm',wasm);
-  // Ink imports .wasm as binary assets. Wrap the clip in a valid, data-only
-  // Wasm custom section named M3S, keeping its payload aligned at byte 16.
-  const clip=bake(0).bytes, n=clip.length+4;
-  assert(n>=16384&&n<2097152);
-  const prefix=Buffer.from([0,97,115,109,1,0,0,0,0,128|(n&127),128|((n>>7)&127),n>>14,3,77,51,83]);
-  const asset=Buffer.concat([prefix,clip]);
-  assert(WebAssembly.validate(asset));
-  put('assets/motion.wasm',asset);
-  put('pages/index/index.ink',read('examples/sequence.ink.in'));
-}else throw Error('usage: node tools/sequence-bench.mjs [--app new-directory]');
+  function asset(name,index){
+    const {data,offset}=wrapSequence(bake(index).bytes);
+    assert.equal(offset,16);
+    assert(WebAssembly.validate(data));
+    put('assets/'+name+'.wasm',data);
+  }
+  asset('motion',0);
+  if(hybrid){
+    asset('shoulder',1);
+    for(const file of ['lib/hybrid.js','lib/orientation.js'])put(file,read(file));
+  }
+  put('pages/index/index.ink',read(hybrid?'examples/hybrid.ink.in':'examples/sequence.ink.in'));
+}else throw Error('usage: node tools/sequence-bench.mjs [--app|--hybrid new-directory]');

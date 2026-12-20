@@ -117,6 +117,8 @@ npm run bench
 
 运行 `npm run bench:sequence` 可逐帧核对三组马匹镜头，比较每帧耗时与缓存大小。[查看示例代码、RG 测量方法和结果](reports/sequence.md)
 
+[GLB 自动生成与混合渲染](reports/hybrid.md) · [English](reports/hybrid.en.md) · [日本語](reports/hybrid.ja.md)。跟练播放单绿序列帧，自由观察使用实时三维。可提前加载下一段，在空闲时间解码首帧，并按动作内容自动选择关键帧。
+
 ## 用原生 Canvas 画三维环
 
 ```js

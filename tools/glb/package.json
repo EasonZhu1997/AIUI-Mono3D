@@ -1,0 +1,10 @@
+{
+  "name": "mono3d-glb-baker",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "jpeg-js": "0.4.4",
+    "pngjs": "6.0.0",
+    "three": "0.164.1"
+  }
+}
