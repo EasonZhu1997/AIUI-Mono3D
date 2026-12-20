@@ -1,6 +1,6 @@
 # RG 真机对比与测试方案
 
-[简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · [JSON](rg-comparison.json) · [PR #10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
+[简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · [JSON](rg-comparison.json) · [纯实时 3D 开关对照](rg-realtime.md) · [PR #10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
 
 **跟练优先及时更新视角，展示按场景选提交方式。** 单台 RG，Android 12，480 × 352 单绿，60 Hz，未录屏。设备全程静置。下列转头输入由程序生成，真人佩戴时的漂移、抖动和光学延迟仍待验证。
 

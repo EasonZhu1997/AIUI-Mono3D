@@ -181,3 +181,51 @@ test('uncached horse and Misa draw identical moving pixels in all three presenta
     }
   }
 })
+
+test('rotating the RG modes resets the animation and leaves no callbacks behind',async t=>{
+  const tmp=mkdtempSync(join(tmpdir(),'mono3d-cycle-'))
+  t.after(()=>rmSync(tmp,{recursive:true,force:true}))
+  for(const subject of ['Horse','Jog','Open']){
+    const dest=join(tmp,subject)
+    execFileSync(process.execPath,['tools/rg-realtime.mjs',dest,subject,'cycle'])
+    const read=path=>readFileSync(join(dest,path))
+    const script=read('pages/index/index.ink').toString().split('<script setup>')[1].split('</script>')[0]
+      .replace(/^import .*$/gm,'').replace('export default {','return {')
+    const horse=subject==='Horse'
+    const make=new Function('console','wx',horse?'scene':'model','kernel','performance',
+      'requestAnimationFrame','cancelAnimationFrame','setTimeout','clearTimeout','Canvas',script)
+    const messages=[],images=[]
+    const asset=name=>({arrayBuffer:()=>Uint8Array.from(read('assets/'+name+'.wasm')).buffer})
+    const {host,screen,step,stopped}=stage(false,data=>images.push(createHash('sha256').update(data).digest('hex')))
+    let timer=null
+    function later(fn,ms){
+      if(ms<1000)return host.setTimeout(fn,ms)
+      assert.equal(ms,horse?12000:6000)
+      assert.equal(timer,null)
+      timer=fn
+      return 2
+    }
+    const app=make({log:msg=>messages.push(msg),error:assert.fail},
+      {createCanvasContext:()=>screen},asset(horse?'scene':'model'),asset(horse?'mono3d':'live'),
+      host,host.requestAnimationFrame,host.cancelAnimationFrame,later,
+      id=>{if(id===2)timer=null;else host.clearTimeout(id)},
+      class {constructor(w,h){return host.createCanvas(w,h)}})
+    app.setData=o=>Object.assign(app.data,o)
+    await app.onReady()
+    const order=horse?'012210':'012210120021201102'
+    for(const [i,k] of [...order].entries()){
+      const mode=['native','direct','buffered'][Number(k)]
+      assert.equal(app.data.mode,mode)
+      assert.ok(messages[i].startsWith('RG3D '+subject+' '+(i+1)+' '+mode+' '))
+      step();step()
+      assert.equal(images.length,(i+1)*2)
+      assert.deepEqual(images.slice(-2),images.slice(0,2))
+      const fn=timer;timer=null;fn()
+    }
+    assert.equal(app.data.mode,'DONE')
+    assert.equal(timer,null)
+    assert.equal(messages.at(-1),'RG3D '+subject+' DONE')
+    stopped()
+    app.onUnload()
+  }
+})

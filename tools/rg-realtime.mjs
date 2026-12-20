@@ -1,4 +1,4 @@
-// Build one fixed-mode, cache-free AIX source tree for tools/rg.mjs.
+// Build a fixed-mode or counterbalanced AIX test of per-frame rendering.
 // Reuse the public asset builders and the pinned Canvas Boost implementation.
 import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -9,8 +9,8 @@ import {motions} from '../examples/characters/misa-4062/render.mjs'
 const [dir,subject,mode,...extra]=process.argv.slice(2)
 const horse=subject==='Horse'
 if(!dir?.trim()||extra.length||!['Horse','Jog','Open'].includes(subject)||
-   !['native','direct','buffered'].includes(mode))
-  throw Error('node tools/rg-realtime.mjs <new directory> Horse|Jog|Open native|direct|buffered')
+   !['native','direct','buffered','cycle'].includes(mode))
+  throw Error('node tools/rg-realtime.mjs <new directory> Horse|Jog|Open native|direct|buffered|cycle')
 
 const tool=horse?'showcase.mjs':'dynamic.mjs'
 execFileSync(process.execPath,[fileURLToPath(new URL(tool,import.meta.url)),dir,'zh'])
@@ -35,6 +35,7 @@ const setup=horse?`
       const camera=transform(),[distance,offset,pitch,yaw]=stations[0]
       const x=0,y=0,w=480,h=352
       const rgba=room.renderer.pixels
+      function reset(){}
       function render(ms){
         const t=ms/1000
         room.frame(camera,[distance,offset,pitch,yaw+.24*Math.sin(t*Math.PI/2)],t,1)
@@ -49,6 +50,7 @@ const setup=horse?`
       wasm.begin()
       const rgba=new Uint8Array(memory.buffer,2000000,w*h*4)
       let last=-1
+      function reset(){last=-1}
       function render(ms){
         last=Math.max(last+1,Math.round(ms*.06))
         const size=wasm.render(${start}+last%n,x,y,w,h)
@@ -61,7 +63,9 @@ const page=read('examples/rg-realtime.ink.in')
   .replace('// ENGINE',()=>'/*\n'+license+'*/\n'+code)
   .replace('// SETUP',()=>setup)
   .replace("'MODE'",JSON.stringify(mode))
-  .replace('SUBJECT',subject)
+  .replaceAll('SUBJECT',subject)
+  .replace('ORDER',horse?'012210':'012210120021201102')
+  .replace('PERIOD',horse?'12000':'6000')
 const write=(file,data)=>writeFileSync(join(dir,file),data)
 write('pages/index/index.ink',page)
 write('LICENSE',license)

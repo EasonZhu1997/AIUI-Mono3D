@@ -1,6 +1,6 @@
 # RG results and device test plan
 
-[简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · [JSON](rg-comparison.json) · [PR #10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
+[简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · [JSON](rg-comparison.json) · [Real-time 3D without frame reuse](rg-realtime.en.md) · [PR #10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
 
 **Sample the latest view for coaching. Choose presentation per scene for a showcase.** One stationary RG on Android 12, 480 × 352 monochrome green, 60 Hz, recording off. All turns below were scripted. Wearer drift, jitter and optical latency still need testing.
 

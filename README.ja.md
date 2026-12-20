@@ -12,7 +12,7 @@ Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するため
 
 `npm run demo:spatial -- ../misa-spatial` で 3 言語の AIUI プロジェクトを生成します。端末で描画したポーズを再利用し、動作の一時停止中も頭の向きに合わせて再投影します。[使い方と制限](examples/dynamic/SPATIAL.md#日本語)
 
-[RG 実機比較とテスト手順](reports/rg-comparison.ja.md) · [秒ごとのデータ](reports/rg-comparison.json) · [展示用 API](lib/showcase.js)
+[RG 実機比較とテスト手順](reports/rg-comparison.ja.md) · [秒ごとのデータ](reports/rg-comparison.json) · [フレームを再利用しない 3D 比較](reports/rg-realtime.ja.md) · [展示用 API](lib/showcase.js)
 
 トレーニングでは最新の視点を使い、スナップショットが使えない場合はポーズの先読みも停止します。`npm run demo:trajectory -- ../misa-replay` で軌道再生用のテストアプリを生成できます。`npm run demo:showcase -- ../mono-showcase` では直接描画とダブルバッファを比較できます。四重リングは 19.92 から 53.86 FPS、馬は 4.03 から 4.21 FPS になりました。シーンごとに実測してください。
 

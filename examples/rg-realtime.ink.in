@@ -3,9 +3,11 @@
 import wx from 'wx'
 // ASSETS
 // ENGINE
-const mode='MODE'
+const requested='MODE'
+const modes=['native','direct','buffered']
+const order=requested==='cycle'?'ORDER'.split('').map(i=>modes[Number(i)]):[requested]
 export default {
-  data:{mode},
+  data:{mode:order[0]},
   async onReady(){
     try{
       const screen=wx.createCanvasContext('stage')
@@ -13,29 +15,53 @@ export default {
       if(this.hidden)return
       const frame=screen.createImageData(w,h)
       const pixels=new Uint8Array(frame.data.buffer,frame.data.byteOffset,frame.data.byteLength)
-      const zero=performance.now()
-      const paint=target=>{
-        render(performance.now()-zero)
-        pixels.set(rgba)
-        target.putImageData(frame,x,y)
-      }
-      if(mode==='native'){
-        const next=()=>{
-          if(this.hidden)return
-          this.raf=requestAnimationFrame(next)
-          try{paint(screen);screen.flush()}catch(e){this.fail(e)}
+      let index=0
+      const step=()=>{
+        if(this.hidden)return
+        this.stop()
+        if(index===order.length){
+          console.log('RG3D SUBJECT DONE')
+          this.setData({mode:'DONE'})
+          return
         }
-        this.raf=requestAnimationFrame(next)
-      }else{
-        this.owner=createRenderer({context:screen,width:480,height:352,doubleBuffer:mode==='buffered'})
-        this.owner.start(ctx=>{
-          try{
-            if(mode==='buffered'&&ctx===screen)throw Error('Offscreen unavailable')
-            paint(ctx)
-          }catch(e){this.fail(e)}
-        })
+        const mode=order[index++]
+        this.setData({mode})
+        reset()
+        const zero=performance.now()
+        if(requested==='cycle'){
+          console.log('RG3D SUBJECT '+index+' '+mode+' '+zero)
+          this.timer=setTimeout(step,PERIOD)
+        }
+        const paint=target=>{
+          render(performance.now()-zero)
+          pixels.set(rgba)
+          target.putImageData(frame,x,y)
+        }
+        if(mode==='native'){
+          const next=()=>{
+            if(this.hidden)return
+            this.raf=requestAnimationFrame(next)
+            try{paint(screen);screen.flush()}catch(e){this.fail(e)}
+          }
+          this.raf=requestAnimationFrame(next)
+        }else{
+          this.owner=createRenderer({context:screen,width:480,height:352,doubleBuffer:mode==='buffered'})
+          this.owner.start(ctx=>{
+            try{
+              if(mode==='buffered'&&ctx===screen)throw Error('Offscreen unavailable')
+              paint(ctx)
+            }catch(e){this.fail(e)}
+          })
+        }
       }
+      step()
     }catch(e){this.fail(e)}
+  },
+  stop(){
+    if(this.timer!=null)clearTimeout(this.timer)
+    if(this.raf!=null)cancelAnimationFrame(this.raf)
+    if(this.owner)this.owner.destroy()
+    this.timer=this.raf=this.owner=null
   },
   fail(e){
     console.error('RG realtime',String(e))
@@ -43,12 +69,7 @@ export default {
     this.setData({mode:'STOP'})
   },
   onMemoryWarning(){this.fail('memory')},
-  onHide(){
-    this.hidden=true
-    if(this.raf!=null)cancelAnimationFrame(this.raf)
-    if(this.owner)this.owner.destroy()
-    this.raf=this.owner=null
-  },
+  onHide(){this.hidden=true;this.stop()},
   onUnload(){this.onHide()}
 }
 </script>
