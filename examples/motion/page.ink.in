@@ -1,0 +1,66 @@
+<script def>{"navigationBarTitleText":"Mono3D"}</script>
+<script setup>
+import wx from 'wx'
+// ASSETS
+// ENGINE
+const text=labels['LANGUAGE']
+const clock=()=>typeof performance!=='undefined'&&performance.now?performance.now():Date.now()
+export default {
+  data:{brand:scene.name,title:text.loading,seq:'',hint:''},
+  async onReady(){
+    try{
+      const player=await motionPlayer({
+        ctx:wx.createCanvasContext('stage'),clips:scene.clips,palette:scene.palette,
+        kernel:await kernel.arrayBuffer(),bytes:i=>clips[i].arrayBuffer(),clock,
+        request:cb=>requestAnimationFrame(cb),cancel:id=>cancelAnimationFrame(id),
+        update:s=>{
+          const title=s.error?text.failed:text.list[scene.clips[s.action].id]
+          const state=String(s.action)+(s.paused?'p':'')+title
+          if(state===this.lastLabel)return
+          this.lastLabel=state
+          const action=text.locale==='en'?(s.paused?'Tap to resume':'Tap to pause'):text.tap+(s.paused?text.play:text.pause)
+          this.setData({title,seq:(s.action+1)+' / '+scene.clips.length,
+            hint:text.swipe+'  ·  '+action})
+        }
+      })
+      if(this.dead){player.dispose();return}
+      this.player=player
+      if(!this.hidden)player.show(scene.first)
+      else this.pending=true
+    }catch(e){if(!this.dead)this.setData({title:text.failed})}
+  },
+  onShow(){
+    this.hidden=false
+    if(this.player){
+      if(this.pending){this.pending=false;this.player.show(scene.first)}
+      else this.player.show()
+    }
+  },
+  onHide(){this.hidden=true;if(this.player)this.player.hide()},
+  onUnload(){this.dead=true;if(this.player)this.player.dispose();this.player=null},
+  onKeyUp(e){
+    if(e.repeat||!this.player||this.hidden)return
+    const k=e.code
+    if(k==='Enter'||k==='NumpadEnter'||k==='Space')this.player.toggle()
+    if(k==='ArrowLeft'||k==='ArrowUp')this.player.move(-1)
+    if(k==='ArrowRight'||k==='ArrowDown')this.player.move(1)
+  }
+}
+</script>
+<page>
+  <view class="body">
+    <canvas id="stage" class="stage" width="480" height="352"/>
+    <text class="brand">{{brand}}</text>
+    <text class="title">{{title}}</text>
+    <text class="seq">{{seq}}</text>
+    <text class="hint">{{hint}}</text>
+  </view>
+</page>
+<style>
+.body{width:480px;height:352px;background-color:#000000;}
+.stage{position:absolute;left:0;top:0;width:480px;height:352px;}
+.brand{position:absolute;left:16px;top:12px;color:#8affb4;font-size:20px;}
+.title{position:absolute;left:16px;top:43px;color:#62ed95;font-size:16px;}
+.seq{position:absolute;right:16px;top:13px;color:#62ed95;font-size:18px;}
+.hint{position:absolute;left:0;width:480px;bottom:9px;text-align:center;color:#63ed99;font-size:16px;}
+</style>
