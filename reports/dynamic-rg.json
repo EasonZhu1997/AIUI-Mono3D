@@ -1,0 +1,377 @@
+{
+  "demo": "Misa Live 0.3.1",
+  "device": "Rokid RG",
+  "date": "2026-12-20",
+  "recording": false,
+  "runtime": "Ink 0.22.0-rc.20261217151341",
+  "canvas": [
+    480,
+    352
+  ],
+  "source": "SurfaceFlinger #0, unique actual present timestamps",
+  "windowSeconds": {
+    "initial": [
+      0.25,
+      2.5
+    ],
+    "initialEasy": [
+      0.25,
+      5
+    ],
+    "lastRelativeToEnd": [
+      -5.2,
+      -0.2
+    ],
+    "zhJogLong": [
+      7,
+      67
+    ]
+  },
+  "frameCachePayloadBytesByClip": {
+    "Hello": 3154184,
+    "March": 2945716,
+    "Target": 3069936,
+    "Knee": 2952232,
+    "Curl": 2963280,
+    "Open": 3281760,
+    "Jog": 2965296,
+    "Easy": 6078088
+  },
+  "builds": {
+    "zh": {
+      "aixBytes": 643557,
+      "sha256": "6186438154993d15cbbbd158934dfbf7dd8867e63771df2dad3d3f7fce35f07b",
+      "measurements": [
+        {
+          "clip": "Jog",
+          "initial": {
+            "presented": 88,
+            "sampleSpanMs": 2216.6974,
+            "fps": 39.248,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 46
+          },
+          "last": {
+            "presented": 296,
+            "sampleSpanMs": 4983.4027,
+            "fps": 59.197,
+            "p95Ms": 16.667,
+            "maxGapMs": 50.001,
+            "over25ms": 2
+          }
+        },
+        {
+          "clip": "Easy",
+          "initial": {
+            "presented": 184,
+            "sampleSpanMs": 4733.3989,
+            "fps": 38.661,
+            "p95Ms": 33.334,
+            "maxGapMs": 66.668,
+            "over25ms": 99
+          },
+          "last": {
+            "presented": 299,
+            "sampleSpanMs": 4966.7356,
+            "fps": 59.999,
+            "p95Ms": 16.667,
+            "maxGapMs": 16.667,
+            "over25ms": 0
+          }
+        },
+        {
+          "clip": "Hello",
+          "initial": {
+            "presented": 88,
+            "sampleSpanMs": 2233.3642,
+            "fps": 38.955,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 47
+          },
+          "last": {
+            "presented": 296,
+            "sampleSpanMs": 4983.4023,
+            "fps": 59.197,
+            "p95Ms": 16.667,
+            "maxGapMs": 33.334,
+            "over25ms": 4
+          }
+        },
+        {
+          "clip": "March",
+          "initial": {
+            "presented": 89,
+            "sampleSpanMs": 2216.6974,
+            "fps": 39.699,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 45
+          },
+          "last": {
+            "presented": 298,
+            "sampleSpanMs": 4983.4025,
+            "fps": 59.598,
+            "p95Ms": 16.667,
+            "maxGapMs": 33.334,
+            "over25ms": 2
+          }
+        },
+        {
+          "clip": "Target",
+          "initial": {
+            "presented": 88,
+            "sampleSpanMs": 2216.6974,
+            "fps": 39.248,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 46
+          },
+          "last": {
+            "presented": 294,
+            "sampleSpanMs": 4983.4022,
+            "fps": 58.795,
+            "p95Ms": 16.667,
+            "maxGapMs": 50.001,
+            "over25ms": 5
+          }
+        },
+        {
+          "clip": "Knee",
+          "initial": {
+            "presented": 88,
+            "sampleSpanMs": 2200.0305,
+            "fps": 39.545,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 45
+          },
+          "last": {
+            "presented": 300,
+            "sampleSpanMs": 4983.4024,
+            "fps": 59.999,
+            "p95Ms": 16.667,
+            "maxGapMs": 16.667,
+            "over25ms": 0
+          }
+        },
+        {
+          "clip": "Curl",
+          "initial": {
+            "presented": 88,
+            "sampleSpanMs": 2216.6973,
+            "fps": 39.248,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 46
+          },
+          "last": {
+            "presented": 297,
+            "sampleSpanMs": 4983.4024,
+            "fps": 59.397,
+            "p95Ms": 16.667,
+            "maxGapMs": 33.334,
+            "over25ms": 3
+          }
+        },
+        {
+          "clip": "Open",
+          "initial": {
+            "presented": 86,
+            "sampleSpanMs": 2233.3643,
+            "fps": 38.059,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 49
+          },
+          "last": {
+            "presented": 299,
+            "sampleSpanMs": 4983.4023,
+            "fps": 59.799,
+            "p95Ms": 16.667,
+            "maxGapMs": 33.334,
+            "over25ms": 1
+          }
+        },
+        {
+          "clip": "Jog",
+          "initial": {
+            "presented": 89,
+            "sampleSpanMs": 2233.3643,
+            "fps": 39.402,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 46
+          },
+          "last": {
+            "presented": 298,
+            "sampleSpanMs": 4983.4024,
+            "fps": 59.598,
+            "p95Ms": 16.667,
+            "maxGapMs": 33.334,
+            "over25ms": 2
+          }
+        }
+      ],
+      "jogMinute": {
+        "presented": 3569,
+        "sampleSpanMs": 59984.1644,
+        "fps": 59.482,
+        "p95Ms": 16.667,
+        "maxGapMs": 66.668,
+        "over25ms": 24,
+        "framesPerSecond": [
+          60,
+          60,
+          58,
+          58,
+          60,
+          60,
+          60,
+          56,
+          59,
+          60,
+          60,
+          60,
+          58,
+          60,
+          60,
+          60,
+          60,
+          58,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          59,
+          60,
+          60,
+          60,
+          57,
+          57,
+          60,
+          60,
+          60,
+          56,
+          58,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          59,
+          60,
+          60,
+          60,
+          60,
+          58,
+          60,
+          60,
+          60,
+          60,
+          60,
+          58
+        ]
+      }
+    },
+    "en": {
+      "aixBytes": 643551,
+      "sha256": "1ba84eb357b89a180afd3a0522400a60f42147bd464c93ce248cdae50fbc04c5",
+      "measurements": [
+        {
+          "clip": "Jog",
+          "initial": {
+            "presented": 88,
+            "sampleSpanMs": 2233.3643,
+            "fps": 38.955,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 47
+          },
+          "last": {
+            "presented": 294,
+            "sampleSpanMs": 4983.4024,
+            "fps": 58.795,
+            "p95Ms": 16.667,
+            "maxGapMs": 66.668,
+            "over25ms": 4
+          }
+        },
+        {
+          "clip": "Open",
+          "initial": {
+            "presented": 86,
+            "sampleSpanMs": 2216.6975,
+            "fps": 38.345,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 48
+          },
+          "last": {
+            "presented": 298,
+            "sampleSpanMs": 4983.4023,
+            "fps": 59.598,
+            "p95Ms": 16.667,
+            "maxGapMs": 33.334,
+            "over25ms": 2
+          }
+        }
+      ]
+    },
+    "ja": {
+      "aixBytes": 643556,
+      "sha256": "a7dbe83779a02344368cb23051063315bd3c536b4f3d72b0a764a4e8db5ce129",
+      "measurements": [
+        {
+          "clip": "Jog",
+          "initial": {
+            "presented": 89,
+            "sampleSpanMs": 2233.3643,
+            "fps": 39.402,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 46
+          },
+          "last": {
+            "presented": 296,
+            "sampleSpanMs": 4983.4022,
+            "fps": 59.197,
+            "p95Ms": 16.667,
+            "maxGapMs": 33.334,
+            "over25ms": 4
+          }
+        },
+        {
+          "clip": "Open",
+          "initial": {
+            "presented": 86,
+            "sampleSpanMs": 2233.3644,
+            "fps": 38.059,
+            "p95Ms": 33.334,
+            "maxGapMs": 33.334,
+            "over25ms": 49
+          },
+          "last": {
+            "presented": 297,
+            "sampleSpanMs": 4983.4024,
+            "fps": 59.397,
+            "p95Ms": 16.667,
+            "maxGapMs": 33.334,
+            "over25ms": 3
+          }
+        }
+      ]
+    }
+  }
+}
