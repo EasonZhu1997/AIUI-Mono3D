@@ -12,6 +12,10 @@ Mono3D renders 3D scenes on Rokid AIUI glasses. Use native Canvas strokes for a 
 
 Run `npm run demo:spatial -- ../misa-spatial` to build three localized AIUI projects. The player reprojects locally rendered poses as you turn your head, even while the animation is paused. [Integration and limits](examples/dynamic/SPATIAL.md#english)
 
+[RG results and device test plan](reports/rg-comparison.en.md) · [Per-second data](reports/rg-comparison.json) · [Showcase API](lib/showcase.js)
+
+Coaching samples the latest view and disables pose lookahead if snapshots fail. Run `npm run demo:trajectory -- ../misa-replay` for a separate scripted test. Use `npm run demo:showcase -- ../mono-showcase` to compare direct and double-buffered presentation. Rings went from 19.92 to 53.86 FPS and the horse from 4.03 to 4.21 FPS. Measure each scene separately.
+
 ## Misa Live · On-device frame cache
 
 [English guide](reports/dynamic.en.md) · [Offline demo](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) · [English AIX](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-en.aix) · [All downloads](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
@@ -214,6 +218,8 @@ The work on SmartRun and Mono3D drew on these public implementations. Each proje
 | [TGX](https://github.com/vindar/tgx) by [Arvind Singh](https://github.com/vindar) and contributors | [Check visibility before shading](https://github.com/vindar/tgx/blob/main/src/Renderer3D.inl) |
 | [bgfx](https://github.com/bkaradzic/bgfx) and [bx](https://github.com/bkaradzic/bx) by [Branimir Karadžić](https://github.com/bkaradzic) and contributors | [Draw ordering](https://github.com/bkaradzic/bgfx/blob/master/src/bgfx.cpp) and [radix sorting](https://github.com/bkaradzic/bx/blob/master/include/bx/inline/sort.inl) |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) by [Arseny Kapoulkine](https://github.com/zeux) and contributors | [Index by position](https://github.com/zeux/meshoptimizer#shadow-indexing) and check whether merged vertices lose distinct normals |
+
+The optional showcase includes Steven’s [Canvas Boost 0.4.0](vendor/canvas-boost/canvas-boost.js) and its [MIT licence](vendor/canvas-boost/LICENSE). Misa and the trajectory test omit this module. Chuzhao3D was used for comparison and remains upstream.
 
 Original code uses the [MIT licence](LICENSE). The [Black Stallion Horse](https://mint.gg/free-3d-models/black-stallion-horse) base mesh by Mint is [CC0](https://creativecommons.org/publicdomain/zero/1.0/). That designation applies only to the base mesh. Brand icons in the original demo are outside the code licence. The equestrian courses, application workflows, account settings and AIX builds are separate.
 

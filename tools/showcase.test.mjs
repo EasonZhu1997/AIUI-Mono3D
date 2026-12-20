@@ -1,0 +1,127 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {createHash} from 'node:crypto'
+import {createShowcase} from '../lib/showcase.js'
+
+function stage(fail=false){
+  let now=0,raf=null,task=null
+  const presented=[],surfaces=[]
+  function context(){
+    return {
+      save(){},restore(){},beginPath(){},setTransform(){},clearRect(){},stroke(){},moveTo(){},lineTo(){},
+      putImageData(){this.pixels=true},
+      createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},
+      createPattern(c){return c.ctx.value??{}},fillRect(){this.value=this.fillStyle},
+      flush(){if(this===screen)presented.push(this.value)}
+    }
+  }
+  const screen=context()
+  const host={
+    now:()=>now,
+    createCanvas(w,h){
+      assert.deepEqual([w,h],[480,352])
+      if(fail)throw Error('no Canvas')
+      const ctx=context()
+      surfaces.push(ctx)
+      return {ctx,getContext:()=>ctx}
+    },
+    requestAnimationFrame(f){assert.equal(raf,null);raf=f;return 0},
+    cancelAnimationFrame(id){assert.equal(id,0);raf=null},
+    setTimeout(f){assert.equal(task,null);task=f;return 1},
+    clearTimeout(id){assert.equal(id,1);task=null}
+  }
+  function step(finish=true){
+    now+=1000/60
+    const f=raf;raf=null;f()
+    if(finish&&task){const work=task;task=null;work()}
+  }
+  function stopped(){assert.equal(raf,null);assert.equal(task,null)}
+  return {host,screen,surfaces,presented,step,stopped}
+}
+
+test('showcase owns one loop, drops stale input, and releases both surfaces on pressure',()=>{
+  const {screen,host,surfaces,presented,step,stopped}=stage()
+  const modes=[]
+  let frame=0
+  const p=createShowcase(screen,ctx=>{ctx.value=++frame},{host,onMode:(...args)=>modes.push(args)})
+  p.show();p.show();step();step()
+  assert.equal(surfaces.length,2)
+  assert.deepEqual(presented,[1])
+  assert.equal(p.stats().detail.pending,1)
+  p.invalidate();step()
+  assert.deepEqual(presented,[1,3])
+  assert.equal(p.stats().detail.discarded,1)
+  step(false);p.hide();stopped()
+  const before=p.stats().elapsed
+  p.show();step()
+  assert.equal(p.stats().elapsed,before)
+  p.pressure();p.pressure()
+  step()
+  assert.deepEqual(presented,[1,3,5])
+  assert.equal(p.stats().mode,'direct')
+  assert.deepEqual(modes,[['buffered',null],['direct','memory']])
+  p.setBuffered(false);p.setBuffered(true);p.hide();p.show();step()
+  assert.equal(surfaces.length,4)
+  p.dispose();p.show();stopped()
+})
+
+test('showcase has direct, no-offscreen and failed-blit paths without duplicate draws',()=>{
+  for(const fail of [true,false]){
+    const {screen,host,step,presented,stopped}=stage(fail)
+    const modes=[]
+    let frame=0
+    const p=createShowcase(screen,ctx=>{ctx.value=++frame},{host,buffered:false,onMode:m=>modes.push(m)})
+    p.show();step();assert.deepEqual(presented,[1])
+    p.setBuffered(true)
+    if(!fail)screen.createPattern=()=>null
+    step();step();step()
+    assert.equal(frame,4)
+    assert.equal(presented.at(-1),4)
+    assert.equal(p.stats().mode,'direct')
+    assert.equal(modes.at(-1),'direct')
+    assert.equal(p.stats().detail.fallback,fail?'no-offscreen':'blit-failed')
+    p.dispose();stopped()
+  }
+})
+
+test('all showcase locales include the pinned MIT notice and run the rings and horse with the actual kernel',async t=>{
+  const hash=path=>createHash('sha256').update(readFileSync(path)).digest('hex')
+  assert.equal(hash('vendor/canvas-boost/canvas-boost.js'),'77e2bcdd379ccd04465488b57727d4abccdcdc6854822076432b37bdb080b8f4')
+  const tmp=mkdtempSync(join(tmpdir(),'mono3d-showcase-'))
+  t.after(()=>rmSync(tmp,{recursive:true,force:true}))
+  const dest=join(tmp,'app')
+  execFileSync(process.execPath,['tools/showcase.mjs',dest])
+  for(const locale of ['zh','en','ja']){
+    const read=p=>readFileSync(join(dest,locale,p))
+    const source=read('pages/index/index.ink').toString()
+    assert.ok(source.includes(readFileSync('vendor/canvas-boost/LICENSE','utf8').trim()))
+    const script=source.split('<script setup>')[1].split('</script>')[0]
+      .replace(/^import .*$/gm,'').replace('export default {','return {')
+    const make=new Function('wx','scene','kernel','performance','requestAnimationFrame',
+       'cancelAnimationFrame','setTimeout','clearTimeout','Canvas',script)
+    const {host,screen,step,stopped,surfaces}=stage()
+    const asset=name=>({arrayBuffer:()=>read('assets/'+name+'.wasm')})
+    const app=make({createCanvasContext:()=>screen},asset('scene'),asset('mono3d'),host,
+      host.requestAnimationFrame,host.cancelAnimationFrame,host.setTimeout,host.clearTimeout,
+      class {constructor(w,h){return host.createCanvas(w,h)}})
+    app.setData=o=>Object.assign(app.data,o)
+    app.onShow();await app.onReady()
+    assert.equal(app.data.mode,{zh:'双缓冲',en:'Buffered',ja:'ダブルバッファ'}[locale])
+    step()
+    assert.equal(surfaces.length,2)
+    app.onKeyUp({code:'ArrowRight'})
+    step()
+    assert.equal(screen.pixels,true)
+    assert.equal(app.showcase.stats().mode,'direct')
+    app.onKeyUp({code:'Enter'});step();step()
+    assert.equal(app.showcase.stats().mode,'buffered')
+    app.onMemoryWarning();step()
+    assert.equal(app.showcase.stats().mode,'direct')
+    app.onHide();stopped()
+    app.onShow();app.onUnload();stopped()
+  }
+})

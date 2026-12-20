@@ -12,6 +12,10 @@ Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するため
 
 `npm run demo:spatial -- ../misa-spatial` で 3 言語の AIUI プロジェクトを生成します。端末で描画したポーズを再利用し、動作の一時停止中も頭の向きに合わせて再投影します。[使い方と制限](examples/dynamic/SPATIAL.md#日本語)
 
+[RG 実機比較とテスト手順](reports/rg-comparison.ja.md) · [秒ごとのデータ](reports/rg-comparison.json) · [展示用 API](lib/showcase.js)
+
+トレーニングでは最新の視点を使い、スナップショットが使えない場合はポーズの先読みも停止します。`npm run demo:trajectory -- ../misa-replay` で軌道再生用のテストアプリを生成できます。`npm run demo:showcase -- ../mono-showcase` では直接描画とダブルバッファを比較できます。四重リングは 19.92 から 53.86 FPS、馬は 4.03 から 4.21 FPS になりました。シーンごとに実測してください。
+
 ## Misa Live · 端末内フレームキャッシュ
 
 [日本語ガイド](reports/dynamic.ja.md) · [オフライン体験版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) · [日本語版 AIX](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-ja.aix) · [ダウンロード一覧](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
@@ -214,6 +218,8 @@ npm test
 | [Arvind Singh](https://github.com/vindar) 氏らの [TGX](https://github.com/vindar/tgx) | [陰影を計算する前に可視性を判定する](https://github.com/vindar/tgx/blob/main/src/Renderer3D.inl) |
 | [Branimir Karadžić](https://github.com/bkaradzic) 氏らの [bgfx](https://github.com/bkaradzic/bgfx) と [bx](https://github.com/bkaradzic/bx) | [描画順序](https://github.com/bkaradzic/bgfx/blob/master/src/bgfx.cpp)と[基数ソート](https://github.com/bkaradzic/bx/blob/master/include/bx/inline/sort.inl) |
 | [Arseny Kapoulkine](https://github.com/zeux) 氏らの [meshoptimizer](https://github.com/zeux/meshoptimizer) | [位置に基づくインデックス生成](https://github.com/zeux/meshoptimizer#shadow-indexing)と頂点統合時の法線の確認 |
+
+展示用モジュールに Steven 氏の [Canvas Boost 0.4.0](vendor/canvas-boost/canvas-boost.js) と[元の MIT ライセンス](vendor/canvas-boost/LICENSE)を収録しています。Misa と軌道再生用アプリには含まれません。Chuzhao3D は比較に使用し、同梱していません。
 
 本リポジトリ独自のコードには [MIT ライセンス](LICENSE)が適用されます。Mint の [Black Stallion Horse](https://mint.gg/free-3d-models/black-stallion-horse) のベースメッシュは [CC0](https://creativecommons.org/publicdomain/zero/1.0/) です。CC0 の対象はベースメッシュのみです。元のデモのブランドアイコンはコードのライセンス対象外です。馬術アプリのレッスン、業務フロー、アカウント設定、AIX パッケージは含まれていません。
 

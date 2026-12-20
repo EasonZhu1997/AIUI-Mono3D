@@ -1,0 +1,769 @@
+{
+  "device": "One stationary RG, Android 12, 480x352, 60 Hz, recording off",
+  "refreshNs": 16666666,
+  "input": "Misa uses a synthetic 6 s head orientation cycle. Flight uses a 4 s scripted orbit. Rings and horse use time-based animation. No physical head turns.",
+  "method": "SurfaceFlinger actual present timestamps. Each window is half-open, startMs is relative to its test. fps = (frames - 1) / elapsed between its first and last present. min1 and per are one-second counts. gap95Ms, gap99Ms, peakMs and over25 describe frame intervals. medianMs and p95Ms are app submission timings. Means average two FPS or latency values, sum counts, and retain the worst min1 and peakMs.",
+  "sources": {
+    "mono3dReference": "753342166ea6c6984e6befb873d1bd31e2709adf",
+    "canvasBoost": "76f830555c98700fcc058bbcfd20c6c12b2ec24b",
+    "chuzhao3d": "b5a9b8b8c773299a75066afad72489e39daaac61",
+    "showcase": "PR 10 integration. Rings and horse were tested separately. Both use 1x output.",
+    "trajectory": "PR 10, tools/rg.mjs, 60 seconds after warm-up"
+  },
+  "comparisons": [
+    {
+      "id": "step-jacks",
+      "means": [
+        {
+          "mode": "tiles",
+          "fps": 45.7715,
+          "min1": 39,
+          "frames": 1099,
+          "over25": 312,
+          "peakMs": 50.001
+        },
+        {
+          "mode": "snapshot",
+          "fps": 58.038,
+          "min1": 56,
+          "frames": 1393,
+          "over25": 45,
+          "peakMs": 50.001
+        },
+        {
+          "mode": "lookahead",
+          "fps": 38.9285,
+          "min1": 30,
+          "frames": 935,
+          "over25": 331,
+          "peakMs": 66.668
+        },
+        {
+          "mode": "both",
+          "fps": 58.372,
+          "min1": 56,
+          "frames": 1401,
+          "over25": 36,
+          "peakMs": 50.001
+        }
+      ],
+      "windows": [
+        {
+          "mode": "tiles",
+          "startMs": 14000,
+          "seconds": 12,
+          "frames": 556,
+          "fps": 46.314,
+          "min1": 39,
+          "gap95Ms": 33.334,
+          "gap99Ms": 50.001,
+          "peakMs": 50.001,
+          "over25": 153,
+          "per": [45, 41, 49, 46, 39, 51, 40, 43, 49, 56, 47, 50]
+        },
+        {
+          "mode": "snapshot",
+          "startMs": 29000,
+          "seconds": 12,
+          "frames": 700,
+          "fps": 58.33,
+          "min1": 57,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 50.001,
+          "over25": 19,
+          "per": [57, 60, 58, 58, 58, 60, 60, 58, 58, 58, 57, 58]
+        },
+        {
+          "mode": "lookahead",
+          "startMs": 44000,
+          "seconds": 12,
+          "frames": 469,
+          "fps": 39.054,
+          "min1": 30,
+          "gap95Ms": 50.001,
+          "gap99Ms": 50.001,
+          "peakMs": 66.668,
+          "over25": 162,
+          "per": [38, 44, 42, 39, 38, 43, 30, 36, 46, 37, 32, 44]
+        },
+        {
+          "mode": "both",
+          "startMs": 59000,
+          "seconds": 12,
+          "frames": 704,
+          "fps": 58.664,
+          "min1": 56,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 50.001,
+          "over25": 14,
+          "per": [56, 56, 60, 60, 58, 60, 60, 60, 60, 56, 58, 60]
+        },
+        {
+          "mode": "both",
+          "startMs": 74000,
+          "seconds": 12,
+          "frames": 697,
+          "fps": 58.08,
+          "min1": 56,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 50.001,
+          "over25": 22,
+          "per": [57, 60, 56, 60, 60, 58, 58, 56, 56, 58, 58, 60]
+        },
+        {
+          "mode": "lookahead",
+          "startMs": 89000,
+          "seconds": 12,
+          "frames": 466,
+          "fps": 38.803,
+          "min1": 30,
+          "gap95Ms": 50.001,
+          "gap99Ms": 50.001,
+          "peakMs": 50.001,
+          "over25": 169,
+          "per": [34, 37, 44, 39, 33, 48, 41, 33, 47, 34, 30, 46]
+        },
+        {
+          "mode": "snapshot",
+          "startMs": 104000,
+          "seconds": 12,
+          "frames": 693,
+          "fps": 57.746,
+          "min1": 56,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 50.0,
+          "over25": 26,
+          "per": [58, 56, 58, 58, 60, 56, 58, 58, 58, 56, 58, 59]
+        },
+        {
+          "mode": "tiles",
+          "startMs": 119000,
+          "seconds": 12,
+          "frames": 543,
+          "fps": 45.229,
+          "min1": 39,
+          "gap95Ms": 33.334,
+          "gap99Ms": 50.001,
+          "peakMs": 50.001,
+          "over25": 159,
+          "per": [48, 44, 51, 41, 42, 46, 45, 48, 49, 39, 39, 51]
+        }
+      ]
+    },
+    {
+      "id": "flight",
+      "means": [
+        {
+          "mode": "direct",
+          "fps": 12.5305,
+          "min1": 7,
+          "frames": 200,
+          "over25": 198,
+          "peakMs": 366.672
+        },
+        {
+          "mode": "buffered",
+          "fps": 34.2045,
+          "min1": 33,
+          "frames": 547,
+          "over25": 404,
+          "peakMs": 66.667
+        },
+        {
+          "mode": "materials",
+          "fps": 15.1575,
+          "min1": 14,
+          "frames": 242,
+          "over25": 240,
+          "peakMs": 116.668
+        },
+        {
+          "mode": "both",
+          "fps": 34.5815,
+          "min1": 33,
+          "frames": 553,
+          "over25": 400,
+          "peakMs": 83.335
+        }
+      ],
+      "windows": [
+        {
+          "mode": "direct",
+          "startMs": 3000,
+          "seconds": 8,
+          "frames": 102,
+          "fps": 12.704,
+          "min1": 7,
+          "gap95Ms": 166.669,
+          "gap99Ms": 200.003,
+          "peakMs": 366.672,
+          "over25": 101,
+          "per": [14, 16, 15, 7, 8, 13, 14, 15]
+        },
+        {
+          "mode": "buffered",
+          "startMs": 15007,
+          "seconds": 8,
+          "frames": 271,
+          "fps": 33.891,
+          "min1": 33,
+          "gap95Ms": 33.334,
+          "gap99Ms": 50.001,
+          "peakMs": 66.667,
+          "over25": 203,
+          "per": [34, 34, 35, 33, 35, 34, 33, 33]
+        },
+        {
+          "mode": "both",
+          "startMs": 27013,
+          "seconds": 8,
+          "frames": 277,
+          "fps": 34.572,
+          "min1": 34,
+          "gap95Ms": 33.334,
+          "gap99Ms": 33.334,
+          "peakMs": 33.334,
+          "over25": 203,
+          "per": [35, 34, 35, 34, 35, 35, 34, 35]
+        },
+        {
+          "mode": "materials",
+          "startMs": 39018,
+          "seconds": 8,
+          "frames": 120,
+          "fps": 15.063,
+          "min1": 14,
+          "gap95Ms": 83.335,
+          "gap99Ms": 83.335,
+          "peakMs": 83.335,
+          "over25": 119,
+          "per": [15, 15, 15, 14, 16, 14, 16, 15]
+        },
+        {
+          "mode": "materials",
+          "startMs": 51026,
+          "seconds": 8,
+          "frames": 122,
+          "fps": 15.252,
+          "min1": 14,
+          "gap95Ms": 83.335,
+          "gap99Ms": 83.335,
+          "peakMs": 116.668,
+          "over25": 121,
+          "per": [14, 16, 16, 15, 15, 15, 16, 15]
+        },
+        {
+          "mode": "both",
+          "startMs": 63027,
+          "seconds": 8,
+          "frames": 276,
+          "fps": 34.591,
+          "min1": 33,
+          "gap95Ms": 33.334,
+          "gap99Ms": 33.334,
+          "peakMs": 83.335,
+          "over25": 197,
+          "per": [35, 34, 35, 33, 35, 35, 35, 34]
+        },
+        {
+          "mode": "buffered",
+          "startMs": 75044,
+          "seconds": 8,
+          "frames": 276,
+          "fps": 34.518,
+          "min1": 34,
+          "gap95Ms": 33.334,
+          "gap99Ms": 33.334,
+          "peakMs": 50.001,
+          "over25": 201,
+          "per": [35, 34, 36, 34, 34, 35, 34, 34]
+        },
+        {
+          "mode": "direct",
+          "startMs": 87076,
+          "seconds": 8,
+          "frames": 98,
+          "fps": 12.357,
+          "min1": 10,
+          "gap95Ms": 116.668,
+          "gap99Ms": 116.668,
+          "peakMs": 116.668,
+          "over25": 97,
+          "per": [14, 13, 14, 14, 12, 10, 11, 10]
+        }
+      ]
+    },
+    {
+      "id": "jog-submit",
+      "means": [
+        {
+          "mode": "mono",
+          "fps": 59.081,
+          "min1": 55,
+          "frames": 1418,
+          "over25": 20,
+          "peakMs": 66.667,
+          "medianMs": 1.4442,
+          "p95Ms": 1.84395
+        },
+        {
+          "mode": "direct",
+          "fps": 58.998,
+          "min1": 56,
+          "frames": 1416,
+          "over25": 22,
+          "peakMs": 50.001,
+          "medianMs": 1.4863,
+          "p95Ms": 1.94625
+        },
+        {
+          "mode": "buffered",
+          "fps": 59.415,
+          "min1": 57,
+          "frames": 1426,
+          "over25": 13,
+          "peakMs": 50.001,
+          "medianMs": 20.54355,
+          "p95Ms": 22.59885
+        }
+      ],
+      "windows": [
+        {
+          "mode": "mono",
+          "startMs": 14000,
+          "seconds": 12,
+          "frames": 709,
+          "fps": 59.081,
+          "min1": 55,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 66.667,
+          "over25": 9,
+          "per": [58, 60, 60, 60, 60, 55, 59, 60, 60, 58, 60, 59],
+          "medianMs": 1.4362,
+          "p95Ms": 1.8936,
+          "delaySamples": 714
+        },
+        {
+          "mode": "direct",
+          "startMs": 29000,
+          "seconds": 12,
+          "frames": 708,
+          "fps": 58.998,
+          "min1": 56,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 50.001,
+          "over25": 10,
+          "per": [59, 60, 56, 60, 60, 60, 57, 58, 60, 60, 60, 58],
+          "medianMs": 1.4757,
+          "p95Ms": 1.9391,
+          "delaySamples": 714
+        },
+        {
+          "mode": "buffered",
+          "startMs": 44000,
+          "seconds": 12,
+          "frames": 712,
+          "fps": 59.332,
+          "min1": 57,
+          "gap95Ms": 16.667,
+          "gap99Ms": 16.667,
+          "peakMs": 50.001,
+          "over25": 7,
+          "per": [60, 59, 58, 60, 60, 60, 60, 57, 60, 60, 60, 58],
+          "medianMs": 20.5598,
+          "p95Ms": 22.6144,
+          "delaySamples": 718
+        },
+        {
+          "mode": "buffered",
+          "startMs": 59000,
+          "seconds": 12,
+          "frames": 714,
+          "fps": 59.498,
+          "min1": 58,
+          "gap95Ms": 16.667,
+          "gap99Ms": 16.667,
+          "peakMs": 33.334,
+          "over25": 6,
+          "per": [60, 58, 60, 60, 60, 60, 60, 58, 58, 60, 60, 60],
+          "medianMs": 20.5273,
+          "p95Ms": 22.5833,
+          "delaySamples": 719
+        },
+        {
+          "mode": "direct",
+          "startMs": 74000,
+          "seconds": 12,
+          "frames": 708,
+          "fps": 58.998,
+          "min1": 56,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 33.334,
+          "over25": 12,
+          "per": [60, 60, 59, 57, 60, 60, 56, 58, 58, 60, 60, 60],
+          "medianMs": 1.4969,
+          "p95Ms": 1.9534,
+          "delaySamples": 714
+        },
+        {
+          "mode": "mono",
+          "startMs": 89000,
+          "seconds": 12,
+          "frames": 709,
+          "fps": 59.081,
+          "min1": 57,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 33.334,
+          "over25": 11,
+          "per": [60, 58, 57, 58, 60, 60, 60, 58, 58, 60, 60, 60],
+          "medianMs": 1.4522,
+          "p95Ms": 1.7943,
+          "delaySamples": 714
+        }
+      ]
+    },
+    {
+      "id": "step-jacks-submit",
+      "means": [
+        {
+          "mode": "mono",
+          "fps": 58.706,
+          "min1": 56,
+          "frames": 1409,
+          "over25": 31,
+          "peakMs": 33.334,
+          "medianMs": 1.48045,
+          "p95Ms": 2.3641
+        },
+        {
+          "mode": "direct",
+          "fps": 48.7755,
+          "min1": 39,
+          "frames": 1171,
+          "over25": 209,
+          "peakMs": 66.668,
+          "medianMs": 5.18695,
+          "p95Ms": 6.15765
+        },
+        {
+          "mode": "buffered",
+          "fps": 58.956,
+          "min1": 56,
+          "frames": 1415,
+          "over25": 23,
+          "peakMs": 50.001,
+          "medianMs": 26.82815,
+          "p95Ms": 31.5303
+        }
+      ],
+      "windows": [
+        {
+          "mode": "mono",
+          "startMs": 14000,
+          "seconds": 12,
+          "frames": 708,
+          "fps": 58.998,
+          "min1": 56,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 33.334,
+          "over25": 12,
+          "per": [56, 60, 60, 58, 60, 60, 56, 60, 58, 60, 60, 60],
+          "medianMs": 1.4753,
+          "p95Ms": 2.2493,
+          "delaySamples": 714
+        },
+        {
+          "mode": "direct",
+          "startMs": 29000,
+          "seconds": 12,
+          "frames": 594,
+          "fps": 49.485,
+          "min1": 43,
+          "gap95Ms": 33.334,
+          "gap99Ms": 50.001,
+          "peakMs": 50.001,
+          "over25": 99,
+          "per": [50, 44, 48, 47, 58, 50, 43, 48, 50, 48, 52, 56],
+          "medianMs": 5.1631,
+          "p95Ms": 6.1626,
+          "delaySamples": 655
+        },
+        {
+          "mode": "buffered",
+          "startMs": 44000,
+          "seconds": 12,
+          "frames": 706,
+          "fps": 58.831,
+          "min1": 56,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 50.001,
+          "over25": 13,
+          "per": [58, 58, 60, 60, 59, 57, 60, 60, 60, 56, 58, 60],
+          "medianMs": 26.7921,
+          "p95Ms": 31.4547,
+          "delaySamples": 714
+        },
+        {
+          "mode": "buffered",
+          "startMs": 59000,
+          "seconds": 12,
+          "frames": 709,
+          "fps": 59.081,
+          "min1": 57,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 50.001,
+          "over25": 10,
+          "per": [57, 60, 60, 58, 58, 60, 60, 59, 60, 58, 59, 60],
+          "medianMs": 26.8642,
+          "p95Ms": 31.6059,
+          "delaySamples": 716
+        },
+        {
+          "mode": "direct",
+          "startMs": 74000,
+          "seconds": 12,
+          "frames": 577,
+          "fps": 48.066,
+          "min1": 39,
+          "gap95Ms": 50.0,
+          "gap99Ms": 50.001,
+          "peakMs": 66.668,
+          "over25": 110,
+          "per": [48, 51, 55, 53, 49, 39, 44, 53, 43, 48, 53, 41],
+          "medianMs": 5.2108,
+          "p95Ms": 6.1527,
+          "delaySamples": 646
+        },
+        {
+          "mode": "mono",
+          "startMs": 89000,
+          "seconds": 12,
+          "frames": 701,
+          "fps": 58.414,
+          "min1": 56,
+          "gap95Ms": 16.667,
+          "gap99Ms": 33.334,
+          "peakMs": 33.334,
+          "over25": 19,
+          "per": [57, 58, 60, 58, 60, 58, 58, 60, 58, 56, 58, 60],
+          "medianMs": 1.4856,
+          "p95Ms": 2.4789,
+          "delaySamples": 711
+        }
+      ]
+    },
+    {
+      "id": "rings",
+      "means": [
+        {
+          "mode": "direct",
+          "fps": 19.9185,
+          "min1": 16,
+          "frames": 319,
+          "over25": 294,
+          "peakMs": 100.001
+        },
+        {
+          "mode": "buffered",
+          "fps": 53.8555,
+          "min1": 52,
+          "frames": 861,
+          "over25": 98,
+          "peakMs": 33.334
+        }
+      ],
+      "windows": [
+        {
+          "mode": "direct",
+          "startMs": 3001,
+          "seconds": 8,
+          "frames": 166,
+          "fps": 20.798,
+          "min1": 16,
+          "gap95Ms": 66.668,
+          "gap99Ms": 66.668,
+          "peakMs": 83.334,
+          "over25": 152,
+          "per": [18, 23, 29, 19, 22, 16, 20, 19]
+        },
+        {
+          "mode": "buffered",
+          "startMs": 15024,
+          "seconds": 8,
+          "frames": 429,
+          "fps": 53.611,
+          "min1": 53,
+          "gap95Ms": 33.334,
+          "gap99Ms": 33.334,
+          "peakMs": 33.334,
+          "over25": 51,
+          "per": [53, 53, 55, 53, 54, 53, 54, 54]
+        },
+        {
+          "mode": "buffered",
+          "startMs": 27035,
+          "seconds": 8,
+          "frames": 432,
+          "fps": 54.1,
+          "min1": 52,
+          "gap95Ms": 33.334,
+          "gap99Ms": 33.334,
+          "peakMs": 33.334,
+          "over25": 47,
+          "per": [54, 54, 52, 56, 55, 54, 55, 52]
+        },
+        {
+          "mode": "direct",
+          "startMs": 39046,
+          "seconds": 8,
+          "frames": 153,
+          "fps": 19.039,
+          "min1": 17,
+          "gap95Ms": 66.668,
+          "gap99Ms": 83.334,
+          "peakMs": 100.001,
+          "over25": 142,
+          "per": [19, 19, 19, 21, 17, 20, 18, 20]
+        }
+      ]
+    },
+    {
+      "id": "horse",
+      "means": [
+        {
+          "mode": "direct",
+          "fps": 4.027,
+          "min1": 4,
+          "frames": 65,
+          "over25": 63,
+          "peakMs": 266.671
+        },
+        {
+          "mode": "buffered",
+          "fps": 4.213,
+          "min1": 4,
+          "frames": 68,
+          "over25": 66,
+          "peakMs": 266.67
+        }
+      ],
+      "windows": [
+        {
+          "mode": "direct",
+          "startMs": 3001,
+          "seconds": 8,
+          "frames": 33,
+          "fps": 4.138,
+          "min1": 4,
+          "gap95Ms": 266.671,
+          "gap99Ms": 266.671,
+          "peakMs": 266.671,
+          "over25": 32,
+          "per": [4, 5, 4, 4, 4, 4, 4, 4]
+        },
+        {
+          "mode": "buffered",
+          "startMs": 15129,
+          "seconds": 8,
+          "frames": 34,
+          "fps": 4.24,
+          "min1": 4,
+          "gap95Ms": 250.004,
+          "gap99Ms": 250.004,
+          "peakMs": 250.004,
+          "over25": 33,
+          "per": [4, 5, 4, 4, 4, 5, 4, 4]
+        },
+        {
+          "mode": "buffered",
+          "startMs": 27167,
+          "seconds": 8,
+          "frames": 34,
+          "fps": 4.186,
+          "min1": 4,
+          "gap95Ms": 250.004,
+          "gap99Ms": 250.004,
+          "peakMs": 266.67,
+          "over25": 33,
+          "per": [4, 5, 4, 4, 4, 4, 5, 4]
+        },
+        {
+          "mode": "direct",
+          "startMs": 39252,
+          "seconds": 8,
+          "frames": 32,
+          "fps": 3.916,
+          "min1": 4,
+          "gap95Ms": 266.67,
+          "gap99Ms": 266.671,
+          "peakMs": 266.671,
+          "over25": 31,
+          "per": [4, 4, 4, 4, 4, 4, 4, 4]
+        }
+      ]
+    }
+  ],
+  "materialAudit": [
+    {
+      "mode": "direct",
+      "drawImage": 0,
+      "ticks": 67,
+      "ticksUsingAtlas": 0
+    },
+    {
+      "mode": "materials",
+      "drawImage": 2355,
+      "ticks": 65,
+      "ticksUsingAtlas": 64
+    },
+    {
+      "mode": "both",
+      "drawImage": 5001,
+      "ticks": 131,
+      "ticksUsingAtlas": 131
+    },
+    {
+      "mode": "buffered",
+      "drawImage": 0,
+      "ticks": 132,
+      "ticksUsingAtlas": 0
+    }
+  ],
+  "trajectory": [
+    {
+      "action": "jog",
+      "seconds": 60,
+      "frames": 3546,
+      "fps": 59.099,
+      "min1": 56,
+      "p95Ms": 16.667031,
+      "p99Ms": 33.333749,
+      "maxMs": 50.000782,
+      "over25Ms": 51,
+      "per": [58, 60, 60, 60, 56, 56, 60, 58, 60, 58, 58, 60, 60, 58, 58, 59, 60, 60, 60, 58, 60, 60, 59, 60, 59, 58, 60, 60, 60, 58, 58, 60, 60, 59, 56, 60, 60, 60, 59, 58, 60, 59, 59, 60, 60, 58, 58, 60, 58, 60, 58, 60, 60, 60, 60, 58, 57, 60, 60, 60]
+    },
+    {
+      "action": "step-jacks",
+      "seconds": 60,
+      "frames": 3532,
+      "fps": 58.866,
+      "min1": 54,
+      "p95Ms": 16.667031,
+      "p99Ms": 33.33375,
+      "maxMs": 50.000782,
+      "over25Ms": 59,
+      "per": [60, 60, 58, 60, 57, 60, 60, 60, 58, 56, 55, 60, 60, 60, 58, 60, 60, 60, 60, 60, 58, 58, 60, 58, 60, 58, 60, 60, 60, 57, 58, 60, 60, 56, 54, 60, 60, 58, 60, 60, 60, 60, 58, 60, 56, 58, 54, 60, 60, 58, 58, 57, 60, 60, 58, 58, 60, 60, 60, 60]
+    }
+  ]
+}

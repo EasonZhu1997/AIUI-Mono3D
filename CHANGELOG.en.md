@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Added [Misa 3DoF spatial caching](examples/dynamic/SPATIAL.md#english), a separate trajectory test and optional double buffering for showcases via Canvas Boost. Pose lookahead stops on snapshot failure. See [RG measurements and device test plan](reports/rg-comparison.en.md).
 - Added [Misa Live on-device caching](reports/dynamic.en.md) and a [motion transition preview](reports/motion.en.md) with a 4,062-triangle model, eight motions, three languages and measurements.
 - Added [GLB conversion and hybrid rendering](reports/hybrid.en.md) with adaptive keyframes, idle preloading and live camera control.
 - Added optional fixed-view sequence playback with 256 colours, loop transitions, keyframe seeking and size limits. Includes a comparison demo and RG measurements.

@@ -10,6 +10,10 @@
 
 运行 `npm run demo:spatial -- ../misa-spatial` 生成三语眼镜工程。跟练动作在眼镜上渲染一次后循环复用，转头时按当前姿态重新投影。轻点暂停时仍可转头观察。[接入与限制](examples/dynamic/SPATIAL.md)
 
+[RG 真机对比与测试方案](reports/rg-comparison.md) · [逐秒数据](reports/rg-comparison.json) · [展示接口](lib/showcase.js)
+
+跟练保留最新视角，局部快照不可用时同步关闭姿势预加载。用 `npm run demo:trajectory -- ../misa-replay` 生成独立转头轨迹测试包。用 `npm run demo:showcase -- ../mono-showcase` 对比直接提交和全屏双缓冲。四环从 19.92 提到 53.86 FPS，马匹从 4.03 到 4.21 FPS。不同场景请分别测量。
+
 ## Misa Live · 端上动态缓存 / On-device frame cache / 端末内フレームキャッシュ
 
 **[简体中文](reports/dynamic.md) · [English](reports/dynamic.en.md) · [日本語](reports/dynamic.ja.md)**　｜　[GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
@@ -248,7 +252,7 @@ npm test
 | [bgfx](https://github.com/bkaradzic/bgfx) 和 [bx](https://github.com/bkaradzic/bx) | [Branimir Karadžić](https://github.com/bkaradzic) 及贡献者 | 结合[绘制排序](https://github.com/bkaradzic/bgfx/blob/master/src/bgfx.cpp)与[基数排序](https://github.com/bkaradzic/bx/blob/master/include/bx/inline/sort.inl)，思考如何降低关节按深度排序的成本 |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | [Arseny Kapoulkine](https://github.com/zeux) 及贡献者 | 从[按位置生成索引](https://github.com/zeux/meshoptimizer#shadow-indexing)出发，检查合并同位置顶点会不会丢掉不同的法线 |
 
-以上项目是研发时的技术参考，各自的源码沿用原仓库的许可。也谢谢每一位愿意在自己的设备上跑一遍四环、反馈掉帧或提交修复的朋友。
+可选的展示模块收录了 Steven 的 [Canvas Boost 0.4.0](vendor/canvas-boost/canvas-boost.js)，附[原版 MIT 许可](vendor/canvas-boost/LICENSE)。Misa 跟练与轨迹包不包含该模块。Chuzhao3D 用于研究与对比，未随引擎分发。也谢谢每一位愿意在自己的设备上跑一遍四环、反馈掉帧或提交修复的朋友。
 
 ## 示例资源
 

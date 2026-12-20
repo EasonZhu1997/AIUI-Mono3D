@@ -1,0 +1,74 @@
+<script def>{"navigationBarTitleText":"Mono3D"}</script>
+<script setup>
+import wx from 'wx'
+import scene from '../../assets/scene.wasm'
+import kernel from '../../assets/mono3d.wasm'
+// ENGINE
+const text=/* LOCALE */null
+export default {
+  data:{title:text.loading,mode:'',hint:text.hint},
+  async onReady(){
+    try{
+      const model=await WebAssembly.instantiate(await scene.arrayBuffer(),{})
+      const room=await preparePasture((model.instance||model).exports,await kernel.arrayBuffer())
+      if(this.dead)return
+      const screen=wx.createCanvasContext('stage')
+      const image=screen.createImageData(480,352)
+      const pixels=new Uint8Array(image.data.buffer,image.data.byteOffset,image.data.byteLength)
+      const camera=transform(),ringsByTarget=new WeakMap()
+      this.station=0
+      this.buffered=true
+      this.setData({title:text.names[0]})
+      this.showcase=createShowcase(screen,(ctx,t)=>{
+        if(!this.station){
+          let paint=ringsByTarget.get(ctx)
+          if(!paint){
+            paint=tubeOrbit(ctx,48)
+            ringsByTarget.set(ctx,paint)
+          }
+          paint(t,0,true)
+          return
+        }
+        const [d,x,p,y]=stations[this.station-1]
+        room.frame(camera,[d,x,p,y+.24*Math.sin(t*Math.PI/2)],t,1)
+        pixels.set(room.renderer.pixels)
+        ctx.putImageData(image,0,0)
+      },{buffered:this.buffered,onMode:(mode,reason)=>{
+        this.setData({mode:reason?text.fallback:text[mode]})
+      }})
+      this.trim=()=>this.showcase?.pressure()
+      try{if(typeof wx.onMemoryWarning==='function')wx.onMemoryWarning(this.trim)}catch{}
+      if(this.limited)this.trim()
+      if(!this.hidden)this.showcase.show()
+    }catch(error){
+      if(!this.dead)this.setData({title:text.failed,hint:''})
+      console.error('Mono3D showcase',String(error))
+    }
+  },
+  onShow(){this.hidden=false;this.showcase?.show()},
+  onHide(){this.hidden=true;this.showcase?.hide()},
+  onMemoryWarning(){this.limited=true;this.showcase?.pressure()},
+  onUnload(){
+    this.dead=true
+    this.showcase?.dispose();this.showcase=null
+    try{if(this.trim&&typeof wx.offMemoryWarning==='function')wx.offMemoryWarning(this.trim)}catch{}
+    this.trim=null
+  },
+  onKeyUp({code,repeat}){
+    if(!this.showcase||this.hidden||repeat)return
+    if(['Enter','NumpadEnter','Space'].includes(code)){
+      this.buffered=!this.buffered
+      this.showcase.setBuffered(this.buffered)
+    }else if(['ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(code)){
+      const dir=code==='ArrowLeft'||code==='ArrowUp'?-1:1
+      this.station=(this.station+dir+text.names.length)%text.names.length
+      this.buffered=this.station===0
+      this.showcase.setBuffered(this.buffered)
+      this.setData({title:text.names[this.station]})
+      this.showcase.invalidate()
+    }
+  }
+}
+</script>
+<page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><text class="title">{{title}}</text><text class="mode">{{mode}}</text><text class="hint">{{hint}}</text></view></page>
+<style>.body{width:480px;height:352px;background-color:#000;}.plane{position:absolute;left:0;top:0;width:480px;height:352px;}.title{position:absolute;left:16px;top:8px;font-size:21px;color:#6fff9e;}.mode{position:absolute;right:16px;top:9px;font-size:19px;color:#6fff9e;}.hint{position:absolute;left:16px;top:319px;font-size:17px;color:#57dc81;}</style>

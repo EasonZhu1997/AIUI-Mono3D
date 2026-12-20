@@ -5,10 +5,11 @@ import {randomUUID} from 'node:crypto'
 import {join,resolve} from 'node:path'
 import {motions} from '../examples/characters/misa-4062/render.mjs'
 
-const spatial=process.argv[2]==='--spatial'
+const replay=process.argv[2]==='--trajectory'
+const spatial=replay||process.argv[2]==='--spatial'
 const [dir,lang,...extra]=process.argv.slice(spatial?3:2),langs=['zh','en','ja']
 if(!dir?.trim()||extra.length||(lang!==undefined&&!langs.includes(lang)))
-  throw Error('node tools/dynamic.mjs [--spatial] <new directory> [zh|en|ja]')
+  throw Error('node tools/dynamic.mjs [--spatial|--trajectory] <new directory> [zh|en|ja]')
 const dest=resolve(dir)
 const file=path=>read(new URL('../'+path,import.meta.url))
 const text=path=>file(path).toString('utf8').replaceAll('\r\n','\n')
@@ -28,12 +29,13 @@ const clips=motions.map(([id,count,x,y,width,height])=>{
 })
 const modules=['lib/pose-cache.js','lib/transition.js','lib/dynamic.js',
                'examples/motion/labels.js','examples/dynamic/player.js']
-if(spatial)modules.push('lib/mono3d.js','lib/spatial.js','lib/orientation.js','examples/dynamic/tracking.js')
+if(spatial)modules.push('lib/mono3d.js','lib/spatial.js','lib/orientation.js',replay?'examples/dynamic/trajectory.js':'examples/dynamic/tracking.js')
 const engine=modules.map(text).join('\n').replace(/^import .*$/gm,'').replace(/^export /gm,'')
 if(/^(import|export) /m.test(engine))throw Error('check dynamic imports')
 const code='/*\n'+license.trim()+'\n*/\nconst scene='+JSON.stringify({name:'Misa',clips})+'\n'+engine
 const page=text('examples/dynamic/index.ink.in').replace('// ENGINE',()=>code)
-  .replace('/* TRACKING */null',spatial?
+  .replace('/* TRACKING */null',replay?
+    "trajectory('LANGUAGE',s=>this.setData({brand:'Misa  ·  '+s}),clock)":spatial?
     "tracking('LANGUAGE',s=>this.setData({brand:'Misa  ·  '+s}))":'null')
 function build(target,locale){
   mkdir(target)
@@ -42,7 +44,7 @@ function build(target,locale){
   write(join(target,'assets/live.wasm'),kernel)
   write(join(target,'LICENSE'),license)
   write(join(target,'pages/index/index.ink'),page.replaceAll("'LANGUAGE'","'"+locale+"'"))
-  const name=(spatial?'Misa 3DoF ':'Misa Live ')+locale.toUpperCase(),version=spatial?'0.4.0':'0.3.1'
+  const name=(replay?'Misa Replay ':spatial?'Misa 3DoF ':'Misa Live ')+locale.toUpperCase(),version=spatial?'0.4.0':'0.3.1'
   write(join(target,'agent.json'),JSON.stringify({id:'develop.rokid.agent.'+randomUUID(),name,version}))
   write(join(target,'app.json'),JSON.stringify({pages:['pages/index/index'],agentName:name,nativeVersion:version,engine:'>=0.20.0'}))
 }

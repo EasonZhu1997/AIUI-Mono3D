@@ -9,6 +9,7 @@ import {createDynamicPlayer} from '../lib/dynamic.js'
 import {Headset} from '../lib/orientation.js'
 import {transform} from '../lib/matrix.js'
 import {focalFor} from '../lib/mono3d.js'
+import {trajectory,trajectoryPose} from '../examples/dynamic/trajectory.js'
 
 const clip={x:189,y:31,width:104,height:260}
 const identity=transform().map(v=>v||0)
@@ -119,6 +120,7 @@ test('snapshot and direct tiles agree and a paused pose needs only one snapshot'
 
 test('a prepared local pose is never used after a skip, pressure or failed allocation',()=>{
   const ctx=scene(),slots=[]
+  ctx.createPattern=()=>({});ctx.setTransform=ctx.transform;ctx.fillRect=()=>{}
   const render=createSpatialLayer(ctx,{x:140,y:35,width:200,height:256},{
     view:()=>identity,surface(){
       const storage=scene()
@@ -153,6 +155,34 @@ test('a prepared local pose is never used after a skip, pressure or failed alloc
   assert.equal(fallback.canPrepare,false)
   fallback.compose()
   assert.equal(shown,slots[0])
+})
+
+test('unavailable or failed snapshots drop pending poses and never reallocate the spare',()=>{
+  const wide={x:140,y:35,width:200,height:256}
+  for(const failure of ['disabled','missing','null','throw']){
+    const ctx=scene()
+    let allocations=0,turn=0,attempts=0
+    ctx.setTransform=ctx.transform;ctx.fillRect=()=>{}
+    if(failure!=='missing')ctx.createPattern=()=>{
+      attempts++
+      if(failure==='throw')throw Error('snapshot unavailable')
+      return null
+    }
+    const layer=createSpatialLayer(ctx,wide,{
+      view:()=>rotation(turn),snapshot:failure!=='disabled',lookahead:true,
+      surface:()=>{allocations++;return {getContext:()=>scene()}}
+    })
+    const supported=failure==='throw'||failure==='null'
+    layer.upload({});layer.compose();layer.prepare({},1)
+    assert.equal(layer.canPrepare,supported)
+    turn=.12;layer.compose()
+    assert.ok(ctx.tiles.length)
+    assert.equal(layer.canPrepare,false)
+    assert.equal(layer.use(1),false)
+    layer.prepare({},2);layer.upload({});layer.compose()
+    assert.equal(allocations,supported?2:1)
+    assert.equal(attempts,supported?1:0)
+  }
 })
 
 test('fast response rejects sign reversals, follows turns and does not integrate heading',()=>{
@@ -242,14 +272,37 @@ test('prefetch only runs after compose, for the next hot pose and never while pa
   assert.equal(pending,null)
 })
 
+test('diagnostic trajectory warms up, turns twice, returns to centre and restarts without a sensor',()=>{
+  let now=1
+  const states=[]
+  const probe=trajectory('en',s=>states.push(s),()=>now)
+  probe.start()
+  while(now<12000){probe.view();now+=25}
+  assert.deepEqual(states,['Warm-up'])
+  now=12001;assert.deepEqual(probe.view(),identity)
+  now+=625;const first=Math.abs(probe.view()[2])
+  now+=3000;assert.ok(Math.abs(probe.view()[2])>first&&first>.1)
+  now=17900;assert.deepEqual(probe.view(),identity)
+  assert.deepEqual(trajectoryPose(625),trajectoryPose(6625))
+  probe.stop();probe.start()
+  assert.equal(probe.view(),null)
+  assert.deepEqual(states,['Warm-up','Replay','Warm-up'])
+})
+
 test('three generated AIX pages share real Misa rendering, sensor lifecycle and fixed fallback',async t=>{
   const root=mkdtempSync(join(tmpdir(),'misa-spatial-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   const dest=join(root,'aix')
   execFileSync(process.execPath,['tools/dynamic.mjs','--spatial',dest])
+  execFileSync(process.execPath,['tools/dynamic.mjs','--trajectory',join(root,'replay')])
   for(const locale of ['zh','en','ja']){
     const read=name=>readFileSync(join(dest,locale,name))
     const page=read('pages/index/index.ink').toString()
+    assert.doesNotMatch(page,/trajectoryPose|createRenderer|Canvas Boost/)
+    const replay=readFileSync(join(root,'replay',locale,'pages/index/index.ink'),'utf8')
+    assert.match(replay,/trajectoryPose/)
+    assert.ok(replay.includes("trajectory('"+locale+"'"))
+    assert.doesNotMatch(replay,/createRenderer|Canvas Boost/)
     const script=page.split('<script setup>')[1].split('</script>')[0]
       .replace(/^import .*$/gm,'').replace('export default {','return {')
     const ctx=scene(),src=scene(),wx={createCanvasContext:()=>ctx}

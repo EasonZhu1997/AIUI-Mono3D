@@ -40,13 +40,15 @@ Node.js 22 または 24 で、リポジトリのルートから新しい出力�
 
 視点を固定した回転に対応します。視点の移動、モデルの回転、照明や遮蔽関係の変化には再描画が必要です。方位のドリフトは残る可能性があります。表示速度と実際の装着時の追従性は分けて評価してください。
 
+[RG 实测与方案](../../reports/rg-comparison.md) · [Device tests](../../reports/rg-comparison.en.md) · [実機テスト](../../reports/rg-comparison.ja.md)
+
 ## Snapshot reuse
 
-[Steven](https://github.com/1977744311) 的 [AIUI Canvas Boost](https://github.com/1977744311/aiui-canvas-boost/blob/main/canvas-boost.js) 和 [AIUI Chuzhao3D](https://github.com/1977744311/aiui-chuzhao3d/blob/main/src/paint.js) 提供了交帧和局部图像复用的思路。这里让多个投影块共用当前姿势的一张快照，显示回调中才读取视角。没有额外的整屏排队。传入 `snapshot: false` 可对比逐块读取。宿主不支持快照或收到内存警告时，保留直接绘制路径。
+[Steven](https://github.com/1977744311) 的 [AIUI Canvas Boost](https://github.com/1977744311/aiui-canvas-boost/blob/main/canvas-boost.js) 和 [AIUI Chuzhao3D](https://github.com/1977744311/aiui-chuzhao3d/blob/main/src/paint.js) 提供了交帧和局部图像复用的思路。这里让多个投影块共用当前姿势的一张快照，显示回调中才读取视角。没有额外的整屏排队。传入 `snapshot: false` 可对比逐块读取。宿主不支持快照、创建快照失败或收到内存警告时，切换到直接绘制，丢弃备用画布并停止预加载。Canvas Boost 仅由独立展示模块引入。
 
-The current pose supplies one Canvas pattern shared by all projection tiles. No full-screen frame is queued. Set `snapshot: false` to compare direct draws. Unsupported snapshots and memory warnings fall back to direct drawing. Both projects above are design references. Neither is a runtime dependency.
+The current pose supplies one Canvas pattern shared by all projection tiles. No full-screen frame is queued. Set `snapshot: false` to compare direct draws. Missing or failed snapshots and memory warnings release the spare, disable lookahead and fall back to direct drawing. Only the separate showcase imports Canvas Boost.
 
-同じポーズの投影領域で 1 枚のスナップショットを共有します。全画面のフレームはキューに保持しません。`snapshot: false` で直接描画と比較できます。非対応の環境やメモリ警告時は直接描画に切り替わります。
+同じポーズの投影領域で 1 枚のスナップショットを共有します。全画面のフレームはキューに保持しません。`snapshot: false` で直接描画と比較できます。未対応時、スナップショットの失敗時、メモリ警告時は予備の描画面を解放し、先読みを止めて直接描画に切り替えます。Canvas Boost は展示用モジュールだけが読み込みます。
 
 ## Local pose lookahead
 
