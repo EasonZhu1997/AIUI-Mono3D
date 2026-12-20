@@ -1,0 +1,214 @@
+# AIUI Mono3D · 緑色単色ディスプレイ向け 3D エンジン
+
+[简体中文](README.md) · [English](README.en.md) · **日本語**
+
+**v0.14.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するためのエンジンです。ランニングコーチや軌道、リングは Canvas の線で軽快に描けます。物体の前後関係をピクセルごとに判定する場合は、ソフトウェアラスタライザを使います。4 本のリングを使ったデモでは、同じ動きと視点で両方の描画方式を比較できます。
+
+[クイックスタート](#クイックスタート) · [キャラクターモデル](#キャラクターモデル) · [描画負荷の目安](#描画負荷の目安) · [実装例](#canvas-でリングを描く) · [開発に参加する](CONTRIBUTING.ja.md) · [変更履歴](CHANGELOG.ja.md)
+
+## Misa Live · 端末内フレームキャッシュ
+
+[日本語ガイド](reports/dynamic.ja.md) · [オフライン体験版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) · [日本語版 AIX](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-ja.aix) · [ダウンロード一覧](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
+
+グラス側でモデルと関節データから Misa を描画し、現在の動作のフレームを再利用します。中国語版 AIX は約 0.64 MB です。RG 1 台、録画なしで「小走り」を測定したところ、キャッシュ完了後の 60 秒間は平均 59.48 FPS でした。動作を切り替えるとキャッシュを解放します。固定視点専用です。[測定条件と制限](reports/dynamic.ja.md#rg-実測)
+
+`npm run demo:dynamic -- ../misa-live` でブラウザー用デモと 3 言語の AIUI プロジェクトを新しいディレクトリに生成します。[事前描画版](reports/motion.ja.md)を試すには `npm run demo:motion -- ../misa-preview` を実行します。既存のデモの初期値は 40 FPS のままです。
+
+## クイックスタート
+
+リポジトリをダウンロードして展開し、ディレクトリ構成を保ったままお試しください。
+
+| やりたいこと | 最初に開くファイル |
+| --- | --- |
+| オフラインで動かす | ブラウザで [4 本のリング](recording.html) または [馬のデモ](demo.html) を開きます。 |
+| 走るキャラクターを追加する | Node.js 22 または 24 で[プレビューと AIUI プロジェクトを生成](#ai-skill)します。 |
+| グラスで比較する | AIUI の単一ページデバッグ機能で [recording.ink](recording.ink) を開きます。[計測手順](reports/recording.ja.md) |
+| 立体を描く | [立方体](examples/cube.js)から始めて、[馬のサンプル](examples/horse.js)と[初期のベンチマーク](reports/horse-benchmark.ja.md)を参照してください。 |
+| 描画の頻度やポリゴン数を調整する | [フレーム制御](lib/pacing.js)と[メッシュの簡略化](lib/lod.js)を使います。 |
+
+以下のコマンドはリポジトリのルートで実行します。基本テストはオフラインで動作し、npm パッケージの追加インストールは不要です。
+
+```sh
+npm test
+npm run bench
+```
+
+`lib/` や比較デモのサンプルを変更したら、`npm run demo` で再生成してから `npm test` を実行してください。生成した `recording.html` と `recording.ink` は両方コミットします。馬のデモには当時のカーネルが埋め込まれています。
+
+## 固定視点の再生とリアルタイム 3D
+
+照明と視点を固定して短い動作を繰り返す場合は、[bakeSequence と SequencePlayer](lib/sequence.js) を使えます。1 クリップにつき最大 256 色の RGBA を保存し、変化した画素を更新します。`npm run bench:sequence` で馬の 3 つの視点について全フレームをリアルタイム描画と照合できます。[RG の実測結果（中国語）](reports/sequence.md)
+
+[GLB 変換とハイブリッド再生のガイド](reports/hybrid.ja.md)では、キーフレーム間隔の自動調整、先読み、視点移動時のリアルタイム 3D への切り替えを説明しています。変換ツールの依存パッケージは `npm ci --ignore-scripts --prefix tools/glb` で別途インストールし、`npm run test:glb` で検証します。
+
+## キャラクターの選び方
+
+小さく表示するキャラクターは、手足の端を丸くし、手前と奥の明るさを変えると動きが読み取りやすくなります。画像は同じ RG グラスの通常画面録画から切り出したものです。数値は**録画中に AIUI レイヤーで実際に表示された平均フレームレート**です。
+
+| Misa · コーチ | サル · マスコット | 宇宙の仲間 · ガイド | Tianyi · 表情 |
+| :---: | :---: | :---: | :---: |
+| [![膝を上げる Misa](reports/rg-styles/misa.png)](reports/rg-styles/misa.png) | [![横向きに走るサル](reports/rg-styles/monkey.png)](reports/rg-styles/monkey.png) | [![ヘルメットとアンテナ](reports/rg-styles/space.png)](reports/rg-styles/space.png) | [![前髪を横に流した Tianyi](reports/rg-styles/tianyi.png)](reports/rg-styles/tianyi.png) |
+| **59.53 FPS** | **59.53 FPS** | **59.70 FPS** | **59.30 FPS** |
+
+軽量な骨格モデルを 1 体だけ表示し、各 10 秒または 15 秒間を集計した結果です。最も少ない 1 秒間では 56 フレームでした。メッシュ、ボクセル、複数のキャラクター、カメラ映像を合成する AR 録画は別途計測が必要です。[描き方と実測値](reports/rg-style-guide.ja.md) · [1 秒ごとの記録](reports/rg-styles/results.json)
+
+## AI Skill
+
+[Skills CLI](https://skills.sh/docs/cli) で [aiui-mono3d](skills/aiui-mono3d/SKILL.md) をインストールします。
+
+```sh
+npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
+```
+
+Codex では、`$skill-installer` に[このディレクトリ](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/main/skills/aiui-mono3d)のインストールを依頼することもできます。インストール後は、例えば次のように依頼できます。
+
+> $aiui-mono3d を使って、4 種類のキャラクターを切り替えられるオフラインプレビューを作ってください。最初にサルを表示し、既存のプロジェクトはそのままにしてください。
+
+ジェネレーターを直接使う場合は、既存の親ディレクトリの下に、まだ存在しない出力先を指定します。
+
+```sh
+node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey
+```
+
+- `mono3d-demo/preview.html` を開くと、キャラクターの切り替え、一時停止、視点の調整、組み込み用コードのコピーができます。
+- AIX CLI で `mono3d-demo/app` をプレビューします。タップまたは Enter キーでキャラクターが切り替わります。
+- 既存アプリには `mono3d-runner.js` と `LICENSE` をコピーします。`createRunner(ctx, 'monkey')` で一度だけ初期化し、背景の後、HUD の前に `runner.draw(elapsedSeconds)` を呼びます。`runner.setStyle(name)` には `misa`、`monkey`、`space`、`tianyi` を指定できます。4 種類とも同じ足踏み走の動きを使います。
+
+生成されるグラス用サンプルとブラウザプレビューの目標値は、初期設定で **40 FPS** です。60 FPS にするには生成コマンドの末尾に `--fps 60` を追加します。1～240 の整数を指定できます。生成後は `app/pages/index/index.ink` と `preview.html` の `TARGET_FPS` でも変更できます。キャラクターだけを組み込む場合はアプリ側で描画のタイミングを制御します。実際の画面構成で再計測してください。
+
+## キャラクターモデル
+
+[アニメーション付き GLB、モデリング用コード、オフラインプレビュー](examples/characters/README.ja.md)を用意しています。[Misa 4,062](examples/characters/misa-4062/) は頂点カラーを使い、正面から見た 8 種類の動作を収録しています。以下の 2 モデルにはテクスチャを埋め込んであります。
+
+| モデル | オリジナルカラー | 緑色単色 | 動作 |
+| --- | --- | --- | --- |
+| Misa V4 · 三角形 3,660 枚 | [Retro](examples/characters/misa-v4/Misa_Retro.glb) | [Green](examples/characters/misa-v4/Misa_Green.glb) | ジョギング、速歩き、手を振る |
+| サル V3 · 三角形 500 枚 | [Honey](examples/characters/monkey-v3/Honey.glb) | [Mint](examples/characters/monkey-v3/Mint.glb) | もも上げ |
+
+テクスチャ付きの Misa のメッシュを RG の単独テストページで計測したところ、平均表示フレームレートは録画なしで 6.85 FPS、通常録画中は 6.78 FPS でした。サルのメッシュは同条件で未計測です。前の節の軽量な Canvas キャラクターとは描画方式が異なります。
+
+## 描画負荷の目安
+
+動く立体を作るときは **1 フレーム合計 1,500 三角形以内**から始めてください。録画用には **750 三角形以内**の軽量版も用意することをお勧めします。750 は今後検証する目標値です。どちらも 30 FPS を保証する値ではありません。背面カリング前に、描画するインスタンスすべての三角形を合計します。四角形は 2 枚分です。
+
+| シーン | 三角形の配分例 | 負荷が高いときの調整 |
+| --- | --- | --- |
+| コーチ 1 体 | 人物 1,200、背景と小物 300 | 顔、関節、輪郭を残し、服のしわは明暗で表現します。 |
+| 人物 3 体 | 1 体 400、コースと小物 300 | 遠くの人物を簡略化します。正面を省くのは視点が背後に固定される場合だけです。 |
+| 録画用 | 主役 600、その他 150 | 装飾を減らし、軌道やリングを Canvas の線に置き換えます。 |
+
+まず 1× サンプリングで試します。RGBA 出力に 660 KiB、作業領域に 1× で 825 KiB、2× で 3,300 KiB を使用します。メッシュ、キャッシュ、ホストのメモリは別途必要です。画面に占める面積や重なりも負荷に影響します。最も近い視点で、端末が温まった状態と録画中の両方を測ってください。静止した展示物は必要なときだけ描画できます。
+
+同じ RG で 4 本のリングを 1×、上限 30 Hz で通常録画しました。録画は 2 回行い、各バージョンとメッシュの組み合わせについて、10 秒間の区間を 4 本ずつ取り、中央の 8 秒間を集計しました。CPU 使用率は 1 コアを 100% とします。
+
+| 三角形の数 | 描画 FPS（0b4e9b8 → v0.14.0） | ホスト CPU | 新版の各区間のフレーム間隔 P95 の平均 |
+| ---: | ---: | ---: | ---: |
+| 1,536 | 5.84 → 19.57 | 97.96% → 93.60% | 66.84 ms |
+| 6,144 | 5.31 → 14.91 | 98.17% → 96.76% | 84.62 ms |
+
+連続負荷テストはページが非表示になったため中断しました。30 FPS の継続動作とカメラを使った AR 合成録画は未検証です。500、750、1,000、1,500 三角形での比較結果を歓迎します。画面占有率、録画方式、P95 を添えてください。
+
+**v0.14.0 への更新時**は `assets/mono3d.wasm` と `lib/mono3d.js` を一緒に更新してください。JS API に変更はありません。Wasm を直接呼び出す場合は `begin(scratch, scale, out)` の第 3 引数に `finish` と同じ出力アドレスを渡します。
+
+## 録画比較デモ
+
+「暂停」（一時停止）を押し、「原生线段」（線分 96 本）、「轻量网格」（三角形 1,536 枚）、「精细网格」（三角形 6,144 枚）を切り替えてみてください。ドラッグで視点を変え、ダブルクリックで正面に戻せます。「目标帧率」（目標 FPS）は自動調整（上限 40）、固定 30、固定 60 から選べます。
+
+RG で Canvas の線分を使って通常録画した 2 区間では、いずれも 10 秒間に 298 フレームを描画しました。動画の中央 8 秒間はそれぞれ 29.80、30.05 FPS でした。線分の前後関係は中点の奥行きで近似しています。厚みのある物体の交差、布の重なり、接写には三角形の描画をお試しください。[録画の手順と制約](reports/recording.ja.md)
+
+## Canvas でリングを描く
+
+```js
+import {tubeOrbit} from './examples/tubes.js'
+import {FramePacer} from './lib/pacing.js'
+
+export function start(ctx) {
+  const draw = tubeOrbit(ctx, 24)
+  const pace = new FramePacer()
+  const clock = () => performance.now()
+  const start = clock()
+  let job, stopped = false
+  function next() {
+    if (stopped) return
+    const t = clock()
+    if (pace.ready(t)) {
+      const seconds = (t - start) / 1000
+      draw(seconds, .05 * Math.sin(1.4 * seconds))
+      if (ctx.flush) ctx.flush()
+      pace.submit(clock() - t)
+    }
+    job = requestAnimationFrame(next)
+  }
+  next()
+  return () => { stopped = true; cancelAnimationFrame(job) }
+}
+```
+
+`start` に 480 × 352 の Canvas 2D コンテキストを渡します。ページを非表示にするときや閉じるときに、戻り値の関数を呼んで描画を止めます。アプリに描画ループがある場合は、そこで単調増加する時刻を `ready` に渡します。
+
+- `createTubes(capacity, focal)` は線分の作業領域を確保します。毎フレーム `begin()` を呼び、軌道ごとに `path(xyz, matrix, width, light, closed)`、最後に `draw(ctx, shine)` を実行します。座標と線幅は同じワールド単位で、行列は行優先の 3 × 4 剛体変換です。距離 0.14 m の近クリップ面をまたぐ線分は描画しません。
+- `new FramePacer()` は 40 Hz で開始し、負荷に応じて 30、20、15、10 Hz に下げます。`{rates:[30]}` で 30 Hz に固定、`{rates:[60,40,30,20,15,10]}` で 60 Hz から自動調整できます。`ready(nowMs)` が真になるたびに `submit(costMs, poseId, warm)` を 1 回呼びます。静止中は姿勢 ID を省き、準備中は `warm=false` を渡します。`idleMs(nowMs, limitMs, reserveMs)` で得られる空き時間に次の動作を少しずつ準備します。ページに戻ったときは `reset()` を呼びます。録画の開始と停止はホスト側で制御します。
+- `reducePatch(xyz, indices, targetFaces, {locked:[0,3]})` は、単一の剛体とマテリアルで構成される小さなメッシュをオフラインで簡略化します。`sources` を使って頂点属性をコピーしてください。`indices` は新しい三角形のインデックス、`root` は元の頂点の統合先です。ボーン、マテリアル、UV の継ぎ目を先に分け、重要な頂点は固定します。目標面数は目安です。輪郭と自己交差も確認してください。
+- ffprobe に PATH が通っていれば、`node tools/video.mjs local.mp4 4 12` で動画の 4 秒以上 12 秒未満の区間を集計できます。最初の有効な映像タイムスタンプを 0 秒とします。
+
+## 立方体を描く
+
+`assets/`、`lib/`、`examples/cube.js` をディレクトリ構成ごと AIUI プロジェクトにコピーします。次の例は `pages/index/index.ink` から呼び出します。
+
+```js
+import mono from '../../assets/mono3d.wasm';
+import {bindCube} from '../../examples/cube.js';
+
+async function initCube(ctx) {
+  const paint = await bindCube(ctx, await mono.arrayBuffer(), 1);
+  paint(0);
+  return paint;
+}
+```
+
+戻り値の関数を保存し、既存の描画ループで `paint((Date.now() - start) / 1000)` を呼びます。キャンバス全体を更新するため、文字はその後に描きます。ページ終了時に描画を止めて参照を解放します。2× に切り替えるときは第 3 引数を 2 にして再初期化します。どちらも出力は 480 × 352 です。
+
+3DoF を使うときは [orientation.js](lib/orientation.js) から `Headset` を読み込みます。`start()` を呼んでから視線が安定するまで `lock()` を繰り返します。`view()` の行列を `paint(seconds, matrix)` に渡します。センサーの値がない場合や古い場合は null が返り、固定視点で描画できます。`recenter()` の後はもう一度ロックし、終了時は `stop()` を呼びます。視点の位置は固定です。
+
+## ラスタライザを直接使う
+
+同じバージョンの [Wasm カーネル](assets/mono3d.wasm)、[JS ラッパー](lib/mono3d.js)、[行列関数](lib/matrix.js)を組み合わせます。`await asset.arrayBuffer()` でバイト列を取得し、`loadMono3D(bytes, memory, scratch, out)` に渡します。シーンとカーネルは `env.memory` を介して固定サイズの線形メモリを共有します。描画中はメモリを拡張しないでください。[メモリ配置とテスト](check.mjs)
+
+1. 1 頂点に Float32 を 4 個使い、メートル単位の XYZ と 0～255 の輝度を順に格納します。カメラは Z 軸の負方向を向き、上方向は Y 軸の正方向です。インデックスは Uint16 です。メッシュの範囲とオフセットをあらかじめ検証してください。
+2. 1 フレームにつき 1 回、`begin(1)` または `begin(2)` でバッファをクリアします。
+3. 物体ごとに `draw(mesh, matrix, focal)` を呼びます。`vertices` と `indices` はバイトオフセット、`count` は頂点数、`length` はインデックス数です。`solid` には先頭から背面カリングの対象にするインデックス数を指定します。閉じていない面の場合は 0 を推奨します。行列は行優先の 3 × 4、焦点距離は出力ピクセル単位です。投影時に作業用の頂点データが上書きされるため、描画前に毎回元のデータをコピーします。
+4. `finish()` は点灯ピクセル数を返します。共有 RGBA ビュー `pixels` を ImageData にコピーし、キャンバスに反映します。黒い部分は透明です。1 フレーム内の複数の物体で深度バッファを共有できます。
+5. 視点の位置が固定されている場合は、`offAxis` と `reproject` で広めの視野をキャッシュできます。視点の位置、メッシュ、照明、姿勢が変わったら再描画します。馬術アプリでは頭の動きが止まった時点で精細な表示に切り替えます。
+
+距離 0.14 m より手前に頂点がある三角形は、全体を描画対象から外します。カーネルは投影、輝度、遮蔽を処理します。テクスチャと照明は呼び出し側で扱います。半透明面の並べ替え、物理演算、立体視、位置追跡は対象外です。
+
+## カーネルのビルド
+
+[MoonBit のソース](moon/)は [Wasm 線形メモリバックエンド](https://docs.moonbitlang.com/en/latest/toolchain/moon/package.html)でコンパイルします。初期のビルド環境は moon 0.1.20261207 と moonc v1.0.0-rc2 です。リポジトリのルートで PowerShell から実行します。
+
+```powershell
+moon -C moon build --target wasm --release
+node tools/kernel.mjs
+npm run demo
+npm test
+```
+
+シーンとメモリを共有する場合は、処理済みの `assets/mono3d.wasm` を使います。中間ファイルを直接初期化するとオフセット 10000～10023 にアロケーターの情報が書き込まれ、馬の尾が変形することがあります。[パッケージ作成スクリプト](tools/kernel.mjs) は確認済みの初期化データだけを除去し、未知のデータがあれば停止します。コンパイラの変更時は、カーネルが呼び出し側の用意した作業領域だけを使うことを再確認してください。
+
+## 謝辞とライセンス
+
+ランニングアプリと Mono3D の開発にあたり、次の実装を参考にしました。各プロジェクトにはそれぞれのライセンスが適用されます。
+
+| プロジェクトと開発者 | 参考にした点 |
+| --- | --- |
+| Google の [Filament](https://github.com/google/filament) チーム | [描画前に視野外の物体群を除外する](https://github.com/google/filament/blob/main/filament/src/Culler.cpp) |
+| [Guillaume Blanc](https://github.com/guillaumeblanc) 氏らの [ozz-animation](https://github.com/guillaumeblanc/ozz-animation) | [アニメーションのサンプルを再利用する](https://github.com/guillaumeblanc/ozz-animation/blob/master/src/animation/runtime/sampling_job.cc) |
+| [Arvind Singh](https://github.com/vindar) 氏らの [TGX](https://github.com/vindar/tgx) | [陰影を計算する前に可視性を判定する](https://github.com/vindar/tgx/blob/main/src/Renderer3D.inl) |
+| [Branimir Karadžić](https://github.com/bkaradzic) 氏らの [bgfx](https://github.com/bkaradzic/bgfx) と [bx](https://github.com/bkaradzic/bx) | [描画順序](https://github.com/bkaradzic/bgfx/blob/master/src/bgfx.cpp)と[基数ソート](https://github.com/bkaradzic/bx/blob/master/include/bx/inline/sort.inl) |
+| [Arseny Kapoulkine](https://github.com/zeux) 氏らの [meshoptimizer](https://github.com/zeux/meshoptimizer) | [位置に基づくインデックス生成](https://github.com/zeux/meshoptimizer#shadow-indexing)と頂点統合時の法線の確認 |
+
+本リポジトリ独自のコードには [MIT ライセンス](LICENSE)が適用されます。Mint の [Black Stallion Horse](https://mint.gg/free-3d-models/black-stallion-horse) のベースメッシュは [CC0](https://creativecommons.org/publicdomain/zero/1.0/) です。CC0 の対象はベースメッシュのみです。元のデモのブランドアイコンはコードのライセンス対象外です。馬術アプリのレッスン、業務フロー、アカウント設定、AIX パッケージは含まれていません。
+
+[開発に参加する](CONTRIBUTING.ja.md) · [デモにコピー機能を追加する](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/1) · [パフォーマンスの問題を報告する](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/new?template=performance.md)
