@@ -73,4 +73,4 @@ player.show()
 
 [createDynamicPlayer](../lib/dynamic.js) 自带单一播放循环。每段指定姿势数 `count`、单帧最大字节数 `maxBytes` 和源采样率 `fps`（默认 60）。`render` 可复用临时缓冲区，`present(bytes, i, fresh)` 只读借用数据。可选的 `change(i, prev)` 返回动作变化量，较小的值优先触发升帧。`close()` 释放适配器资源。
 
-调用 `select(index)`、`move(±1)` 和 `toggle()` 控制动作。绑定 `show()`、`hide()`、`dispose()` 到页面生命周期，内存通知接入 `pressure()`。通过 `stats()` 读取命中数、绘制数和缓存字节数。固定视角或光照改变后调用 `invalidate()`，持续转头时使用实时渲染。已有独立绘制循环可以单独使用 [PoseCache](../lib/pose-cache.js)，按 `start(count,maxBytes)`、`get(i)`、`put(i,bytes)` 访问，用 `reset()` 释放当前动作。
+调用 `select(index)`、`move(±1)` 和 `toggle()` 控制动作。绑定 `show()`、`hide()`、`dispose()` 到页面生命周期，内存通知接入 `pressure()`。通过 `stats()` 读取命中数、绘制数和缓存字节数。固定视角或光照改变后调用 `invalidate()`，固定眼点转头可使用[空间动态缓存](../examples/dynamic/SPATIAL.md)，移动眼点或改变遮挡关系时使用实时渲染。已有独立绘制循环可以单独使用 [PoseCache](../lib/pose-cache.js)，按 `start(count,maxBytes)`、`get(i)`、`put(i,bytes)` 访问，用 `reset()` 释放当前动作。

@@ -6,6 +6,10 @@
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
+## Misa 3DoF · 空间动态缓存
+
+运行 `npm run demo:spatial -- ../misa-spatial` 生成三语眼镜工程。跟练动作在眼镜上渲染一次后循环复用，转头时按当前姿态重新投影。轻点暂停时仍可转头观察。[接入与限制](examples/dynamic/SPATIAL.md)
+
 ## Misa Live · 端上动态缓存 / On-device frame cache / 端末内フレームキャッシュ
 
 **[简体中文](reports/dynamic.md) · [English](reports/dynamic.en.md) · [日本語](reports/dynamic.ja.md)**　｜　[GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
@@ -236,6 +240,8 @@ npm test
 
 | 项目 | 作者与贡献者 | 我们参考的思路 |
 | --- | --- | --- |
+| [AIUI Canvas Boost](https://github.com/1977744311/aiui-canvas-boost) | [Steven](https://github.com/1977744311) | [显示回调、离屏画布与快照提交](https://github.com/1977744311/aiui-canvas-boost/blob/main/canvas-boost.js)，以及[在 RG 上对照测试 Mono3D 的方法](https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/mono3d.md) |
+| [AIUI Chuzhao3D](https://github.com/1977744311/aiui-chuzhao3d) | [Steven](https://github.com/1977744311) | [复用局部图像，独立更新投影变换](https://github.com/1977744311/aiui-chuzhao3d/blob/main/src/paint.js)，控制缓存占用 |
 | [Filament](https://github.com/google/filament) | Google 的 Filament 团队及贡献者 | [先判断整组物体是否在视野内](https://github.com/google/filament/blob/main/filament/src/Culler.cpp)，跳过完全不可见的部分 |
 | [ozz-animation](https://github.com/guillaumeblanc/ozz-animation) | [Guillaume Blanc](https://github.com/guillaumeblanc) 及贡献者 | [复用动画采样结果](https://github.com/guillaumeblanc/ozz-animation/blob/master/src/animation/runtime/sampling_job.cc)，减少相邻帧的重复计算 |
 | [TGX](https://github.com/vindar/tgx) | [Arvind Singh](https://github.com/vindar) 及贡献者 | [软件渲染时先检查面的可见性](https://github.com/vindar/tgx/blob/main/src/Renderer3D.inl)，再花时间计算明暗 |

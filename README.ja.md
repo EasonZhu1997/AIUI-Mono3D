@@ -8,6 +8,10 @@ Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するため
 
 [クイックスタート](#クイックスタート) · [キャラクターモデル](#キャラクターモデル) · [描画負荷の目安](#描画負荷の目安) · [実装例](#canvas-でリングを描く) · [開発に参加する](CONTRIBUTING.ja.md) · [変更履歴](CHANGELOG.ja.md)
 
+## Misa 3DoF · 空間フレームキャッシュ
+
+`npm run demo:spatial -- ../misa-spatial` で 3 言語の AIUI プロジェクトを生成します。端末で描画したポーズを再利用し、動作の一時停止中も頭の向きに合わせて再投影します。[使い方と制限](examples/dynamic/SPATIAL.md#日本語)
+
 ## Misa Live · 端末内フレームキャッシュ
 
 [日本語ガイド](reports/dynamic.ja.md) · [オフライン体験版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) · [日本語版 AIX](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-ja.aix) · [ダウンロード一覧](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
@@ -203,6 +207,8 @@ npm test
 
 | プロジェクトと開発者 | 参考にした点 |
 | --- | --- |
+| [Steven](https://github.com/1977744311) 氏の [AIUI Canvas Boost](https://github.com/1977744311/aiui-canvas-boost) | [描画タイミングとオフスクリーン画像の転送](https://github.com/1977744311/aiui-canvas-boost/blob/main/canvas-boost.js)、[RG での Mono3D の比較手法](https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/mono3d.md) |
+| [Steven](https://github.com/1977744311) 氏の [AIUI Chuzhao3D](https://github.com/1977744311/aiui-chuzhao3d) | [小さな画像を再利用し、投影変換を個別に更新する仕組み](https://github.com/1977744311/aiui-chuzhao3d/blob/main/src/paint.js)とメモリ使用量の制御 |
 | Google の [Filament](https://github.com/google/filament) チーム | [描画前に視野外の物体群を除外する](https://github.com/google/filament/blob/main/filament/src/Culler.cpp) |
 | [Guillaume Blanc](https://github.com/guillaumeblanc) 氏らの [ozz-animation](https://github.com/guillaumeblanc/ozz-animation) | [アニメーションのサンプルを再利用する](https://github.com/guillaumeblanc/ozz-animation/blob/master/src/animation/runtime/sampling_job.cc) |
 | [Arvind Singh](https://github.com/vindar) 氏らの [TGX](https://github.com/vindar/tgx) | [陰影を計算する前に可視性を判定する](https://github.com/vindar/tgx/blob/main/src/Renderer3D.inl) |

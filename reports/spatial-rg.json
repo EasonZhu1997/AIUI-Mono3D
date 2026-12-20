@@ -1,0 +1,791 @@
+{
+  "method": "One stationary RG. SurfaceFlinger #0 actual present times, unique timestamps. FPS = (N - 1) / span. No screen recording or human turns. 480 x 352. Default 30 degree diagonal.",
+  "input": "Static section uses the real orientation sensor. Scripted section replaces the view with a second Headset fed normalized trajectory quaternions on the device display callbacks. The actual sensor remains enabled.",
+  "trajectory": "Each 6 s period has two 3 s passes. For each pass apply sin(2*pi*t/2.5) to yaw/roll and sin(4*pi*t/2.5) to pitch for 2.5 s, then hold still for 0.5 s. Euler ZYX in degrees (yaw,pitch,roll magnitudes 7,1.1,3.5 then 10.4,2.4,6).",
+  "labels": {
+    "sweep": "[12,72) seconds from diagnostic start. Per-second bins, maximum, p95/p99 and count of intervals over 25 ms. Milliseconds. Only summary logs on the final two runs.",
+    "shipping": "Uninstrumented zh package, static IMU. [9,24) seconds after ADB sample start.",
+    "static": "[10,40) seconds with per-frame telemetry. Filter jitter is the RMS of consecutive projected centre displacements, not optical measurements. Drift is the distance between the first and last one-second mean locations.",
+    "comparison": "Four equal 12 s bins from 12 seconds, off/on/on/off. Frame intervals and long events within each bin. Snapshot: Jog. Lookahead: Open.",
+    "registration": "Separate paused-pose screenshots. Test angles 0,+6,-6,(pitch 1,roll 7),+20,0 degrees.",
+    "cold": "Initial warm-up in a separate Jog test with an injected trajectory, [1.2,4.2) seconds."
+  },
+  "jog": {
+    "sf": {
+      "frames": 3547,
+      "fps": 59.116,
+      "min1": 54,
+      "p95": 16.667,
+      "p99": 33.334,
+      "peak": 83.334,
+      "long": 44,
+      "per": [
+        56,
+        58,
+        60,
+        56,
+        60,
+        60,
+        60,
+        58,
+        59,
+        60,
+        60,
+        60,
+        58,
+        60,
+        60,
+        60,
+        60,
+        60,
+        58,
+        60,
+        58,
+        54,
+        59,
+        60,
+        59,
+        60,
+        60,
+        58,
+        60,
+        60,
+        60,
+        60,
+        58,
+        60,
+        60,
+        60,
+        60,
+        54,
+        58,
+        60,
+        60,
+        60,
+        58,
+        60,
+        58,
+        60,
+        60,
+        60,
+        60,
+        58,
+        60,
+        60,
+        60,
+        58,
+        60,
+        60,
+        60,
+        60,
+        56,
+        58
+      ]
+    },
+    "imu": null,
+    "cache": {
+      "uploadsFPS": 59.53,
+      "extraRenders": 0.0,
+      "maxBytes": 2965296.0,
+      "ready": 150.0,
+      "goal": 60.0,
+      "compositions": 3542.0
+    }
+  },
+  "open": {
+    "sf": {
+      "frames": 3504,
+      "fps": 58.415,
+      "min1": 51,
+      "p95": 16.667,
+      "p99": 33.334,
+      "peak": 50.001,
+      "long": 83,
+      "per": [
+        51,
+        59,
+        55,
+        59,
+        58,
+        60,
+        58,
+        60,
+        60,
+        58,
+        57,
+        57,
+        60,
+        60,
+        59,
+        58,
+        60,
+        60,
+        60,
+        60,
+        59,
+        60,
+        60,
+        59,
+        56,
+        57,
+        54,
+        60,
+        60,
+        58,
+        56,
+        56,
+        60,
+        60,
+        56,
+        59,
+        58,
+        60,
+        56,
+        60,
+        59,
+        60,
+        60,
+        60,
+        57,
+        58,
+        60,
+        52,
+        52,
+        58,
+        60,
+        60,
+        60,
+        60,
+        60,
+        58,
+        59,
+        58,
+        60,
+        60
+      ]
+    },
+    "imu": null,
+    "cache": {
+      "uploadsFPS": 59.18,
+      "extraRenders": 0.0,
+      "maxBytes": 3281760.0,
+      "ready": 150.0,
+      "goal": 60.0,
+      "compositions": 3525.0
+    }
+  },
+  "shipping": {
+    "sf": {
+      "frames": 888,
+      "fps": 59.198,
+      "min1": 56,
+      "p95": 16.667,
+      "p99": 33.334,
+      "peak": 50.001,
+      "long": 11,
+      "per": [
+        58,
+        60,
+        60,
+        60,
+        58,
+        60,
+        58,
+        60,
+        60,
+        60,
+        58,
+        56,
+        60,
+        60,
+        60
+      ]
+    },
+    "imu": null
+  },
+  "cold": {
+    "frames": 88,
+    "fps": 29.325,
+    "min1": 28,
+    "p95": 50.001,
+    "p99": 50.001,
+    "peak": 66.668,
+    "long": 72,
+    "per": [
+      30,
+      30,
+      28
+    ]
+  },
+  "static": {
+    "sf": {
+      "frames": 1780,
+      "fps": 59.332,
+      "min1": 56,
+      "p95": 16.667,
+      "p99": 16.667,
+      "peak": 66.668,
+      "long": 15,
+      "per": [
+        60,
+        60,
+        60,
+        60,
+        58,
+        58,
+        60,
+        60,
+        56,
+        60,
+        60,
+        60,
+        60,
+        57,
+        60,
+        58,
+        60,
+        60,
+        60,
+        58,
+        59,
+        60,
+        60,
+        60,
+        58,
+        60,
+        60,
+        60,
+        60,
+        58
+      ]
+    },
+    "imu": {
+      "samples": 1791,
+      "appHz": 59.7,
+      "sensorHz": 60.0,
+      "uniqueHz": 58.14,
+      "age95": 13,
+      "raw": {
+        "p95": 2.287,
+        "max": 3.115,
+        "stepRMS": 0.365,
+        "step95": 0.684,
+        "stepMax": 1.455,
+        "end": 0.859,
+        "drift": 1.486
+      },
+      "filtered": {
+        "p95": 1.938,
+        "max": 2.334,
+        "stepRMS": 0.072,
+        "step95": 0.143,
+        "stepMax": 0.362,
+        "end": 1.033,
+        "drift": 0.881
+      },
+      "filterError95": 0.858,
+      "filterErrorMax": 1.305
+    },
+    "cache": {
+      "uploadsFPS": 59.69,
+      "extraRenders": 0.0,
+      "maxBytes": 2965296.0,
+      "ready": 150.0,
+      "goal": 60.0,
+      "compositions": 1747.0
+    }
+  },
+  "still": {
+    "mean": [
+      [
+        0.646,
+        -1.063,
+        0.646,
+        -1.178
+      ],
+      [
+        0.574,
+        -1.133,
+        0.582,
+        -1.054
+      ],
+      [
+        0.479,
+        -1.244,
+        0.498,
+        -1.279
+      ],
+      [
+        0.411,
+        -1.474,
+        0.407,
+        -1.388
+      ],
+      [
+        0.442,
+        -1.869,
+        0.44,
+        -1.897
+      ],
+      [
+        0.391,
+        -0.868,
+        0.398,
+        -0.903
+      ],
+      [
+        0.414,
+        -1.253,
+        0.422,
+        -1.338
+      ],
+      [
+        0.372,
+        -1.196,
+        0.373,
+        -1.143
+      ],
+      [
+        0.503,
+        -1.136,
+        0.486,
+        -1.131
+      ],
+      [
+        0.444,
+        -1.29,
+        0.454,
+        -1.27
+      ],
+      [
+        0.522,
+        -1.101,
+        0.513,
+        -1.127
+      ],
+      [
+        0.521,
+        -0.818,
+        0.523,
+        -0.932
+      ],
+      [
+        0.418,
+        -0.802,
+        0.423,
+        -0.765
+      ],
+      [
+        0.481,
+        -1.094,
+        0.497,
+        -1.115
+      ],
+      [
+        0.543,
+        -1.577,
+        0.516,
+        -1.445
+      ],
+      [
+        0.589,
+        -1.689,
+        0.611,
+        -1.794
+      ],
+      [
+        0.509,
+        -1.299,
+        0.505,
+        -1.299
+      ],
+      [
+        0.532,
+        -1.159,
+        0.527,
+        -1.153
+      ],
+      [
+        0.647,
+        -1.272,
+        0.633,
+        -1.267
+      ],
+      [
+        0.609,
+        -1.085,
+        0.618,
+        -1.031
+      ],
+      [
+        0.615,
+        -1.497,
+        0.601,
+        -1.451
+      ],
+      [
+        0.583,
+        -0.987,
+        0.591,
+        -1.016
+      ],
+      [
+        0.591,
+        -1.306,
+        0.586,
+        -1.306
+      ],
+      [
+        0.64,
+        -1.159,
+        0.643,
+        -1.205
+      ],
+      [
+        0.5,
+        -0.936,
+        0.517,
+        -0.977
+      ],
+      [
+        0.569,
+        -1.117,
+        0.556,
+        -1.077
+      ],
+      [
+        0.702,
+        -1.482,
+        0.686,
+        -1.418
+      ],
+      [
+        0.656,
+        -1.68,
+        0.656,
+        -1.645
+      ],
+      [
+        0.675,
+        -1.022,
+        0.679,
+        -1.129
+      ],
+      [
+        0.702,
+        -0.819,
+        0.694,
+        -0.844
+      ]
+    ],
+    "drift": 0.337,
+    "peak": 0.748
+  },
+  "returnMaxPx": [
+    0.063,
+    0.0,
+    0.073,
+    0.0,
+    0.054,
+    0.0,
+    0.073,
+    0.0,
+    0.082,
+    0.0,
+    0.054,
+    0.0,
+    0.073,
+    0.0,
+    0.054,
+    0.0,
+    0.054,
+    0.0,
+    0.073,
+    0.0
+  ],
+  "registration": {
+    "poses": [
+      {
+        "x": [
+          193,
+          289
+        ],
+        "y": [
+          212,
+          470
+        ],
+        "centre": [
+          241.0,
+          341.0
+        ],
+        "changed": 15803
+      },
+      {
+        "x": [
+          309,
+          406
+        ],
+        "y": [
+          211,
+          471
+        ],
+        "centre": [
+          357.5,
+          341.0
+        ],
+        "changed": 16013
+      },
+      {
+        "x": [
+          76,
+          173
+        ],
+        "y": [
+          211,
+          470
+        ],
+        "centre": [
+          124.5,
+          340.5
+        ],
+        "changed": 16026
+      },
+      {
+        "x": [
+          200,
+          300
+        ],
+        "y": [
+          232,
+          491
+        ],
+        "centre": [
+          250.0,
+          361.5
+        ],
+        "changed": 15786
+      },
+      null,
+      {
+        "x": [
+          193,
+          289
+        ],
+        "y": [
+          212,
+          470
+        ],
+        "centre": [
+          241.0,
+          341.0
+        ],
+        "changed": 15803
+      }
+    ],
+    "returnDiff": 0,
+    "theory": 116.74164166682283,
+    "actual": [
+      116.5,
+      -116.5
+    ]
+  },
+  "ab": {
+    "snapshot": [
+      {
+        "frames": 547,
+        "fps": 45.563,
+        "min1": 40,
+        "p95": 33.334,
+        "p99": 50.001,
+        "peak": 50.001,
+        "long": 163,
+        "per": [
+          48,
+          43,
+          53,
+          40,
+          40,
+          53,
+          45,
+          40,
+          52,
+          42,
+          43,
+          48
+        ]
+      },
+      {
+        "frames": 704,
+        "fps": 58.664,
+        "min1": 56,
+        "p95": 16.667,
+        "p99": 33.334,
+        "peak": 50.001,
+        "long": 14,
+        "per": [
+          56,
+          58,
+          60,
+          58,
+          60,
+          60,
+          58,
+          58,
+          58,
+          60,
+          58,
+          60
+        ]
+      },
+      {
+        "frames": 715,
+        "fps": 59.582,
+        "min1": 58,
+        "p95": 16.667,
+        "p99": 16.667,
+        "peak": 33.334,
+        "long": 5,
+        "per": [
+          58,
+          60,
+          60,
+          60,
+          58,
+          60,
+          59,
+          60,
+          60,
+          60,
+          60,
+          60
+        ]
+      },
+      {
+        "frames": 544,
+        "fps": 45.312,
+        "min1": 37,
+        "p95": 33.334,
+        "p99": 50.001,
+        "peak": 50.001,
+        "long": 168,
+        "per": [
+          43,
+          43,
+          50,
+          43,
+          45,
+          52,
+          46,
+          43,
+          49,
+          37,
+          41,
+          52
+        ]
+      }
+    ],
+    "lookahead": [
+      {
+        "frames": 687,
+        "fps": 57.245,
+        "min1": 53,
+        "p95": 16.667,
+        "p99": 33.334,
+        "peak": 50.001,
+        "long": 31,
+        "per": [
+          56,
+          58,
+          56,
+          60,
+          58,
+          60,
+          58,
+          53,
+          58,
+          58,
+          56,
+          56
+        ]
+      },
+      {
+        "frames": 710,
+        "fps": 59.165,
+        "min1": 58,
+        "p95": 16.667,
+        "p99": 33.334,
+        "peak": 33.334,
+        "long": 10,
+        "per": [
+          59,
+          60,
+          60,
+          58,
+          58,
+          60,
+          58,
+          60,
+          60,
+          60,
+          58,
+          59
+        ]
+      },
+      {
+        "frames": 699,
+        "fps": 58.247,
+        "min1": 54,
+        "p95": 16.667,
+        "p99": 33.334,
+        "peak": 83.334,
+        "long": 15,
+        "per": [
+          60,
+          58,
+          59,
+          57,
+          60,
+          59,
+          57,
+          60,
+          58,
+          54,
+          59,
+          58
+        ]
+      },
+      {
+        "frames": 688,
+        "fps": 57.329,
+        "min1": 52,
+        "p95": 16.667,
+        "p99": 33.334,
+        "peak": 50.001,
+        "long": 31,
+        "per": [
+          59,
+          56,
+          56,
+          60,
+          58,
+          60,
+          56,
+          54,
+          60,
+          60,
+          57,
+          52
+        ]
+      }
+    ]
+  },
+  "sha256": {
+    "Jog21": "57aef52bfc99c3eb7bf62a4f18ea0cb1cd305393bce12a4f9b59b3fff625af68",
+    "Open22": "ea88378fa9496d8420daa4f13acbc23a2c06a9874cf18e3f109ba967e527a06d",
+    "Release23": "f8fc24573e0ca9ddb5a32e81a4f12756b26ee789af222186d66ad843c64a71fd",
+    "Cold12": "3f821ef9f28152e96f1326cf2106770c20d108a004985733fe842a8407c4fbc4",
+    "Long09": "c46f25537b7032ceb7717ac7eda278b187198885c743a0308561cde0cc8ae990",
+    "Pair08": "87ad6c2884e20417183995d0008318b12507b2d86149d03f5c19e711439190bd",
+    "Methods20": "217f92aa0f594cb29e1a91a7cb937668f288f1a447724d5ce32b27981169e90d"
+  }
+}

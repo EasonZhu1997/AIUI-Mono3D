@@ -8,6 +8,10 @@ Mono3D renders 3D scenes on Rokid AIUI glasses. Use native Canvas strokes for a 
 
 [Quick start](#quick-start) · [Character models](#character-models) · [RG performance](#how-many-triangles-fit-on-rg) · [API](#drawing-rings-with-canvas) · [Contributing](CONTRIBUTING.en.md) · [Changelog](CHANGELOG.en.md)
 
+## Misa 3DoF · Spatial frame cache
+
+Run `npm run demo:spatial -- ../misa-spatial` to build three localized AIUI projects. The player reprojects locally rendered poses as you turn your head, even while the animation is paused. [Integration and limits](examples/dynamic/SPATIAL.md#english)
+
 ## Misa Live · On-device frame cache
 
 [English guide](reports/dynamic.en.md) · [Offline demo](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) · [English AIX](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-en.aix) · [All downloads](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
@@ -203,6 +207,8 @@ The work on SmartRun and Mono3D drew on these public implementations. Each proje
 
 | Project and contributors | Idea |
 | --- | --- |
+| [AIUI Canvas Boost](https://github.com/1977744311/aiui-canvas-boost) by [Steven](https://github.com/1977744311) | [Display scheduling and offscreen snapshots](https://github.com/1977744311/aiui-canvas-boost/blob/main/canvas-boost.js) and [RG comparisons with Mono3D](https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/mono3d.md) |
+| [AIUI Chuzhao3D](https://github.com/1977744311/aiui-chuzhao3d) by [Steven](https://github.com/1977744311) | [Reuse small images under changing projection transforms](https://github.com/1977744311/aiui-chuzhao3d/blob/main/src/paint.js) within a bounded cache |
 | Google’s [Filament](https://github.com/google/filament) team | [Cull invisible groups before drawing](https://github.com/google/filament/blob/main/filament/src/Culler.cpp) |
 | [ozz-animation](https://github.com/guillaumeblanc/ozz-animation) by [Guillaume Blanc](https://github.com/guillaumeblanc) and contributors | [Reuse animation samples](https://github.com/guillaumeblanc/ozz-animation/blob/master/src/animation/runtime/sampling_job.cc) |
 | [TGX](https://github.com/vindar/tgx) by [Arvind Singh](https://github.com/vindar) and contributors | [Check visibility before shading](https://github.com/vindar/tgx/blob/main/src/Renderer3D.inl) |

@@ -73,4 +73,4 @@ player.show()
 
 [createDynamicPlayer](../lib/dynamic.js) は一つの再生ループを管理します。動作ごとにポーズ数 `count`、1 フレームの最大バイト数 `maxBytes`、元のサンプリング頻度 `fps`（既定値 60）を指定します。`render` は作業領域を再利用できます。`present(bytes, i, fresh)` が受け取るデータは読み取り専用で、その呼び出し中だけ使ってください。任意の `change(i, prev)` で動きの大きさを返すと、動きの穏やかな箇所で昇速を始めます。`close()` で描画用のリソースを解放します。
 
-再生操作は `select(index)`、`move(±1)`、`toggle()` です。ページの状態に合わせて `show()`、`hide()`、`dispose()` を呼び、メモリ警告は `pressure()` に接続します。`stats()` でヒット数、描画回数、保存量を確認できます。固定視点や照明の変更後は `invalidate()` を呼び、視点が動き続ける場合はリアルタイム描画を使います。既存のループに組み込む場合は [PoseCache](../lib/pose-cache.js) の `start(count,maxBytes)`、`get(i)`、`put(i,bytes)`、`reset()` を直接利用できます。
+再生操作は `select(index)`、`move(±1)`、`toggle()` です。ページの状態に合わせて `show()`、`hide()`、`dispose()` を呼び、メモリ警告は `pressure()` に接続します。`stats()` でヒット数、描画回数、保存量を確認できます。固定視点や照明の変更後は `invalidate()` を呼び、視点を固定した回転には[空間キャッシュ](../examples/dynamic/SPATIAL.md#日本語)を利用できます。視点の移動や遮蔽関係の変化には再描画が必要です。既存のループに組み込む場合は [PoseCache](../lib/pose-cache.js) の `start(count,maxBytes)`、`get(i)`、`put(i,bytes)`、`reset()` を直接利用できます。
