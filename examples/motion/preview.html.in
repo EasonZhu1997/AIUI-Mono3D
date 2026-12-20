@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mono3D · Motion lab</title>
+<style>
+:root{color-scheme:dark;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif;background:#080e10;color:#ecf6f4;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{max-width:1140px;margin:0 auto;padding:26px 28px 48px}
+header,nav,.line,.buttons,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{border-bottom:1px solid #263231;padding-bottom:21px}
+.brand{font-size:23px;letter-spacing:-.8px;font-weight:750;display:flex;gap:12px;align-items:center}
+.brand svg{width:38px;color:#7ef7ae}button,select{font:inherit;color:#e2efee;background:#131c20;border:1px solid #344247;border-radius:9px;padding:10px 15px;cursor:pointer;transition:background .14s}
+button:hover,select:hover{border-color:#84ecb0}button:focus-visible,select:focus-visible{outline:3px solid #8bffd3;outline-offset:3px}
+header select{padding:6px 13px;font-size:15px}h1{letter-spacing:-1.2px;margin:0;font-size:clamp(24px,4vw,40px);line-height:1.25}
+.intro{padding:28px 0 23px}#subtitle,small,.fine,dt{color:#a2b7b8}small{display:block;margin-top:6px}
+main{display:grid;grid-template-columns:1.64fr 1fr;gap:28px;align-items:start}
+#stage{background:#000;position:relative;overflow:hidden;border-radius:18px;border:1px solid #263d32}
+canvas{display:block;width:100%;height:auto;touch-action:pan-y}
+.stamp{position:absolute;left:5%;top:6%;color:#83ffb4;font-weight:600;pointer-events:none}
+#count{position:absolute;top:6%;right:5%;color:#70e496;font-weight:500;pointer-events:none}
+#tag{position:absolute;bottom:5%;left:5%;color:#5cd984;font-size:13px;letter-spacing:1px;pointer-events:none}
+.buttons{margin-top:14px}.buttons button{flex:1;padding:11px 6px}
+#pause{font-weight:650;background:#7debad;color:#0a2518;border-color:#7debad}
+nav{justify-content:flex-start;flex-wrap:wrap;gap:7px;margin:12px 0 20px}
+aside{min-width:0;padding:2px 0}nav button{font-size:14px;padding:8px 13px}
+button[aria-pressed=true]{color:#9effc1;background:#173128;border-color:#54bb88}
+h2{font-size:17px;margin:0;font-weight:650}#settings{margin:12px 0 16px;display:flex;gap:8px}
+#settings button{flex:1;font-size:15px;padding:9px 4px}
+dl{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #283537;margin:15px 0;gap:15px 8px;padding-top:16px}
+dt{font-size:14px}dd{margin:0;font-size:27px;font-weight:620;line-height:1.35}dd span{font-size:13px;font-weight:450;color:#99b2b0}
+dd b{color:#88f9b6;font-weight:630}p{margin:10px 0}#cue{font-size:15px;color:#d0e2de}#keys{font-size:14px}
+footer{border-top:1px solid #233136;padding-top:18px;margin-top:25px;display:flex;gap:18px;justify-content:space-between;align-items:start}
+footer p{font-size:14px;margin:0;max-width:860px}footer a{color:#86d6ad;white-space:nowrap;font-size:13px}
+@media(max-width:800px){main{grid-template-columns:1fr;gap:15px}body{padding:16px}#keys{display:none}.intro{padding:17px 0}.buttons button{font-size:14px}header{padding-bottom:13px}#restart{font-size:14px;padding:7px 10px}nav{margin:9px 0 17px}.stamp,#count{font-size:14px}footer{flex-wrap:wrap}#tag{font-size:11px}}
+</style>
+<header><div class="brand"><svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M4 14v6m8-12v18m8-22v26m8-20v14m8-10v6"/></svg>Mono3D</div>
+<select id="locale" aria-label="语言 / Language / 言語"><option value="zh">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></header>
+<div class="line intro"><div><h1 id="heading"></h1><small id="subtitle"></small></div><button id="restart"></button></div>
+<main>
+<section>
+<div id="stage"><canvas id="screen" width="480" height="352"></canvas><div class="stamp" id="title"></div><div id="count"></div><div id="tag"></div></div>
+<div class="buttons"><button id="previous"></button><button id="pause"></button><button id="next"></button></div>
+<p class="fine" id="keys"></p>
+</section>
+<aside>
+<h2 id="action"></h2><nav id="choose"></nav>
+<h2 id="control"></h2><div id="settings"><button id="on"></button><button id="off"></button></div>
+<dl>
+<div><dt id="target"></dt><dd><b id="hz">40</b> <span>FPS</span></dd></div>
+<div><dt id="draws"></dt><dd><b id="fps">–</b> <span>FPS</span></dd></div>
+<div><dt id="ready"></dt><dd><b id="pre">0</b> <span id="preUnit"></span></dd></div>
+<div><dt id="hit"></dt><dd><b id="cache">0</b> <span id="unit"></span></dd></div>
+</dl><p id="cue"></p>
+</aside></main>
+<footer><p id="note" class="fine"></p><a href="https://github.com/EasonZhu1997/AIUI-Mono3D">GitHub ↗</a></footer>
+<script>
+'use strict'
+// ENGINE
+const scene=/* DATA */
+const el=id=>document.getElementById(id)
+const prefers=(navigator.language||'en').slice(0,2)
+const language=el('locale')
+language.value=['zh','ja','en'].includes(location.hash.slice(1))?location.hash.slice(1):['zh','ja'].includes(prefers)?prefers:'en'
+let text=labels[language.value],player,state
+const base64=s=>{const b=atob(s),v=new Uint8Array(b.length);for(let i=0;i<b.length;i++)v[i]=b.charCodeAt(i);return v.buffer}
+function update(s){
+  state=s
+  const value=(id,x)=>{if(el(id).textContent!==String(x))el(id).textContent=x}
+  value('title',s.error?text.failed:text.list[scene.clips[s.action].id])
+  value('count',(s.action+1)+' / '+scene.clips.length)
+  value('pause',s.paused?text.play:text.pause)
+  value('hz',s.hz);value('fps',s.rate?s.rate.toFixed(1):'–')
+  value('pre',s.ready);value('cache',s.hit);value('tag',s.enabled?text.on:text.off)
+  el('on').setAttribute('aria-pressed',s.enabled);el('off').setAttribute('aria-pressed',!s.enabled)
+  Array.from(el('choose').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===s.action))
+  el('restart').title=s.enabled?text.restartHint:text.restart
+}
+function translate(){
+  text=labels[language.value];document.documentElement.lang=text.locale
+  for(const key of ['previous','next','keys','on','off','control','action','note','cue','ready','hit','draws','target','unit','restart'])el(key).textContent=text[key]
+  el('screen').setAttribute('aria-label',text.demo)
+  el('preUnit').textContent=text.unit
+  el('heading').textContent=(scene.name==='Space'?text.space:scene.name)+' · '+text.title
+  document.title=el('heading').textContent
+  el('subtitle').textContent=text.sub+'  /  480 × 352'
+  el('choose').replaceChildren()
+  scene.clips.forEach(({id},i)=>{
+    const b=document.createElement('button')
+    b.textContent=text.list[id];b.onclick=()=>player&&player.select(i);el('choose').append(b)
+  })
+  if(state)update(state)
+  else el('title').textContent=text.loading
+}
+language.onchange=translate;translate()
+async function start(){
+  const buffers=[]
+  // Decode each transport string once. Warm-up and display share the same bytes.
+  player=await motionPlayer({ctx:el('screen').getContext('2d'),clips:scene.clips,palette:scene.palette,
+    kernel:base64(scene.wasm),bytes:i=>buffers[i]||(buffers[i]=base64(scene.data[i])),
+    clock:()=>performance.now(),request:cb=>requestAnimationFrame(cb),cancel:id=>cancelAnimationFrame(id),update})
+  el('previous').onclick=()=>player.move(-1);el('next').onclick=()=>player.move(1)
+  el('pause').onclick=()=>player.toggle()
+  el('restart').onclick=()=>player.select(state.action)
+  el('on').onclick=()=>{if(!state.enabled)player.switchMode()}
+  el('off').onclick=()=>{if(state.enabled)player.switchMode()}
+  document.addEventListener('keydown',e=>{
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT')return
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();player.move(e.key==='ArrowLeft'?-1:1)}
+    if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();player.toggle()}
+  })
+  let x
+  el('screen').onpointerdown=e=>{x=e.clientX}
+  el('screen').onpointerup=e=>{if(x!=null&&Math.abs(e.clientX-x)>36)player.move(e.clientX<x?1:-1);x=null}
+  el('screen').onpointercancel=()=>{x=null}
+  document.addEventListener('visibilitychange',()=>document.hidden?player.hide():player.show())
+  await player.show(scene.first)
+}
+start().catch(()=>{el('title').textContent=text.failed})
+</script></html>

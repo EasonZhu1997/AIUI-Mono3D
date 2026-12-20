@@ -16,3 +16,5 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - run: npm ci --ignore-scripts --prefix tools/glb
+      - run: npm run test:glb

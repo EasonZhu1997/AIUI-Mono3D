@@ -8,6 +8,14 @@ Mono3D renders 3D scenes on Rokid AIUI glasses. Use native Canvas strokes for a 
 
 [Quick start](#quick-start) · [Character models](#character-models) · [RG performance](#how-many-triangles-fit-on-rg) · [API](#drawing-rings-with-canvas) · [Contributing](CONTRIBUTING.en.md) · [Changelog](CHANGELOG.en.md)
 
+## Misa Live · On-device frame cache
+
+[English guide](reports/dynamic.en.md) · [Offline demo](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) · [English AIX](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-en.aix) · [All downloads](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
+
+The glasses render Misa from the model and joint samples, then reuse the current motion's frames. The Chinese AIX is about 0.64 MB. On one RG, cached Jog averaged 59.48 displayed FPS over 60 seconds with recording off. Switching clips releases cached frames. The demo uses a fixed view. See [measurements and limits](reports/dynamic.en.md#rg-test).
+
+Run `npm run demo:dynamic -- ../misa-live` to create a browser demo and three AIUI projects in a new directory. For the [pre-rendered comparison](reports/motion.en.md), run `npm run demo:motion -- ../misa-preview`. Existing examples keep their default 40 FPS target.
+
 ## Quick start
 
 Download and extract the repository. Keep the directory structure intact.
@@ -28,6 +36,12 @@ npm run bench
 ```
 
 After editing `lib/` or the examples used by the lab, run `npm run demo` and then `npm test`. Commit both regenerated files, `recording.html` and `recording.ink`. The horse page is a separate snapshot with an embedded kernel.
+
+## Fixed-view playback and live 3D
+
+For a repeating motion with fixed lighting and camera, [bakeSequence and SequencePlayer](lib/sequence.js) store up to 256 RGBA colours per clip and update changed pixels. Run `npm run bench:sequence` to verify every frame of the three horse views against live rendering. See the [RG measurements in Chinese](reports/sequence.md).
+
+The [GLB and hybrid playback guide](reports/hybrid.en.md) covers the offline converter, adaptive keyframes, preloading and returning to live 3D when the camera moves. Install the converter's dependencies separately with `npm ci --ignore-scripts --prefix tools/glb`, then run `npm run test:glb`.
 
 ## Choosing a character style
 
@@ -66,7 +80,7 @@ The generated browser and glasses examples target **40 FPS** by default. Append 
 
 ## Character models
 
-[Download animated GLBs, view the source or try the offline previews](examples/characters/README.en.md). Each GLB includes its animations and textures.
+[Download animated GLBs, view the source or try the offline previews](examples/characters/README.en.md). [Misa 4,062](examples/characters/misa-4062/) uses vertex colours and includes eight motions for front-facing coaching. The two models below use embedded textures.
 
 | Model | Original colours | Monochrome | Animation |
 | --- | --- | --- | --- |
@@ -176,16 +190,12 @@ The [MoonBit source](moon/) uses the [Wasm linear memory backend](https://docs.m
 
 ```powershell
 moon -C moon build --target wasm --release
-if (Test-Path -LiteralPath 'tools/kernel.mjs') {
-  node tools/kernel.mjs
-} else {
-  Copy-Item -LiteralPath 'moon/_build/wasm/release/build/mono3d.wasm' -Destination 'assets/mono3d.wasm'
-}
+node tools/kernel.mjs
 npm run demo
 npm test
 ```
 
-For builds without the packaging helper, keep bytes 10000–10023 free when initializing the kernel with preloaded memory. [PR #7](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/7) covers that initialization issue and optional playback for fixed camera angles. Check your checkout for `tools/kernel.mjs` and `lib/sequence.js` before using those features.
+Use the packaged `assets/mono3d.wasm` with shared scene memory. Instantiating the intermediate build writes allocator metadata to bytes 10000–10023 and can distort the horse's tail. [The packaging helper](tools/kernel.mjs) removes the verified segment and stops on unknown data. When changing compilers, verify that the kernel still uses only caller-provided storage.
 
 ## Credits and licence
 

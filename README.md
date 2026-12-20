@@ -6,6 +6,28 @@
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
+## Misa Live · 端上动态缓存 / On-device frame cache / 端末内フレームキャッシュ
+
+**[简体中文](reports/dynamic.md) · [English](reports/dynamic.en.md) · [日本語](reports/dynamic.ja.md)**　｜　[GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
+
+| [离线演示 · Offline demo · オフライン体験](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) | RG · AIX | [引擎接口 · API](lib/dynamic.js) |
+| --- | --- | --- |
+| 8 个动作 · 8 motions · 8 動作 | [简体中文](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-zh.aix) · [English](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-en.aix) · [日本語](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-ja.aix) | [createDynamicPlayer](lib/dynamic.js) · [PoseCache](lib/pose-cache.js) |
+
+同一位 Misa，8 个动作。眼镜端从模型和关节数据绘制，逐步缓存当前动作。中文 AIX 约 **0.64 MB**。在一台 RG 上，小步快跑缓存后连续 60 秒平均呈现 **59.48 FPS**。适合固定视角的循环动作，切换动作后重新计算。[测试条件和限制](reports/dynamic.md)
+
+Run `npm run demo:dynamic -- ../misa-live` to build a standalone browser demo and three AIUI projects. キャッシュの進み具合や解放後の動作をブラウザーで確認できます。原有场景仍默认 40 FPS。
+
+## Misa · 动作切换试用 / Motion preview / 動作切替プレビュー
+
+**[简体中文](reports/motion.md) · [English](reports/motion.en.md) · [日本語](reports/motion.ja.md)**　｜　[下载试用包 / Downloads / ダウンロード](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
+
+![Misa · 4,062 triangles · Wave, jog and step jacks](examples/characters/misa-4062/Misa.png)
+
+[Misa.glb](examples/characters/misa-4062/Misa.glb) 包含 4,062 个三角面、26 个关节节点和 8 个动作，按 [MIT](LICENSE) 发布。下载 [离线演示](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/motion-preview-1/Mono3D-Misa.html)，双击打开，切换「自适应」与「固定 60」比较预热和升帧。眼镜试用包在下载页提供简中、英文和日文版。
+
+开发者可用 `npm run demo:motion -- ../misa-preview` 从源码生成试用包工程。原有场景的 40 FPS 默认设置保持不变。
+
 **欢迎来提第一个 PR！** [给录屏实验室加一个「复制本轮数据」按钮（#1）](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/1)，用浏览器就能完成。想先试试引擎？也欢迎[贴一组性能数据](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/new?template=performance.md)，告诉我们哪种画法在你的设备上更流畅。
 
 ## 画风推荐
@@ -90,6 +112,7 @@ node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey
 | 在眼镜上跑对照 | 用 AIUI 单页调试打开 [recording.ink](recording.ink)，观察四轮各 10 秒的输出。详见 [测试记录](reports/录屏与帧率.md) |
 | 画骨架、轨道和环 | [原生 Canvas 投影](lib/tubes.js) 和 [四环示例](examples/tubes.js) |
 | 画有遮挡的模型 | [三角形光栅器](lib/mono3d.js)、[立方体](examples/cube.js) 和 [马匹](examples/horse.js) |
+| 重复播放固定镜头 | [序列帧缓存](lib/sequence.js) · [接入示例、真机数据与限制](reports/sequence.md) |
 | 控制帧率或减面 | [帧率调度](lib/pacing.js) 和 [离线网格简化](lib/lod.js) |
 | 一起完善 | [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [致谢](#致谢) · [许可证](LICENSE) |
 
@@ -111,6 +134,14 @@ npm run bench
 ```
 
 改动 `lib/` 或 `examples/` 后，执行 `npm run demo` 重建离线实验室和 AIUI 单页，再跑测试。旧版马匹页单独保留原始快照。每次提交会检查演示页是否和源代码一致。
+
+## 固定镜头的动作回放
+
+短动作需要重复播放、视角和光照固定时，可以离线渲染一次，在眼镜上只更新变化的像素。每段最多支持 256 种 RGBA 颜色，保留透明像素。实时转头、自由移动相机或临时换装仍然走原来的渲染路径。这个模块按需导入，不改变默认帧率。
+
+运行 `npm run bench:sequence` 可逐帧核对三组马匹镜头，比较每帧耗时与缓存大小。[查看示例代码、RG 测量方法和结果](reports/sequence.md)
+
+[GLB 自动生成与混合渲染](reports/hybrid.md) · [English](reports/hybrid.en.md) · [日本語](reports/hybrid.ja.md)。跟练播放单绿序列帧，自由观察使用实时三维。可提前加载下一段，在空闲时间解码首帧，并按动作内容自动选择关键帧。
 
 ## 用原生 Canvas 画三维环
 
@@ -186,13 +217,16 @@ AIUI 页面通过相对路径导入 wasm 资源，用 `await asset.arrayBuffer()
 
 ## 编译与校验
 
-源码在 `moon` 中。原始 0.12.0 内核构建使用 moon 0.1.20261207 和 moonc v1.0.0-rc2。使用 [MoonBit](https://www.moonbitlang.com/) 的 [Wasm 线性内存后端](https://docs.moonbitlang.com/en/latest/toolchain/moon/package.html) 编译。重新编译会生成文件，位于 `moon/_build/wasm/release/build/mono3d.wasm`。
+源码在 `moon` 中。原始 0.12.0 内核构建使用 moon 0.1.20261207 和 moonc v1.0.0-rc2。使用 [MoonBit](https://www.moonbitlang.com/) 的 [Wasm 线性内存后端](https://docs.moonbitlang.com/en/latest/toolchain/moon/package.html) 编译。重新编译会生成中间文件 `moon/_build/wasm/release/build/mono3d.wasm`。
 
 ```powershell
 moon -C moon build --target wasm --release
-Copy-Item -LiteralPath 'moon/_build/wasm/release/build/mono3d.wasm' -Destination 'assets/mono3d.wasm'
-node check.mjs
+node tools/kernel.mjs
+npm run demo
+npm test
 ```
+
+使用共享内存时请加载 `assets/mono3d.wasm`。当前内核没有动态分配，但 MoonBit 编译器仍会生成一段分配器初始化数据。直接加载中间文件会在实例化时改写场景的第 10000 至 10023 字节，可能拉长马尾的三角形。`tools/kernel.mjs` 只移除已核对的初始化段，遇到未知数据段会停止。更换编译器时请复核内核是否仍然完全使用调用方提供的工作区。
 
 `demo.html` 是随包演示快照，自带构建时的内核。改动源码并编译后，用 `node check.mjs` 和 `node bench.mjs` 测试更新后的 `assets/mono3d.wasm`。无需重建演示页即可运行这两项测试。
 

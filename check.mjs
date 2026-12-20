@@ -3,6 +3,17 @@ import assert from 'node:assert/strict';
 import {transform as T} from './lib/matrix.js';
 import {workBytes,loadMono3D} from './lib/mono3d.js';
 const wasm=readFileSync(new URL('./assets/mono3d.wasm',import.meta.url));
+// A scene can already own *all* of the imported memory. In the horse
+// fixture, byte 10000 is inside the packed vertex stream of the tail.
+const shared=new WebAssembly.Memory({initial:2,maximum:2});
+const sceneBytes=new Uint8Array(shared.buffer);
+sceneBytes.fill(0x5a);
+const before=sceneBytes.slice();
+await WebAssembly.instantiate(wasm,{env:{memory:shared}});
+const changed=sceneBytes.findIndex((v,i)=>v!==before[i]);
+assert.equal(changed,-1,'instantiation changed the scene at byte '+changed);
+console.log('PASS. Instantiation preserves preloaded scene bytes.');
+
 async function primitives(){
   const memory=new WebAssembly.Memory({initial:70,maximum:70}),ptr=65536,out=ptr+workBytes(2);
   const m=await loadMono3D(wasm,memory,ptr,out);

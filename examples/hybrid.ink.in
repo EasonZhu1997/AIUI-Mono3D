@@ -1,0 +1,113 @@
+<script def>{"navigationBarTitleText":"Mono3D","schema":{"data":{"type":"object","properties":{}}}}</script>
+<script setup>
+import wx from 'wx';
+import {transform} from '../../lib/matrix.js';
+import {FramePacer} from '../../lib/pacing.js';
+import {Headset} from '../../lib/orientation.js';
+import {SequencePlayer} from '../../lib/sequence.js';
+import {HybridPlayer} from '../../lib/hybrid.js';
+import {preparePasture,stations} from '../../examples/horse.js';
+import scene from '../../assets/scene.wasm';
+import kernel from '../../assets/mono3d.wasm';
+import body from '../../assets/motion.wasm';
+import shoulder from '../../assets/shoulder.wasm';
+
+const now=()=>typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
+const clip=async asset=>new Uint8Array(await asset.arrayBuffer(),16);
+const names=['全身','肩侧'];
+export default {
+  data:{label:'准备中',hint:''},
+  async onReady(){
+    this.visible=this.visible!==false;
+    const ctx=wx.createCanvasContext('track');
+    try{
+      const model=await WebAssembly.instantiate(await scene.arrayBuffer(),{});
+      const room=await preparePasture((model.instance||model).exports,await kernel.arrayBuffer());
+      const image=ctx.createImageData(480,352);
+      const dst=new Uint8Array(image.data.buffer,image.data.byteOffset,image.data.byteLength);
+      const player=new SequencePlayer(await clip(body));
+      if(this.dead)return;
+      this.stage=0;this.elapsed=0;this.yaw=0;this.observe=false;
+      this.pacer=new FramePacer();
+      this.head=new Headset();
+      this.hybrid=new HybridPlayer(player,(t,camera)=>{
+        room.frame(camera,stations[this.stage],t,1);
+        return room.renderer.pixels;
+      });
+      this.tick=()=>{
+        if(!this.visible||this.dead)return;
+        const start=now();
+        if(this.pacer.ready(start)){
+          if(this.last!=null)this.elapsed+=Math.max(0,start-this.last);
+          this.last=start;
+          let camera=null;
+          if(this.observe){
+            if(!this.head.origin)this.head.lock();
+            camera=this.head.view()||transform(0,0,0,0,this.yaw);
+          }
+          dst.set(this.hybrid.frame(this.elapsed,camera));
+          ctx.putImageData(image,0,0);
+          if(ctx.flush)ctx.flush();
+          this.pacer.submit(now()-start);
+        }
+        try{
+          if(this.hybrid.idle(this.pacer.idleMs(now()))&&this.waiting)this.swap();
+        }catch(e){this.failed(e);}
+        this.raf=requestAnimationFrame(this.tick);
+      };
+      this.resume();
+    }catch(e){this.setData({label:'加载失败'});console.error('M3HYBRID '+String(e));}
+  },
+  label(){
+    const title=this.observe?'自由观察':'跟练';
+    const hint=this.observe?'转头观察   ·   轻点回跟练':'轻点自由观察   ·   滑动切换镜头';
+    this.setData({label:title+'   '+names[this.stage],hint:this.waiting?'准备下一镜头…':hint});
+    console.log('M3HYBRID '+title+' '+this.stage);
+  },
+  failed(e){
+    this.waiting=false;this.setData({hint:'预加载失败   ·   滑动重试'});
+    console.error('M3HYBRID '+String(e));
+  },
+  prepare(){
+    const next=1-this.stage;
+    this.hybrid.preload(next,()=>clip(next?shoulder:body)).catch(e=>this.failed(e));
+  },
+  swap(){
+    if(this.hybrid.activate(1-this.stage)){
+      this.stage=1-this.stage;this.waiting=false;
+      this.prepare();
+    }else{this.waiting=true;this.prepare();}
+    this.label();
+  },
+  onKeyUp(e){
+    if(!this.running)return;
+    const k=e.code;
+    if(k==='Enter'||k==='NumpadEnter'||k==='Space'){
+      this.observe=!this.observe;this.yaw=0;this.pacer.reset();
+      if(this.observe)this.head.start();else this.head.stop();
+      this.label();
+    }else if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)){
+      if(this.observe){
+        const dir=k==='ArrowUp'||k==='ArrowLeft'?-1:1;
+        this.yaw=Math.min(.13,Math.max(-.13,this.yaw+.045*dir));
+      }else this.swap();
+    }
+  },
+  resume(){
+    if(!this.tick||this.running||!this.visible||this.dead)return;
+    this.running=true;this.last=null;this.pacer.reset();
+    if(this.observe)this.head.start();
+    this.label();this.prepare();this.tick();
+  },
+  onShow(){this.visible=true;this.resume();},
+  onHide(){
+    this.visible=false;this.running=false;this.waiting=false;
+    if(this.raf!=null)cancelAnimationFrame(this.raf);
+    if(this.head)this.head.stop();
+    if(this.hybrid)this.hybrid.cancel();
+  },
+  onUnload(){this.dead=true;this.onHide();this.tick=this.hybrid=null;}
+}
+</script>
+<page><view class="body"><canvas id="track" class="plane" width="480" height="352"/><text class="title">{{label}}</text><text class="hint">{{hint}}</text></view></page>
+<style>.body{width:480px;height:352px;background-color:#000000;}.plane{position:absolute;left:0;top:0;width:480px;height:352px;}.title{position:absolute;left:16px;top:8px;font-size:20px;color:#57ff88;}.hint{position:absolute;left:16px;top:318px;font-size:18px;color:#43dc68;}</style>

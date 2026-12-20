@@ -2,7 +2,9 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Back to Mono3D](../../README.en.md)
 
-Each GLB contains one glTF 2.0 model, its textures and its animations. Open a single file in a compatible viewer and select an animation clip. For a lightweight running figure on RG, start with the [AI skill](../../README.en.md#ai-skill).
+[Misa 4,062](misa-4062/) uses vertex colours and includes eight motions for fixed front views. Try [on-device caching](../../reports/dynamic.en.md) or [pre-rendered playback](../../reports/motion.en.md). The back of the mesh is incomplete.
+
+The models below include textures and animations in each GLB. Open a single file in a compatible viewer and select an animation clip. For a lightweight running figure on RG, start with the [AI skill](../../README.en.md#ai-skill).
 
 | Character | Original colours | Monochrome green | Triangles per model | Motions |
 | --- | --- | --- | ---: | --- |

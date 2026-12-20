@@ -8,6 +8,14 @@ Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するため
 
 [クイックスタート](#クイックスタート) · [キャラクターモデル](#キャラクターモデル) · [描画負荷の目安](#描画負荷の目安) · [実装例](#canvas-でリングを描く) · [開発に参加する](CONTRIBUTING.ja.md) · [変更履歴](CHANGELOG.ja.md)
 
+## Misa Live · 端末内フレームキャッシュ
+
+[日本語ガイド](reports/dynamic.ja.md) · [オフライン体験版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) · [日本語版 AIX](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-ja.aix) · [ダウンロード一覧](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
+
+グラス側でモデルと関節データから Misa を描画し、現在の動作のフレームを再利用します。中国語版 AIX は約 0.64 MB です。RG 1 台、録画なしで「小走り」を測定したところ、キャッシュ完了後の 60 秒間は平均 59.48 FPS でした。動作を切り替えるとキャッシュを解放します。固定視点専用です。[測定条件と制限](reports/dynamic.ja.md#rg-実測)
+
+`npm run demo:dynamic -- ../misa-live` でブラウザー用デモと 3 言語の AIUI プロジェクトを新しいディレクトリに生成します。[事前描画版](reports/motion.ja.md)を試すには `npm run demo:motion -- ../misa-preview` を実行します。既存のデモの初期値は 40 FPS のままです。
+
 ## クイックスタート
 
 リポジトリをダウンロードして展開し、ディレクトリ構成を保ったままお試しください。
@@ -28,6 +36,12 @@ npm run bench
 ```
 
 `lib/` や比較デモのサンプルを変更したら、`npm run demo` で再生成してから `npm test` を実行してください。生成した `recording.html` と `recording.ink` は両方コミットします。馬のデモには当時のカーネルが埋め込まれています。
+
+## 固定視点の再生とリアルタイム 3D
+
+照明と視点を固定して短い動作を繰り返す場合は、[bakeSequence と SequencePlayer](lib/sequence.js) を使えます。1 クリップにつき最大 256 色の RGBA を保存し、変化した画素を更新します。`npm run bench:sequence` で馬の 3 つの視点について全フレームをリアルタイム描画と照合できます。[RG の実測結果（中国語）](reports/sequence.md)
+
+[GLB 変換とハイブリッド再生のガイド](reports/hybrid.ja.md)では、キーフレーム間隔の自動調整、先読み、視点移動時のリアルタイム 3D への切り替えを説明しています。変換ツールの依存パッケージは `npm ci --ignore-scripts --prefix tools/glb` で別途インストールし、`npm run test:glb` で検証します。
 
 ## キャラクターの選び方
 
@@ -66,7 +80,7 @@ node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey
 
 ## キャラクターモデル
 
-[アニメーション付き GLB、モデリング用コード、オフラインプレビュー](examples/characters/README.ja.md)を用意しています。各 GLB にアニメーションとテクスチャが含まれています。
+[アニメーション付き GLB、モデリング用コード、オフラインプレビュー](examples/characters/README.ja.md)を用意しています。[Misa 4,062](examples/characters/misa-4062/) は頂点カラーを使い、正面から見た 8 種類の動作を収録しています。以下の 2 モデルにはテクスチャを埋め込んであります。
 
 | モデル | オリジナルカラー | 緑色単色 | 動作 |
 | --- | --- | --- | --- |
@@ -176,16 +190,12 @@ async function initCube(ctx) {
 
 ```powershell
 moon -C moon build --target wasm --release
-if (Test-Path -LiteralPath 'tools/kernel.mjs') {
-  node tools/kernel.mjs
-} else {
-  Copy-Item -LiteralPath 'moon/_build/wasm/release/build/mono3d.wasm' -Destination 'assets/mono3d.wasm'
-}
+node tools/kernel.mjs
 npm run demo
 npm test
 ```
 
-パッケージ作成用スクリプトがない版で、データの入ったメモリを使ってカーネルを初期化するときは、オフセット 10000～10023 の領域を空けてください。[PR #7](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/7) では、この初期化処理の修正と固定視点のアニメーション再生機能を扱っています。利用前に、手元の版に `tools/kernel.mjs` と `lib/sequence.js` が含まれているか確認してください。
+シーンとメモリを共有する場合は、処理済みの `assets/mono3d.wasm` を使います。中間ファイルを直接初期化するとオフセット 10000～10023 にアロケーターの情報が書き込まれ、馬の尾が変形することがあります。[パッケージ作成スクリプト](tools/kernel.mjs) は確認済みの初期化データだけを除去し、未知のデータがあれば停止します。コンパイラの変更時は、カーネルが呼び出し側の用意した作業領域だけを使うことを再確認してください。
 
 ## 謝辞とライセンス
 
