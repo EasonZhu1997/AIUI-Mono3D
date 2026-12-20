@@ -184,13 +184,16 @@ AIUI 页面通过相对路径导入 wasm 资源，用 `await asset.arrayBuffer()
 
 ## 编译与校验
 
-源码在 `moon` 中。原始 0.12.0 内核构建使用 moon 0.1.20261207 和 moonc v1.0.0-rc2。使用 [MoonBit](https://www.moonbitlang.com/) 的 [Wasm 线性内存后端](https://docs.moonbitlang.com/en/latest/toolchain/moon/package.html) 编译。重新编译会生成文件，位于 `moon/_build/wasm/release/build/mono3d.wasm`。
+源码在 `moon` 中。原始 0.12.0 内核构建使用 moon 0.1.20261207 和 moonc v1.0.0-rc2。使用 [MoonBit](https://www.moonbitlang.com/) 的 [Wasm 线性内存后端](https://docs.moonbitlang.com/en/latest/toolchain/moon/package.html) 编译。重新编译会生成中间文件 `moon/_build/wasm/release/build/mono3d.wasm`。
 
 ```powershell
 moon -C moon build --target wasm --release
-Copy-Item -LiteralPath 'moon/_build/wasm/release/build/mono3d.wasm' -Destination 'assets/mono3d.wasm'
-node check.mjs
+node tools/kernel.mjs
+npm run demo
+npm test
 ```
+
+使用共享内存时请加载 `assets/mono3d.wasm`。当前内核没有动态分配，但 MoonBit 编译器仍会生成一段分配器初始化数据。直接加载中间文件会在实例化时改写场景的第 10000 至 10023 字节，可能拉长马尾的三角形。`tools/kernel.mjs` 只移除已核对的初始化段，遇到未知数据段会停止。更换编译器时请复核内核是否仍然完全使用调用方提供的工作区。
 
 `demo.html` 是随包演示快照，自带构建时的内核。改动源码并编译后，用 `node check.mjs` 和 `node bench.mjs` 测试更新后的 `assets/mono3d.wasm`。无需重建演示页即可运行这两项测试。
 
