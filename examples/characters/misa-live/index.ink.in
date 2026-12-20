@@ -1,0 +1,88 @@
+<script def>{"navigationBarTitleText":"Misa"}</script>
+<script setup>
+import wx from 'wx'
+import model from '../../assets/misa.wasm'
+// ENGINE
+const ui=/* LOCALE */null
+const centered=transform()
+export default {
+  data:{title:'Misa',mode:'',hint:ui.loading},
+  async onReady(){
+    try{
+      const instance=await WebAssembly.instantiate(await model.arrayBuffer(),{})
+      if(this.dead)return
+      this.screen=wx.createCanvasContext('stage')
+      this.misa=new Misa((instance.instance||instance).exports,this.screen)
+      this.sensor=tracking(ui.language,mode=>this.setData({mode}))
+      this.trim=()=>this.onMemoryWarning()
+      if(typeof wx.onMemoryWarning==='function')wx.onMemoryWarning(this.trim)
+      this.begin()
+    }catch(error){
+      this.close()
+      if(!this.dead)this.setData({hint:ui.error})
+    }
+  },
+  begin(){
+    this.done=false
+    this.last=-1
+    this.loop=createShowcase(this.screen,(ctx,seconds)=>{
+      if(seconds>=90){
+        this.done=true
+        this.close()
+        this.setData({mode:'',title:ui.complete,hint:ui.replay})
+        return
+      }
+      const tick=Math.floor(seconds),index=Math.floor(tick/30)
+      if(this.last!==tick){
+        this.last=tick
+        this.setData({title:ui.moves[index]+'   '+(30-tick%30)+'s',hint:ui.cues[index]})
+      }
+      const view=this.sensor.view()
+      this.misa.paint(ctx,index,seconds%30,view||centered)
+    })
+    if(this.limited)this.loop.pressure()
+    if(!this.hidden)this.onShow()
+  },
+  onShow(){
+    this.hidden=false
+    if(this.loop&&!this.active){
+      this.active=true
+      this.sensor.start()
+      this.loop.show()
+    }
+  },
+  onHide(){
+    this.hidden=true
+    this.active=false
+    this.sensor?.stop()
+    this.loop?.hide()
+  },
+  onMemoryWarning(){
+    this.limited=true
+    this.loop?.pressure()
+  },
+  close(){
+    this.active=false
+    this.sensor?.stop()
+    this.loop?.dispose()
+    this.loop=null
+  },
+  onUnload(){
+    this.dead=true
+    this.close()
+    if(this.trim&&typeof wx.offMemoryWarning==='function')wx.offMemoryWarning(this.trim)
+    this.misa=this.sensor=this.screen=this.trim=null
+  },
+  onKeyUp({code,repeat}){
+    if(this.done&&!this.hidden&&!this.dead&&!repeat&&['Enter','NumpadEnter','Space'].includes(code))this.begin()
+  }
+}
+</script>
+<page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><text class="title">{{title}}</text><text class="mode">{{mode}}</text><text class="hint">{{hint}}</text></view></page>
+<style>
+.body{width:480px;height:352px;background-color:#000;}
+.plane{position:absolute;left:0;top:0;width:480px;height:352px;}
+.title{position:absolute;left:16px;top:10px;font-size:21px;color:#6fff9e;}
+.mode{position:absolute;right:16px;top:12px;font-size:16px;color:#57dc81;}
+.hint{position:absolute;left:16px;top:313px;font-size:18px;color:#6fff9e;}
+</style>

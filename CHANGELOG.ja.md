@@ -4,6 +4,8 @@
 
 ## 未リリース
 
+- [Misa Live Mesh](examples/characters/misa-live/README.ja.md) の 3 言語版とメッシュ比較ツールを追加しました。[RG 実機データ](reports/rg-live-mesh.ja.md)に各表示間隔、ウォームアップ全体、メッシュ単独の比較を収録しています。
+
 - [Misa 3DoF 空間キャッシュ](examples/dynamic/SPATIAL.md#日本語)、軌道再生テスト、展示用の Canvas Boost ダブルバッファを追加しました。スナップショット失敗時にポーズの先読みを停止します。[RG 実測結果と試験手順](reports/rg-comparison.ja.md)を公開しました。
 - [Misa Live の端末内キャッシュ](reports/dynamic.ja.md)と[動作切り替えの体験版](reports/motion.ja.md)を追加しました。三角形 4,062 枚のモデル、8 種類の動作、3 言語のサンプルと実測結果を収録しています。
 - [GLB 変換とハイブリッド描画](reports/hybrid.ja.md)を追加しました。キーフレーム間隔の自動調整、空き時間での先読み、リアルタイム表示への切り替えに対応します。

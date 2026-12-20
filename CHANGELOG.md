@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- 新增 [Misa Live Mesh](examples/characters/misa-live/README.md) 三语实时三维热身示例和网格对照工具。[RG 实测](reports/rg-live-mesh.md)包含逐帧呈现间隔、整段热身与独立模型对照。
+
 - 增加 [Misa 3DoF 空间缓存](examples/dynamic/SPATIAL.md)、独立轨迹回放和可选的 Canvas Boost 双缓冲展示模块。快照失效时关闭姿势预加载。附 [RG 对照数据和实机测试方案](reports/rg-comparison.md)。
 - 新增 [Misa Live](reports/dynamic.md) 端上动态缓存和[动作切换试用](reports/motion.md)，提供 4,062 面模型、8 个动作、三语示例和测量记录。
 - 新增 [GLB 转换与混合渲染](reports/hybrid.md)，支持自动选择关键帧、空闲预加载和实时视角切换。

@@ -6,6 +6,8 @@
 
 **[Misa 4,062 · 8 个动作 / 8 motions / 8 動作](misa-4062/)**　·　[简体中文](../../reports/dynamic.md) · [English](../../reports/dynamic.en.md) · [日本語](../../reports/dynamic.ja.md)
 
+**Misa Live Mesh · 1,765 △**　·　[简体中文](misa-live/README.md) · [English](misa-live/README.en.md) · [日本語](misa-live/README.ja.md)
+
 新版采用顶点色，专为正面跟练制作。可选择[眼镜端实时生成和缓存](../../reports/dynamic.md)或[预渲染回放](../../reports/motion.md)。下表保留 V4 和小猴子，方便已有工程继续引用。
 
 | 角色 | 原色 | 单绿 | 每个模型的三角面 | 动作 |
