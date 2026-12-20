@@ -1,0 +1,67 @@
+<script def>{"navigationBarTitleText":"Mono3D","schema":{"data":{"type":"object","properties":{}}}}</script>
+<script setup>
+import wx from 'wx';
+import {transform} from '../../lib/matrix.js';
+import {FramePacer} from '../../lib/pacing.js';
+import {SequencePlayer} from '../../lib/sequence.js';
+import {preparePasture,stations} from '../../examples/horse.js';
+import scene from '../../assets/scene.wasm';
+import kernel from '../../assets/mono3d.wasm';
+import clip from '../../assets/motion.wasm';
+const clock=()=>typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
+async function init(ctx){
+  const model=await WebAssembly.instantiate(await scene.arrayBuffer(),{});
+  const room=await preparePasture((model.instance||model).exports,await kernel.arrayBuffer());
+  const player=new SequencePlayer(new Uint8Array(await clip.arrayBuffer(),16));
+  const camera=transform(), pacer=new FramePacer({rates:[40]});
+  const image=ctx.createImageData(480,352);
+  const dst=new Uint8Array(image.data.buffer,image.data.byteOffset,image.data.byteLength);
+  const order=['live','replay','replay','live'];
+  const costs=[],gaps=[];
+  let stage=0,i=-4,last;
+  return ()=>{
+    const start=clock();
+    if(!pacer.ready(start))return false;
+    const mode=order[stage],live=mode==='live',frame=(i+40)%40;
+    if(live)room.frame(camera,stations[0],frame/40,1);
+    dst.set(live?room.renderer.pixels:player.seek(frame));
+    ctx.putImageData(image,0,0);
+    if(ctx.flush)ctx.flush();
+    const end=clock(),cost=end-start;
+    pacer.submit(cost);
+    if(i>=0){
+      costs.push(cost);
+      if(i)gaps.push(end-last);
+    }
+    last=end;
+    // Use complete cycles of the same 40 poses. A slower path takes longer.
+    if(++i===(live?40:240)){
+      const sum=a=>a.reduce((x,y)=>x+y,0);
+      const p95=a=>a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1];
+      console.log('M3SEQ '+JSON.stringify({stage,mode,frames:i,span:sum(gaps),
+        mean:sum(costs)/i,p95:p95(costs),gap95:p95(gaps),maxGap:Math.max(...gaps)}));
+      i=-4;stage++;costs.length=gaps.length=0;pacer.reset();
+    }
+    return stage===order.length;
+  };
+}
+export default {
+  data:{label:'Mono3D'},
+  onReady(){
+    this.active=true;
+    init(wx.createCanvasContext('track')).then(tick=>{
+      const next=()=>{
+        if(!this.active)return;
+        if(tick()){this.setData({label:'已结束'});return;}
+        this.raf=requestAnimationFrame(next);
+      };
+      console.log('M3SEQ ready');
+      next();
+    }).catch(e=>{console.error('M3SEQ '+String(e));this.setData({label:'加载失败'});});
+  },
+  onHide(){this.active=false;if(this.raf!=null)cancelAnimationFrame(this.raf);},
+  onUnload(){this.onHide();}
+}
+</script>
+<page><view class="body"><canvas id="track" class="plane" width="480" height="352"/><text class="title">{{label}}</text></view></page>
+<style>.body{width:480px;height:352px;background-color:#000000;}.plane{position:absolute;left:0;top:0;width:480px;height:352px;}.title{position:absolute;left:12px;top:7px;font-size:18px;color:#57ff88;}</style>
