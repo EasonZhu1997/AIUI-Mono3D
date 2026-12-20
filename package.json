@@ -9,18 +9,22 @@
     "./matrix": "./lib/matrix.js",
     "./orientation": "./lib/orientation.js",
     "./mono3d.wasm": "./assets/mono3d.wasm",
-    "./lod": "./lib/lod.js",
-    "./pacing": "./lib/pacing.js",
+    "./dynamic": "./lib/dynamic.js",
     "./transition": "./lib/transition.js",
+    "./pose-cache": "./lib/pose-cache.js",
     "./rows": "./lib/rows.js",
     "./rows.wasm": "./assets/rows.wasm",
+    "./lod": "./lib/lod.js",
+    "./pacing": "./lib/pacing.js",
     "./tubes": "./lib/tubes.js"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs && node tools/demo.mjs --check",
-    "demo:motion": "node tools/motion.mjs",
+    "test": "node check.mjs && node --test recording.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
     "bench": "node bench.mjs",
-    "demo": "node tools/demo.mjs"
+    "demo": "node tools/demo.mjs",
+    "demo:motion": "node tools/motion.mjs",
+    "demo:dynamic": "node tools/dynamic.mjs",
+    "test:dynamic": "node --test tools/dynamic.test.mjs && node tools/check-dynamic.mjs"
   },
   "license": "MIT"
 }

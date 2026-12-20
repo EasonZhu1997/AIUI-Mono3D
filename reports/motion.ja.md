@@ -1,5 +1,7 @@
 # Misa モーション切り替え体験版
 
+このページは事前描画版の説明です。[Misa Live](dynamic.ja.md) ではグラス側でポーズを描画して保存します。
+
 [简体中文](motion.md) · [English](motion.en.md) · [日本語](motion.ja.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
 
 ![Misa · 4,062](../examples/characters/misa-4062/Misa.png)

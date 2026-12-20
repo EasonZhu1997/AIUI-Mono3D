@@ -1,5 +1,7 @@
 # Misa motion transitions · Preview
 
+This page covers the pre-rendered preview. [Misa Live](dynamic.en.md) renders and caches poses on the glasses.
+
 [简体中文](motion.md) · [English](motion.en.md) · [日本語](motion.ja.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
 
 ![Misa · 4,062](../examples/characters/misa-4062/Misa.png)

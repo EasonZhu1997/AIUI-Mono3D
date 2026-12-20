@@ -4,6 +4,18 @@
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
+## Misa Live · 端上动态缓存 / On-device frame cache / 端末内フレームキャッシュ
+
+**[简体中文](reports/dynamic.md) · [English](reports/dynamic.en.md) · [日本語](reports/dynamic.ja.md)**　｜　[GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
+
+| [离线演示 · Offline demo · オフライン体験](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) | RG · AIX | [引擎接口 · API](lib/dynamic.js) |
+| --- | --- | --- |
+| 8 个动作 · 8 motions · 8 動作 | [简体中文](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-zh.aix) · [English](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-en.aix) · [日本語](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-ja.aix) | [createDynamicPlayer](lib/dynamic.js) · [PoseCache](lib/pose-cache.js) |
+
+同一位 Misa，8 个动作。眼镜端从模型和关节数据绘制，逐步缓存当前动作。中文 AIX 约 **0.64 MB**。在一台 RG 上，小步快跑缓存后连续 60 秒平均呈现 **59.48 FPS**。适合固定视角的循环动作，切换动作后重新计算。[测试条件和限制](reports/dynamic.md)
+
+Run `npm run demo:dynamic -- ../misa-live` to build a standalone browser demo and three AIUI projects. キャッシュの進み具合や解放後の動作をブラウザーで確認できます。原有场景仍默认 40 FPS。
+
 ## Misa · 动作切换试用 / Motion preview / 動作切替プレビュー
 
 **[简体中文](reports/motion.md) · [English](reports/motion.en.md) · [日本語](reports/motion.ja.md)**　｜　[下载试用包 / Downloads / ダウンロード](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)

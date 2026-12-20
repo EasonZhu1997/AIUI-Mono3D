@@ -1,5 +1,7 @@
 # Misa · 4,062
 
+**Misa Live** · [端上动态缓存](../../../reports/dynamic.md) · [On-device frame cache](../../../reports/dynamic.en.md) · [端末内フレームキャッシュ](../../../reports/dynamic.ja.md)
+
 [简体中文](../../../reports/motion.md) · [English](../../../reports/motion.en.md) · [日本語](../../../reports/motion.ja.md) · [Downloads](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
 
 ![Misa · Wave, jog and step jacks](Misa.png)

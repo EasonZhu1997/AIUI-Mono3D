@@ -1,5 +1,7 @@
 # Misa 跟练 · 动作切换试用版
 
+此页记录预渲染版。需要在眼镜上从关节数据生成画面，可试用 [Misa Live 动态缓存版](dynamic.md)。
+
 [简体中文](motion.md) · [English](motion.en.md) · [日本語](motion.ja.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
 
 ![Misa · 4,062](../examples/characters/misa-4062/Misa.png)

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Mono3D · Misa Live</title>
+<style>
+*{box-sizing:border-box}
+:root{--white:#eff9f5;--mint:#79ffc0;--pale:#abbeb6;--line:#293a34;--tile:#111d18;--gold:#ffd38a}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 26% 0,#13251e 0,transparent 55%),#09100d;color:var(--white);font:16px/1.55 system-ui,"Microsoft YaHei","Yu Gothic",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;padding:24px 30px 46px;margin:auto}
+header,.line,.buttons,.section{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding:0 0 19px;border-bottom:1px solid var(--line)}
+.brand{font:bold 17px ui-monospace,monospace;letter-spacing:1px}
+.brand svg{vertical-align:middle;margin-right:12px;color:var(--mint)}
+small,.muted{font-size:14px;color:var(--pale)}
+select,button{font:inherit;color:inherit;border:1px solid #41594d;background:#13251d;border-radius:9px;padding:10px 14px;cursor:pointer}
+select{padding:7px 12px;font-size:14px}
+button:hover,select:hover{border-color:var(--mint)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+button:disabled{opacity:.56;cursor:wait}
+h1{font-size:clamp(24px,3.5vw,38px);letter-spacing:-.6px;line-height:1.3;margin:27px 0 7px}
+p{margin:0 0 23px;color:var(--pale)}
+h2{font-size:20px;margin:0;font-weight:600}
+.layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(340px,1fr);gap:20px}
+.box{background:var(--tile);border:1px solid var(--line);border-radius:18px;padding:22px;min-width:0}
+.viewport{background:#000;border:1px solid var(--line);border-radius:12px;position:relative;display:grid;place-items:center;overflow:hidden;margin:15px 0}
+canvas{display:block;width:100%;max-width:480px;height:auto;aspect-ratio:480/352}
+.tag{position:absolute;top:12px;left:15px;letter-spacing:1px;font:13px ui-monospace,monospace;color:#98b3a6}
+#phase{font-size:14px;color:var(--mint);font-weight:600}
+#phase[data-state="live"]{color:var(--gold)}
+#motion{max-width:62%}
+.buttons{gap:10px}.buttons button{flex:1;white-space:nowrap}
+#pause{background:var(--mint);border-color:var(--mint);color:#082318;font-weight:650}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}
+.metric{min-width:0;background:#0a1510;padding:13px 15px;border:1px solid #1f3028;border-radius:12px}
+.metric b{display:block;font-size:30px;font-weight:560;letter-spacing:-.6px}
+#fps{color:var(--mint)}#count{font:600 15px ui-monospace,monospace}
+progress{appearance:none;width:100%;height:8px;display:block;margin:11px 0 14px;border:none;border-radius:8px;overflow:hidden;background:#273831;color:var(--mint)}
+progress::-webkit-progress-bar{background:#273831}progress::-webkit-progress-value{background:var(--mint)}
+progress::-moz-progress-bar{background:var(--mint)}
+#tip{font-size:14px;min-height:3.15em;margin-bottom:15px}
+#drop{width:100%;color:var(--mint)}
+footer{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:26px;border-top:1px solid var(--line);padding-top:16px}
+footer p{font-size:14px;margin:0}footer strong{display:block;color:var(--white);margin-bottom:4px}
+@media(max-width:830px){main{padding:16px}.layout,footer{grid-template-columns:1fr}.box{padding:16px}.viewport{margin:12px 0}.buttons button{padding:9px 6px;font-size:14px}.metric{padding:10px}.metric b{font-size:27px}}
+</style>
+<main>
+<header><div class="brand"><svg width="30" height="32" viewBox="0 0 30 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 2 28 9.5 15 17 2 9.5ZM2 9.5v13L15 30l13-7.5v-13M15 17v13M8.5 6l13 7.5v6"/></svg>MONO3D</div>
+<select id="lang" aria-label="Language"><option value="zh">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></header>
+<h1 id="headline"></h1><p id="summary"></p>
+<div class="layout">
+<section class="box">
+<div class="line"><h2>Misa</h2><select id="motion"></select></div>
+<div class="viewport"><canvas width="480" height="352" id="stage"></canvas><span class="tag">RG · 480 × 352</span></div>
+<div class="buttons"><button id="prev"></button><button id="pause"></button><button id="next"></button></div>
+</section>
+<section class="box">
+<div class="line"><h2 id="cache"></h2><span id="phase" aria-live="polite"></span></div>
+<div class="metrics">
+<div class="metric"><small id="drawTitle"></small><b id="fps">—</b></div>
+<div class="metric"><small id="targetTitle"></small><b id="hz">—</b></div>
+<div class="metric"><small id="memTitle"></small><b id="mem">—</b></div>
+<div class="metric"><small id="workTitle"></small><b id="work">—</b></div>
+</div>
+<div class="line"><label for="bar" id="progressTitle"></label><span id="count"></span></div>
+<progress id="bar" value="0" max="150"></progress>
+<p id="tip"></p>
+<button id="drop"></button>
+</section>
+</div>
+<footer><p><strong id="helpTitle"></strong><span id="help"></span></p><p><strong id="noteTitle"></strong><span id="note"></span></p></footer>
+</main>
+<script>
+// ENGINE
+const strings={
+ zh:{
+  headline:'Misa · 动态缓存',summary:'跟着人物做一个动作，观察眼镜如何把实时绘制的画面存起来，在下一轮复用。',
+  cache:'当前动作',drawTitle:'浏览器绘制 FPS',memTitle:'帧缓存 MB',workTitle:'3D 渲染次数',progressTitle:'已缓存姿势',
+  filling:'实时绘制中',hot:'已缓存',live:'仅实时绘制',drop:'释放缓存，观察实时绘制',restore:'重新启用缓存',
+  fillTip:'这一轮按时间推进。遇到已经画过的姿势，就补画一个缺失的姿势。',
+  hotTip:'现在直接读取缓存。看一看右下角的 3D 渲染次数是否停止增加。',
+  liveTip:'帧缓存已清空。每个新姿势都要重新计算，可以重新启用缓存对比。',
+  helpTitle:'试试切换动作',help:'左右方向键切换动作，空格暂停或继续。每次切换只保留新动作的帧。切换到其他标签页也会释放缓存。',
+  noteTitle:'本机测量',note:'页面显示当前浏览器的绘制频率。RG 眼镜的实显帧率请查看真机测试。释放按钮仅触发播放器的内存压力处理。'
+ },
+ en:{
+  headline:'Misa · On-device frame cache',summary:'Follow a motion and watch the renderer save poses for later loops.',
+  cache:'Current motion',drawTitle:'Browser draws/s',memTitle:'Frame cache (MB)',workTitle:'3D renders',progressTitle:'Cached poses',
+  filling:'Rendering',hot:'Cached',live:'Live only',drop:'Release cache and render live',restore:'Enable caching again',
+  fillTip:'The motion follows elapsed time. A cache hit leaves room to render one missing pose.',
+  hotTip:'All poses are ready. Watch the 3D render count stay still while playback continues.',
+  liveTip:'The cache is empty. Each new pose needs another 3D render. Enable caching to compare.',
+  helpTitle:'Change motions',help:'Use the arrow keys to switch and Space to pause or resume. Switching motions or hiding this tab clears cached frames.',
+  noteTitle:'Local measurement',note:'The counter measures draws in this browser. See the RG test for display rates on glasses. Release invokes the player’s pressure handler only.'
+ },
+ ja:{
+  headline:'Misa · フレームキャッシュ',summary:'動きに合わせて体を動かしながら、端末で描画したポーズが次のループで再利用される様子を確認できます。',
+  cache:'現在の動作',drawTitle:'ブラウザー描画 FPS',memTitle:'キャッシュ MB',workTitle:'3D 描画回数',progressTitle:'保存済みポーズ',
+  filling:'描画中',hot:'保存完了',live:'毎回描画',drop:'キャッシュを解放して毎回描画',restore:'キャッシュを再開',
+  fillTip:'経過時間に合わせて再生します。保存済みのポーズを使えるときに、未保存のポーズを一つ描画します。',
+  hotTip:'全ポーズが揃いました。再生中も右下の 3D 描画回数が増えないことを確認できます。',
+  liveTip:'保存したデータを解放しました。ポーズごとに再描画します。キャッシュを再開して比較できます。',
+  helpTitle:'動きを切り替える',help:'左右の矢印キーで切り替え、スペースで一時停止・再開します。動作の切り替え時やタブが非表示になったときにキャッシュを解放します。',
+  noteTitle:'測定について',note:'表示値はこのブラウザーの描画頻度です。グラスでの表示 FPS は RG の実測結果をご覧ください。解放ボタンはプレーヤーのメモリ警告処理を呼び出します。'
+ }
+}
+const $=id=>document.getElementById(id)
+const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer
+const opts={
+ ctx:$('stage').getContext('2d'),clips:scene.clips,clock:()=>performance.now(),
+ request:cb=>requestAnimationFrame(cb),cancel:id=>cancelAnimationFrame(id),
+ kernel:decode('__KERNEL__'),model:decode('__MODEL__')
+}
+let player,copy,ui,baseline=null,loading=false
+function refresh(reset=false){
+ if(!player)return
+ const s=player.stats(),now=performance.now(),state=s.blocked?'live':s.hot?'hot':'filling'
+ if(reset||!baseline||baseline.current!==s.current||s.draws<baseline.draws||s.paused){
+   baseline={now,...s};$('fps').textContent=s.paused?'0':'—'
+ }else if(now-baseline.now>=950){
+   $('fps').textContent=(1000*(s.draws-baseline.draws)/(now-baseline.now)).toFixed(1)
+   baseline={now,...s}
+ }
+ $('pause').textContent=s.paused?ui.play:ui.pause
+ $('motion').value=String(s.current)
+ $('phase').dataset.state=state
+ const phase=s.paused?ui.pause:copy[state]
+ if($('phase').textContent!==phase)$('phase').textContent=phase
+ $('hz').textContent=s.hz
+ $('mem').textContent=(s.bytes/1e6).toFixed(2)
+ $('work').textContent=s.renders
+ $('bar').max=s.count;$('bar').value=s.filled
+ $('count').textContent=s.filled+' / '+s.count
+ $('tip').textContent=s.blocked?copy.liveTip:s.hot?copy.hotTip:copy.fillTip
+ $('drop').textContent=s.blocked?copy.restore:copy.drop
+}
+function translate(lang){
+ $('lang').value=lang;copy=strings[lang];ui=labels[lang]
+ document.documentElement.lang=ui.locale;document.title=copy.headline+' · Mono3D'
+ for(const id of ['headline','summary','cache','drawTitle','memTitle','workTitle','progressTitle','helpTitle','help','noteTitle','note'])$(id).textContent=copy[id]
+ $('targetTitle').textContent=ui.target;$('prev').textContent=ui.previous;$('next').textContent=ui.next
+ $('motion').setAttribute('aria-label',ui.action)
+ $('motion').replaceChildren(...scene.clips.map((c,i)=>new Option(ui.list[c.id],String(i))))
+ $('stage').setAttribute('aria-label',copy.headline)
+ refresh()
+}
+async function start(first){
+ if(loading)return
+ loading=true
+ if(player){player.dispose();player=null}
+ try{
+  player=await livePlayer({...opts,first})
+  if(!document.hidden)player.show()
+  refresh(true)
+ }catch(e){$('phase').textContent=ui.failed;console.error(e)}
+ finally{loading=false}
+}
+function action(fn){if(player&&!loading){fn();refresh(true)}}
+$('lang').onchange=e=>translate(e.target.value)
+$('prev').onclick=()=>action(()=>player.move(-1))
+$('next').onclick=()=>action(()=>player.move(1))
+$('pause').onclick=()=>action(()=>player.toggle())
+$('motion').onchange=e=>action(()=>player.select(Number(e.target.value)))
+$('drop').onclick=()=>action(()=>player.stats().blocked?start(player.stats().current):player.pressure())
+document.addEventListener('keydown',e=>{
+ if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT')return
+ const el={ArrowLeft:'prev',ArrowRight:'next',Space:'pause'}[e.code]
+ if(el){e.preventDefault();$(el).click()}
+})
+document.addEventListener('visibilitychange',()=>{
+ if(player){if(document.hidden)player.hide();else player.show();refresh(true)}
+})
+const lang=new URLSearchParams(location.search).get('lang')||navigator.language.slice(0,2)
+translate(Object.hasOwn(strings,lang)?lang:'zh')
+start(6);setInterval(()=>refresh(),180)
+</script>
+</html>
