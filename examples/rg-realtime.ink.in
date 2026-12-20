@@ -1,0 +1,56 @@
+<script def>{"navigationBarTitleText":"Mono3D"}</script>
+<script setup>
+import wx from 'wx'
+// ASSETS
+// ENGINE
+const mode='MODE'
+export default {
+  data:{mode},
+  async onReady(){
+    try{
+      const screen=wx.createCanvasContext('stage')
+      // SETUP
+      if(this.hidden)return
+      const frame=screen.createImageData(w,h)
+      const pixels=new Uint8Array(frame.data.buffer,frame.data.byteOffset,frame.data.byteLength)
+      const zero=performance.now()
+      const paint=target=>{
+        render(performance.now()-zero)
+        pixels.set(rgba)
+        target.putImageData(frame,x,y)
+      }
+      if(mode==='native'){
+        const next=()=>{
+          if(this.hidden)return
+          this.raf=requestAnimationFrame(next)
+          try{paint(screen);screen.flush()}catch(e){this.fail(e)}
+        }
+        this.raf=requestAnimationFrame(next)
+      }else{
+        this.owner=createRenderer({context:screen,width:480,height:352,doubleBuffer:mode==='buffered'})
+        this.owner.start(ctx=>{
+          try{
+            if(mode==='buffered'&&ctx===screen)throw Error('Offscreen unavailable')
+            paint(ctx)
+          }catch(e){this.fail(e)}
+        })
+      }
+    }catch(e){this.fail(e)}
+  },
+  fail(e){
+    console.error('RG realtime',String(e))
+    this.onHide()
+    this.setData({mode:'STOP'})
+  },
+  onMemoryWarning(){this.fail('memory')},
+  onHide(){
+    this.hidden=true
+    if(this.raf!=null)cancelAnimationFrame(this.raf)
+    if(this.owner)this.owner.destroy()
+    this.raf=this.owner=null
+  },
+  onUnload(){this.onHide()}
+}
+</script>
+<page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><text class="label">SUBJECT · {{mode}}</text></view></page>
+<style>.body{width:480px;height:352px;background-color:#000;}.plane{position:absolute;left:0;top:0;width:480px;height:352px;}.label{position:absolute;left:14px;top:3px;font-size:17px;color:#6fff9e;}</style>
