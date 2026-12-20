@@ -1,5 +1,7 @@
 # AIUI Mono3D · 单绿 3D 引擎
 
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md)
+
 **v0.14.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。

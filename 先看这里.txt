@@ -1,5 +1,9 @@
 ﻿AIUI 单绿 3D 引擎 v0.14.0 · MIT
 
+简体中文  README.md
+English   README.en.md
+日本語    README.ja.md
+
 解压后打开 recording.html 比较三种画法。原马匹演示在 demo.html。
 
 代码入口和使用方法见 README.md。真机测量见 reports/录屏与帧率.md。

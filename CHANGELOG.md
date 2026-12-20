@@ -1,3 +1,5 @@
+**简体中文** · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md)
+
 # 版本记录
 
 ## 0.14.0 · 2026-12-19

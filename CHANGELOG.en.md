@@ -1,0 +1,21 @@
+# Changelog
+
+[简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Project overview](README.en.md)
+
+## 0.14.0 · 2026-12-19
+
+- Improved triangle scanning and depth testing. At 1× the rasterizer writes RGBA directly. Updated the JS wrapper, Wasm kernel and offline examples together.
+- The JS API is unchanged. Direct Wasm callers must pass `out` as the third argument to `begin`. Reordering floating-point operations can slightly change brightness at individual pixels compared with 0.13.0.
+- Added [RG triangle budgets](README.en.md#how-many-triangles-fit-on-rg), device measurements and the limits of sustained testing.
+
+## 0.13.0 · 2026-12-18
+
+- Added native Canvas projection for 3D segments with stable ordering at equal depths, rejection behind the camera and optional highlights. Useful for rings, tracks, skeletons and small mechanical details. Triangle depth testing remains available.
+- Added an offline edge-collapse tool for small meshes that retains existing vertices and lets you lock key points.
+- Added frame pacing, an idle-time budget, repeated-pose detection and a local video timestamp analyser.
+- Added the offline four-ring lab, a single AIUI page, measurement instructions, automated tests and [contribution guidelines](CONTRIBUTING.en.md). Kept the original horse demo and [0.12.0 report](reports/horse-benchmark.en.md).
+- The changes in 0.13.0 were in JavaScript. The triangle kernel and MoonBit project retained their 0.12.0 version and API.
+
+## 0.12.0
+
+First standalone package with a monochrome green software rasterizer, head rotation around a fixed eye, two sampling modes, a cube example, a horse demo and local benchmarks.
