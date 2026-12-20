@@ -88,6 +88,7 @@ node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey
 | 在眼镜上跑对照 | 用 AIUI 单页调试打开 [recording.ink](recording.ink)，观察四轮各 10 秒的输出。详见 [测试记录](reports/录屏与帧率.md) |
 | 画骨架、轨道和环 | [原生 Canvas 投影](lib/tubes.js) 和 [四环示例](examples/tubes.js) |
 | 画有遮挡的模型 | [三角形光栅器](lib/mono3d.js)、[立方体](examples/cube.js) 和 [马匹](examples/horse.js) |
+| 重复播放固定镜头 | [序列帧缓存](lib/sequence.js) · [接入示例、真机数据与限制](reports/sequence.md) |
 | 控制帧率或减面 | [帧率调度](lib/pacing.js) 和 [离线网格简化](lib/lod.js) |
 | 一起完善 | [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [致谢](#致谢) · [许可证](LICENSE) |
 
@@ -109,6 +110,12 @@ npm run bench
 ```
 
 改动 `lib/` 或 `examples/` 后，执行 `npm run demo` 重建离线实验室和 AIUI 单页，再跑测试。旧版马匹页单独保留原始快照。每次提交会检查演示页是否和源代码一致。
+
+## 固定镜头的动作回放
+
+短动作需要重复播放、视角和光照固定时，可以离线渲染一次，在眼镜上只更新变化的像素。每段最多支持 256 种 RGBA 颜色，保留透明像素。实时转头、自由移动相机或临时换装仍然走原来的渲染路径。这个模块按需导入，不改变默认帧率。
+
+运行 `npm run bench:sequence` 可逐帧核对三组马匹镜头，比较每帧耗时与缓存大小。[查看示例代码、RG 测量方法和结果](reports/sequence.md)
 
 ## 用原生 Canvas 画三维环
 
