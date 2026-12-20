@@ -10,7 +10,7 @@
 
 运行 `npm run demo:spatial -- ../misa-spatial` 生成三语眼镜工程。跟练动作在眼镜上渲染一次后循环复用，转头时按当前姿态重新投影。轻点暂停时仍可转头观察。[接入与限制](examples/dynamic/SPATIAL.md)
 
-[RG 真机对比与测试方案](reports/rg-comparison.md) · [逐秒数据](reports/rg-comparison.json) · [展示接口](lib/showcase.js)
+[RG 真机对比与测试方案](reports/rg-comparison.md) · [逐秒数据](reports/rg-comparison.json) · [纯实时 3D 开关对照](reports/rg-realtime.md) · [展示接口](lib/showcase.js)
 
 跟练保留最新视角，局部快照不可用时同步关闭姿势预加载。用 `npm run demo:trajectory -- ../misa-replay` 生成独立转头轨迹测试包。用 `npm run demo:showcase -- ../mono-showcase` 对比直接提交和全屏双缓冲。四环从 19.92 提到 53.86 FPS，马匹从 4.03 到 4.21 FPS。不同场景请分别测量。
 

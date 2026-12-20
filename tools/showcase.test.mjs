@@ -7,13 +7,13 @@ import {tmpdir} from 'node:os'
 import {createHash} from 'node:crypto'
 import {createShowcase} from '../lib/showcase.js'
 
-function stage(fail=false){
+function stage(fail=false,onPixels){
   let now=0,raf=null,task=null
   const presented=[],surfaces=[]
   function context(){
     return {
       save(){},restore(){},beginPath(){},setTransform(){},clearRect(){},stroke(){},moveTo(){},lineTo(){},
-      putImageData(){this.pixels=true},
+      putImageData(image,x,y){this.pixels=true;onPixels?.(image.data,x,y)},
       createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},
       createPattern(c){return c.ctx.value??{}},fillRect(){this.value=this.fillStyle},
       flush(){if(this===screen)presented.push(this.value)}
@@ -123,5 +123,109 @@ test('all showcase locales include the pinned MIT notice and run the rings and h
     assert.equal(app.showcase.stats().mode,'direct')
     app.onHide();stopped()
     app.onShow();app.onUnload();stopped()
+  }
+})
+
+test('uncached horse and Misa draw identical moving pixels in all three presentation modes',async t=>{
+  const tmp=mkdtempSync(join(tmpdir(),'mono3d-rt-'))
+  t.after(()=>rmSync(tmp,{recursive:true,force:true}))
+  for(const subject of ['Horse','Jog','Open']){
+    let reference
+    for(const mode of ['native','direct','buffered']){
+      const dest=join(tmp,subject+'-'+mode)
+      execFileSync(process.execPath,['tools/rg-realtime.mjs',dest,subject,mode])
+      const read=path=>readFileSync(join(dest,path))
+      const source=read('pages/index/index.ink').toString()
+      assert.doesNotMatch(source,/PoseCache|createSpatialLayer|createDynamicPlayer/)
+      assert.ok(source.includes(readFileSync('vendor/canvas-boost/LICENSE','utf8').trim()))
+      const script=source.split('<script setup>')[1].split('</script>')[0]
+        .replace(/^import .*$/gm,'').replace('export default {','return {')
+      const make=new Function('console','wx',subject==='Horse'?'scene':'model','kernel','performance',
+        'requestAnimationFrame','cancelAnimationFrame','setTimeout','clearTimeout','Canvas',script)
+      const asset=name=>({arrayBuffer:()=>{
+        const bytes=read('assets/'+name+'.wasm')
+        return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)
+      }})
+      const run=async fail=>{
+        const images=[]
+        const {host,screen,step,stopped,presented}=stage(fail,(data,x,y)=>{
+          assert.ok(data.some(v=>v!==0))
+          images.push([x,y,createHash('sha256').update(data).digest('hex')])
+        })
+        const horse=subject==='Horse'
+        const errors=[]
+        const app=make({error:(...args)=>errors.push(args)},{createCanvasContext:()=>screen},
+          asset(horse?'scene':'model'),asset(horse?'mono3d':'live'),
+          host,host.requestAnimationFrame,host.cancelAnimationFrame,host.setTimeout,host.clearTimeout,
+          class {constructor(w,h){return host.createCanvas(w,h)}})
+        app.setData=o=>Object.assign(app.data,o)
+        await app.onReady()
+        if(fail){
+          step()
+          assert.equal(app.data.mode,'STOP')
+          assert.equal(images.length,0)
+        }else{
+          step();step();step()
+          assert.equal(app.data.mode,mode)
+          assert.equal(images.length,3)
+          assert.notDeepEqual(images[0],images[2])
+          assert.equal(presented.length,mode==='buffered'?2:3)
+          reference??=images
+          assert.deepEqual(images,reference)
+        }
+        assert.equal(errors.length,fail?1:0)
+        app.onHide();app.onUnload();stopped()
+      }
+      await run(false)
+      if(mode==='buffered')await run(true)
+    }
+  }
+})
+
+test('rotating the RG modes resets the animation and leaves no callbacks behind',async t=>{
+  const tmp=mkdtempSync(join(tmpdir(),'mono3d-cycle-'))
+  t.after(()=>rmSync(tmp,{recursive:true,force:true}))
+  for(const subject of ['Horse','Jog','Open']){
+    const dest=join(tmp,subject)
+    execFileSync(process.execPath,['tools/rg-realtime.mjs',dest,subject,'cycle'])
+    const read=path=>readFileSync(join(dest,path))
+    const script=read('pages/index/index.ink').toString().split('<script setup>')[1].split('</script>')[0]
+      .replace(/^import .*$/gm,'').replace('export default {','return {')
+    const horse=subject==='Horse'
+    const make=new Function('console','wx',horse?'scene':'model','kernel','performance',
+      'requestAnimationFrame','cancelAnimationFrame','setTimeout','clearTimeout','Canvas',script)
+    const messages=[],images=[]
+    const asset=name=>({arrayBuffer:()=>Uint8Array.from(read('assets/'+name+'.wasm')).buffer})
+    const {host,screen,step,stopped}=stage(false,data=>images.push(createHash('sha256').update(data).digest('hex')))
+    let timer=null
+    function later(fn,ms){
+      if(ms<1000)return host.setTimeout(fn,ms)
+      assert.equal(ms,horse?12000:6000)
+      assert.equal(timer,null)
+      timer=fn
+      return 2
+    }
+    const app=make({log:msg=>messages.push(msg),error:assert.fail},
+      {createCanvasContext:()=>screen},asset(horse?'scene':'model'),asset(horse?'mono3d':'live'),
+      host,host.requestAnimationFrame,host.cancelAnimationFrame,later,
+      id=>{if(id===2)timer=null;else host.clearTimeout(id)},
+      class {constructor(w,h){return host.createCanvas(w,h)}})
+    app.setData=o=>Object.assign(app.data,o)
+    await app.onReady()
+    const order=horse?'012210':'012210120021201102'
+    for(const [i,k] of [...order].entries()){
+      const mode=['native','direct','buffered'][Number(k)]
+      assert.equal(app.data.mode,mode)
+      assert.ok(messages[i].startsWith('RG3D '+subject+' '+(i+1)+' '+mode+' '))
+      step();step()
+      assert.equal(images.length,(i+1)*2)
+      assert.deepEqual(images.slice(-2),images.slice(0,2))
+      const fn=timer;timer=null;fn()
+    }
+    assert.equal(app.data.mode,'DONE')
+    assert.equal(timer,null)
+    assert.equal(messages.at(-1),'RG3D '+subject+' DONE')
+    stopped()
+    app.onUnload()
   }
 })

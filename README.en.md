@@ -12,7 +12,7 @@ Mono3D renders 3D scenes on Rokid AIUI glasses. Use native Canvas strokes for a 
 
 Run `npm run demo:spatial -- ../misa-spatial` to build three localized AIUI projects. The player reprojects locally rendered poses as you turn your head, even while the animation is paused. [Integration and limits](examples/dynamic/SPATIAL.md#english)
 
-[RG results and device test plan](reports/rg-comparison.en.md) · [Per-second data](reports/rg-comparison.json) · [Showcase API](lib/showcase.js)
+[RG results and device test plan](reports/rg-comparison.en.md) · [Per-second data](reports/rg-comparison.json) · [Real-time 3D without frame reuse](reports/rg-realtime.en.md) · [Showcase API](lib/showcase.js)
 
 Coaching samples the latest view and disables pose lookahead if snapshots fail. Run `npm run demo:trajectory -- ../misa-replay` for a separate scripted test. Use `npm run demo:showcase -- ../mono-showcase` to compare direct and double-buffered presentation. Rings went from 19.92 to 53.86 FPS and the horse from 4.03 to 4.21 FPS. Measure each scene separately.
 
