@@ -8,6 +8,12 @@ Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するため
 
 [クイックスタート](#クイックスタート) · [キャラクターモデル](#キャラクターモデル) · [描画負荷の目安](#描画負荷の目安) · [実装例](#canvas-でリングを描く) · [開発に参加する](CONTRIBUTING.ja.md) · [変更履歴](CHANGELOG.ja.md)
 
+## Misa Live Mesh · 毎フレーム 3D 描画
+
+`npm run demo:live-mesh -- ../misa-live` で 3 言語のグラス用プロジェクトを生成します。1,765 面の Misa が肩回し、上体ひねり、かかと上げを実演し、毎フレーム照明と深度を計算します。静置した RG でアプリの 90 秒間のウォームアップを計測した結果、平均 **48.73 FPS**、毎秒の表示数は最小 44 回でした。
+
+[組み込みと再測定](examples/characters/misa-live/README.ja.md) · [RG 実測結果](reports/rg-live-mesh.ja.md) · [JSON](reports/rg-live-mesh.json)
+
 ## Misa 3DoF · 空間フレームキャッシュ
 
 `npm run demo:spatial -- ../misa-spatial` で 3 言語の AIUI プロジェクトを生成します。端末で描画したポーズを再利用し、動作の一時停止中も頭の向きに合わせて再投影します。[使い方と制限](examples/dynamic/SPATIAL.md#日本語)

@@ -31,7 +31,10 @@ for(let i=0;i<fx.length;i+=3){
  if(!groups.has(k))groups.set(k,[])
  groups.get(k).push(fx[i],fx[i+1],fx[i+2])
 }
-function model(){
+// Benchmark variants share the original 26-joint animation stream.
+// Only the warm-up variants can fuse joints and add the support rail.
+export const poses=packed.subarray(keys+750*628,keys+1050*628)
+export function model({simplify=true,warmup=true}={}){
  const points=Float32Array.from(vectors.flatMap(v=>v.p))
  const attr=Float32Array.from(vectors.flatMap(v=>[...v.n,v.tone/100]))
  const verts=[],indices=[],map=new Map()
@@ -41,25 +44,26 @@ function model(){
  }
  for(const [id,idx] of groups){
   let ix=Uint32Array.from(idx)
-  {
+  if(simplify){
    const weld=new Map()
    ix=ix.map(i=>{
     const v=vectors[i],key=v.p.map(q=>Math.round(q*10000)).join(',')+'~'+v.tone
     if(!weld.has(key))weld.set(key,i)
     return weld.get(key)
    })
-   const part=(id<=2?.56:id===18?.49:(id>=3&&id<=7||id>=10&&id<=14)?.47:.31)
+   const hand=(id>=3&&id<=7)||(id>=10&&id<=14)
+   const part=id<=2 ? .56 : id===18 ? .49 : hand ? .47 : .31
    const target=Math.max(3,Math.floor(ix.length/3*part)*3)
    ;[ix]=opt.simplifyWithAttributes(ix,points,3,attr,4,[.025,.025,.025,.22],null,target,.17,['Sparse','Prune'])
   }
   for(let k=0;k<ix.length;k+=3){
    const a=vectors[ix[k]],b=vectors[ix[k+1]],c=vectors[ix[k+2]]
    const n=cross(sub(b.p,a.p),sub(c.p,a.p))
-   if(id>2&&!eyes[id].some(eye=>dot(sub(eye,a.p),n)>-Math.hypot(...n)*.13))continue
+   if(simplify&&id>2&&!eyes[id].some(eye=>dot(sub(eye,a.p),n)>-Math.hypot(...n)*.13))continue
    indices.push(add(ix[k]),add(ix[k+1]),add(ix[k+2]))
   }
  }
- {
+ if(warmup){
   for(let i=0;i<verts.length;i++){
    const v=verts[i],a=rest[v.bone]
    if(v.bone===2)continue
@@ -95,4 +99,3 @@ function model(){
  rest.flat().forEach((q,i)=>buffer.writeFloatLE(q,zeroAt+4*i))
  return buffer
 }
-export const geometry=model()

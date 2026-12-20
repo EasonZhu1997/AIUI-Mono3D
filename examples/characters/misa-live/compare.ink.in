@@ -1,0 +1,76 @@
+<script def>{"navigationBarTitleText":"Misa"}</script>
+<script setup>
+import wx from 'wx'
+import source from '../../assets/source.wasm'
+import compact from '../../assets/compact.wasm'
+// ENGINE
+const stamp=value=>console.log('MISA_MESH '+value)
+const clock=()=>performance.now()
+const order=[[0,0],[1,0],[1,1],[0,1],[0,1],[1,1],[1,0],[0,0]]
+export default {
+  data:{mode:''},
+  async onReady(){
+    try{
+      const screen=wx.createCanvasContext('stage'),kernels=[],zero=clock()
+      stamp('START '+Date.now()+' '+zero)
+      for(const file of [source,compact]){
+        const module=await WebAssembly.instantiate(await file.arrayBuffer(),{})
+        if(this.hidden)return
+        const w=(module.instance||module).exports
+        w.init()
+        new Float32Array(w.memory.buffer,5400,12).set([1,0,0,0,0,1,0,0,0,0,1,0])
+        kernels.push(w)
+      }
+      let i=-1
+      const step=()=>{
+        if(this.hidden)return
+        if(this.complete)this.complete()
+        this.release()
+        if(++i===order.length){stamp('DONE');this.setData({mode:'✓'});return}
+        const [quality,action]=order[i],w=kernels[quality],width=action?212:124,height=280
+        const pic=screen.createImageData(width,height)
+        const pixels=new Uint8Array(pic.data.buffer,pic.data.byteOffset,pic.data.byteLength)
+        const rgba=new Uint8Array(w.memory.buffer,960000,width*height*4)
+        screen.clearRect(0,0,480,352)
+        this.setData({mode:(i+1)+'/8   '+(action?'Open':'Jog')+'   '+(quality?1765:4062)})
+        const start=clock()
+        let n=0,skin=0,raster=0,copy=0,repeat=0,drawn=0,last=-1
+        stamp('BLOCK '+[i,Math.round(start-zero)].join(','))
+        this.complete=()=>{
+          const stats=this.owner.getStats()
+          if(stats.mode!=='buffered'||stats.fallback)stamp('FAIL fallback')
+          stamp('COST '+[i,n,skin,raster,copy,repeat,drawn,stats.submitted].join(','))
+        }
+        this.timer=setTimeout(step,9000)
+        this.owner=createRenderer({context:screen,width:480,height:352,doubleBuffer:true})
+        this.owner.start(ctx=>{
+          const a=clock(),elapsed=a-start
+          const fr=Math.max(last+1,Math.round(elapsed*.06))
+          if(last>=0&&last%150===fr%150)repeat++
+          last=fr
+          w.key((action?0:150)+fr%150)
+          w.skin(width/2,height/2,533,1.35,4.65,-.08)
+          const b=clock()
+          w.draw(width,height)
+          const c=clock()
+          pixels.set(rgba)
+          ctx.putImageData(pic,240-width/2,176-height/2)
+          const d=clock()
+          drawn++
+          if(elapsed>=1000&&elapsed<8000){n++;skin+=b-a;raster+=c-b;copy+=d-c}
+        })
+      }
+      step()
+    }catch(e){stamp('FAIL '+String(e));this.onHide()}
+  },
+  release(){
+    if(this.timer!=null)clearTimeout(this.timer)
+    this.owner?.destroy()
+    this.complete=this.owner=this.timer=null
+  },
+  onHide(){this.hidden=true;this.release()},
+  onUnload(){this.onHide()}
+}
+</script>
+<page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><text class="title">{{mode}}</text></view></page>
+<style>.body{width:480px;height:352px;background-color:#000;}.plane{position:absolute;left:0;top:0;width:480px;height:352px;}.title{position:absolute;left:14px;top:4px;font-size:18px;color:#6fff9e;}</style>

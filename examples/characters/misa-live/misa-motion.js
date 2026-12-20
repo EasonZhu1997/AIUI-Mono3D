@@ -1,4 +1,5 @@
-import {product as mul,transform as T} from '../../../lib/matrix.js'
+import {product,transform} from '../../../lib/matrix.js'
+const mul=product,T=transform
 // The pivots are in Misa's neutral standing pose. No screen-space joints.
 function around(x,y,z,rx,ry,rz){
  return mul(T(x,y,z,rx,ry,rz),T(-x,-y,-z))

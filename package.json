@@ -6,6 +6,8 @@
   "description": "480x352 monochrome 3D rendering, native canvas tubes and frame pacing for AIUI",
   "exports": {
     ".": "./lib/mono3d.js",
+    "./misa-live": "./examples/characters/misa-live/misa.js",
+    "./misa-live.wasm": "./examples/characters/misa-live/misa.wasm",
     "./matrix": "./lib/matrix.js",
     "./orientation": "./lib/orientation.js",
     "./mono3d.wasm": "./assets/mono3d.wasm",
@@ -23,13 +25,14 @@
     "./tubes": "./lib/tubes.js"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
+    "test": "node check.mjs && node --test recording.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
     "bake:glb": "node tools/glb/bake.mjs",
     "test:glb": "node --test tools/glb/bake.test.mjs",
     "bench": "node bench.mjs",
     "bench:sequence": "node tools/sequence-bench.mjs",
     "demo": "node tools/demo.mjs",
     "demo:motion": "node tools/motion.mjs",
+    "demo:live-mesh": "node tools/live-mesh.mjs",
     "demo:dynamic": "node tools/dynamic.mjs",
     "demo:showcase": "node tools/showcase.mjs",
     "demo:trajectory": "node tools/dynamic.mjs --trajectory",

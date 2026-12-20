@@ -14,11 +14,18 @@ export class Misa{
     const pixels=this.pic.data
     this.dest=new Uint8Array(pixels.buffer,pixels.byteOffset,pixels.byteLength)
     this.source=new Uint8Array(mem,960000,this.width*this.height*4)
+    this.center=transform()
     this.views=[transform(0,0,0,0,-.14),transform(),transform(0,0,0,0,.38)]
     this.empty=transform(0,-4,0)
     this.frame=0
   }
-  paint(ctx,index,time,camera){
+  paint(ctx,index,time,camera=this.center){
+    if(!Number.isInteger(index)||index<0||index>2||!Number.isFinite(time)||time<0)
+      throw new RangeError('Expected a warm-up index (0–2) and non-negative seconds')
+    // This front-facing mesh is only authored for a small angular window.
+    // Show the centered exercise until the user looks back into that window.
+    const z=camera?.[10]
+    if(!(z>0&&Math.abs(camera[2])<.289*z&&Math.abs(camera[6])<.215*z))camera=this.center
     const w=this.width,h=this.height
     const raised=index===2
     const cx=240,cy=171,lens=498

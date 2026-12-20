@@ -8,6 +8,12 @@ Mono3D renders 3D scenes on Rokid AIUI glasses. Use native Canvas strokes for a 
 
 [Quick start](#quick-start) · [Character models](#character-models) · [RG performance](#how-many-triangles-fit-on-rg) · [API](#drawing-rings-with-canvas) · [Contributing](CONTRIBUTING.en.md) · [Changelog](CHANGELOG.en.md)
 
+## Misa Live Mesh · Real-time 3D
+
+Run `npm run demo:live-mesh -- ../misa-live` for three localized glasses projects. Misa uses 1,765 triangles for shoulder rolls, torso turns and heel raises. Every frame recomputes lighting and visibility. A 90-second warm-up in the full app averaged **48.73 FPS** on a stationary RG with at least 44 presentations per second.
+
+[Integration and retest](examples/characters/misa-live/README.en.md) · [RG measurements](reports/rg-live-mesh.en.md) · [JSON](reports/rg-live-mesh.json)
+
 ## Misa 3DoF · Spatial frame cache
 
 Run `npm run demo:spatial -- ../misa-spatial` to build three localized AIUI projects. The player reprojects locally rendered poses as you turn your head, even while the animation is paused. [Integration and limits](examples/dynamic/SPATIAL.md#english)

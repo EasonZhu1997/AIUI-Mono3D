@@ -1,60 +1,47 @@
-# Misa Live Mesh
+# Misa Live Mesh · 实时三维热身
 
-[中文](#中文) · [English](#english) · [日本語](#日本語)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-## 中文
+在仓库根目录运行 `npm run demo:live-mesh -- ../misa-live`，即可在新目录生成 `zh`、`en`、`ja` 三个独立 AIUI 工程。只需要中文时运行 `npm run demo:live-mesh -- ../misa-zh zh`。使用 Node.js 22 或 24，无需安装开发依赖。
 
-骑前热身使用与 [Misa 4062](../misa-4062) 相同的角色。离线简化保留了眼镜、手部和胸口标志的较高密度，身体保留 1,765 个三角形，提踵扶栏另有 48 个。把始终一起运动的网格顶点预先变换到同一关节的静止坐标系，每帧只更新这些关节。头部表情仍使用局部坐标。
+每组 30 秒，依次演示肩部绕环、轻转躯干和扶稳提踵。示例提供文字提示，完成后轻点可再练一轮。没有可用的传感器读数时采用固定视角。视线超出正面展示区域时，Misa 回到画面中央。此网格适合正面跟练，不适合绕到角色背后观察。
 
-每帧从三维顶点计算相机变换、法线光照、透视投影和深度测试。双缓冲交接相邻两帧，每轮动作都重新绘制。只需随应用分发 `misa.wasm`、两个控制脚本、矩阵库及相应的许可。开发依赖和原始动作文件用于重建。
+## 接入
 
-## English
+使用 `aiui-mono3d/misa-live.wasm` 或本目录的 `misa.wasm`。将已挂载的 480 × 352 Canvas 上下文、WASM 字节和可选视角函数传给下面的示例。视角是以眼睛为中心、按行存放的 3 × 4 旋转矩阵。`paint` 接收动作编号 0 到 2、该动作已过的秒数和视角。
 
-The 1,765-triangle character and 48-triangle rail are a front-facing, fixed-eye warm-up example for 480 × 352 displays. Pose evaluation, perspective, lighting and z-buffered scan conversion run on device. Every frame is newly rendered. The two presentation buffers hold adjacent frames only.
+```js
+import { Misa } from 'aiui-mono3d/misa-live'
+import { createShowcase } from 'aiui-mono3d/showcase'
 
-## 日本語
+export async function warmup(screen, bytes, view) {
+  const {instance} = await WebAssembly.instantiate(bytes, {})
+  const actor = new Misa(instance.exports, screen)
+  const loop = createShowcase(screen, (ctx, seconds) => {
+    if (seconds >= 90) return loop.dispose()
+    actor.paint(ctx, Math.floor(seconds / 30), seconds % 30, view?.())
+  })
+  loop.show()
+  return loop
+}
+```
 
-固定視点のウォームアップ用サンプルです。Misa は 1,765 三角形、手すりは 48 三角形です。関節、投影、照明と深度判定を毎フレーム端末上で計算します。ダブルバッファは隣り合うフレームの表示にだけ使います。
+页面隐藏时调用 `loop.hide()`，返回时调用 `loop.show()`，内存紧张时调用 `loop.pressure()`，卸载时调用 `loop.dispose()`。完整的传感器和内存管理见 [Ink 示例](index.ink.in)。
 
-## Usage
+## 网格对照
 
-Run these commands in this directory to check the bundled binary or rebuild it after changes.
+在本目录运行以下命令。`check` 校验三份 WASM 与实测文件一致。最后一条命令生成独立对照工程，放在一个新目录。
 
 ```sh
 npm ci --ignore-scripts
 npm run check
-npm run build
+node build.mjs --compare ../mesh-ab
 ```
 
-```js
-import { Misa } from './misa.js'
-import { transform } from '../../../lib/matrix.js'
-import { createRenderer } from '../../../vendor/canvas-boost/canvas-boost.js'
+使用 AIUI 工具部署生成的工程。比较顺序及 7 秒取样窗口见 [RG 真机报告](../../../reports/rg-live-mesh.md)。用 `adb logcat -s Ink:I` 查看 `MISA_MESH` 的 START、BLOCK 和 COST 标记。COST 依次记录分段索引、计时绘制次数、变形投影总毫秒、光栅化总毫秒、画面复制总毫秒、相邻重复采样数、整段绘制数和提交数。用 `adb shell "dumpsys SurfaceFlinger --latency '#0'"` 持续取样并按标记对齐。确认只有一个同名图层，出现 FAIL 时舍弃本轮。
 
-// bytes is the supplied misa.wasm as an ArrayBuffer. screen is a mounted canvas.
-export async function warmup(screen, bytes, view = () => transform()) {
-  const {instance} = await WebAssembly.instantiate(bytes, {})
-  const misa = new Misa(instance.exports, screen)
-  const loop = createRenderer({context:screen, width:480, height:352, doubleBuffer:true})
-  loop.start((ctx, dt, seconds) => {
-    if (seconds >= 90) return loop.destroy()
-    misa.paint(ctx, Math.floor(seconds / 30), seconds % 30, view())
-  })
-  return () => loop.destroy()
-}
-```
+## 模型与许可
 
-Pass an orthonormal row-major 3 × 4 camera rotation, centered on the exercise. Recenter when the user looks away. The caller owns calibration, speech, hiding and disposal. The supported entry point is `Misa.paint`. This build embeds the warm-up geometry and neutral transform, without the separate benchmarking keyframe dataset. The WASM heap is fixed at 26 pages. The scanline kernel samples two pixels per iteration with a tail for odd spans.
+[构建脚本](model.mjs)在 [4,062 面原模](../misa-4062/)上为眼镜、手和衣服标志保留更多细节。角色有 1,765 个三角形，扶栏另有 48 个。始终同步运动的顶点变换到同一个关节的静止坐标系。每帧重新计算表情、关节、投影、光照和深度。内核占用 26 个固定的 WASM 内存页。双缓冲只保留相邻帧，不跨动作循环复用画面。修改模型后用 `npm run build` 重建，基准用的动作数据不进入热身包。
 
-## RG · 2026-12-21
-
-The 90-second instrumented warm-up on stationary RG glasses produced **48.73 FPS** on average and at least **44 presentations per second** in 90 fixed one-second bins. P95 was 33.33 ms, with six intervals over 35 ms and a 50.00 ms maximum. This is a measurement with the host application, sensor and voice guidance enabled. It does not establish performance during physical head turns or extended wear.
-
-For the separate mesh comparison, we held the pose stream, 3D rasterizer and [Canvas Boost](../../../vendor/canvas-boost) double buffering fixed. Each cell averages two seven-second windows from a forward and reverse pass. FPS is based on unique SurfaceFlinger presentation timestamps.
-
-| Motion | 4,062 triangles | 1,765 triangles |
-| --- | ---: | ---: |
-| Jog | 36.34 FPS | 48.39 FPS |
-| Open | 36.03 FPS | 48.19 FPS |
-
-Code and Misa are provided under the [MIT license](../../../LICENSE). Keep the [Canvas Boost notice](../../../vendor/canvas-boost/LICENSE) with distributions that include it.
+角色和代码采用 [MIT 许可](../../../LICENSE)。分发含 Canvas Boost 的示例时请保留[原许可](../../../vendor/canvas-boost/LICENSE)。

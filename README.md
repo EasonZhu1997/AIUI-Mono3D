@@ -6,6 +6,12 @@
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
+## Misa Live Mesh · 逐帧实时三维
+
+运行 `npm run demo:live-mesh -- ../misa-live` 生成三语眼镜工程。Misa 用 1,765 个三角形演示肩部绕环、轻转躯干和扶稳提踵，每帧重新计算光照和遮挡。一副静置的 RG 在完整应用的 90 秒热身中平均呈现 **48.73 FPS**，最低单秒 44 帧。
+
+[接入与复测](examples/characters/misa-live/README.md) · [RG 真机报告](reports/rg-live-mesh.md) · [JSON](reports/rg-live-mesh.json)
+
 ## Misa 3DoF · 空间动态缓存
 
 运行 `npm run demo:spatial -- ../misa-spatial` 生成三语眼镜工程。跟练动作在眼镜上渲染一次后循环复用，转头时按当前姿态重新投影。轻点暂停时仍可转头观察。[接入与限制](examples/dynamic/SPATIAL.md)
