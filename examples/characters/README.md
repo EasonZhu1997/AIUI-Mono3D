@@ -1,5 +1,9 @@
 # Misa 与小猴子 · 可动模型
 
+**[Misa 4,062 · 8 个动作 / 8 motions / 8 動作](misa-4062/)**　·　[简体中文](../../reports/motion.md) · [English](../../reports/motion.en.md) · [日本語](../../reports/motion.ja.md)
+
+上面的新版采用顶点色，专为正面跟练制作。下表保留 V4 和小猴子，方便已有工程继续引用。
+
 想改动作或研究网格，请下载下表中的 GLB。四份文件均按 glTF 2.0 导出，每份都内嵌贴图与动作，可单独拖入支持 glTF 的 3D 工具。想在 RG 上先试接近 60 FPS 的轻量骨架，可从 [AI Skill](../../README.md#ai-skill) 开始。
 
 | 角色 | 原色 | 单绿 | 每个模型的三角面 | 动作 |

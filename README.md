@@ -4,6 +4,16 @@
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
+## Misa · 动作切换试用 / Motion preview / 動作切替プレビュー
+
+**[简体中文](reports/motion.md) · [English](reports/motion.en.md) · [日本語](reports/motion.ja.md)**　｜　[下载试用包 / Downloads / ダウンロード](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
+
+![Misa · 4,062 triangles · Wave, jog and step jacks](examples/characters/misa-4062/Misa.png)
+
+[Misa.glb](examples/characters/misa-4062/Misa.glb) 包含 4,062 个三角面、26 个关节节点和 8 个动作，按 [MIT](LICENSE) 发布。下载 [离线演示](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/motion-preview-1/Mono3D-Misa.html)，双击打开，切换「自适应」与「固定 60」比较预热和升帧。眼镜试用包在下载页提供简中、英文和日文版。
+
+开发者可用 `npm run demo:motion -- ../misa-preview` 从源码生成试用包工程。原有场景的 40 FPS 默认设置保持不变。
+
 **欢迎来提第一个 PR！** [给录屏实验室加一个「复制本轮数据」按钮（#1）](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/1)，用浏览器就能完成。想先试试引擎？也欢迎[贴一组性能数据](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/new?template=performance.md)，告诉我们哪种画法在你的设备上更流畅。
 
 ## 画风推荐

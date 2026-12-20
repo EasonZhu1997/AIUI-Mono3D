@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.wasm binary
 *.glb binary
+examples/characters/misa-4062/poses.bin binary
 examples/characters/**/*.png binary
 examples/characters/preview.js linguist-generated=true
 demo.html -text
