@@ -1,6 +1,6 @@
 # Misa Live · 端末内フレームキャッシュ
 
-[简体中文](dynamic.md) · [English](dynamic.en.md) · [日本語](dynamic.ja.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
+[简体中文](dynamic.md) · [English](dynamic.en.md) · [日本語](dynamic.ja.md) · [Français](dynamic.fr.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
 
 [オフライン体験版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) · [日本語版 AIX](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-ja.aix) · [RG 実測データ](dynamic-rg.json)
 

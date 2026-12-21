@@ -289,13 +289,13 @@ test('diagnostic trajectory warms up, turns twice, returns to centre and restart
   assert.deepEqual(states,['Warm-up','Replay','Warm-up'])
 })
 
-test('three generated AIX pages share real Misa rendering, sensor lifecycle and fixed fallback',async t=>{
+test('four generated AIX pages share real Misa rendering, sensor lifecycle and fixed fallback',async t=>{
   const root=mkdtempSync(join(tmpdir(),'misa-spatial-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   const dest=join(root,'aix')
   execFileSync(process.execPath,['tools/dynamic.mjs','--spatial',dest])
   execFileSync(process.execPath,['tools/dynamic.mjs','--trajectory',join(root,'replay')])
-  for(const locale of ['zh','en','ja']){
+  for(const locale of ['zh','en','ja','fr']){
     const read=name=>readFileSync(join(dest,locale,name))
     const page=read('pages/index/index.ink').toString()
     assert.doesNotMatch(page,/trajectoryPose|createRenderer|Canvas Boost/)

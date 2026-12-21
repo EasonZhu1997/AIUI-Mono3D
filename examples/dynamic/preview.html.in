@@ -47,7 +47,7 @@ footer p{font-size:14px;margin:0}footer strong{display:block;color:var(--white);
 </style>
 <main>
 <header><div class="brand"><svg width="30" height="32" viewBox="0 0 30 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 2 28 9.5 15 17 2 9.5ZM2 9.5v13L15 30l13-7.5v-13M15 17v13M8.5 6l13 7.5v6"/></svg>MONO3D</div>
-<select id="lang" aria-label="Language"><option value="zh">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></header>
+<select id="lang" aria-label="语言 / Language / 言語 / Langue"><option value="zh">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="fr">Français</option></select></header>
 <h1 id="headline"></h1><p id="summary"></p>
 <div class="layout">
 <section class="box">
@@ -93,6 +93,16 @@ const strings={
   liveTip:'The cache is empty. Each new pose needs another 3D render. Enable caching to compare.',
   helpTitle:'Change motions',help:'Use the arrow keys to switch and Space to pause or resume. Switching motions or hiding this tab clears cached frames.',
   noteTitle:'Local measurement',note:'The counter measures draws in this browser. See the RG test for display rates on glasses. Release invokes the player’s pressure handler only.'
+ },
+ fr:{
+  headline:'Misa · Cache local',summary:'Suivez Misa et observez comment les lunettes enregistrent les poses pour les réutiliser au tour suivant.',
+  cache:'Mouvement',drawTitle:'Dessins/s',memTitle:'Cache (Mo)',workTitle:'Rendus 3D',progressTitle:'Poses en cache',
+  filling:'Rendu en cours',hot:'En cache',live:'Rendu direct',drop:'Vider le cache et passer au rendu direct',restore:'Réactiver le cache',
+  fillTip:'La lecture suit le temps écoulé. Chaque pose déjà en cache libère du temps pour en calculer une autre.',
+  hotTip:'La lecture utilise le cache. Le compteur de rendus 3D en bas à droite devrait se stabiliser.',
+  liveTip:'Le cache est vide. Chaque nouvelle pose est recalculée. Réactivez le cache pour comparer.',
+  helpTitle:'Changer de mouvement',help:'Utilisez les flèches gauche et droite pour changer de mouvement et la barre d’espace pour suspendre ou reprendre la lecture. Changer de mouvement ou masquer l’onglet libère le cache.',
+  noteTitle:'Mesures locales',note:'Ces valeurs décrivent le navigateur. Consultez les essais sur RG pour la fréquence d’affichage des lunettes. Le bouton de vidage simule une alerte mémoire.'
  },
  ja:{
   headline:'Misa · フレームキャッシュ',summary:'動きに合わせて体を動かしながら、端末で描画したポーズが次のループで再利用される様子を確認できます。',

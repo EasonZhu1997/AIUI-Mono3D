@@ -1,8 +1,19 @@
 # Misa Live Mesh · Real-time 3D warm-up
 
-[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-From the repository root, run `npm run demo:live-mesh -- ../misa-live` to create independent `zh`, `en` and `ja` AIUI projects under a new directory. For English only, run `npm run demo:live-mesh -- ../misa-en en`. Node.js 22 or 24 is sufficient. The demo needs no development dependencies.
+## Install with npm and run Misa
+
+Use Node.js 22 or 24 in your own project. Install [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d) and generate a standalone English AIUI project in a new directory.
+
+```sh
+npm install aiui-mono3d
+npx aiui-mono3d ./misa-live en
+```
+
+The published npm package `0.14.0` accepts `zh`, `en` or `ja`. Omit the language to create all three subdirectories. For French, run `npm run demo:live-mesh -- ../misa-fr fr` from the root of this repository. Choose a new destination for every run.
+
+From the repository root, run `npm run demo:live-mesh -- ../misa-live` to create independent `zh`, `en`, `ja` and `fr` AIUI projects under a new directory. For English only, run `npm run demo:live-mesh -- ../misa-en en`. Node.js 22 or 24 is sufficient. The demo needs no development dependencies.
 
 The text-guided demo runs shoulder rolls, torso turns and heel raises for 30 seconds each. Tap after completion to repeat. Without sensor data it uses a fixed view. If you look outside the frontal viewing window, the character returns to the center. The geometry is intended for front-facing exercises and has limited coverage behind the character.
 

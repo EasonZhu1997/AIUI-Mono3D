@@ -1,6 +1,6 @@
 # Bake a GLB for a single-green display
 
-[简体中文](hybrid.md) · [English](hybrid.en.md) · [日本語](hybrid.ja.md)
+[简体中文](hybrid.md) · [English](hybrid.en.md) · [日本語](hybrid.ja.md) · [Français](hybrid.fr.md)
 
 ## Build a clip
 

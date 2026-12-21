@@ -1,6 +1,6 @@
 # Misa 实时三维热身 · RG 真机实测
 
-[简体中文](rg-live-mesh.md) · [English](rg-live-mesh.en.md) · [日本語](rg-live-mesh.ja.md) · [JSON](rg-live-mesh.json)
+[简体中文](rg-live-mesh.md) · [English](rg-live-mesh.en.md) · [日本語](rg-live-mesh.ja.md) · [Français](rg-live-mesh.fr.md) · [JSON](rg-live-mesh.json)
 
 2026-12-21，在一副静置的 Rokid RG 上运行 90 秒热身，姿态传感器与语音指导开启。优化版平均 **48.73 FPS**，最低单秒 **44 帧**。90 个统计区间均超过 40 帧。仍有 6 次帧间隔超过 35 毫秒，最长 50 毫秒。真人转头和长时间佩戴的表现仍需另测。
 
@@ -22,7 +22,7 @@
 
 两版都逐帧重算三维网格。初版用 2,122 面角色和定时提交，优化版用 1,765 面角色，提踵另加 48 面扶栏。优化还包括合并同步运动的关节、每轮处理相邻两个像素的扫描线内核，以及 [Canvas Boost](../vendor/canvas-boost/) 双缓冲。两个缓冲区只用于相邻帧交接，每一轮动作都会重新绘制。整套改动提升约 **135.5%**，这组数据无法拆分每一项的贡献。
 
-数据来自带计时标记的应用，分辨率 480 × 352，刷新率 60 Hz。三轮都没有录屏。复测时每组用 ADB 截图一次。公开的[三语示例](../examples/characters/misa-live/README.md)使用同一份热身 WASM，简化了界面并省去语音。上表记录的是完整应用。
+数据来自带计时标记的应用，分辨率 480 × 352，刷新率 60 Hz。三轮都没有录屏。复测时每组用 ADB 截图一次。公开的[四语示例](../examples/characters/misa-live/README.md)使用同一份热身 WASM，简化了界面并省去语音。上表记录的是完整应用。
 
 ## 只更换模型
 

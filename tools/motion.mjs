@@ -1,4 +1,4 @@
-// Node.js only. Build an offline browser demo and three standalone Ink projects.
+// Node.js only. Build an offline browser demo and four standalone Ink projects.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -70,7 +70,7 @@ const imports=scene.clips.map(({id},i)=>"import clip"+i+" from '../../assets/"+i
 const names=scene.clips.map((c,i)=>'clip'+i).join(',')
 const setup="import kernel from '../../assets/rows.wasm'\n"+imports+'\nconst clips=['+names+']\nconst scene='+JSON.stringify(scene)
 const ink=(await source(example+'page.ink.in')).replace('// ASSETS',()=>setup).replace('// ENGINE',()=>code)
-for(const lang of ['zh','en','ja']){
+for(const lang of ['zh','en','ja','fr']){
   const folder=join(dest,lang)
   await mkdir(join(folder,'pages','index'),{recursive:true})
   await mkdir(join(folder,'assets'))

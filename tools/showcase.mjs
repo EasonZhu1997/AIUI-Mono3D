@@ -6,11 +6,12 @@ import {join} from 'node:path'
 const locales={
   zh:{loading:'载入场景',failed:'载入失败',names:['四环','马匹 · 全身','马匹 · 肩侧','马匹 · 头部'],buffered:'双缓冲',direct:'直接提交',fallback:'直接提交 · 回退',hint:'滑动切换镜头　·　轻点对比提交方式'},
   en:{loading:'Loading scene',failed:'Load failed',names:['Rings','Horse · Body','Horse · Shoulder','Horse · Head'],buffered:'Buffered',direct:'Direct',fallback:'Direct · Fallback',hint:'Swipe for view   ·   Tap to compare modes'},
+  fr:{loading:'Chargement',failed:'Échec du chargement',names:['Anneaux','Cheval · Ensemble','Cheval · Épaule','Cheval · Tête'],buffered:'Double tampon',direct:'Direct',fallback:'Direct · Secours',hint:'Balayez pour changer de vue · Touchez pour comparer'},
   ja:{loading:'読み込み中',failed:'読み込み失敗',names:['四重リング','馬 · 全身','馬 · 肩','馬 · 頭部'],buffered:'ダブルバッファ',direct:'直接描画',fallback:'直接描画に切替',hint:'スワイプで視点変更　·　タップで方式比較'}
 }
 const [dir,lang,...extra]=process.argv.slice(2)
 if(!dir?.trim()||extra.length||(lang!==undefined&&!Object.hasOwn(locales,lang)))
-  throw Error('node tools/showcase.mjs <new directory> [zh|en|ja]')
+  throw Error('node tools/showcase.mjs <new directory> [zh|en|ja|fr]')
 const read=p=>readFileSync(new URL('../'+p,import.meta.url))
 const text=p=>read(p).toString('utf8').replaceAll('\r\n','\n')
 const files=['lib/matrix.js','lib/mono3d.js','examples/horse.js',

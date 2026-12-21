@@ -16,7 +16,7 @@ export function trajectoryPose(ms){
 
 export function trajectory(locale,notify,now){
   const head=new Headset({responsive:true})
-  const labels={zh:['预热','轨迹回放'],en:['Warm-up','Replay'],ja:['準備中','軌道再生']}[locale]
+  const labels={zh:['预热','轨迹回放'],en:['Warm-up','Replay'],fr:['Préparation','Relecture'],ja:['準備中','軌道再生']}[locale]
   let start,running
   return {
     start(){head.stop();head.recenter();start=now();running=false;notify(labels[0])},

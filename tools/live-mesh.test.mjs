@@ -67,20 +67,24 @@ test('localized live mesh reports agree with the full runs and paired comparison
     const cost=key=>[a,b].map(values=>mean(values,w=>w[key]/w.timedDraws).toFixed(2)).join(' → ')
     rows.push([before.toFixed(2),after.toFixed(2),'+'+((after/before-1)*100).toFixed(1)+'%',cost('skinTotalMs'),cost('rasterTotalMs')])
   }
-  for(const suffix of ['','.en','.ja']){
+  for(const suffix of ['','.en','.ja','.fr']){
     const file='reports/rg-live-mesh'+suffix+'.md'
     const page=read(file).toString()
-    for(const row of rows)assert.ok(page.includes('| '+row.join(' | ')+' |'),file+' '+row)
+    for(const row of rows){
+      const cells=row.join(' | ')
+      const expected=suffix==='.fr'?cells.replaceAll('.',',').replaceAll('%','\u202f%'):cells
+      assert.ok(page.includes('| '+expected+' |'),file+' '+expected)
+    }
     for(const name of ['README','CHANGELOG'])assert.ok(read(name+suffix+'.md').toString().includes(file))
   }
 })
 
-test('all three generated projects draw from the same measured mesh through hide, pressure, completion and replay',async t=>{
+test('all four generated projects draw from the same measured mesh through hide, pressure, completion and replay',async t=>{
   const tmp=mkdtempSync(join(tmpdir(),'misa-live-'))
   t.after(()=>rmSync(tmp,{recursive:true,force:true}))
   const dest=join(tmp,'demo')
   execFileSync(process.execPath,['tools/live-mesh.mjs',dest])
-  const titles={zh:'肩部绕环',en:'Shoulder rolls',ja:'肩回し'}
+  const titles={zh:'肩部绕环',en:'Shoulder rolls',ja:'肩回し',fr:'Cercles d’épaules'}
   for(const [locale,name] of Object.entries(titles)){
     const file=path=>readFileSync(join(dest,locale,path))
     assert.deepEqual(file('assets/misa.wasm'),binary)

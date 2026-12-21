@@ -1,6 +1,6 @@
 # Mono3D の開発に参加する
 
-[简体中文](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · **日本語** · [プロジェクト概要](README.ja.md)
+[简体中文](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · **日本語** · [Français](CONTRIBUTING.fr.md) · [プロジェクト概要](README.ja.md)
 
 グラスが手元になくても参加できます。リポジトリを展開し、Node.js 22 または 24 でルートから `npm test` を実行して、[recording.html](recording.html) を開いてください。コードには [MIT ライセンス](LICENSE)が適用されます。公開する権利のあるコードと素材のみを共有してください。
 

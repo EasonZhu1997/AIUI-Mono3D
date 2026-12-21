@@ -1,6 +1,6 @@
 # Contributing to Mono3D
 
-[简体中文](CONTRIBUTING.md) · **English** · [日本語](CONTRIBUTING.ja.md) · [Project overview](README.en.md)
+[简体中文](CONTRIBUTING.md) · **English** · [日本語](CONTRIBUTING.ja.md) · [Français](CONTRIBUTING.fr.md) · [Project overview](README.en.md)
 
 You can contribute from a browser. Extract the repository, run `npm test` at the root with Node.js 22 or 24 and open [recording.html](recording.html). The project uses the [MIT licence](LICENSE). Share only code and assets you have permission to publish.
 

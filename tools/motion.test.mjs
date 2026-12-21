@@ -20,7 +20,7 @@ test('Misa GLB contains 4,062 faces and all localised motions',()=>{
   assert.equal(faces,4062)
   assert.deepEqual(json.animations.map(a=>a.name),motions.map(m=>m[0]))
   assert.equal(json.nodes.filter(n=>n.name?.startsWith('Joint')).length,26)
-  for(const lang of ['zh','en','ja']){
+  for(const lang of ['zh','en','ja','fr']){
     for(const [name] of motions)assert.ok(labels[lang].list[name])
     assert.deepEqual(Object.keys(labels[lang]).sort(),Object.keys(labels.en).sort())
   }

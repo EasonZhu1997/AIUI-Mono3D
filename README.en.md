@@ -1,6 +1,6 @@
 # AIUI Mono3D · 3D graphics for monochrome green displays
 
-[简体中文](README.md) · **English** · [日本語](README.ja.md)
+[简体中文](README.md) · **English** · [日本語](README.ja.md) · [Français](README.fr.md)
 
 **v0.14.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
@@ -8,15 +8,34 @@ Mono3D renders 3D scenes on Rokid AIUI glasses. Use native Canvas strokes for a 
 
 [Quick start](#quick-start) · [Character models](#character-models) · [RG performance](#how-many-triangles-fit-on-rg) · [API](#drawing-rings-with-canvas) · [Contributing](CONTRIBUTING.en.md) · [Changelog](CHANGELOG.en.md)
 
+## Install with npm and run Misa
+
+Use Node.js 22 or 24 in your own project. Install [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d) and generate a standalone English AIUI project in a new directory.
+
+```sh
+npm install aiui-mono3d
+npx aiui-mono3d ./misa-live en
+```
+
+With the AIX CLI installed, check the project and preview the 90-second warm-up in the simulator.
+
+```sh
+aix check ./misa-live
+aix pack ./misa-live -o ./misa-live.aix
+aix preview ./misa-live.aix
+```
+
+The published npm package `0.14.0` accepts `zh`, `en` or `ja`. Omit the language to create all three subdirectories. For French, run `npm run demo:live-mesh -- ../misa-fr fr` from the root of this repository. Choose a new destination for every run.
+
 ## Misa Live Mesh · Real-time 3D
 
-Run `npm run demo:live-mesh -- ../misa-live` for three localized glasses projects. Misa uses 1,765 triangles for shoulder rolls, torso turns and heel raises. Every frame recomputes lighting and visibility. A 90-second warm-up in the full app averaged **48.73 FPS** on a stationary RG with at least 44 presentations per second.
+Run `npm run demo:live-mesh -- ../misa-live` for four localized glasses projects. Misa uses 1,765 triangles for shoulder rolls, torso turns and heel raises. Every frame recomputes lighting and visibility. A 90-second warm-up in the full app averaged **48.73 FPS** on a stationary RG with at least 44 presentations per second.
 
 [Integration and retest](examples/characters/misa-live/README.en.md) · [RG measurements](reports/rg-live-mesh.en.md) · [JSON](reports/rg-live-mesh.json)
 
 ## Misa 3DoF · Spatial frame cache
 
-Run `npm run demo:spatial -- ../misa-spatial` to build three localized AIUI projects. The player reprojects locally rendered poses as you turn your head, even while the animation is paused. [Integration and limits](examples/dynamic/SPATIAL.md#english)
+Run `npm run demo:spatial -- ../misa-spatial` to build four localized AIUI projects. The player reprojects locally rendered poses as you turn your head, even while the animation is paused. [Integration and limits](examples/dynamic/SPATIAL.md#english)
 
 [RG results and device test plan](reports/rg-comparison.en.md) · [Per-second data](reports/rg-comparison.json) · [Real-time 3D without frame reuse](reports/rg-realtime.en.md) · [Showcase API](lib/showcase.js)
 
@@ -28,7 +47,9 @@ Coaching samples the latest view and disables pose lookahead if snapshots fail. 
 
 The glasses render Misa from the model and joint samples, then reuse the current motion's frames. The Chinese AIX is about 0.64 MB. On one RG, cached Jog averaged 59.48 displayed FPS over 60 seconds with recording off. Switching clips releases cached frames. The demo uses a fixed view. See [measurements and limits](reports/dynamic.en.md#rg-test).
 
-Run `npm run demo:dynamic -- ../misa-live` to create a browser demo and three AIUI projects in a new directory. For the [pre-rendered comparison](reports/motion.en.md), run `npm run demo:motion -- ../misa-preview`. Existing examples keep their default 40 FPS target.
+Run `npm run demo:dynamic -- ../misa-cache` to create a browser demo and four AIUI projects in a new directory. For the [pre-rendered comparison](reports/motion.en.md), run `npm run demo:motion -- ../misa-preview`. Existing examples keep their default 40 FPS target.
+
+![Misa · 4,062 triangles · Wave, jog and step jacks](examples/characters/misa-4062/Misa.png)
 
 ## Quick start
 
@@ -225,7 +246,7 @@ The work on SmartRun and Mono3D drew on these public implementations. Each proje
 | [bgfx](https://github.com/bkaradzic/bgfx) and [bx](https://github.com/bkaradzic/bx) by [Branimir Karadžić](https://github.com/bkaradzic) and contributors | [Draw ordering](https://github.com/bkaradzic/bgfx/blob/master/src/bgfx.cpp) and [radix sorting](https://github.com/bkaradzic/bx/blob/master/include/bx/inline/sort.inl) |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) by [Arseny Kapoulkine](https://github.com/zeux) and contributors | [Index by position](https://github.com/zeux/meshoptimizer#shadow-indexing) and check whether merged vertices lose distinct normals |
 
-The optional showcase includes Steven’s [Canvas Boost 0.4.0](vendor/canvas-boost/canvas-boost.js) and its [MIT licence](vendor/canvas-boost/LICENSE). Misa and the trajectory test omit this module. Chuzhao3D was used for comparison and remains upstream.
+The optional showcase includes Steven’s [Canvas Boost 0.4.0](vendor/canvas-boost/canvas-boost.js) and its [MIT licence](vendor/canvas-boost/LICENSE). Misa Live Mesh also uses it for double buffering. The cached Misa player and trajectory test omit this module. Chuzhao3D was used for comparison and remains upstream.
 
 Original code uses the [MIT licence](LICENSE). The [Black Stallion Horse](https://mint.gg/free-3d-models/black-stallion-horse) base mesh by Mint is [CC0](https://creativecommons.org/publicdomain/zero/1.0/). That designation applies only to the base mesh. Brand icons in the original demo are outside the code licence. The equestrian courses, application workflows, account settings and AIX builds are separate.
 

@@ -1,12 +1,12 @@
 # Misa 与小猴子 · 可动模型
 
-**简体中文** · [English](README.en.md) · [日本語](README.ja.md)
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
 想改动作或研究网格，请下载下表中的 GLB。四份文件均按 glTF 2.0 导出，每份都内嵌贴图与动作，可单独拖入支持 glTF 的 3D 工具。想在 RG 上先试接近 60 FPS 的轻量骨架，可从 [AI Skill](../../README.md#ai-skill) 开始。
 
-**[Misa 4,062 · 8 个动作 / 8 motions / 8 動作](misa-4062/)**　·　[简体中文](../../reports/dynamic.md) · [English](../../reports/dynamic.en.md) · [日本語](../../reports/dynamic.ja.md)
+**[Misa 4,062 · 8 个动作 / 8 motions / 8 動作](misa-4062/)**　·　[简体中文](../../reports/dynamic.md) · [English](../../reports/dynamic.en.md) · [日本語](../../reports/dynamic.ja.md) · [Français](../../reports/dynamic.fr.md)
 
-**Misa Live Mesh · 1,765 △**　·　[简体中文](misa-live/README.md) · [English](misa-live/README.en.md) · [日本語](misa-live/README.ja.md)
+**Misa Live Mesh · 1,765 △**　·　[简体中文](misa-live/README.md) · [English](misa-live/README.en.md) · [日本語](misa-live/README.ja.md) · [Français](misa-live/README.fr.md)
 
 新版采用顶点色，专为正面跟练制作。可选择[眼镜端实时生成和缓存](../../reports/dynamic.md)或[预渲染回放](../../reports/motion.md)。下表保留 V4 和小猴子，方便已有工程继续引用。
 

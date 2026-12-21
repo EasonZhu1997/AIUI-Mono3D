@@ -1,6 +1,6 @@
 # RG で動きが伝わるキャラクターを描く
 
-[简体中文](rg-style-guide.md) · [English](rg-style-guide.en.md) · **日本語** · [概要](../README.ja.md#キャラクターの選び方) · [1 秒ごとの記録](rg-styles/results.json)
+[简体中文](rg-style-guide.md) · [English](rg-style-guide.en.md) · **日本語** · [Français](rg-style-guide.fr.md) · [概要](../README.ja.md#キャラクターの選び方) · [1 秒ごとの記録](rg-styles/results.json)
 
 まず動きが読み取れるか確認します。4 種類のキャラクターは同じ走り方をします。奥の手足を暗くし、手前の腕に濃い輪郭を付け、手のひらとつま先を明るくします。腕が胸の前を通るときにも前後関係が分かります。体と動作を共用し、頭部で個性を出せます。
 

@@ -6,11 +6,12 @@ import {join} from 'node:path'
 const locales={
   zh:{moves:['肩部绕环','轻转躯干','扶稳提踵'],cues:['双肩慢慢向后绕圈','双脚踩稳，轻轻转动上身','扶稳固定栏杆，缓慢抬起脚跟'],loading:'正在载入',error:'载入失败',complete:'热身完成',replay:'轻点再练一次'},
   en:{moves:['Shoulder rolls','Torso turns','Heel raises'],cues:['Roll your shoulders slowly backward','Keep your feet still and turn gently','Hold a fixed rail and lift your heels slowly'],loading:'Loading',error:'Unable to load',complete:'Warm-up complete',replay:'Tap to repeat'},
+  fr:{moves:['Cercles d’épaules','Rotation du buste','Montée sur pointes'],cues:['Roulez les épaules lentement vers l’arrière','Pieds au sol, tournez doucement le buste','Tenez la barre et levez lentement les talons'],loading:'Chargement',error:'Échec du chargement',complete:'Échauffement terminé',replay:'Touchez pour recommencer'},
   ja:{moves:['肩回し','上体ひねり','かかと上げ'],cues:['両肩をゆっくり後ろに回す','足を動かさずに上体を軽くひねる','手すりを持ってゆっくりかかとを上げる'],loading:'読み込み中',error:'読み込み失敗',complete:'ウォームアップ完了',replay:'タップでもう一度'}
 }
 const [dir,lang,...extra]=process.argv.slice(2)
 if(!dir?.trim()||extra.length||(lang!==undefined&&!Object.hasOwn(locales,lang)))
-  throw Error('node tools/live-mesh.mjs <new directory> [zh|en|ja]')
+  throw Error('node tools/live-mesh.mjs <new directory> [zh|en|ja|fr]')
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url))
 const text=file=>read(file).toString('utf8').replaceAll('\r\n','\n')

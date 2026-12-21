@@ -1,6 +1,6 @@
 # AIUI Mono3D · 緑色単色ディスプレイ向け 3D エンジン
 
-[简体中文](README.md) · [English](README.en.md) · **日本語**
+[简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
 **v0.14.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
@@ -8,15 +8,34 @@ Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するため
 
 [クイックスタート](#クイックスタート) · [キャラクターモデル](#キャラクターモデル) · [描画負荷の目安](#描画負荷の目安) · [実装例](#canvas-でリングを描く) · [開発に参加する](CONTRIBUTING.ja.md) · [変更履歴](CHANGELOG.ja.md)
 
+## npm でインストールして Misa を試す
+
+Node.js 22 または 24 を使い、自分のプロジェクトで [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d) をインストールします。新しいディレクトリに日本語の AIUI プロジェクトを生成します。
+
+```sh
+npm install aiui-mono3d
+npx aiui-mono3d ./misa-live ja
+```
+
+AIX CLI で検査とパッケージ化を行い、シミュレーターで 90 秒のウォームアップを確認します。
+
+```sh
+aix check ./misa-live
+aix pack ./misa-live -o ./misa-live.aix
+aix preview ./misa-live.aix
+```
+
+npm 版 `0.14.0` は `zh`、`en`、`ja` に対応しています。言語を省略すると 3 言語のサブディレクトリが生成されます。フランス語版はこのリポジトリのルートで `npm run demo:live-mesh -- ../misa-fr fr` を実行してください。出力先には毎回新しいパスを指定します。
+
 ## Misa Live Mesh · 毎フレーム 3D 描画
 
-`npm run demo:live-mesh -- ../misa-live` で 3 言語のグラス用プロジェクトを生成します。1,765 面の Misa が肩回し、上体ひねり、かかと上げを実演し、毎フレーム照明と深度を計算します。静置した RG でアプリの 90 秒間のウォームアップを計測した結果、平均 **48.73 FPS**、毎秒の表示数は最小 44 回でした。
+`npm run demo:live-mesh -- ../misa-live` で 4 言語のグラス用プロジェクトを生成します。1,765 面の Misa が肩回し、上体ひねり、かかと上げを実演し、毎フレーム照明と深度を計算します。静置した RG でアプリの 90 秒間のウォームアップを計測した結果、平均 **48.73 FPS**、毎秒の表示数は最小 44 回でした。
 
 [組み込みと再測定](examples/characters/misa-live/README.ja.md) · [RG 実測結果](reports/rg-live-mesh.ja.md) · [JSON](reports/rg-live-mesh.json)
 
 ## Misa 3DoF · 空間フレームキャッシュ
 
-`npm run demo:spatial -- ../misa-spatial` で 3 言語の AIUI プロジェクトを生成します。端末で描画したポーズを再利用し、動作の一時停止中も頭の向きに合わせて再投影します。[使い方と制限](examples/dynamic/SPATIAL.md#日本語)
+`npm run demo:spatial -- ../misa-spatial` で 4 言語の AIUI プロジェクトを生成します。端末で描画したポーズを再利用し、動作の一時停止中も頭の向きに合わせて再投影します。[使い方と制限](examples/dynamic/SPATIAL.md#日本語)
 
 [RG 実機比較とテスト手順](reports/rg-comparison.ja.md) · [秒ごとのデータ](reports/rg-comparison.json) · [フレームを再利用しない 3D 比較](reports/rg-realtime.ja.md) · [展示用 API](lib/showcase.js)
 
@@ -28,7 +47,9 @@ Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するため
 
 グラス側でモデルと関節データから Misa を描画し、現在の動作のフレームを再利用します。中国語版 AIX は約 0.64 MB です。RG 1 台、録画なしで「小走り」を測定したところ、キャッシュ完了後の 60 秒間は平均 59.48 FPS でした。動作を切り替えるとキャッシュを解放します。固定視点専用です。[測定条件と制限](reports/dynamic.ja.md#rg-実測)
 
-`npm run demo:dynamic -- ../misa-live` でブラウザー用デモと 3 言語の AIUI プロジェクトを新しいディレクトリに生成します。[事前描画版](reports/motion.ja.md)を試すには `npm run demo:motion -- ../misa-preview` を実行します。既存のデモの初期値は 40 FPS のままです。
+`npm run demo:dynamic -- ../misa-cache` でブラウザー用デモと 4 言語の AIUI プロジェクトを新しいディレクトリに生成します。[事前描画版](reports/motion.ja.md)を試すには `npm run demo:motion -- ../misa-preview` を実行します。既存のデモの初期値は 40 FPS のままです。
+
+![Misa · 4,062 三角形 · 手振り、小走り、ステップジャック](examples/characters/misa-4062/Misa.png)
 
 ## クイックスタート
 
@@ -225,7 +246,7 @@ npm test
 | [Branimir Karadžić](https://github.com/bkaradzic) 氏らの [bgfx](https://github.com/bkaradzic/bgfx) と [bx](https://github.com/bkaradzic/bx) | [描画順序](https://github.com/bkaradzic/bgfx/blob/master/src/bgfx.cpp)と[基数ソート](https://github.com/bkaradzic/bx/blob/master/include/bx/inline/sort.inl) |
 | [Arseny Kapoulkine](https://github.com/zeux) 氏らの [meshoptimizer](https://github.com/zeux/meshoptimizer) | [位置に基づくインデックス生成](https://github.com/zeux/meshoptimizer#shadow-indexing)と頂点統合時の法線の確認 |
 
-展示用モジュールに Steven 氏の [Canvas Boost 0.4.0](vendor/canvas-boost/canvas-boost.js) と[元の MIT ライセンス](vendor/canvas-boost/LICENSE)を収録しています。Misa と軌道再生用アプリには含まれません。Chuzhao3D は比較に使用し、同梱していません。
+展示用モジュールに Steven 氏の [Canvas Boost 0.4.0](vendor/canvas-boost/canvas-boost.js) と[元の MIT ライセンス](vendor/canvas-boost/LICENSE)を収録しています。Misa Live Mesh のダブルバッファにも使っています。キャッシュ版の Misa と軌道再生用アプリには含まれません。Chuzhao3D は比較に使用し、同梱していません。
 
 本リポジトリ独自のコードには [MIT ライセンス](LICENSE)が適用されます。Mint の [Black Stallion Horse](https://mint.gg/free-3d-models/black-stallion-horse) のベースメッシュは [CC0](https://creativecommons.org/publicdomain/zero/1.0/) です。CC0 の対象はベースメッシュのみです。元のデモのブランドアイコンはコードのライセンス対象外です。馬術アプリのレッスン、業務フロー、アカウント設定、AIX パッケージは含まれていません。
 

@@ -1,6 +1,6 @@
 # 毎フレーム 3D 描画すると、ダブルバッファでどれだけ速くなるか
 
-[简体中文](rg-realtime.md) · [English](rg-realtime.en.md) · [日本語](rg-realtime.ja.md) · [JSON](rg-realtime.json)
+[简体中文](rg-realtime.md) · [English](rg-realtime.en.md) · [日本語](rg-realtime.ja.md) · [Français](rg-realtime.fr.md) · [JSON](rg-realtime.json)
 
 **「オフ比」は、同じ Canvas Boost でダブルバッファだけを切り替えた差です。** 最後の列では Mono3D 標準の Canvas 出力と比較します。動作中に性能が変わるため、最速区間の値を長時間の目安にするのは困難です。
 

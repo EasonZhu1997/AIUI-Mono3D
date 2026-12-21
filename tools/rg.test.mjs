@@ -14,11 +14,18 @@ test('RG sampler uses distinct actual present times and complete one-second wind
   assert.throws(()=>summarize(ns.slice(0,-1),2),/Incomplete/)
 })
 
-test('RG comparisons and all three reports agree with the individual windows',()=>{
+// French tables use a decimal comma and narrow no-break spaces before % and
+// between thousands. Keep every digit when comparing against the recorded data.
+function tableNumbers(text,ext){
+  return ext==='fr.md'?text.replace(/(?<=\d),(?=\d)/g,'.')
+    .replace(/(?<=\d)\u202f(?=\d{3}\b)/g,',').replaceAll('\u202f%','%'):text
+}
+
+test('RG comparisons and all four reports agree with the individual windows',()=>{
   const read=ext=>readFileSync(new URL('../reports/rg-comparison.'+ext,import.meta.url),'utf8')
   const {comparisons,trajectory,materialAudit}=JSON.parse(read('json'))
-  const pages=['md','en.md','ja.md'].map(read)
-  const numbers=page=>page.split('\n').filter((s,i,rows)=>s.startsWith('|')&&!rows[i+1]?.startsWith('| ---')).join('\n').match(/\d+(?:\.\d+)?/g)
+  const pages=['md','en.md','ja.md','fr.md'].map(ext=>tableNumbers(read(ext),ext))
+  const numbers=page=>page.split('\n').filter((s,i,rows)=>s.startsWith('|')&&!rows[i+1]?.startsWith('| ---')).join('\n').match(/\d+(?:,\d{3})*(?:\.\d+)?/g)
   for(const page of pages.slice(1))assert.deepEqual(numbers(page),numbers(pages[0]))
   const format=new Intl.NumberFormat('en',{minimumFractionDigits:2,maximumFractionDigits:2})
   const inTable=v=>assert.ok(numbers(pages[0]).includes(format.format(v)),String(v))
@@ -53,7 +60,7 @@ test('real-time 3D comparisons use actual presents, equal windows and matched ba
   assert.deepEqual(runs.map(r=>r.subject),['Horse','Jog','Open','Jog','Open','Jog','Open'])
   assert.equal(fallbackCount,0)
   assert.equal(adjacentRepeatedMisaSamples,0)
-  const pages=['md','en.md','ja.md'].map(ext=>read(ext).split(/\r?\n/)
+  const pages=['md','en.md','ja.md','fr.md'].map(ext=>tableNumbers(read(ext),ext).split(/\r?\n/)
     .filter(line=>line.startsWith('| ')&&line.includes('%')).map(line=>line.split(' | ').slice(1).join(' | ')))
   const mean=v=>v.reduce((s,n)=>s+n,0)/v.length
   const formatted=m=>{

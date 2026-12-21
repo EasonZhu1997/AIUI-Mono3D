@@ -1,6 +1,6 @@
 # Choosing a renderer for screen recording
 
-[简体中文](录屏与帧率.md) · **English** · [日本語](recording.ja.md) · [Back to the lab](../README.en.md#recording-lab)
+[简体中文](录屏与帧率.md) · **English** · [日本語](recording.ja.md) · [Français](recording.fr.md) · [Back to the lab](../README.en.md#recording-lab)
 
 18 December 2026 · One Rokid RG device · Four spinning rings · Ordinary screen recording
 

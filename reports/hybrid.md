@@ -1,6 +1,6 @@
 # 从 GLB 到单绿跟练
 
-[简体中文](hybrid.md) · [English](hybrid.en.md) · [日本語](hybrid.ja.md)
+[简体中文](hybrid.md) · [English](hybrid.en.md) · [日本語](hybrid.ja.md) · [Français](hybrid.fr.md)
 
 ## 导入动作
 

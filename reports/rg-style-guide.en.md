@@ -1,6 +1,6 @@
 # Drawing readable characters on RG
 
-[简体中文](rg-style-guide.md) · **English** · [日本語](rg-style-guide.ja.md) · [Overview](../README.en.md#choosing-a-character-style) · [Per-second results](rg-styles/results.json)
+[简体中文](rg-style-guide.md) · **English** · [日本語](rg-style-guide.ja.md) · [Français](rg-style-guide.fr.md) · [Overview](../README.en.md#choosing-a-character-style) · [Per-second results](rg-styles/results.json)
 
 Start with the movement. All four figures share a running cycle. Dim the far limbs, outline the nearer arm and brighten palms and toes. The hand stays visible when it passes over the chest. Change the head to give each figure an identity while reusing the body.
 

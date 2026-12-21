@@ -19,6 +19,16 @@ export const labels={
     note:'Adaptive steps from 40 to 60 FPS when motion slows and time permits. It prepares both adjacent clips. Fixed 60 disables all three features. Canvas draws are measured in your browser. Test actual display timing on the glasses separately.',
     key:'Arrow keys change motion. Space pauses or resumes.',restart:'Restart',demo:'Motion preview',restartHint:'Restart at 40 FPS'
   },
+  fr:{
+    language:'Français',locale:'fr',title:'Atelier de mouvement',action:'Choisir un mouvement',space:'Cosmonaute',
+    list:{Hello:'Salut',Jog:'Course sur place',Open:'Pas écartés',March:'Marche',Target:'Pointe du pied',Knee:'Montées de genoux',Curl:'Talons-fesses',Easy:'Retour au calme'},
+    next:'Suivant',previous:'Précédent',pause:'Pause',play:'Reprendre',swipe:'Balayez pour changer',tap:'Touchez',
+    target:'Cible',draws:'Dessins Canvas',ready:'Images préparées',hit:'Prêtes au changement',unit:'images',
+    control:'Lecture',on:'Adaptative',off:'60 fixes',failed:'Échec du chargement',loading:'Chargement',
+    cue:'Attendez la fin du préchargement, changez de mouvement puis comparez avec le mode fixe.',sub:'Vue fixe · Écran vert',
+    note:'Le mode adaptatif passe par paliers de 40 à 60 images/s quand le geste ralentit et que le temps le permet. Il prépare les deux séquences voisines. Le mode fixe désactive les trois mécanismes. Le compteur mesure les dessins du navigateur. Vérifiez l’affichage sur les lunettes séparément.',
+    key:'Les flèches changent le mouvement. La barre d’espace suspend ou reprend la lecture.',restart:'Recommencer',demo:'Aperçu du mouvement',restartHint:'Repartir à 40 images/s'
+  },
   ja:{
     language:'日本語',locale:'ja',title:'モーションラボ',action:'動きを選択',space:'宇宙の仲間',
     list:{Hello:'手を振る',Jog:'小走り',Open:'ステップジャック',March:'足踏み',Target:'つま先タッチ',Knee:'もも上げ',Curl:'かかと上げ',Easy:'クールダウン'},

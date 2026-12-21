@@ -1,6 +1,6 @@
 # 每一帧都算 3D，双缓冲能快多少？
 
-[简体中文](rg-realtime.md) · [English](rg-realtime.en.md) · [日本語](rg-realtime.ja.md) · [JSON](rg-realtime.json)
+[简体中文](rg-realtime.md) · [English](rg-realtime.en.md) · [日本語](rg-realtime.ja.md) · [Français](rg-realtime.fr.md) · [JSON](rg-realtime.json)
 
 **先看“相对关”列。** 它说明在相同模型和同一版 Canvas Boost 下，只切换双缓冲测得的帧率差异。“相对原生”列则从 Mono3D 的原生 Canvas 直出算起。结果受运行阶段影响，不能把单个最快窗口当成长时间收益。
 

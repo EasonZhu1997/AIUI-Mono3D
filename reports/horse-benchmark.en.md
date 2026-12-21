@@ -1,6 +1,6 @@
 # Original horse benchmark · Equestrian app v0.12.0
 
-[简体中文](单绿3D引擎实测.md) · **English** · [日本語](horse-benchmark.ja.md) · [Back to Mono3D](../README.en.md)
+[简体中文](单绿3D引擎实测.md) · **English** · [日本語](horse-benchmark.ja.md) · [Français](horse-benchmark.fr.md) · [Back to Mono3D](../README.en.md)
 
 This historical test covered desktop rendering and a simulator. The [MoonBit](https://www.moonbitlang.com/) kernel compiled to WebAssembly. During head rotation the scene reused visible surfaces from a fixed eye and rendered a detailed view once the head settled. Lessons, camera, heart rate and menu behaviour stayed unchanged.
 

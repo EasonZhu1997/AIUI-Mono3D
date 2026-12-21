@@ -1,6 +1,6 @@
 # GLB から単色グリーンの教材を作る
 
-[简体中文](hybrid.md) · [English](hybrid.en.md) · [日本語](hybrid.ja.md)
+[简体中文](hybrid.md) · [English](hybrid.en.md) · [日本語](hybrid.ja.md) · [Français](hybrid.fr.md)
 
 ## 動作の書き出し
 

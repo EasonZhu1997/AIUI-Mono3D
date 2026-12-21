@@ -1,13 +1,15 @@
-**简体中文** · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md)
+**简体中文** · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md)
 
 # 版本记录
 
 ## 未发布
 
-- 新增 [Misa Live Mesh](examples/characters/misa-live/README.md) 三语实时三维热身示例和网格对照工具。[RG 实测](reports/rg-live-mesh.md)包含逐帧呈现间隔、整段热身与独立模型对照。
+- 新增 [npm 安装和 Misa 快速入门](README.md)，补齐法语文档、眼镜工程与离线预览。法语示例从源码生成。
+
+- 新增 [Misa Live Mesh](examples/characters/misa-live/README.md) 四语实时三维热身示例和网格对照工具。[RG 实测](reports/rg-live-mesh.md)包含逐帧呈现间隔、整段热身与独立模型对照。
 
 - 增加 [Misa 3DoF 空间缓存](examples/dynamic/SPATIAL.md)、独立轨迹回放和可选的 Canvas Boost 双缓冲展示模块。快照失效时关闭姿势预加载。附 [RG 对照数据和实机测试方案](reports/rg-comparison.md)。
-- 新增 [Misa Live](reports/dynamic.md) 端上动态缓存和[动作切换试用](reports/motion.md)，提供 4,062 面模型、8 个动作、三语示例和测量记录。
+- 新增 [Misa Live](reports/dynamic.md) 端上动态缓存和[动作切换试用](reports/motion.md)，提供 4,062 面模型、8 个动作、四语示例和测量记录。
 - 新增 [GLB 转换与混合渲染](reports/hybrid.md)，支持自动选择关键帧、空闲预加载和实时视角切换。
 - 新增可选的序列帧回放，支持 256 色、循环衔接、按关键帧跳转和打包预算。附带固定机位的对照实验与 RG 实测。
 - 修复加载 Wasm 覆盖共享场景 24 字节的问题。打包时排除未使用的分配器初始化数据，并检查实例化前后的内存是否一致。

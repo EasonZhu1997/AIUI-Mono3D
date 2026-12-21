@@ -1,6 +1,6 @@
 # Misa Live Mesh on RG glasses
 
-[简体中文](rg-live-mesh.md) · [English](rg-live-mesh.en.md) · [日本語](rg-live-mesh.ja.md) · [JSON](rg-live-mesh.json)
+[简体中文](rg-live-mesh.md) · [English](rg-live-mesh.en.md) · [日本語](rg-live-mesh.ja.md) · [Français](rg-live-mesh.fr.md) · [JSON](rg-live-mesh.json)
 
 On 2026-12-21, a stationary pair of Rokid RG glasses ran a 90-second warm-up with orientation sensing and voice guidance enabled. The optimized run averaged **48.73 FPS** and recorded at least **44 presentations** in each of the 90 bins. Six intervals exceeded 35 ms, with a maximum of 50 ms. Physical head turns and prolonged wear remain untested.
 

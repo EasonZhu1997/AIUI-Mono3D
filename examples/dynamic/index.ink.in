@@ -21,7 +21,9 @@ export default {
           const state=String(s.action)+(s.paused?'p':'')+title
           if(state===this.lastLabel)return
           this.lastLabel=state
-          const action=text.locale==='en'?(s.paused?'Tap to resume':'Tap to pause'):text.tap+(s.paused?text.play:text.pause)
+          const action=text.locale==='en'?(s.paused?'Tap to resume':'Tap to pause')
+            :text.locale==='fr'?(s.paused?'Touchez pour reprendre':'Touchez pour la pause')
+            :text.tap+(s.paused?text.play:text.pause)
           this.setData({title,seq:(s.action+1)+' / '+scene.clips.length,
             hint:text.swipe+'  ·  '+action})
         }

@@ -2,7 +2,7 @@
 
 This page covers the pre-rendered preview. [Misa Live](dynamic.en.md) renders and caches poses on the glasses.
 
-[简体中文](motion.md) · [English](motion.en.md) · [日本語](motion.ja.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
+[简体中文](motion.md) · [English](motion.en.md) · [日本語](motion.ja.md) · [Français](motion.fr.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
 
 ![Misa · 4,062](../examples/characters/misa-4062/Misa.png)
 
@@ -34,7 +34,7 @@ aix check ../misa-preview/en
 aix pack ../misa-preview/en -o ../Misa-en.aix
 ```
 
-The output contains a standalone HTML file, LICENSE and three glasses projects under zh, en and ja. The [shared loop](../examples/motion/player.js) shows how to integrate the player using one scheduler per display callback and a monotonic motion clock. To rebuild the optional Wasm kernels, run the commands below.
+The output contains a standalone HTML file, LICENSE and four glasses projects under zh, en, ja and fr. The [shared loop](../examples/motion/player.js) shows how to integrate the player using one scheduler per display callback and a monotonic motion clock. To rebuild the optional Wasm kernels, run the commands below.
 
 
 ```sh
