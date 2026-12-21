@@ -3,6 +3,14 @@
 简体中文  README.md
 English   README.en.md
 日本語    README.ja.md
+Français  README.fr.md
+
+npm install aiui-mono3d
+npx aiui-mono3d ./misa-live
+
+Pour la démo française, depuis la racine du dépôt, exécutez
+npm run demo:live-mesh -- ../misa-fr fr
+Consultez README.fr.md pour les autres exemples et les mesures sur RG.
 
 解压后打开 recording.html 比较三种画法。原马匹演示在 demo.html。
 

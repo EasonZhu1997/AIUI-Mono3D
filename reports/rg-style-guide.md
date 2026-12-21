@@ -1,6 +1,6 @@
 # RG 单绿画风推荐
 
-**简体中文** · [English](rg-style-guide.en.md) · [日本語](rg-style-guide.ja.md)
+**简体中文** · [English](rg-style-guide.en.md) · [日本語](rg-style-guide.ja.md) · [Français](rg-style-guide.fr.md)
 
 [返回首页](../README.md#画风推荐) · [查看逐秒数据](rg-styles/results.json)
 

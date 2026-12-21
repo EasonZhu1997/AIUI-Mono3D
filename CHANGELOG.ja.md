@@ -1,13 +1,15 @@
 # 変更履歴
 
-[简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · **日本語** · [プロジェクト概要](README.ja.md)
+[简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · **日本語** · [Français](CHANGELOG.fr.md) · [プロジェクト概要](README.ja.md)
 
 ## 未リリース
 
-- [Misa Live Mesh](examples/characters/misa-live/README.ja.md) の 3 言語版とメッシュ比較ツールを追加しました。[RG 実機データ](reports/rg-live-mesh.ja.md)に各表示間隔、ウォームアップ全体、メッシュ単独の比較を収録しています。
+- [npm の導入手順と Misa の実行例](README.ja.md)を追加しました。フランス語のドキュメントを整備し、ソースからグラス用とオフラインのフランス語デモを生成できるようにしました。
+
+- [Misa Live Mesh](examples/characters/misa-live/README.ja.md) の 4 言語版とメッシュ比較ツールを追加しました。[RG 実機データ](reports/rg-live-mesh.ja.md)に各表示間隔、ウォームアップ全体、メッシュ単独の比較を収録しています。
 
 - [Misa 3DoF 空間キャッシュ](examples/dynamic/SPATIAL.md#日本語)、軌道再生テスト、展示用の Canvas Boost ダブルバッファを追加しました。スナップショット失敗時にポーズの先読みを停止します。[RG 実測結果と試験手順](reports/rg-comparison.ja.md)を公開しました。
-- [Misa Live の端末内キャッシュ](reports/dynamic.ja.md)と[動作切り替えの体験版](reports/motion.ja.md)を追加しました。三角形 4,062 枚のモデル、8 種類の動作、3 言語のサンプルと実測結果を収録しています。
+- [Misa Live の端末内キャッシュ](reports/dynamic.ja.md)と[動作切り替えの体験版](reports/motion.ja.md)を追加しました。三角形 4,062 枚のモデル、8 種類の動作、4 言語のサンプルと実測結果を収録しています。
 - [GLB 変換とハイブリッド描画](reports/hybrid.ja.md)を追加しました。キーフレーム間隔の自動調整、空き時間での先読み、リアルタイム表示への切り替えに対応します。
 - 固定視点のフレーム再生を追加しました。256 色、ループのつなぎ、キーフレームへの移動、容量制限に対応し、比較用デモと RG の実測結果を掲載しています。
 - Wasm の初期化時にシーンの共有メモリが 24 バイト上書きされる問題を修正しました。未使用のアロケーター初期化データをパッケージ作成時に取り除き、読み込み前後のメモリをテストで照合します。

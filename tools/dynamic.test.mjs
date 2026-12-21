@@ -135,7 +135,7 @@ test('the full build is offline and refuses to replace a directory',t=>{
   assert.doesNotMatch(html,/__MODEL__|__KERNEL__|<script[^>]+src=|fetch\(/)
   assert.ok(html.includes('createDynamicPlayer'))
   assert.throws(build)
-  for(const locale of ['zh','en','ja']){
+  for(const locale of ['zh','en','ja','fr']){
     assert.ok(html.includes('value="'+locale+'"'))
     const page=read(join(dst,locale,'pages/index/index.ink'),'utf8')
     assert.ok(page.includes("labels['"+locale+"']"))
@@ -144,7 +144,7 @@ test('the full build is offline and refuses to replace a directory',t=>{
 
 // Execute the generated page (including its actual label and lifecycle glue)
 // using a deterministic display clock, with no physical device or network.
-for(const lang of ['zh','en','ja'])test('generated '+lang+' app renders, caches, pauses, evicts and resumes',async t=>{
+for(const lang of ['zh','en','ja','fr'])test('generated '+lang+' app renders, caches, pauses, evicts and resumes',async t=>{
   const root=mkdtempSync(join(tmpdir(),'mono3d-dyn-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   const dst=join(root,'app')

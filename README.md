@@ -1,44 +1,63 @@
 # AIUI Mono3D · 单绿 3D 引擎
 
-**简体中文** · [English](README.en.md) · [日本語](README.ja.md)
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
 **v0.14.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
+## 用 npm 安装，运行 Misa 热身
+
+在你的项目目录中使用 Node.js 22 或 24。运行以下命令安装 [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d)，并在新目录里生成中文 AIUI 工程。
+
+```sh
+npm install aiui-mono3d
+npx aiui-mono3d ./misa-live zh
+```
+
+用 AIX CLI 检查、打包，随后在模拟器中预览 90 秒热身。
+
+```sh
+aix check ./misa-live
+aix pack ./misa-live -o ./misa-live.aix
+aix preview ./misa-live.aix
+```
+
+npm `0.14.0` 支持 `zh`、`en`、`ja`。省略语言参数会在目标目录下分别生成这三个工程。要生成法语版，请在本仓库根目录运行 `npm run demo:live-mesh -- ../misa-fr fr`。每次使用尚不存在的输出目录。
+
 ## Misa Live Mesh · 逐帧实时三维
 
-运行 `npm run demo:live-mesh -- ../misa-live` 生成三语眼镜工程。Misa 用 1,765 个三角形演示肩部绕环、轻转躯干和扶稳提踵，每帧重新计算光照和遮挡。一副静置的 RG 在完整应用的 90 秒热身中平均呈现 **48.73 FPS**，最低单秒 44 帧。
+运行 `npm run demo:live-mesh -- ../misa-live` 生成四语眼镜工程。Misa 用 1,765 个三角形演示肩部绕环、轻转躯干和扶稳提踵，每帧重新计算光照和遮挡。一副静置的 RG 在完整应用的 90 秒热身中平均呈现 **48.73 FPS**，最低单秒 44 帧。
 
 [接入与复测](examples/characters/misa-live/README.md) · [RG 真机报告](reports/rg-live-mesh.md) · [JSON](reports/rg-live-mesh.json)
 
 ## Misa 3DoF · 空间动态缓存
 
-运行 `npm run demo:spatial -- ../misa-spatial` 生成三语眼镜工程。跟练动作在眼镜上渲染一次后循环复用，转头时按当前姿态重新投影。轻点暂停时仍可转头观察。[接入与限制](examples/dynamic/SPATIAL.md)
+运行 `npm run demo:spatial -- ../misa-spatial` 生成四语眼镜工程。跟练动作在眼镜上渲染一次后循环复用，转头时按当前姿态重新投影。轻点暂停时仍可转头观察。[接入与限制](examples/dynamic/SPATIAL.md)
 
 [RG 真机对比与测试方案](reports/rg-comparison.md) · [逐秒数据](reports/rg-comparison.json) · [纯实时 3D 开关对照](reports/rg-realtime.md) · [展示接口](lib/showcase.js)
 
 跟练保留最新视角，局部快照不可用时同步关闭姿势预加载。用 `npm run demo:trajectory -- ../misa-replay` 生成独立转头轨迹测试包。用 `npm run demo:showcase -- ../mono-showcase` 对比直接提交和全屏双缓冲。四环从 19.92 提到 53.86 FPS，马匹从 4.03 到 4.21 FPS。不同场景请分别测量。
 
-## Misa Live · 端上动态缓存 / On-device frame cache / 端末内フレームキャッシュ
+## Misa Live · 端上动态缓存 / On-device frame cache / 端末内フレームキャッシュ / Cache sur les lunettes
 
-**[简体中文](reports/dynamic.md) · [English](reports/dynamic.en.md) · [日本語](reports/dynamic.ja.md)**　｜　[GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
+**[简体中文](reports/dynamic.md) · [English](reports/dynamic.en.md) · [日本語](reports/dynamic.ja.md) · [Français](reports/dynamic.fr.md)**　｜　[GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)
 
-| [离线演示 · Offline demo · オフライン体験](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) | RG · AIX | [引擎接口 · API](lib/dynamic.js) |
+| [离线演示 · Offline demo · オフライン体験 · Démo hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live.html) | RG · AIX | [引擎接口 · API](lib/dynamic.js) |
 | --- | --- | --- |
-| 8 个动作 · 8 motions · 8 動作 | [简体中文](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-zh.aix) · [English](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-en.aix) · [日本語](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-ja.aix) | [createDynamicPlayer](lib/dynamic.js) · [PoseCache](lib/pose-cache.js) |
+| 8 个动作 · 8 motions · 8 動作 · 8 mouvements | [简体中文](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-zh.aix) · [English](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-en.aix) · [日本語](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/dynamic-preview-1/Mono3D-Misa-Live-ja.aix) · [Français (sources)](reports/dynamic.fr.md#intégrer-son-propre-moteur) | [createDynamicPlayer](lib/dynamic.js) · [PoseCache](lib/pose-cache.js) |
 
 同一位 Misa，8 个动作。眼镜端从模型和关节数据绘制，逐步缓存当前动作。中文 AIX 约 **0.64 MB**。在一台 RG 上，小步快跑缓存后连续 60 秒平均呈现 **59.48 FPS**。适合固定视角的循环动作，切换动作后重新计算。[测试条件和限制](reports/dynamic.md)
 
-Run `npm run demo:dynamic -- ../misa-live` to build a standalone browser demo and three AIUI projects. キャッシュの進み具合や解放後の動作をブラウザーで確認できます。原有场景仍默认 40 FPS。
+上方历史下载提供简中、英文和日文版。运行 `npm run demo:dynamic -- ../misa-cache` 生成离线预览和四种语言的 AIUI 工程，法语版位于 `../misa-cache/fr`。在浏览器中可以查看缓存进度，或释放缓存后观察实时绘制。原有场景仍默认 40 FPS。
 
-## Misa · 动作切换试用 / Motion preview / 動作切替プレビュー
+## Misa · 动作切换试用 / Motion preview / 動作切替プレビュー / Aperçu des mouvements
 
-**[简体中文](reports/motion.md) · [English](reports/motion.en.md) · [日本語](reports/motion.ja.md)**　｜　[下载试用包 / Downloads / ダウンロード](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
+**[简体中文](reports/motion.md) · [English](reports/motion.en.md) · [日本語](reports/motion.ja.md) · [Français](reports/motion.fr.md)**　｜　[下载试用包 / Downloads / ダウンロード / Téléchargements](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
 
 ![Misa · 4,062 triangles · Wave, jog and step jacks](examples/characters/misa-4062/Misa.png)
 
-[Misa.glb](examples/characters/misa-4062/Misa.glb) 包含 4,062 个三角面、26 个关节节点和 8 个动作，按 [MIT](LICENSE) 发布。下载 [离线演示](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/motion-preview-1/Mono3D-Misa.html)，双击打开，切换「自适应」与「固定 60」比较预热和升帧。眼镜试用包在下载页提供简中、英文和日文版。
+[Misa.glb](examples/characters/misa-4062/Misa.glb) 包含 4,062 个三角面、26 个关节节点和 8 个动作，按 [MIT](LICENSE) 发布。下载 [离线演示](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/motion-preview-1/Mono3D-Misa.html)，双击打开，切换「自适应」与「固定 60」比较预热和升帧。历史下载页提供简中、英文和日文版。法语版请从下方源码命令生成，工程位于 `../misa-preview/fr`。
 
 开发者可用 `npm run demo:motion -- ../misa-preview` 从源码生成试用包工程。原有场景的 40 FPS 默认设置保持不变。
 
@@ -155,7 +174,7 @@ npm run bench
 
 运行 `npm run bench:sequence` 可逐帧核对三组马匹镜头，比较每帧耗时与缓存大小。[查看示例代码、RG 测量方法和结果](reports/sequence.md)
 
-[GLB 自动生成与混合渲染](reports/hybrid.md) · [English](reports/hybrid.en.md) · [日本語](reports/hybrid.ja.md)。跟练播放单绿序列帧，自由观察使用实时三维。可提前加载下一段，在空闲时间解码首帧，并按动作内容自动选择关键帧。
+[GLB 自动生成与混合渲染](reports/hybrid.md) · [English](reports/hybrid.en.md) · [日本語](reports/hybrid.ja.md) · [Français](reports/hybrid.fr.md)。跟练播放单绿序列帧，自由观察使用实时三维。可提前加载下一段，在空闲时间解码首帧，并按动作内容自动选择关键帧。
 
 ## 用原生 Canvas 画三维环
 
@@ -258,7 +277,7 @@ npm test
 | [bgfx](https://github.com/bkaradzic/bgfx) 和 [bx](https://github.com/bkaradzic/bx) | [Branimir Karadžić](https://github.com/bkaradzic) 及贡献者 | 结合[绘制排序](https://github.com/bkaradzic/bgfx/blob/master/src/bgfx.cpp)与[基数排序](https://github.com/bkaradzic/bx/blob/master/include/bx/inline/sort.inl)，思考如何降低关节按深度排序的成本 |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | [Arseny Kapoulkine](https://github.com/zeux) 及贡献者 | 从[按位置生成索引](https://github.com/zeux/meshoptimizer#shadow-indexing)出发，检查合并同位置顶点会不会丢掉不同的法线 |
 
-可选的展示模块收录了 Steven 的 [Canvas Boost 0.4.0](vendor/canvas-boost/canvas-boost.js)，附[原版 MIT 许可](vendor/canvas-boost/LICENSE)。Misa 跟练与轨迹包不包含该模块。Chuzhao3D 用于研究与对比，未随引擎分发。也谢谢每一位愿意在自己的设备上跑一遍四环、反馈掉帧或提交修复的朋友。
+可选的展示模块收录了 Steven 的 [Canvas Boost 0.4.0](vendor/canvas-boost/canvas-boost.js)，附[原版 MIT 许可](vendor/canvas-boost/LICENSE)。Misa Live Mesh 也使用它做双缓冲。动态缓存跟练与轨迹包不包含该模块。Chuzhao3D 用于研究与对比，未随引擎分发。也谢谢每一位愿意在自己的设备上跑一遍四环、反馈掉帧或提交修复的朋友。
 
 ## 示例资源
 

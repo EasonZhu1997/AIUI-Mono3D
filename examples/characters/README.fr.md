@@ -1,0 +1,67 @@
+# Modèles animés · Misa et Honey
+
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français** · [Accueil](../../README.fr.md)
+
+Pour la démonstration en 3D temps réel à 1 765 triangles, consultez [Misa Live Mesh](misa-live/README.fr.md). [Misa 4 062](misa-4062/README.md#français) propose huit mouvements en vue frontale avec couleurs par sommet et dos partiel. Comparez le [cache local](../../reports/dynamic.fr.md) au [prérendu](../../reports/motion.fr.md).
+
+Les GLB ci-dessous contiennent textures et animations. Ouvrez un fichier dans une visionneuse compatible, puis choisissez une séquence. Pour une silhouette de course légère sur RG, essayez la [compétence pour agents](../../README.fr.md#compétence-pour-agents).
+
+| Personnage | Couleurs d’origine | Vert monochrome | Triangles par modèle | Mouvements |
+| --- | --- | --- | ---: | --- |
+| Misa V4 | [Tenue rétro](misa-v4/Misa_Retro.glb) | [Vert](misa-v4/Misa_Green.glb) | 3 660 | Course, marche rapide, salut |
+| Singe V3 | [Honey jaune](monkey-v3/Honey.glb) | [Mint](monkey-v3/Mint.glb) | 500 | Montées de genoux |
+
+## Aperçu hors ligne
+
+À la racine, `npm run demo:fr -- ../mono3d-fr` crée une copie française. Ouvrez `misa-v4/index.html` ou `monkey-v3/index.html` dans `../mono3d-fr/examples/characters/`. Les liens suivants ouvrent les pages d’origine.
+
+Extrayez le dépôt en conservant les dossiers et le fichier commun `preview.js`. Les pages s’ouvrent sans installation dans un navigateur WebGL 2. La scène est construite à partir du code de modélisation. Les contours dessinés, l’éclairage et le plateau tournant sont propres à cet aperçu.
+
+### Misa V4
+
+![Misa de face, en train de saluer et de courir en vert](misa-v4/Misa.png)
+
+Ouvrez [Misa](misa-v4/index.html). Faites glisser ou utilisez les flèches pour tourner et appuyez sur Espace pour mettre en pause. Essayez les vues rétro, lumière douce et verte. Les transformations des nœuds animent 63 maillages. Chaque séquence boucle séparément.
+
+| Séquence | Mouvement | Durée |
+| --- | --- | ---: |
+| `MisaJog` | Course | 0,80 s |
+| `MisaWalk` | Marche rapide | 1,13 s |
+| `MisaWave` | Salut | 2,10 s |
+
+### Singe V3
+
+![Honey et Mint de face, de profil, de dos et en marche](monkey-v3/view.png)
+
+Ouvrez [Honey](monkey-v3/index.html). Choisissez **Dos** (背面) pour voir la queue et les pieds de dos ou **Côte à côte** (并排对比) pour comparer côte à côte lumière douce et contours dessinés. Le tronc, les jambes et la queue forment un maillage continu. Conservez les poids d’articulation à l’import et lancez `KneeLift`, qui boucle chaque seconde.
+
+## Mesures RG
+
+Le 19 décembre 2026, une page AIUI autonome a joué `MisaJog` en 480 × 352 sur une paire de RG. Chaque rappel de l’écran déclenchait un dessin sans plafond supplémentaire. L’essai utilisait le noyau Wasm 0.14.0 à 1×, un échantillonneur UV distinct et les sept textures d’origine. Chaque ligne donne la moyenne de deux essais de 45 secondes après retrait de deux secondes de chaque côté.
+
+| Misa en vert | Images affichées/s | CPU hôte | CPU enregistreur |
+| --- | ---: | ---: | ---: |
+| Sans enregistrement | 6,85 | 95,6 % | — |
+| Enregistrement système | 6,78 | 95,6 % | 6,3 % |
+
+Les cadences reposent sur les horodatages SurfaceFlinger dédoublonnés. Les pourcentages CPU se rapportent à un cœur. Le modèle détaillé sert de référence visuelle et de mesure. La page de test séparée assure la lecture glTF, l’interpolation et l’échantillonnage. Le singe reste à mesurer, ainsi que les deux personnages en enregistrement augmenté avec caméra.
+
+## Modifier et exporter
+
+[Source de Misa](misa-v4/misa.js) · [Singe et mouvement](monkey-v3/main.js) · [Déformation du tronc et de la queue](monkey-v3/lower.js) · [Contours](monkey-v3/comic.js)
+
+Pour reconstruire `preview.js` avec Node.js 22 ou 24, exécutez les commandes **dans ce dossier**.
+
+```sh
+npm install --no-package-lock
+npm run build
+```
+
+Pour obtenir de nouveaux GLB, ouvrez ensuite l’aperçu voulu et lancez l’expression correspondante dans la console du navigateur.
+
+| Aperçu | Couleurs d’origine | Vert |
+| --- | --- | --- |
+| Misa | `await window.exportMisa(false)` | `await window.exportMisa(true)` |
+| Singe | `await window.exportOne(0)` | `await window.exportOne(1)` |
+
+[Licence du projet](../../LICENSE) · [Licence de Three.js r164](THREE-LICENSE.txt)

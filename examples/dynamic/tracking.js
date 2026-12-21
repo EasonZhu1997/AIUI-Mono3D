@@ -2,6 +2,7 @@ import { Headset } from '../../lib/orientation.js'
 
 const trackingText={
   zh:['保持正视','3DoF','跟踪中断','固定视角'],
+  fr:['Regardez devant','3DoF','Suivi perdu','Vue fixe'],
   en:['Look ahead','3DoF','Tracking lost','Fixed view'],
   ja:['正面を向く','3DoF','追跡中断','固定視点']
 }

@@ -1,6 +1,6 @@
 # 馬術アプリ v0.12.0 のベンチマーク
 
-[简体中文](单绿3D引擎实测.md) · [English](horse-benchmark.en.md) · **日本語** · [Mono3D に戻る](../README.ja.md)
+[简体中文](单绿3D引擎实测.md) · [English](horse-benchmark.en.md) · **日本語** · [Français](horse-benchmark.fr.md) · [Mono3D に戻る](../README.ja.md)
 
 当時のデスクトップとシミュレーターでの記録です。[MoonBit](https://www.moonbitlang.com/) から WebAssembly にコンパイルしたカーネルを使いました。頭が動く間は固定視点から見える面を再利用し、動きが止まってから精細に描き直します。レッスン、カメラ、心拍、メニューの処理は従来のままです。
 

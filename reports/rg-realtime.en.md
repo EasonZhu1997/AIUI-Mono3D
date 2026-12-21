@@ -1,6 +1,6 @@
 # How much does double buffering help when every frame renders a 3D mesh?
 
-[简体中文](rg-realtime.md) · [English](rg-realtime.en.md) · [日本語](rg-realtime.ja.md) · [JSON](rg-realtime.json)
+[简体中文](rg-realtime.md) · [English](rg-realtime.en.md) · [日本語](rg-realtime.ja.md) · [Français](rg-realtime.fr.md) · [JSON](rg-realtime.json)
 
 **Read “vs off” for the effect of switching double buffering on within Canvas Boost.** The last column compares buffered output with Mono3D’s native Canvas path. Results change during a run. A peak window is a poor predictor of sustained performance.
 

@@ -1,6 +1,6 @@
 # RG 真机对比与测试方案
 
-[简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · [JSON](rg-comparison.json) · [纯实时 3D 开关对照](rg-realtime.md) · [PR #10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
+[简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · [Français](rg-comparison.fr.md) · [JSON](rg-comparison.json) · [纯实时 3D 开关对照](rg-realtime.md) · [PR #10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
 
 **跟练优先及时更新视角，展示按场景选提交方式。** 单台 RG，Android 12，480 × 352 单绿，60 Hz，未录屏。设备全程静置。下列转头输入由程序生成，真人佩戴时的漂移、抖动和光学延迟仍待验证。
 
@@ -69,7 +69,7 @@ display.show()
 <a id="protocol"></a>
 ## 实机测试方案
 
-在仓库根目录使用 Node.js 22 或 24、AIX CLI 和 ADB，连接一副空闲的开发眼镜。生成目录须为新路径。以下命令以中文轨迹包为例。另两种包分别使用 `misa-spatial` 和 `mono-showcase`，语言可换为 `en` 或 `ja`。
+在仓库根目录使用 Node.js 22 或 24、AIX CLI 和 ADB，连接一副空闲的开发眼镜。生成目录须为新路径。以下命令以中文轨迹包为例。另两种包分别使用 `misa-spatial` 和 `mono-showcase`，语言可换为 `en`、`ja` 或 `fr`。
 
 ```sh
 npm run demo:spatial -- ../misa-spatial

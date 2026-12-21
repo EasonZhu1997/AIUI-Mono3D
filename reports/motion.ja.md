@@ -2,7 +2,7 @@
 
 このページは事前描画版の説明です。[Misa Live](dynamic.ja.md) ではグラス側でポーズを描画して保存します。
 
-[简体中文](motion.md) · [English](motion.en.md) · [日本語](motion.ja.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
+[简体中文](motion.md) · [English](motion.en.md) · [日本語](motion.ja.md) · [Français](motion.fr.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
 
 ![Misa · 4,062](../examples/characters/misa-4062/Misa.png)
 
@@ -34,7 +34,7 @@ aix check ../misa-preview/ja
 aix pack ../misa-preview/ja -o ../Misa-ja.aix
 ```
 
-出力先には単独で使える HTML、LICENSE、zh・en・ja の各グラスプロジェクトが含まれます。独自のプレーヤーに組み込む場合は[共通の再生ループ](../examples/motion/player.js)を参照し、画面更新ごとに一度だけスケジューラーを呼び、単調時計で動作を進めます。必要に応じて以下のコマンドで 2 つの Wasm モジュールを再ビルドできます。
+出力先には単独で使える HTML、LICENSE、zh・en・ja・fr の各グラスプロジェクトが含まれます。独自のプレーヤーに組み込む場合は[共通の再生ループ](../examples/motion/player.js)を参照し、画面更新ごとに一度だけスケジューラーを呼び、単調時計で動作を進めます。必要に応じて以下のコマンドで 2 つの Wasm モジュールを再ビルドできます。
 
 
 ```sh

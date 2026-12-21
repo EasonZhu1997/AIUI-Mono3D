@@ -1,5 +1,5 @@
 // Node 22/24. With a language, build a single AIX source tree.
-// Without it, build all three. The fixed-view demo also includes an offline HTML.
+// Without it, build all four. The fixed-view demo also includes an offline HTML.
 import {readFileSync as read,writeFileSync as write,mkdirSync as mkdir} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {join,resolve} from 'node:path'
@@ -7,9 +7,9 @@ import {motions} from '../examples/characters/misa-4062/render.mjs'
 
 const replay=process.argv[2]==='--trajectory'
 const spatial=replay||process.argv[2]==='--spatial'
-const [dir,lang,...extra]=process.argv.slice(spatial?3:2),langs=['zh','en','ja']
+const [dir,lang,...extra]=process.argv.slice(spatial?3:2),langs=['zh','en','ja','fr']
 if(!dir?.trim()||extra.length||(lang!==undefined&&!langs.includes(lang)))
-  throw Error('node tools/dynamic.mjs [--spatial|--trajectory] <new directory> [zh|en|ja]')
+  throw Error('node tools/dynamic.mjs [--spatial|--trajectory] <new directory> [zh|en|ja|fr]')
 const dest=resolve(dir)
 const file=path=>read(new URL('../'+path,import.meta.url))
 const text=path=>file(path).toString('utf8').replaceAll('\r\n','\n')

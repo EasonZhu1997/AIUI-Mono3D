@@ -18,6 +18,18 @@ function demo(t) {
     root,
   }
 }
+test('French skill preview and Ink project use the same four characters', t => {
+  const { generate, read } = demo(t)
+  const result = generate('demo', '--style', 'space', '--lang', 'fr')
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(read('preview.html'), /lang="fr"/)
+  assert.match(read('app/pages/index/index.ink'), /Touchez pour changer de personnage/)
+  for (const path of ['preview.html', 'app/pages/index/index.ink']) {
+    const source = read(path)
+    for (const name of ['Misa', 'Singe', 'Cosmonaute', 'Tianyi']) assert.ok(source.includes(name))
+    assert.doesNotMatch(source, /\p{Script=Han}/u)
+  }
+})
 function canvas() {
   const ctx = { ops: [] }
   for (const fn of ['beginPath','moveTo','lineTo','arc','stroke','fill','save','restore','clearRect','flush']) {

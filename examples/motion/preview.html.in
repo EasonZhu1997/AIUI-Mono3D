@@ -34,7 +34,7 @@ footer p{font-size:14px;margin:0;max-width:860px}footer a{color:#86d6ad;white-sp
 @media(max-width:800px){main{grid-template-columns:1fr;gap:15px}body{padding:16px}#keys{display:none}.intro{padding:17px 0}.buttons button{font-size:14px}header{padding-bottom:13px}#restart{font-size:14px;padding:7px 10px}nav{margin:9px 0 17px}.stamp,#count{font-size:14px}footer{flex-wrap:wrap}#tag{font-size:11px}}
 </style>
 <header><div class="brand"><svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M4 14v6m8-12v18m8-22v26m8-20v14m8-10v6"/></svg>Mono3D</div>
-<select id="locale" aria-label="语言 / Language / 言語"><option value="zh">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></header>
+<select id="locale" aria-label="语言 / Language / 言語 / Langue"><option value="zh">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="fr">Français</option></select></header>
 <div class="line intro"><div><h1 id="heading"></h1><small id="subtitle"></small></div><button id="restart"></button></div>
 <main>
 <section>
@@ -60,7 +60,7 @@ const scene=/* DATA */
 const el=id=>document.getElementById(id)
 const prefers=(navigator.language||'en').slice(0,2)
 const language=el('locale')
-language.value=['zh','ja','en'].includes(location.hash.slice(1))?location.hash.slice(1):['zh','ja'].includes(prefers)?prefers:'en'
+language.value=Object.hasOwn(labels,location.hash.slice(1))?location.hash.slice(1):Object.hasOwn(labels,prefers)?prefers:'en'
 let text=labels[language.value],player,state
 const base64=s=>{const b=atob(s),v=new Uint8Array(b.length);for(let i=0;i<b.length;i++)v[i]=b.charCodeAt(i);return v.buffer}
 function update(s){

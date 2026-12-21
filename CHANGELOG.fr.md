@@ -1,0 +1,31 @@
+# Historique des versions
+
+[简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
+
+## Modifications en cours
+
+- [Installation avec npm et démarrage de Misa](README.fr.md), documentation en français et génération des démos en français à partir du dépôt. La version npm 0.14.0 conserve ses trois langues d’origine.
+- [Échauffement Misa Live Mesh](examples/characters/misa-live/README.fr.md) et comparaison des deux maillages. Les [résultats RG](reports/rg-live-mesh.fr.md) détaillent les intervalles de présentation, les échauffements complets et les essais isolés.
+- [Cache spatial Misa 3DoF](examples/dynamic/SPATIAL.md#français), relecture de trajectoire séparée et double tampon facultatif avec Canvas Boost. En cas d’échec de capture, la préparation anticipée s’arrête. [Mesures et protocole RG](reports/rg-comparison.fr.md).
+- [Cache local Misa Live](reports/dynamic.fr.md) et [aperçu des transitions](reports/motion.fr.md) avec un modèle de 4 062 triangles, huit mouvements et des mesures sur appareil.
+- [Conversion GLB et rendu hybride](reports/hybrid.fr.md) avec images clés adaptatives, préchargement pendant les temps libres et caméra libre en direct.
+- [Lecture de séquences à vue fixe](reports/sequence.fr.md) avec 256 couleurs, passage en boucle, accès aux images clés, limites de taille, démo comparative et mesures RG.
+- Correction de l’écrasement de 24 octets lors de l’initialisation Wasm. L’empaquetage retire les données inutilisées de l’allocateur. Les tests comparent la mémoire avant et après le chargement.
+
+## 0.14.0 · 2026-12-19
+
+- Amélioration du parcours des triangles et du test de profondeur. À 1×, le moteur écrit directement en RGBA. Mise à jour coordonnée de JavaScript, du noyau Wasm et des exemples hors ligne.
+- L’API JavaScript reste stable. Les appels directs à Wasm doivent passer `out` en troisième argument de `begin`. L’ordre des opérations flottantes peut légèrement modifier l’intensité de certains pixels par rapport à la version 0.13.0.
+- [Budgets de triangles sur RG](README.fr.md#combien-de-triangles-sur-rg), mesures et limites des essais prolongés.
+
+## 0.13.0 · 2026-12-18
+
+- Projection des segments 3D sur Canvas, tri stable à profondeur égale, rejet derrière la caméra et reflets facultatifs pour anneaux, pistes, squelettes et petits mécanismes. Le test de profondeur des triangles reste disponible.
+- Simplification hors ligne par contraction d’arêtes avec conservation des sommets existants et verrouillage des points importants.
+- Régulation de cadence, estimation du temps libre, détection des poses répétées et analyse locale des horodatages vidéo.
+- Laboratoire hors ligne des quatre anneaux, page AIUI autonome, protocole, tests et [guide de contribution](CONTRIBUTING.fr.md). Conservation du cheval et du [rapport 0.12.0](reports/horse-benchmark.fr.md).
+- Les changements concernent JavaScript. Le noyau des triangles et le projet MoonBit conservent leur version et leur API 0.12.0.
+
+## 0.12.0
+
+Première distribution autonome avec rastérisation logicielle en vert monochrome, rotation autour d’un point de vue fixe, deux modes d’échantillonnage, cube, cheval et mesures locales.

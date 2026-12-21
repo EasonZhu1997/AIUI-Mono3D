@@ -1,6 +1,6 @@
 # 画面録画に適した描画方式を選ぶ
 
-[简体中文](录屏与帧率.md) · [English](recording.en.md) · **日本語** · [録画比較デモに戻る](../README.ja.md#録画比較デモ)
+[简体中文](录屏与帧率.md) · [English](recording.en.md) · **日本語** · [Français](recording.fr.md) · [録画比較デモに戻る](../README.ja.md#録画比較デモ)
 
 2026 年 12 月 18 日 · Rokid RG 1 台 · 回転する 4 本のリング · 通常の画面録画
 

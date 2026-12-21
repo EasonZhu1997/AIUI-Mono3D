@@ -10,3 +10,11 @@
 - [ ] npm run demo、npm test、npm run bench 已运行
 - [ ] 标明尚未验证的平台和已知限制
 - [ ] 已检查素材授权、账号和设备隐私
+
+<!-- Français
+Décrivez le changement, les étapes et le ticket associé (Closes # ou Refs #).
+Comparez la même scène avant et après, en précisant l’appareil, le moteur, la qualité et la durée.
+Distinguez les cadences de dessin et de la vidéo. Indiquez les tests ajoutés, les résultats de
+npm run demo, npm test et npm run bench, les plateformes non vérifiées et les limites connues.
+Vérifiez les licences des ressources et retirez les données de compte et d’appareil.
+-->

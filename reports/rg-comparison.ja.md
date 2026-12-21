@@ -1,6 +1,6 @@
 # RG 実機比較とテスト手順
 
-[简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · [JSON](rg-comparison.json) · [フレームを再利用しない 3D 比較](rg-realtime.ja.md) · [PR #10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
+[简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · [Français](rg-comparison.fr.md) · [JSON](rg-comparison.json) · [フレームを再利用しない 3D 比較](rg-realtime.ja.md) · [PR #10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
 
 **トレーニングでは最新の視点を優先し、展示ではシーンごとに描画方式を選びます。** Android 12 の RG 1 台を固定し、480 × 352 の緑色単色、60 Hz、録画なしで測定しました。頭の回転はプログラムで再現しています。装着時のドリフト、揺れ、光学的な遅延は未測定です。
 
@@ -69,7 +69,7 @@ display.show()
 <a id="protocol"></a>
 ## 実機テスト手順
 
-開発用のグラス 1 台をほかのテストが動いていない状態で接続します。Node.js 22 または 24、AIX CLI と ADB を使い、リポジトリのルートから新しい出力先を指定します。日本語の軌道再生版の例です。他のアプリは `misa-spatial` または `mono-showcase`、他の言語は `zh` または `en` に置き換えます。
+開発用のグラス 1 台をほかのテストが動いていない状態で接続します。Node.js 22 または 24、AIX CLI と ADB を使い、リポジトリのルートから新しい出力先を指定します。日本語の軌道再生版の例です。他のアプリは `misa-spatial` または `mono-showcase`、他の言語は `zh`、`en`、`fr` に置き換えます。
 
 ```sh
 npm run demo:spatial -- ../misa-spatial

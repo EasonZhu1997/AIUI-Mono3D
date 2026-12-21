@@ -1,6 +1,6 @@
 # Misa のリアルタイム 3D 描画 · RG 実機測定
 
-[简体中文](rg-live-mesh.md) · [English](rg-live-mesh.en.md) · [日本語](rg-live-mesh.ja.md) · [JSON](rg-live-mesh.json)
+[简体中文](rg-live-mesh.md) · [English](rg-live-mesh.en.md) · [日本語](rg-live-mesh.ja.md) · [Français](rg-live-mesh.fr.md) · [JSON](rg-live-mesh.json)
 
 2026 年 12 月 21 日、Rokid RG 1 台を静置し、姿勢センサーと音声ガイドを有効にして 90 秒間のウォームアップを測定しました。最適化後は平均 **48.73 FPS**、90 区間の最小値は **44 フレーム**でした。表示間隔が 35 ms を超えたのは 6 回で、最長は 50 ms でした。装着者が頭を動かした場合や長時間使用時の性能は未測定です。
 

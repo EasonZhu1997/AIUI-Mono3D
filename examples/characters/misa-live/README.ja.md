@@ -1,8 +1,19 @@
 # Misa Live Mesh · リアルタイム 3D ウォームアップ
 
-[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-ルートで `npm run demo:live-mesh -- ../misa-live` を実行すると、新しいディレクトリに `zh`、`en`、`ja` の独立した AIUI プロジェクトが生成されます。日本語版だけなら `npm run demo:live-mesh -- ../misa-ja ja` を実行します。Node.js 22 または 24 で動作し、デモ生成には開発用の依存関係は不要です。
+## npm でインストールして Misa を試す
+
+Node.js 22 または 24 を使い、自分のプロジェクトで [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d) をインストールします。新しいディレクトリに日本語の AIUI プロジェクトを生成します。
+
+```sh
+npm install aiui-mono3d
+npx aiui-mono3d ./misa-live ja
+```
+
+npm 版 `0.14.0` は `zh`、`en`、`ja` に対応しています。言語を省略すると 3 言語のサブディレクトリが生成されます。フランス語版はこのリポジトリのルートで `npm run demo:live-mesh -- ../misa-fr fr` を実行してください。出力先には毎回新しいパスを指定します。
+
+ルートで `npm run demo:live-mesh -- ../misa-live` を実行すると、新しいディレクトリに `zh`、`en`、`ja`、`fr` の独立した AIUI プロジェクトが生成されます。日本語版だけなら `npm run demo:live-mesh -- ../misa-ja ja` を実行します。Node.js 22 または 24 で動作し、デモ生成には開発用の依存関係は不要です。
 
 肩回し、上体ひねり、かかと上げを各 30 秒、文字で案内します。終了後にタップするともう一度再生できます。姿勢センサーの値を取得できない場合は固定視点を使います。正面の表示範囲を外れると Misa を中央に戻します。正面からの運動に合わせたメッシュなので、背面の観察には適していません。
 

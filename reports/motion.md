@@ -2,7 +2,7 @@
 
 此页记录预渲染版。需要在眼镜上从关节数据生成画面，可试用 [Misa Live 动态缓存版](dynamic.md)。
 
-[简体中文](motion.md) · [English](motion.en.md) · [日本語](motion.ja.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
+[简体中文](motion.md) · [English](motion.en.md) · [日本語](motion.ja.md) · [Français](motion.fr.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/motion-preview-1)
 
 ![Misa · 4,062](../examples/characters/misa-4062/Misa.png)
 
@@ -34,7 +34,7 @@ aix check ../misa-preview/zh
 aix pack ../misa-preview/zh -o ../Misa-zh.aix
 ```
 
-生成目录内有独立 HTML、LICENSE 和 zh、en、ja 三个眼镜工程。接入自己的播放器时，参考[共享播放循环](../examples/motion/player.js)。动画进度取单调时钟，每次屏幕回调只执行一次调度。重建两个可选的 Wasm 模块时使用以下命令。
+生成目录内有独立 HTML、LICENSE 和 zh、en、ja、fr 四个眼镜工程。接入自己的播放器时，参考[共享播放循环](../examples/motion/player.js)。动画进度取单调时钟，每次屏幕回调只执行一次调度。重建两个可选的 Wasm 模块时使用以下命令。
 
 
 ```sh

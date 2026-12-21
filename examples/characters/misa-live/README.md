@@ -1,8 +1,19 @@
 # Misa Live Mesh · 实时三维热身
 
-[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-在仓库根目录运行 `npm run demo:live-mesh -- ../misa-live`，即可在新目录生成 `zh`、`en`、`ja` 三个独立 AIUI 工程。只需要中文时运行 `npm run demo:live-mesh -- ../misa-zh zh`。使用 Node.js 22 或 24，无需安装开发依赖。
+## 用 npm 安装，运行 Misa 热身
+
+在你的项目目录中使用 Node.js 22 或 24。运行以下命令安装 [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d)，并在新目录里生成中文 AIUI 工程。
+
+```sh
+npm install aiui-mono3d
+npx aiui-mono3d ./misa-live zh
+```
+
+npm `0.14.0` 支持 `zh`、`en`、`ja`。省略语言参数会在目标目录下分别生成这三个工程。要生成法语版，请在本仓库根目录运行 `npm run demo:live-mesh -- ../misa-fr fr`。每次使用尚不存在的输出目录。
+
+在仓库根目录运行 `npm run demo:live-mesh -- ../misa-live`，即可在新目录生成 `zh`、`en`、`ja`、`fr` 四个独立 AIUI 工程。只需要中文时运行 `npm run demo:live-mesh -- ../misa-zh zh`。使用 Node.js 22 或 24，无需安装开发依赖。
 
 每组 30 秒，依次演示肩部绕环、轻转躯干和扶稳提踵。示例提供文字提示，完成后轻点可再练一轮。没有可用的传感器读数时采用固定视角。视线超出正面展示区域时，Misa 回到画面中央。此网格适合正面跟练，不适合绕到角色背后观察。
 

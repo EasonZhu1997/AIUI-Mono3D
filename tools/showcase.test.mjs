@@ -95,7 +95,7 @@ test('all showcase locales include the pinned MIT notice and run the rings and h
   t.after(()=>rmSync(tmp,{recursive:true,force:true}))
   const dest=join(tmp,'app')
   execFileSync(process.execPath,['tools/showcase.mjs',dest])
-  for(const locale of ['zh','en','ja']){
+  for(const locale of ['zh','en','ja','fr']){
     const read=p=>readFileSync(join(dest,locale,p))
     const source=read('pages/index/index.ink').toString()
     assert.ok(source.includes(readFileSync('vendor/canvas-boost/LICENSE','utf8').trim()))
@@ -110,7 +110,7 @@ test('all showcase locales include the pinned MIT notice and run the rings and h
       class {constructor(w,h){return host.createCanvas(w,h)}})
     app.setData=o=>Object.assign(app.data,o)
     app.onShow();await app.onReady()
-    assert.equal(app.data.mode,{zh:'双缓冲',en:'Buffered',ja:'ダブルバッファ'}[locale])
+    assert.equal(app.data.mode,{zh:'双缓冲',en:'Buffered',ja:'ダブルバッファ',fr:'Double tampon'}[locale])
     step()
     assert.equal(surfaces.length,2)
     app.onKeyUp({code:'ArrowRight'})

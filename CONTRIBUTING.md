@@ -1,6 +1,6 @@
 # 一起完善 Mono3D
 
-**简体中文** · [English](CONTRIBUTING.en.md) · [日本語](CONTRIBUTING.ja.md)
+**简体中文** · [English](CONTRIBUTING.en.md) · [日本語](CONTRIBUTING.ja.md) · [Français](CONTRIBUTING.fr.md)
 
 无需眼镜也可以参与。先解压，在根目录运行 `npm test`，再打开 `recording.html`。代码采用 MIT 许可，提交前请确认拥有分享权限。
 
