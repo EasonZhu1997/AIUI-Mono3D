@@ -4,9 +4,10 @@ import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const read=name=>readFileSync(name,'utf8').replaceAll('\r\n','\n');
 const files=['lib/matrix.js','lib/mono3d.js','lib/pacing.js','lib/tubes.js','examples/orbit.js','examples/tubes.js'];
-const source=files.map(x=>read(x).replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n');
+const bundle=list=>list.map(x=>read(x).replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n');
+const source=bundle(files);
 if(/^(import|export) /m.test(source))throw Error('unhandled module syntax');
-const page=read('examples/lab.html.in').replace('// BUNDLE',()=>source)
+const page=read('examples/lab.html.in').replace('// BUNDLE',()=>source+'\n'+bundle(['examples/lab-report.js']))
  .replace("'WASM'","'"+readFileSync('assets/mono3d.wasm').toString('base64')+"'");
 if(process.argv.includes('--check')){
   if(page!==read('recording.html'))throw Error('run node tools/demo.mjs');

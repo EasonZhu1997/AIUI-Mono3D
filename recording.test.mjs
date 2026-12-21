@@ -8,6 +8,7 @@ import {transform} from './lib/matrix.js';
 import {tubeOrbit} from './examples/tubes.js';
 import {createOrbit} from './examples/orbit.js';
 import {orbitTest} from './examples/replay.js';
+import {formatRoundText} from './examples/lab-report.js';
 import {videoStats} from './tools/video.mjs';
 const wasm=readFileSync(new URL('./assets/mono3d.wasm',import.meta.url));
 const points=[-1,-1,0,1,-1,0,1,1,0,-1,1,0],faces=[0,1,2,0,2,3];
@@ -83,6 +84,12 @@ test('triangles and tubes share a clock, pinned canvas and memory',async()=>{
   let time=0;const tick=await orbitTest(wasm,canvas(),()=>time+6,()=>{},true);
   for(let i=0;i<4;i++)for(let j=0;j<4;j++)tick(time=i*10000+j*34);
   assert.deepEqual(tick(40000).map(x=>x.frames),[4,4,4,4]);
+});
+test('lab round report keeps units and browser drawing source',()=>{
+  assert.equal(formatRoundText({mode:'原生线段',count:'96 段',limit:'固定 30',fps:'29.8',cost:'1.20',gap:'34.0'}),
+    '浏览器绘制 · 原生线段 96 段 · 固定 30\n绘制 29.8 帧/秒 · 耗时 P95 1.20 ms · 间隔 P95 34.0 ms');
+  assert.equal(formatRoundText({mode:'精细网格',count:'6,144 面',limit:'自动 · 最高 40',fps:'14.9',cost:'68.21',gap:'84.6'}),
+    '浏览器绘制 · 精细网格 6,144 面 · 自动 · 最高 40\n绘制 14.9 帧/秒 · 耗时 P95 68.21 ms · 间隔 P95 84.6 ms');
 });
 test('video counts intervals and rejects duplicate timestamps',()=>{
   const t=Array.from({length:31},(_,i)=>i/30);
