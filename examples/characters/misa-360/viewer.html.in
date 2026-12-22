@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Misa 360 · Mono3D</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f4faf5;--light:#a7b9af;--mint:#b6ff78;--rule:#2c3b36}
+body{margin:0;background:#0b1210;color:var(--ink);font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1180px;margin:auto;padding:0 34px}
+header,footer,.line,.play,.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:84px;border-bottom:1px solid var(--rule);margin-bottom:28px}
+.logo{font-size:21px;font-weight:780;letter-spacing:-.8px;display:flex;align-items:center;gap:12px}
+code,small,.label,footer{font:12px ui-monospace,Consolas,monospace;color:var(--light);letter-spacing:.04em}
+header code{color:var(--mint);letter-spacing:.09em}
+section{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(305px,1fr);gap:clamp(26px,4vw,62px)}
+.stage{background:radial-gradient(ellipse at 48% 44%,#16332a 0,#0b211b 50%,#06130f 92%);border-radius:18px;border:1px solid #2c4539;position:relative;overflow:hidden;isolation:isolate}
+.stage:before{content:"";position:absolute;inset:0;background:linear-gradient(#70db8410 1px,transparent 1px),linear-gradient(90deg,#70db8410 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(to top,#000 0%,transparent 72%);z-index:-1}
+canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab;position:relative;z-index:1}
+canvas:active{cursor:grabbing}
+.overlay{display:flex;position:absolute;left:20px;right:20px;top:17px;justify-content:space-between;pointer-events:none;z-index:3}
+.overlay code,.dot{color:var(--mint)}
+.dot{font-size:12px;letter-spacing:.13em}
+.ring{pointer-events:none;width:44%;height:9%;position:absolute;bottom:3.9%;left:28%;border:1px solid #98f5c352;border-radius:50%;box-shadow:0 0 0 12px #1e60321c,0 0 0 13px #a4ff921c;background:radial-gradient(ellipse,#53fe781c,transparent 69%)}
+#position{color:var(--light);font:12px ui-monospace,monospace;text-align:right}
+button{border:1px solid #32433c;border-radius:9px;background:#121e1a;color:#dbebe1;font:inherit;padding:10px;cursor:pointer;transition:background .13s}
+button:hover{background:#24382f}
+button:focus-visible,canvas:focus-visible{outline:2px solid var(--mint);outline-offset:-3px}
+button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#22371d}
+#pause{border:0;border-radius:50%;background:var(--mint);color:#112011;min-width:40px;height:40px;font:bold 16px Arial}
+.play{padding:18px 0}
+input{accent-color:var(--mint);min-width:60px;width:100%;cursor:pointer}
+#readout{min-width:78px;text-align:right;color:var(--ink)}
+aside{padding:6px 0}
+h1{font-size:clamp(42px,4.9vw,66px);line-height:1.12;letter-spacing:-.06em;margin:0 0 13px}
+h1 span{color:var(--mint);font-weight:360;letter-spacing:-.05em}
+.metrics{display:flex;gap:20px;color:#baced0;font-size:13px}
+.metrics b{font:600 16px ui-monospace,monospace;margin-right:4px;color:white}
+h2{font-size:14px;font-weight:600;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.grid button{text-align:left;font-size:14px;white-space:nowrap}
+.grid small{display:inline-block;margin-right:9px;color:#90a79a}
+.grid button[aria-pressed=true] small{color:inherit}
+.angles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.angles button{font-size:13px;padding:7px 2px}
+.actions{display:flex;gap:7px;margin-top:10px}
+.actions button{flex:1;font-size:13px}
+footer{border-top:1px solid var(--rule);padding:20px 0 28px;margin-top:28px;line-height:1.7}
+#hint{font-size:13px;color:#aec2b8}
+@media(max-width:810px){section{grid-template-columns:1fr;gap:0}main{padding:0 16px;max-width:660px}header{height:58px;margin-bottom:16px}.overlay{top:8px;left:10px;right:10px}h1{font-size:34px;margin:10px 0}h2{margin-top:14px}.play{padding:12px 0}footer{display:block}.metrics{gap:13px}}
+</style>
+<main>
+<header>
+<div class="logo"><svg width="27" height="30" viewBox="0 0 28 32" stroke="#b6ff78" stroke-width="2" fill="none" stroke-linejoin="round"><path d="M14 1 27 8v16L14 31 1 24V8ZM1 8l13 8 13-8M14 16v15M1 16l13 8 13-8"/><path d="m8 4 13 8"/></svg>Mono3D</div><code>V0.15.0　/　360°</code>
+</header>
+<section>
+<div>
+ <div class="stage">
+ <div class="overlay"><span class="dot" id="current">MISA</span><code id="position"></code></div>
+ <div class="ring"></div>
+ <canvas id="surface" width="480" height="352" tabindex="0" aria-label="拖动可旋转 Misa"></canvas>
+ </div>
+ <div class="play"><button id="pause" aria-label="暂停">Ⅱ</button><input type="range" id="time" aria-label="选择动作帧" min="0" max="149" value="0"><code id="readout"></code></div>
+ <div id="hint"></div>
+</div>
+<aside>
+<h1>Misa <span>360°</span></h1>
+<div class="metrics" id="numbers"></div>
+<h2 id="a"></h2><div class="grid" id="clips"></div>
+<h2 id="b"></h2><div class="angles" id="views"></div>
+<div class="actions"><button id="turn" aria-pressed="false"></button><button id="reset"></button></div>
+</aside>
+</section>
+<footer><span>AIUI Mono3D 　/　 MIT　·　2026</span><span>480 × 352　 ·　 WebAssembly</span></footer>
+</main>
+<script>
+/* LICENSE */
+__MODULE__
+const $=name=>document.getElementById(name)
+const zh=navigator.language.toLowerCase().startsWith('zh')
+document.documentElement.lang=zh?'zh-CN':'en'
+const moveNames=zh?['挥手','踏步','向前点地','交替提膝','后勾腿','开合步','慢跑','放松踏步']:motions360
+const angles=[[0,0],[45,0],[90,0],[135,0],[180,0],[225,0],[270,0],[0,90],[0,-90]]
+const views=zh?['正面','右前','右侧','右后','背面','左后','左侧','俯视','仰视']:['Front','45°','90°','135°','Back','225°','270°','Top','Bottom']
+const canvas=$('surface'),ctx=canvas.getContext('2d'),tau=Math.PI*2
+const bytes=Uint8Array.from(atob('__BYTES__'),x=>x.charCodeAt(0))
+const actor=new Misa360(new WebAssembly.Instance(new WebAssembly.Module(bytes),{}).exports)
+$('numbers').innerHTML=zh?'<span><b>1,000</b> 三角面</span><span><b>27</b> 关节</span><span><b>8</b> 动作</span>':'<span><b>1,000</b> tris</span><span><b>27</b> joints</span><span><b>8</b> clips</span>'
+$('a').textContent=zh?'动作':'Motion'
+$('b').textContent=zh?'查看角度':'View'
+$('turn').textContent=zh?'自动环绕':'Orbit'
+$('reset').textContent=zh?'重置视角':'Reset view'
+$('hint').textContent=zh?'拖动旋转 · 空格暂停 · 方向键逐帧查看':'Drag to rotate · Space to pause · Arrow keys to step'
+let current=0,t=0,yaw=0,pitch=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,spinning=false,prev=0,drag,dirty=true
+const on=(el,v)=>el.setAttribute('aria-pressed',String(v))
+function playingState(flag){
+ playing=flag
+ $('pause').textContent=playing?'Ⅱ':'▶'
+ $('pause').ariaLabel=playing?(zh?'暂停':'Pause'):(zh?'播放':'Play')
+ dirty=true
+}
+function choose(id){
+ current=id;t=0
+ $('time').max=duration360(id)*60-1
+ ;[...$('clips').children].forEach((btn,i)=>on(btn,i===id))
+ $('current').textContent=motions360[id].toUpperCase()
+ dirty=true
+}
+function orbit(onOff){spinning=onOff;on($('turn'),spinning);dirty=true}
+function aim(x,y){
+ yaw=(x%360+360)%360;pitch=Math.max(-90,Math.min(90,y))
+ ;[...$('views').children].forEach((el,i)=>on(el,angles[i][0]===yaw&&angles[i][1]===pitch))
+ dirty=true
+}
+function tick(now){
+ const dt=prev?Math.min(.1,(now-prev)/1000):0;prev=now
+ if(playing)t=(t+dt)%duration360(current)
+ if(spinning)aim(yaw+24*dt,pitch)
+ if(dirty||playing){
+  const frame=Math.floor(t*60+1e-6)
+  actor.paint(ctx,current,t,yaw*tau/360,pitch*tau/360,1.025)
+  $('position').textContent=Math.round(yaw)%360+'°  /  '+Math.round(pitch)+'°'
+  $('readout').textContent=(frame+1)+' / '+(+ $('time').max+1)
+  $('time').value=frame;dirty=false
+  document.querySelector('.ring').style.opacity=Math.max(0,1-Math.abs(pitch)/35)
+ }
+ requestAnimationFrame(tick)
+}
+for(const [i,title] of moveNames.entries()){
+ const btn=document.createElement('button');btn.innerHTML='<small>0'+(i+1)+'</small>'+title
+ btn.onclick=()=>choose(i);$('clips').append(btn)
+}
+for(const [i,title] of views.entries()){
+ const btn=document.createElement('button');btn.textContent=title
+ btn.onclick=()=>{orbit(false);aim(...angles[i])};$('views').append(btn)
+}
+$('pause').onclick=()=>playingState(!playing)
+$('turn').onclick=()=>orbit(!spinning)
+$('reset').onclick=()=>{orbit(false);aim(0,0)}
+$('time').oninput=e=>{playingState(false);t=Number(e.target.value)/60}
+canvas.onpointerdown=e=>{orbit(false);canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]}
+canvas.onpointermove=e=>{if(drag)aim(drag[2]+(e.clientX-drag[0])*.7,drag[3]+(e.clientY-drag[1])*.5)}
+canvas.onlostpointercapture=()=>{drag=null}
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT')return
+ if(e.code==='Space'){e.preventDefault();playingState(!playing)}
+ if(['ArrowLeft','ArrowRight'].includes(e.code)){
+   e.preventDefault();playingState(false)
+   const n=duration360(current)*60
+   t=((Math.floor(t*60+1e-6)+(e.code==='ArrowLeft'?-1:1)+n)%n)/60
+ }
+})
+choose(0);aim(0,0);playingState(playing);requestAnimationFrame(tick)
+</script>
+</html>

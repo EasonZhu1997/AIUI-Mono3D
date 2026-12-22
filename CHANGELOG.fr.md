@@ -2,7 +2,9 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
-## Modifications en cours
+## 0.15.0 · 2026-12-22
+
+- [Misa 360](examples/characters/misa-360/README.md) · Ajout de Misa sous tous les angles avec 1 000 triangles, un GLB animé, une visionneuse hors ligne, une démo en quatre langues pour lunettes et des tests image par image.
 
 - [Installation avec npm et démarrage de Misa](README.fr.md), documentation en français et génération des démos en français à partir du dépôt. La version npm 0.14.0 conserve ses trois langues d’origine.
 - [Échauffement Misa Live Mesh](examples/characters/misa-live/README.fr.md) et comparaison des deux maillages. Les [résultats RG](reports/rg-live-mesh.fr.md) détaillent les intervalles de présentation, les échauffements complets et les essais isolés.

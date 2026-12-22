@@ -2,7 +2,9 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · **日本語** · [Français](CHANGELOG.fr.md) · [プロジェクト概要](README.ja.md)
 
-## 未リリース
+## 0.15.0 · 2026-12-22
+
+- [Misa 360](examples/characters/misa-360/README.md) · 全方向から見られる三角形 1,000 個の Misa、アニメーション付き GLB、オフラインビューアー、4 言語のグラス用デモとフレームごとのテストを追加しました。
 
 - [npm の導入手順と Misa の実行例](README.ja.md)を追加しました。フランス語のドキュメントを整備し、ソースからグラス用とオフラインのフランス語デモを生成できるようにしました。
 

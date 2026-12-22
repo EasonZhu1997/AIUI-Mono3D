@@ -1,6 +1,6 @@
 {
   "name": "aiui-mono3d",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "type": "module",
   "description": "480x352 monochrome 3D rendering, native canvas tubes and frame pacing for AIUI",
@@ -22,12 +22,15 @@
     "./pacing": "./lib/pacing.js",
     "./sequence": "./lib/sequence.js",
     "./hybrid": "./lib/hybrid.js",
-    "./tubes": "./lib/tubes.js"
+    "./tubes": "./lib/tubes.js",
+    "./misa-360": "./examples/characters/misa-360/misa.js",
+    "./misa-360.wasm": "./examples/characters/misa-360/misa360.wasm",
+    "./misa-360.glb": "./examples/characters/misa-360/Misa.glb"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
+    "test": "node check.mjs && node --test recording.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
     "bake:glb": "node tools/glb/bake.mjs",
-    "test:glb": "node --test tools/glb/bake.test.mjs",
+    "test:glb": "node --test tools/glb/bake.test.mjs examples/characters/misa-360/glb.test.mjs",
     "bench": "node bench.mjs",
     "bench:sequence": "node tools/sequence-bench.mjs",
     "demo": "node tools/demo.mjs",
@@ -38,7 +41,10 @@
     "demo:showcase": "node tools/showcase.mjs",
     "demo:trajectory": "node tools/dynamic.mjs --trajectory",
     "demo:spatial": "node tools/dynamic.mjs --spatial",
-    "test:dynamic": "node --test tools/dynamic.test.mjs && node tools/check-dynamic.mjs"
+    "test:dynamic": "node --test tools/dynamic.test.mjs && node tools/check-dynamic.mjs",
+    "demo:misa-360": "node tools/misa-360.mjs",
+    "preview:misa-360": "node examples/characters/misa-360/preview.mjs",
+    "test:misa-360": "node examples/characters/misa-360/inspect.mjs"
   },
   "license": "MIT"
 }

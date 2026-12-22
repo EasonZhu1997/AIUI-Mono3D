@@ -2,11 +2,22 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
-**v0.14.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.15.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するためのエンジンです。ランニングコーチや軌道、リングは Canvas の線で軽快に描けます。物体の前後関係をピクセルごとに判定する場合は、ソフトウェアラスタライザを使います。4 本のリングを使ったデモでは、同じ動きと視点で両方の描画方式を比較できます。
 
 [クイックスタート](#クイックスタート) · [キャラクターモデル](#キャラクターモデル) · [描画負荷の目安](#描画負荷の目安) · [実装例](#canvas-でリングを描く) · [開発に参加する](CONTRIBUTING.ja.md) · [変更履歴](CHANGELOG.ja.md)
+
+## [Misa 360 · 1,000 三角形](examples/characters/misa-360/README.md)
+
+[GitHub リリース](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.0)からダウンロードするとオフラインで全方向から確認できます。GLB とグラス用デモは 27 個のジョイントと 8 種類の動作を共有します。以下はリポジトリのルートで実行します。
+
+```sh
+npm run preview:misa-360 -- ../Misa-360.html
+npm run demo:misa-360 -- ../misa-360-ja ja
+```
+
+[![Misa 360](examples/characters/misa-360/Misa.png)](examples/characters/misa-360/README.md)
 
 ## npm でインストールして Misa を試す
 

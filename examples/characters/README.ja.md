@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md) · [Mono3D に戻る](../../README.ja.md)
 
+**[Misa 360 · 1,000 三角形](misa-360/README.md)** · [GLB](misa-360/Misa.glb) · [360°](misa-360/Misa.png)
+
 [Misa Live Mesh · 1,765 面のウォームアップ](misa-live/README.ja.md)
 
 [Misa 4,062](misa-4062/) は頂点カラーを使い、正面から見た 8 種類の動作を収録しています。[端末内キャッシュ版](../../reports/dynamic.ja.md) と[事前描画版](../../reports/motion.ja.md)を試せます。モデルの背面は一部省略しています。

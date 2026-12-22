@@ -2,9 +2,20 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.14.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+**v0.15.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
+
+## [Misa 360 · 1,000 面全视角模型](examples/characters/misa-360/README.md)
+
+下载 [GitHub 版本](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.0)即可离线旋转查看角色。GLB 和眼镜示例共用 27 个关节、8 组循环动作。下列命令从源码根目录运行。
+
+```sh
+npm run preview:misa-360 -- ../Misa-360.html
+npm run demo:misa-360 -- ../misa-360-zh zh
+```
+
+[![Misa 360](examples/characters/misa-360/Misa.png)](examples/characters/misa-360/README.md)
 
 ## 用 npm 安装，运行 Misa 热身
 

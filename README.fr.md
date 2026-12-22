@@ -2,11 +2,22 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français**
 
-**v0.14.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.15.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 Mono3D dessine des scènes 3D sur les lunettes Rokid compatibles AIUI. Pour un coach, une piste ou des anneaux, commencez par les traits natifs de Canvas. Pour gérer les occultations pixel par pixel, utilisez le moteur de rastérisation logicielle. La démo des quatre anneaux compare les deux méthodes à mouvement et caméra identiques.
 
 [Installation](#installer-mono3d-avec-npm) · [Misa en français](#essayer-misa-en-français) · [Modèles](#modèles-animés) · [Performances sur RG](#combien-de-triangles-sur-rg) · [API](#tracer-des-anneaux-avec-canvas) · [Contribuer](CONTRIBUTING.fr.md) · [Historique](CHANGELOG.fr.md)
+
+## [Misa 360 · 1 000 triangles](examples/characters/misa-360/README.md)
+
+Téléchargez la [version GitHub](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.0) pour faire pivoter le modèle hors ligne. Le GLB et la démo pour lunettes partagent 27 articulations et huit animations en boucle. Exécutez ces commandes à la racine du dépôt.
+
+```sh
+npm run preview:misa-360 -- ../Misa-360.html
+npm run demo:misa-360 -- ../misa-360-fr fr
+```
+
+[![Misa 360](examples/characters/misa-360/Misa.png)](examples/characters/misa-360/README.md)
 
 ## Installer Mono3D avec npm
 

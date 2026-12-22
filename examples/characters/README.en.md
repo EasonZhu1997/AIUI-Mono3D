@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Français](README.fr.md) · [Back to Mono3D](../../README.en.md)
 
+**[Misa 360 · 1,000 triangles](misa-360/README.md)** · [GLB](misa-360/Misa.glb) · [360°](misa-360/Misa.png)
+
 [Misa Live Mesh · 1,765-triangle warm-up](misa-live/README.en.md)
 
 [Misa 4,062](misa-4062/) uses vertex colours and includes eight motions for fixed front views. Try [on-device caching](../../reports/dynamic.en.md) or [pre-rendered playback](../../reports/motion.en.md). The back of the mesh is incomplete.

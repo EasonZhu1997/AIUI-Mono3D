@@ -1,0 +1,54 @@
+<script def>{"navigationBarTitleText":"Misa 360"}</script>
+<script setup>
+import wx from 'wx'
+import model from '../../assets/misa360.wasm'
+// ENGINE
+const ui=/* LOCALE */null
+export default {
+  data:{name:'Misa 360',hint:ui.hint,angle:'0°'},
+  async onReady(){
+    try{
+      const result=await WebAssembly.instantiate(await model.arrayBuffer(),{})
+      if(this.dead)return
+      const ctx=wx.createCanvasContext('stage')
+      this.actor=new Misa360((result.instance||result).exports)
+      this.mode=0
+      this.start=0
+      this.yaw=0
+      this.turn=true
+      this.previous=0
+      this.loop=createShowcase(ctx,(screen,elapsed)=>{
+        const dt=Math.max(0,elapsed-this.previous)
+        this.previous=elapsed
+        if(this.turn)this.yaw=(this.yaw+dt*24)%360
+        if(elapsed-this.start>=6){this.start=elapsed;this.mode=(this.mode+1)%8}
+        const a=Math.floor(this.yaw/5)*5,m=this.mode
+        if(a!==this.angle||m!==this.last){
+          this.angle=a;this.last=m
+          this.setData({name:ui.names[m],angle:a+'°'})
+        }
+        this.actor.paint(screen,m,elapsed-this.start,this.yaw*Math.PI/180,0,.95)
+      },{buffered:false})
+      if(!this.hidden)this.loop.show()
+    }catch(e){if(!this.dead)this.setData({hint:ui.error})}
+  },
+  onHide(){this.hidden=true;this.loop?.hide()},
+  onShow(){this.hidden=false;this.loop?.show()},
+  onUnload(){this.dead=true;this.loop?.dispose();this.loop=null;this.actor=null},
+  onKeyUp({code,repeat}){
+    if(this.hidden||this.dead||repeat||!this.actor)return
+    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(code)){
+      this.turn=false
+      this.yaw=(Math.round(this.yaw/45)*45+((code==='ArrowLeft'||code==='ArrowUp')?-45:45)+360)%360
+    }else if(['Enter','NumpadEnter','Space'].includes(code))this.turn=!this.turn
+  }
+}
+</script>
+<page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><text class="name">{{name}}</text><text class="angle">{{angle}}</text><text class="hint">{{hint}}</text></view></page>
+<style>
+.body{width:480px;height:352px;background-color:#000;}
+.plane{position:absolute;left:0;top:0;width:480px;height:352px;}
+.name{position:absolute;left:14px;top:12px;font-size:19px;color:#6fff9e;}
+.angle{position:absolute;right:14px;top:12px;font-size:16px;color:#57dc81;}
+.hint{position:absolute;left:0;bottom:4px;width:480px;text-align:center;font-size:14px;color:#70d689;}
+</style>

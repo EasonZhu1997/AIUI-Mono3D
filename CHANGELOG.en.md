@@ -2,7 +2,9 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
-## Unreleased
+## 0.15.0 · 2026-12-22
+
+- [Misa 360](examples/characters/misa-360/README.md) · Added the full-orbit Misa model with 1,000 triangles, an animated GLB, an offline viewer, a glasses demo in four languages and frame-by-frame checks.
 
 - Added [npm installation and a Misa quick start](README.en.md), French documentation, and French source builds for the glasses and offline demos.
 
