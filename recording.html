@@ -9,6 +9,8 @@ p,footer,header small,small,.hud{color:#a1b9b2}h1{font-size:clamp(26px,3vw,40px)
 section{display:grid;grid-template-columns:1.5fr 1fr;gap:24px}article{min-width:0}.controls{display:grid;gap:9px;margin-top:10px}
 button,select{cursor:pointer;background:#121f1c;color:inherit;border:1px solid #395049;font:inherit;border-radius:9px;padding:9px 15px}
 button:hover,button:focus-visible,select:focus-visible{border-color:#8afca1}
+button:disabled{cursor:not-allowed;opacity:.45}
+textarea{width:100%;background:#121f1c;color:inherit;border:1px solid #395049;font:13px/1.6 ui-monospace,monospace;border-radius:9px;padding:9px 12px;resize:vertical}
 button[aria-pressed=true]{background:#1c3627;border-color:#7af397;color:#b1ffc1}button[aria-pressed=true] small{color:#b1ffc1}
 button small{font-size:13px}canvas{display:block;background:black;width:100%;height:auto;border-radius:14px;touch-action:none;cursor:grab}
 .frame{position:relative}.hud{position:absolute;font:12px/1.6 ui-monospace,monospace;letter-spacing:.1em;top:16px;left:16px;pointer-events:none}
@@ -33,6 +35,8 @@ input{accent-color:#7af397;max-width:58%;width:100%}footer{border-top:1px solid 
 <label>目标帧率<select id="limit"><option value="0">自动 · 最高 40</option><option value="30">固定 30</option><option value="60">固定 60</option></select></label>
 <label>视角<input id="yaw" type="range" min="-110" max="110" value="0"></label>
 <div class="bar"><button id="pause">暂停</button><button id="turn">自动转头</button><button id="reset">回正</button></div>
+<div class="bar"><button id="copy" disabled>复制本轮数据</button><span id="copyStatus" role="status" aria-live="polite"></span></div>
+<textarea id="copyText" readonly hidden aria-label="本轮性能数据" spellcheck="false"></textarea>
 <p id="note"></p></article></section>
 <footer><span>当前浏览器的实测数据，仅统计绘制。未调用相机或录屏。</span><a href="demo.html">马匹演示 ↗</a></footer>
 <p id="error"></p></main>
@@ -381,6 +385,12 @@ function tubeOrbit(ctx,steps=24){
   };
 }
 
+// Format one completed lab round for the copy button. Units stay explicit and the source is marked as browser drawing data.
+function formatRoundText(round){
+  return `浏览器绘制 · ${round.mode} ${round.count} · ${round.limit}\n`
+    + `绘制 ${round.fps} 帧/秒 · 耗时 P95 ${round.cost} ms · 间隔 P95 ${round.gap} ms`;
+}
+
 const $=s=>document.querySelector(s);
 async function run(){
  const ctx=$('canvas').getContext('2d');
@@ -388,10 +398,13 @@ async function run(){
  const frame=ctx.createImageData(480,352);
  let mode='tube',pacer=new FramePacer(),turn=false,paused=false,drag=null;
  let begin=performance.now(),base=0,prev=null,req,clock=0;
+ let report=null;
  const costs=[],gaps=[];
  const p95=values=>values.sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1];
  function reset(){
-  pacer.reset();costs.length=gaps.length=0;prev=null;
+  pacer.reset();costs.length=gaps.length=0;prev=null;report=null;
+  $('#copy').disabled=true;$('#copyStatus').textContent='';
+  const box=$('#copyText');box.hidden=true;box.value='';
   for(const id of ['fps','cost','gap'])$('#'+id).textContent='—';
  }
  function draw(t){
@@ -411,9 +424,14 @@ async function run(){
   if(prev!=null)gaps.push(now-prev);
   costs.push(cost);prev=now;
   if(gaps.length>=Math.max(6,pacer.hz-1)){
-   $('#fps').textContent=(1000*gaps.length/gaps.reduce((a,b)=>a+b)).toFixed(1);
-   $('#cost').textContent=p95(costs).toFixed(2);
-   $('#gap').textContent=p95(gaps).toFixed(1);
+   const fps=(1000*gaps.length/gaps.reduce((a,b)=>a+b)).toFixed(1);
+   const cost=p95(costs).toFixed(2);
+   const gap=p95(gaps).toFixed(1);
+   $('#fps').textContent=fps;$('#cost').textContent=cost;$('#gap').textContent=gap;
+   const picked=$('[data-mode][aria-pressed=true]');
+   report={mode:picked.firstChild.textContent.trim(),count:picked.querySelector('small').textContent,
+    limit:$('#limit').selectedOptions[0].textContent,fps,cost,gap};
+   $('#copy').disabled=false;
    costs.length=gaps.length=0;
   }
   $('#tier').textContent=pacer.hz+' Hz 档';
@@ -429,7 +447,21 @@ async function run(){
   $('#note').textContent=mode==='tube'?'直接投影环的中心线，按深度近似排序。适合骨架、细杆和环形装饰。':'网格有完整深度测试。对比前后交叉的位置，观察环的遮挡和边缘。';
   start();
  }
+ async function copyRound(){
+  if(!report)return;
+  const text=formatRoundText(report),box=$('#copyText');
+  $('#copyStatus').textContent='';box.hidden=true;
+  try{
+   if(!navigator.clipboard)throw Error('clipboard unavailable');
+   await navigator.clipboard.writeText(text);
+   $('#copyStatus').textContent='已复制本轮数据';
+  }catch(e){
+   box.value=text;box.hidden=false;box.focus();box.select();
+   $('#copyStatus').textContent='无法写入剪贴板，已选中文本，请手动复制';
+  }
+ }
  for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>choose(b);
+ $('#copy').onclick=copyRound;
  $('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'继续':'暂停';start()};
  $('#limit').onchange=e=>{const rate=+e.target.value;pacer=new FramePacer(rate?{rates:[rate]}:{});start()};
  $('#turn').onclick=()=>{turn=!turn;$('#turn').textContent=turn?'停止转头':'自动转头';start()};
