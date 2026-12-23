@@ -2,6 +2,11 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.15.1 · 2026-12-24
+
+- Mettre à jour le noyau intégré à la démo du cheval et vérifier que son initialisation préserve la mémoire partagée.
+- Conserver les commandes habituelles pour les deux modèles Misa. Ajouter la réutilisation des images identiques, le double tampon, le cache R2 à pleine résolution et le masquage des faces occultées pour eye-v3. Comparer B avec R2 au même zoom. B est désactivé par défaut. Utiliser le même identifiant pour le projet et son AIX. [Options et vérification](examples/characters/RENDERING.md)
+
 ## 0.15.0 · 2026-12-22
 
 - [Misa 360](examples/characters/misa-360/README.md) · Ajout de Misa sous tous les angles avec 1 000 triangles, un GLB animé, une visionneuse hors ligne, une démo en quatre langues pour lunettes et des tests image par image.

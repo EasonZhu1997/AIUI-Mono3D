@@ -2,13 +2,15 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.15.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+**v0.15.1**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
+观马演示已修复马尾拉丝。两款 Misa 均保留原模型、八个动作和默认画质。试用 [渲染选项与回退](examples/characters/RENDERING.md)，可选择相同画面复用、双缓冲或 eye-v3 的 R2 原画缓存。B 遮挡实验默认关闭。本版只在本机与模拟器验证，文中的历次眼镜数据各有独立测试条件。
+
 ## [Misa 360 · 1,000 面全视角模型](examples/characters/misa-360/README.md)
 
-下载 [GitHub 版本](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.0)即可离线旋转查看角色。GLB 和眼镜示例共用 27 个关节、8 组循环动作。下列命令从源码根目录运行。
+下载 [GitHub 版本](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)即可离线旋转查看角色。GLB 和眼镜示例共用 27 个关节、8 组循环动作。下列命令从源码根目录运行。
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -179,7 +181,7 @@ npm test
 npm run bench
 ```
 
-改动 `lib/` 或 `examples/` 后，执行 `npm run demo` 重建离线实验室和 AIUI 单页，再跑测试。旧版马匹页单独保留原始快照。每次提交会检查演示页是否和源代码一致。
+改动 `lib/` 或 `examples/` 后，执行 `npm run demo` 重建离线实验室和 AIUI 单页，再跑测试。观马页保留原场景，构建时同步打包后的共享内存内核。每次提交会检查演示页是否和源代码一致。
 
 ## 固定镜头的动作回放
 
@@ -274,7 +276,7 @@ npm test
 
 使用共享内存时请加载 `assets/mono3d.wasm`。当前内核没有动态分配，但 MoonBit 编译器仍会生成一段分配器初始化数据。直接加载中间文件会在实例化时改写场景的第 10000 至 10023 字节，可能拉长马尾的三角形。`tools/kernel.mjs` 只移除已核对的初始化段，遇到未知数据段会停止。更换编译器时请复核内核是否仍然完全使用调用方提供的工作区。
 
-`demo.html` 是随包演示快照，自带构建时的内核。改动源码并编译后，用 `node check.mjs` 和 `node bench.mjs` 测试更新后的 `assets/mono3d.wasm`。无需重建演示页即可运行这两项测试。
+改动内核并编译后，用 `node check.mjs` 和 `node bench.mjs` 测试更新后的 `assets/mono3d.wasm`。再运行 `npm run demo` 同步观马页和录屏实验室。
 
 ## 致谢
 

@@ -2,15 +2,17 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
-**v0.15.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.15.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するためのエンジンです。ランニングコーチや軌道、リングは Canvas の線で軽快に描けます。物体の前後関係をピクセルごとに判定する場合は、ソフトウェアラスタライザを使います。4 本のリングを使ったデモでは、同じ動きと視点で両方の描画方式を比較できます。
 
 [クイックスタート](#クイックスタート) · [キャラクターモデル](#キャラクターモデル) · [描画負荷の目安](#描画負荷の目安) · [実装例](#canvas-でリングを描く) · [開発に参加する](CONTRIBUTING.ja.md) · [変更履歴](CHANGELOG.ja.md)
 
+馬の尾が地面まで伸びる不具合を修正しました。Misa の両モデル、8 種類の動き、標準画質はそのままです。[描画設定と戻し方](examples/characters/RENDERING.md)で、同一フレームの再利用、ダブルバッファ、eye-v3 の R2 キャッシュを試せます。実験 B は初期状態で無効です。今回はローカルとシミュレーターで確認しました。以下のグラス実測値は過去の検証結果です。
+
 ## [Misa 360 · 1,000 三角形](examples/characters/misa-360/README.md)
 
-[GitHub リリース](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.0)からダウンロードするとオフラインで全方向から確認できます。GLB とグラス用デモは 27 個のジョイントと 8 種類の動作を共有します。以下はリポジトリのルートで実行します。
+[GitHub リリース](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)からダウンロードするとオフラインで全方向から確認できます。GLB とグラス用デモは 27 個のジョイントと 8 種類の動作を共有します。以下はリポジトリのルートで実行します。
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -83,7 +85,7 @@ npm test
 npm run bench
 ```
 
-`lib/` や比較デモのサンプルを変更したら、`npm run demo` で再生成してから `npm test` を実行してください。生成した `recording.html` と `recording.ink` は両方コミットします。馬のデモには当時のカーネルが埋め込まれています。
+`lib/` や比較デモのサンプルを変更したら、`npm run demo` で再生成してから `npm test` を実行してください。生成した `recording.html` と `recording.ink` は両方コミットします。馬のデモ `demo.html` にも同じカーネルを埋め込みます。
 
 ## 固定視点の再生とリアルタイム 3D
 

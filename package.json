@@ -1,6 +1,6 @@
 {
   "name": "aiui-mono3d",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "private": true,
   "type": "module",
   "description": "480x352 monochrome 3D rendering, native canvas tubes and frame pacing for AIUI",
@@ -28,7 +28,7 @@
     "./misa-360.glb": "./examples/characters/misa-360/Misa.glb"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
+    "test": "node check.mjs && node --test recording.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
     "bake:glb": "node tools/glb/bake.mjs",
     "test:glb": "node --test tools/glb/bake.test.mjs examples/characters/misa-360/glb.test.mjs",
     "bench": "node bench.mjs",
@@ -48,7 +48,11 @@
     "build:misa-eye-v3": "node examples/characters/misa-eye-v3/build.mjs",
     "demo:misa-eye-v3": "node tools/misa-360.mjs --eye-v3",
     "preview:misa-eye-v3": "node examples/characters/misa-360/preview.mjs --eye-v3",
-    "test:misa-eye-v3": "node --test examples/characters/misa-eye-v3/model.test.mjs"
+    "test:misa-eye-v3": "node --test examples/characters/misa-eye-v3/model.test.mjs",
+    "build:misa-render": "node examples/characters/misa-eye-v3/render-build.mjs",
+    "build:misa-masks": "node examples/characters/misa-eye-v3/mask-build.mjs",
+    "check:occlusion": "node tools/check-occlusion.mjs",
+    "test:misa-render": "node --test tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs tools/showcase.test.mjs"
   },
   "license": "MIT"
 }

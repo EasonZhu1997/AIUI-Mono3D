@@ -24,6 +24,6 @@
 
 - 从当前版本建分支，一次提交解决一个问题。优先提交小而可复现的测试。
 - 修改 JS 后运行 `npm run demo`、`npm test` 和 `npm run bench`。模板在 `examples/`，生成的两个 recording 文件要同步提交。直接改生成物将在 CI 失败。
-- 修改 MoonBit 后按 README 编译，运行 `node tools/kernel.mjs` 更新 `assets/mono3d.wasm`，然后运行 `npm run demo` 和 `npm test`，同时提交源代码。历史马匹演示内嵌旧内核，测新内核请使用命令行基准。
+- 修改 MoonBit 后按 README 编译，运行 `node tools/kernel.mjs` 更新 `assets/mono3d.wasm`，然后运行 `npm run demo` 和 `npm test`，同时提交源代码。观马演示会同步打包后的共享内存内核。请一并提交更新过的 `demo.html`。
 - 说明测试机型、采样和录屏状态。浏览器、普通录屏和带相机混录的数据分别写。性能比较用同一设备、相同场景、前后交换顺序。没有真机时直接说明本机结果。
 - 不提交设备序列号、绝对路径、令牌、隐私影像、未授权角色或商业应用包。可用新建的几何示例重现。不要用重复帧或跳动作来提高数字。

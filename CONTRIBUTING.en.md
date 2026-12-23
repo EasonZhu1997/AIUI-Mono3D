@@ -22,7 +22,7 @@ You can contribute from a browser. Extract the repository, run `npm test` at the
 
 - Keep each commit focused and include a small regression test.
 - After JS changes, run `npm run demo`, `npm test` and `npm run bench`. Edit the templates in `examples/` and commit both generated recording files. CI checks that they match.
-- After MoonBit changes, follow the [kernel build instructions](README.en.md#building-the-kernel). Include the source and updated `assets/mono3d.wasm`. Use the command-line benchmark to exercise the current kernel. The historical horse page embeds an earlier build.
+- After MoonBit changes, follow the [kernel build instructions](README.en.md#building-the-kernel). Include the source and updated `assets/mono3d.wasm`. Use the command-line benchmark to exercise the current kernel. Run `npm run demo` and include the synchronized horse page, `demo.html`.
 - Use the same scene and device for both versions, then reverse the order. Report browser, ordinary recording and AR camera recording separately. If you tested only on a computer, say so. Keep the motion intact. Repeating frames or skipping poses invalidates a comparison.
 
 ## Reporting a performance problem

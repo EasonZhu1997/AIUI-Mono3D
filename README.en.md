@@ -2,15 +2,17 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.15.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.15.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 Mono3D renders 3D scenes on Rokid AIUI glasses. Use native Canvas strokes for a coach, a trail or a set of rings. Use the software rasterizer when the depth of each pixel matters. The four-ring demo lets you compare both approaches with the same motion and camera.
 
 [Quick start](#quick-start) · [Character models](#character-models) · [RG performance](#how-many-triangles-fit-on-rg) · [API](#drawing-rings-with-canvas) · [Contributing](CONTRIBUTING.en.md) · [Changelog](CHANGELOG.en.md)
 
+The horse demo now renders the tail correctly. Both Misa examples keep their original models, eight loops and default image quality. [Rendering options and rollback](examples/characters/RENDERING.md) cover repeat-frame reuse, double buffering and the eye-v3 R2 cache. Experiment B is off by default. This release was tested locally and in the simulator. The glasses results below belong to earlier experiments.
+
 ## [Misa 360 · 1,000 triangles](examples/characters/misa-360/README.md)
 
-Orbit the model offline with the [GitHub release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.0). The GLB and glasses demo share 27 joints and eight loops. Run these commands from the repository root.
+Orbit the model offline with the [GitHub release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1). The GLB and glasses demo share 27 joints and eight loops. Run these commands from the repository root.
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -83,7 +85,7 @@ npm test
 npm run bench
 ```
 
-After editing `lib/` or the examples used by the lab, run `npm run demo` and then `npm test`. Commit both regenerated files, `recording.html` and `recording.ink`. The horse page is a separate snapshot with an embedded kernel.
+After editing `lib/` or the examples used by the lab, run `npm run demo` and then `npm test`. Commit both regenerated files, `recording.html` and `recording.ink`. The build also syncs the embedded horse kernel in `demo.html`.
 
 ## Fixed-view playback and live 3D
 

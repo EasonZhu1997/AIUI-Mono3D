@@ -2,15 +2,17 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français**
 
-**v0.15.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.15.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 Mono3D dessine des scènes 3D sur les lunettes Rokid compatibles AIUI. Pour un coach, une piste ou des anneaux, commencez par les traits natifs de Canvas. Pour gérer les occultations pixel par pixel, utilisez le moteur de rastérisation logicielle. La démo des quatre anneaux compare les deux méthodes à mouvement et caméra identiques.
 
 [Installation](#installer-mono3d-avec-npm) · [Misa en français](#essayer-misa-en-français) · [Modèles](#modèles-animés) · [Performances sur RG](#combien-de-triangles-sur-rg) · [API](#tracer-des-anneaux-avec-canvas) · [Contribuer](CONTRIBUTING.fr.md) · [Historique](CHANGELOG.fr.md)
 
+La queue du cheval ne laisse plus de traînée. Les deux modèles Misa conservent leurs huit mouvements et leur qualité d’origine. Les [options de rendu](examples/characters/RENDERING.md) proposent la réutilisation des images identiques, le double tampon et le cache R2 pour eye-v3. L’expérience B est désactivée par défaut. Cette version a été testée en local et sur simulateur. Les mesures sur lunettes ci-dessous proviennent d’essais antérieurs.
+
 ## [Misa 360 · 1 000 triangles](examples/characters/misa-360/README.md)
 
-Téléchargez la [version GitHub](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.0) pour faire pivoter le modèle hors ligne. Le GLB et la démo pour lunettes partagent 27 articulations et huit animations en boucle. Exécutez ces commandes à la racine du dépôt.
+Téléchargez la [version GitHub](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1) pour faire pivoter le modèle hors ligne. Le GLB et la démo pour lunettes partagent 27 articulations et huit animations en boucle. Exécutez ces commandes à la racine du dépôt.
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -94,7 +96,7 @@ npm test
 npm run bench
 ```
 
-Après une modification de `lib/` ou des exemples du laboratoire, exécutez `npm run demo` puis `npm test`. Incluez dans le commit les deux fichiers régénérés, `recording.html` et `recording.ink`. La page du cheval conserve son noyau d’origine.
+Après une modification de `lib/` ou des exemples du laboratoire, exécutez `npm run demo` puis `npm test`. Incluez dans le commit les deux fichiers régénérés, `recording.html` et `recording.ink`. La compilation synchronise aussi le noyau de `demo.html`.
 
 ## Lecture à vue fixe et 3D en direct
 

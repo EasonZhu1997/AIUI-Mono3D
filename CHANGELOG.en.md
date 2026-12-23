@@ -2,6 +2,11 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
+## 0.15.1 · 2026-12-24
+
+- Update the embedded horse renderer and guard shared memory during instantiation.
+- Keep both Misa entry points. Add repeat-frame reuse, double buffering, the full-resolution eye-v3 R2 cache and occlusion masks. Compare B with R2 at the same zoom. B is off by default. Use a single agent ID for each generated project and AIX. [Rendering options and verification](examples/characters/RENDERING.md)
+
 ## 0.15.0 · 2026-12-22
 
 - [Misa 360](examples/characters/misa-360/README.md) · Added the full-orbit Misa model with 1,000 triangles, an animated GLB, an offline viewer, a glasses demo in four languages and frame-by-frame checks.

@@ -5,7 +5,7 @@ const read=f=>readFileSync(new URL(f,import.meta.url))
 const eye=process.argv[2]==='--eye-v3'
 const wasm=read(eye?'../misa-eye-v3/misa-eye-v3.wasm':'misa360.wasm')
 export function offline(){
-  return read('viewer.html.in').toString().replace('/* LICENSE */',()=> '/*\n'+read('../../../LICENSE')+'*/')
+  return read('viewer.html.in').toString().replace('__VERSION__',JSON.parse(read('../../../package.json')).version).replace('/* LICENSE */',()=> '/*\n'+read('../../../LICENSE')+'*/')
     .replace('__EXTRA_CSS__',eye?`
 h1,h1 span{letter-spacing:-.035em}
 .metrics{gap:8px 14px;flex-wrap:wrap}

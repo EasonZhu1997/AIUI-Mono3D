@@ -1,6 +1,8 @@
-# Misa 360 · AIUI Mono3D v0.15.0
+# Misa 360 · AIUI Mono3D v0.15.1
 
-[下载模型包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.0/Misa-360-v0.15.0.zip) · [GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.0/Misa.glb) · [离线旋转预览](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.0/Misa-360.html) · [中文眼镜示例](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.0/Misa-360-zh.aix)
+[渲染选项、对照与回退 / Rendering profiles](../RENDERING.md)
+
+[下载模型包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360-v0.15.1.zip) · [GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa.glb) · [离线旋转预览](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360.html) · [中文眼镜示例](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360-zh.aix)
 
 ![Misa 的正面、侧面、背面、俯视、仰视和动作](Misa.png)
 
@@ -56,7 +58,7 @@ requestAnimationFrame(draw)
 
 ## 从仓库生成
 
-在 GitHub v0.15.0 源码根目录使用 Node.js 22 或 24，指定尚不存在的输出路径。语言参数可选 `zh`、`en`、`ja`、`fr`。npm 0.14.0 的旧版热身命令仍用原来的模型。
+在 GitHub v0.15.1 源码根目录使用 Node.js 22 或 24，指定尚不存在的输出路径。语言参数可选 `zh`、`en`、`ja`、`fr`。npm 0.14.0 的旧版热身命令仍用原来的模型。
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html

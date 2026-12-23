@@ -10,7 +10,7 @@ license: MIT
 
 先分清用户想看画风、把角色接进已有页面，还是接入其他三维场景。只看效果就交付离线预览。接入工程时先找现有画布、页面生命周期、帧回调和构建命令，沿用已有入口和交互。不要为预览改应用身份、部署服务或操作眼镜。
 
-需要旋转看背面、俯仰观察、逐帧对照或导出可动 GLB 时，请用 [Misa 360](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.0/examples/characters/misa-360)。在 v0.15.0 仓库根目录执行 `npm run preview:misa-360 -- ../Misa-360.html` 或 `npm run demo:misa-360 -- ../misa-360-zh zh`。这套 1,000 面模型有 27 个关节，性能需要单独实测。
+需要旋转看背面、俯仰观察、逐帧对照或导出可动 GLB 时，请用 [Misa 360](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.1/examples/characters/misa-360)。在 v0.15.1 仓库根目录执行 `npm run preview:misa-360 -- ../Misa-360.html` 或 `npm run demo:misa-360 -- ../misa-360-zh zh`。这套 1,000 面模型有 27 个关节，性能需要单独实测。
 
 ## 角色与预览
 

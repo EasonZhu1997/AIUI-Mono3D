@@ -51,7 +51,7 @@ footer{border-top:1px solid var(--rule);padding:20px 0 28px;margin-top:28px;line
 __EXTRA_CSS__</style>
 <main>
 <header>
-<div class="logo"><svg width="27" height="30" viewBox="0 0 28 32" stroke="#b6ff78" stroke-width="2" fill="none" stroke-linejoin="round"><path d="M14 1 27 8v16L14 31 1 24V8ZM1 8l13 8 13-8M14 16v15M1 16l13 8 13-8"/><path d="m8 4 13 8"/></svg>Mono3D</div><code>V0.15.0　/　__EDITION__</code>
+<div class="logo"><svg width="27" height="30" viewBox="0 0 28 32" stroke="#b6ff78" stroke-width="2" fill="none" stroke-linejoin="round"><path d="M14 1 27 8v16L14 31 1 24V8ZM1 8l13 8 13-8M14 16v15M1 16l13 8 13-8"/><path d="m8 4 13 8"/></svg>Mono3D</div><code>V__VERSION__　/　__EDITION__</code>
 </header>
 <section>
 <div>

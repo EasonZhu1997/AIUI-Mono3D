@@ -25,3 +25,4 @@ jobs:
       - run: npm run test:misa-360
       - run: npm run build:misa-eye-v3 -- --check
       - run: npm run test:misa-eye-v3
+      - run: npm run build:misa-render -- --check

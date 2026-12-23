@@ -5,3 +5,5 @@ examples/characters/misa-4062/poses.bin binary
 examples/characters/**/*.png binary
 examples/characters/preview.js linguist-generated=true
 demo.html -text
+
+examples/characters/misa-eye-v3/*.bin binary
