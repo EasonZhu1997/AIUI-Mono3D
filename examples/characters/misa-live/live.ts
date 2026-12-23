@@ -68,7 +68,8 @@ export function skin(cx:f32,cy:f32,zoom:f32,eye:f32,dist:f32,angle:f32):void{
 }
 @inline function face(a:i32,b:i32,c:i32,W:i32,H:i32):void{
  let x=f(a),y=f(a+4),u=f(b),v=f(b+4),p=f(c),q=f(c+4)
- if((u-x)*(q-y)>=(p-x)*(v-y))return
+ // Optional open meshes use the same depth test on both sides.
+ if(!isDefined(MISA_DOUBLE_SIDED)&&(u-x)*(q-y)>=(p-x)*(v-y))return
  if(y>v){let o=a;a=b;b=o;let t=y;y=v;v=t;t=x;x=u;u=t}
  if(v>q){let o=b;b=c;c=o;let t=v;v=q;q=t;t=u;u=p;p=t}
  if(y>v){let o=a;a=b;b=o;let t=y;y=v;v=t;t=x;x=u;u=t}

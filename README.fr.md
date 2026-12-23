@@ -19,6 +19,8 @@ npm run demo:misa-360 -- ../misa-360-fr fr
 
 [![Misa 360](examples/characters/misa-360/Misa.png)](examples/characters/misa-360/README.md)
 
+[Misa eye-v3](examples/characters/misa-eye-v3/README.md) · Complément facultatif avec 869 sommets, une bague à l’index droit et les poignets nus
+
 ## Installer Mono3D avec npm
 
 Dans votre projet, utilisez Node.js 22 ou 24 pour installer [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d). Le paquet contient les modules JavaScript, trois noyaux WebAssembly et le générateur Misa Live Mesh. Il ne nécessite aucune dépendance à l’exécution.

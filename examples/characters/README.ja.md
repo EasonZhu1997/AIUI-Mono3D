@@ -4,6 +4,8 @@
 
 **[Misa 360 · 1,000 三角形](misa-360/README.md)** · [GLB](misa-360/Misa.glb) · [360°](misa-360/Misa.png)
 
+[Misa eye-v3](misa-eye-v3/README.md) · 追加サンプル。869 頂点、右手の人差し指に指輪、両手首に時計なし
+
 [Misa Live Mesh · 1,765 面のウォームアップ](misa-live/README.ja.md)
 
 [Misa 4,062](misa-4062/) は頂点カラーを使い、正面から見た 8 種類の動作を収録しています。[端末内キャッシュ版](../../reports/dynamic.ja.md) と[事前描画版](../../reports/motion.ja.md)を試せます。モデルの背面は一部省略しています。

@@ -23,3 +23,5 @@ jobs:
         working-directory: examples/characters/misa-live
       - run: node examples/characters/misa-360/build.mjs --check
       - run: npm run test:misa-360
+      - run: npm run build:misa-eye-v3 -- --check
+      - run: npm run test:misa-eye-v3

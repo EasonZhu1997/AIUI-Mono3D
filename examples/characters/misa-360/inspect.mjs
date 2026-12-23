@@ -31,8 +31,8 @@ export function topology(){
     solidParts:[...solids],edgePairs:edges.size}
 }
 const probes=[[18,2],[25,18],[9,16],[21,24],[18,9],[18,16],[9,8],[8,7],[16,15],[15,14],[21,20],[20,19],[24,23],[23,22]]
-export function inspect(full=false){
-  const w=new WebAssembly.Instance(new WebAssembly.Module(readFileSync(new URL('./misa360.wasm',import.meta.url))),{}).exports
+export function inspect(full=false,wasm=readFileSync(new URL('./misa360.wasm',import.meta.url))){
+  const w=new WebAssembly.Instance(new WebAssembly.Module(wasm),{}).exports
   const W=480,H=352,actor=new Misa360(w,W,H)
   const angles=Array.from({length:8},(_,i)=>[45*i,0])
   angles.push([0,90],[0,-90],[30,35],[210,-35])

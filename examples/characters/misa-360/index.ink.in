@@ -1,11 +1,11 @@
-<script def>{"navigationBarTitleText":"Misa 360"}</script>
+<script def>{"navigationBarTitleText":"__TITLE__"}</script>
 <script setup>
 import wx from 'wx'
 import model from '../../assets/misa360.wasm'
 // ENGINE
 const ui=/* LOCALE */null
 export default {
-  data:{name:'Misa 360',hint:ui.hint,angle:'0°'},
+  data:{name:'__TITLE__',hint:ui.hint,angle:'0°'},
   async onReady(){
     try{
       const result=await WebAssembly.instantiate(await model.arrayBuffer(),{})

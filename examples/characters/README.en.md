@@ -4,6 +4,8 @@
 
 **[Misa 360 · 1,000 triangles](misa-360/README.md)** · [GLB](misa-360/Misa.glb) · [360°](misa-360/Misa.png)
 
+[Misa eye-v3](misa-eye-v3/README.md) · Optional example with 869 vertices, a right index ring and bare wrists
+
 [Misa Live Mesh · 1,765-triangle warm-up](misa-live/README.en.md)
 
 [Misa 4,062](misa-4062/) uses vertex colours and includes eight motions for fixed front views. Try [on-device caching](../../reports/dynamic.en.md) or [pre-rendered playback](../../reports/motion.en.md). The back of the mesh is incomplete.
