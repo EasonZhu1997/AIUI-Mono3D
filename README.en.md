@@ -19,6 +19,8 @@ npm run demo:misa-360 -- ../misa-360-en en
 
 [![Misa 360](examples/characters/misa-360/Misa.png)](examples/characters/misa-360/README.md)
 
+[Misa eye-v3](examples/characters/misa-eye-v3/README.md) · Optional example with 869 vertices, a right index ring and bare wrists
+
 ## Install with npm and run Misa
 
 Use Node.js 22 or 24 in your own project. Install [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d) and generate a standalone English AIUI project in a new directory.

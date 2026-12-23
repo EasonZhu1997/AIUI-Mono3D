@@ -17,6 +17,8 @@ npm run demo:misa-360 -- ../misa-360-zh zh
 
 [![Misa 360](examples/characters/misa-360/Misa.png)](examples/characters/misa-360/README.md)
 
+[Misa eye-v3](examples/characters/misa-eye-v3/README.md) · 可选补充，869 顶点、右食指戒圈、双腕无表
+
 ## 用 npm 安装，运行 Misa 热身
 
 在你的项目目录中使用 Node.js 22 或 24。运行以下命令安装 [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d)，并在新目录里生成中文 AIUI 工程。

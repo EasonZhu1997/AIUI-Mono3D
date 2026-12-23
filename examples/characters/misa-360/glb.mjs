@@ -1,7 +1,7 @@
 // One skinned draw call, 27 articulated joints. All rigid weights and all
 // keyframes come from exactly the same data as the full orbit Wasm model.
 import {createRequire} from 'node:module'
-import {vertices,idx} from './model.mjs'
+import * as original from './model.mjs'
 import {motions} from '../misa-4062/render.mjs'
 const {Matrix3,Matrix4,Vector3,Quaternion}=createRequire(new URL('../../../tools/glb/package.json',import.meta.url))('three')
 const names=['Eye.R','Eye.L','Head','Index.R','Middle.R','Ring.R','Little.R','Palm.R','Forearm.R','UpperArm.R',
@@ -20,13 +20,14 @@ function key(clips,frame){
     return {translation:t.toArray(),rotation:q.normalize().toArray(),scale:[1,j<2?s.y:1,1]}
   })
 }
-export function glb(clips){
+export function glb(clips,{vertices,idx}=original,{name='Misa 360',doubleSided=false}={}){
   const doc={
-    asset:{version:'2.0',generator:'AIUI Mono3D • Misa 360',copyright:'2026 AIUI Mono3D contributors, MIT'},
-    scene:0,scenes:[{name:'Misa 360',nodes:[0,26]}],
+    asset:{version:'2.0',generator:'AIUI Mono3D • '+name,copyright:'2026 AIUI Mono3D contributors, MIT'},
+    scene:0,scenes:[{name,nodes:[0,26]}],
     materials:[{name:'Rokid Green',pbrMetallicRoughness:{roughnessFactor:.82,metallicFactor:0}}],
     accessors:[],bufferViews:[],buffers:[],animations:[]
   }
+  if(doubleSided)doc.materials[0].doubleSided=true
   const chunks=[]
   let offset=0
   const add=b=>{chunks.push(b);offset+=b.length}

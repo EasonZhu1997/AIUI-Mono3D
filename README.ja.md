@@ -19,6 +19,8 @@ npm run demo:misa-360 -- ../misa-360-ja ja
 
 [![Misa 360](examples/characters/misa-360/Misa.png)](examples/characters/misa-360/README.md)
 
+[Misa eye-v3](examples/characters/misa-eye-v3/README.md) · 追加サンプル。869 頂点、右手の人差し指に指輪、両手首に時計なし
+
 ## npm でインストールして Misa を試す
 
 Node.js 22 または 24 を使い、自分のプロジェクトで [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d) をインストールします。新しいディレクトリに日本語の AIUI プロジェクトを生成します。

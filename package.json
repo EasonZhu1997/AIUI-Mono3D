@@ -44,7 +44,11 @@
     "test:dynamic": "node --test tools/dynamic.test.mjs && node tools/check-dynamic.mjs",
     "demo:misa-360": "node tools/misa-360.mjs",
     "preview:misa-360": "node examples/characters/misa-360/preview.mjs",
-    "test:misa-360": "node examples/characters/misa-360/inspect.mjs"
+    "test:misa-360": "node examples/characters/misa-360/inspect.mjs",
+    "build:misa-eye-v3": "node examples/characters/misa-eye-v3/build.mjs",
+    "demo:misa-eye-v3": "node tools/misa-360.mjs --eye-v3",
+    "preview:misa-eye-v3": "node examples/characters/misa-360/preview.mjs --eye-v3",
+    "test:misa-eye-v3": "node --test examples/characters/misa-eye-v3/model.test.mjs"
   },
   "license": "MIT"
 }

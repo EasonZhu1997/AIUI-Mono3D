@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Misa 360 · Mono3D</title>
+<title>__TITLE__ · Mono3D</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--ink:#f4faf5;--light:#a7b9af;--mint:#b6ff78;--rule:#2c3b36}
@@ -48,10 +48,10 @@ h2{font-size:14px;font-weight:600;margin:22px 0 10px}
 footer{border-top:1px solid var(--rule);padding:20px 0 28px;margin-top:28px;line-height:1.7}
 #hint{font-size:13px;color:#aec2b8}
 @media(max-width:810px){section{grid-template-columns:1fr;gap:0}main{padding:0 16px;max-width:660px}header{height:58px;margin-bottom:16px}.overlay{top:8px;left:10px;right:10px}h1{font-size:34px;margin:10px 0}h2{margin-top:14px}.play{padding:12px 0}footer{display:block}.metrics{gap:13px}}
-</style>
+__EXTRA_CSS__</style>
 <main>
 <header>
-<div class="logo"><svg width="27" height="30" viewBox="0 0 28 32" stroke="#b6ff78" stroke-width="2" fill="none" stroke-linejoin="round"><path d="M14 1 27 8v16L14 31 1 24V8ZM1 8l13 8 13-8M14 16v15M1 16l13 8 13-8"/><path d="m8 4 13 8"/></svg>Mono3D</div><code>V0.15.0　/　360°</code>
+<div class="logo"><svg width="27" height="30" viewBox="0 0 28 32" stroke="#b6ff78" stroke-width="2" fill="none" stroke-linejoin="round"><path d="M14 1 27 8v16L14 31 1 24V8ZM1 8l13 8 13-8M14 16v15M1 16l13 8 13-8"/><path d="m8 4 13 8"/></svg>Mono3D</div><code>V0.15.0　/　__EDITION__</code>
 </header>
 <section>
 <div>
@@ -64,7 +64,7 @@ footer{border-top:1px solid var(--rule);padding:20px 0 28px;margin-top:28px;line
  <div id="hint"></div>
 </div>
 <aside>
-<h1>Misa <span>360°</span></h1>
+<h1>Misa <span>__VARIANT__</span></h1>
 <div class="metrics" id="numbers"></div>
 <h2 id="a"></h2><div class="grid" id="clips"></div>
 <h2 id="b"></h2><div class="angles" id="views"></div>
@@ -85,7 +85,7 @@ const views=zh?['正面','右前','右侧','右后','背面','左后','左侧','
 const canvas=$('surface'),ctx=canvas.getContext('2d'),tau=Math.PI*2
 const bytes=Uint8Array.from(atob('__BYTES__'),x=>x.charCodeAt(0))
 const actor=new Misa360(new WebAssembly.Instance(new WebAssembly.Module(bytes),{}).exports)
-$('numbers').innerHTML=zh?'<span><b>1,000</b> 三角面</span><span><b>27</b> 关节</span><span><b>8</b> 动作</span>':'<span><b>1,000</b> tris</span><span><b>27</b> joints</span><span><b>8</b> clips</span>'
+$('numbers').innerHTML=zh?'<span><b>1,000</b> 三角面</span>__DETAIL__<span><b>27</b> 关节</span><span><b>8</b> 动作</span>':'<span><b>1,000</b> tris</span>__VERTS__<span><b>27</b> joints</span><span><b>8</b> clips</span>'
 $('a').textContent=zh?'动作':'Motion'
 $('b').textContent=zh?'查看角度':'View'
 $('turn').textContent=zh?'自动环绕':'Orbit'
