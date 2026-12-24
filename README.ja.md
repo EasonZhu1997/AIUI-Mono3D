@@ -7,7 +7,18 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
-**v0.15.2** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.16.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+## [Misa スポーツジム](index.html)
+
+太極拳、ボクシング、ジョギング、縄跳びの 4 種目から選び、衣装と視点を切り替えられます。Web では頭の動きを再現し、眼鏡では姿勢センサーを選べます。
+
+[API · AIUI · Web](examples/characters/misa-gym/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
+
+```sh
+npm run preview:gym -- ../Misa-Gym.html
+npm run demo:gym -- ../Misa-Gym-ja ja
+```
 
 ## Misa 松風 · 二十四式太極拳
 
@@ -17,7 +28,7 @@
 
 [ローカル版](index.html) · [サンプルのソース](examples/characters/misa-taichi/README.md) · [アニメーション付き GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [ロゴ素材](assets/brand/)
 
-展開したフォルダーの `index.html` を開くと、起勢から収勢までの 5 分 15 秒を繰り返し再生します。ドラッグで視点を変え、型の名前から各動作に移動できます。スペースキーで一時停止、左右キーでコマ送り。右上で言語を変更したり、Misa 360 と eye-v3 を開いたりできます。
+ジムの「従来のデモ」から松風の二十四式を選んでください。 起勢から収勢までの 5 分 15 秒を繰り返し再生します。ドラッグで視点を変え、型の名前から各動作に移動できます。スペースキーで一時停止、左右キーでコマ送り。右上で言語を変更したり、Misa 360 と eye-v3 を開いたりできます。
 
 [![Misa 松風 · 二十四式太極拳](examples/characters/misa-taichi/preview-ja.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
 

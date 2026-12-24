@@ -7,7 +7,18 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.15.2** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.16.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+## [Misa Gym](index.html)
+
+Choose Tai Chi, boxing, jogging or jump rope. Switch outfits, orbit or pause. The offline viewer simulates head turns. The glasses project can use the orientation sensor.
+
+[API · AIUI · Web](examples/characters/misa-gym/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
+
+```sh
+npm run preview:gym -- ../Misa-Gym.html
+npm run demo:gym -- ../Misa-Gym-en en
+```
 
 ## Misa Songfeng · Tai Chi in 24 forms
 
@@ -17,7 +28,7 @@ Open the downloaded `Misa-TaiChi.html` in a browser without a network connection
 
 [Local page](index.html) · [Source template](examples/characters/misa-taichi/README.md) · [Animated GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [Brand assets](assets/brand/)
 
-Open `index.html` from the extracted source. Misa moves from Opening to Closing in 5:15, then loops. Drag to orbit, choose a form to jump to it, press Space to pause and use the arrow keys to step. The top menus switch languages and open Misa 360 or eye-v3.
+Choose Songfeng from Classic demos in the gym. Misa moves from Opening to Closing in 5:15, then loops. Drag to orbit, choose a form to jump to it, press Space to pause and use the arrow keys to step. The top menus switch languages and open Misa 360 or eye-v3.
 
 [![Misa Songfeng · Tai Chi in 24 forms](examples/characters/misa-taichi/preview-en.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
 

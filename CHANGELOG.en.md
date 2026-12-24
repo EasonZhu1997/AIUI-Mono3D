@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
+## 0.16.0 · 2026-12-25
+
+- [Misa Gym](examples/characters/misa-gym/README.md) · Choose Tai Chi, boxing, jogging or jump rope. Switch outfits, orbit or pause. The offline viewer simulates head turns. The glasses project can use the orientation sensor.
+
 ## 0.15.2 · 2026-12-24
 
 - [Misa Songfeng · Tai Chi in 24 forms](index.html) · The horizontal green Tai Chi mark accompanies a new lead example. Songfeng V3 performs all 24 forms in an offline viewer, a glasses project and an animated GLB.

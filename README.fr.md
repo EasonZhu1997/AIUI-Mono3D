@@ -7,7 +7,18 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français**
 
-**v0.15.2** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.16.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+## [Salle de sport Misa](index.html)
+
+Choisissez le tai-chi, la boxe, le footing ou la corde à sauter. Changez de tenue ou de point de vue. Le navigateur simule les rotations de tête. Les lunettes peuvent utiliser le capteur d’orientation.
+
+[API · AIUI · Web](examples/characters/misa-gym/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
+
+```sh
+npm run preview:gym -- ../Misa-Gym.html
+npm run demo:gym -- ../Misa-Gym-fr fr
+```
 
 ## Misa Songfeng · Tai-chi en 24 formes
 
@@ -17,7 +28,7 @@ Une fois téléchargé, le fichier `Misa-TaiChi.html` s’ouvre hors ligne dans 
 
 [Page locale](index.html) · [Code du modèle](examples/characters/misa-taichi/README.md) · [GLB animé](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [Logos](assets/brand/)
 
-Ouvrez `index.html` dans le dossier décompressé. Misa enchaîne les 24 figures en 5 min 15 s, puis reprend au début. Faites glisser pour tourner ou choisissez une figure dans la liste. La barre d’espace met la lecture en pause. Les flèches permettent de passer d’une image à l’autre. Les menus en haut à droite donnent accès aux quatre langues, à Misa 360 et à eye-v3.
+Dans la salle, choisissez Songfeng dans le menu Autres démos. Misa enchaîne les 24 figures en 5 min 15 s, puis reprend au début. Faites glisser pour tourner ou choisissez une figure dans la liste. La barre d’espace met la lecture en pause. Les flèches permettent de passer d’une image à l’autre. Les menus en haut à droite donnent accès aux quatre langues, à Misa 360 et à eye-v3.
 
 [![Misa Songfeng · Tai-chi en 24 formes](examples/characters/misa-taichi/preview-fr.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
 

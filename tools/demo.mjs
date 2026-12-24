@@ -1,6 +1,6 @@
 // Build the offline demo from our local ES modules. No npm dependencies.
 import {readFileSync,writeFileSync} from 'node:fs';
-import {offline} from '../examples/characters/misa-taichi/preview.mjs';
+import {gymOffline} from '../examples/characters/misa-gym/generate.mjs';
 import {syncHorse} from './horse-kernel.mjs';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
@@ -10,9 +10,9 @@ const source=files.map(x=>read(x).replace(/^import .*$/gm,'').replace(/^export /
 if(/^(import|export) /m.test(source))throw Error('unhandled module syntax');
 const mark=readFileSync('assets/brand/mark.svg').toString('base64');
 const word=read('assets/brand/mono3d-dark.svg');
-const home=offline();
+const home=gymOffline();
 if(process.argv.includes('--check')){
-  if(home!==read('index.html'))throw Error('Stale Tai Chi page. Run npm run demo');
+  if(home!==read('index.html'))throw Error('Stale gym page. Run npm run demo');
 }else writeFileSync('index.html',home);
 const page=read('examples/lab.html.in').replace('__VERSION__',JSON.parse(read('package.json')).version)
  .replace('__LOGO__',()=>word).replace('__MARK__',mark)

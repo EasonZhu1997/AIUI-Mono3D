@@ -1,0 +1,101 @@
+<script def>{"navigationBarTitleText":"Mono3D · Misa","schema":{"data":{"type":"object","properties":{}}}}</script>
+<script setup>
+import wx from 'wx'
+import songfeng from '../../assets/songfeng.wasm'
+import original from '../../assets/original.wasm'
+import boxing from '../../assets/boxing.wasm'
+import taichi from '../../assets/taichi.wasm'
+import motion from '../../assets/motion.wasm'
+// ENGINE
+const ui=/* LOCALE */null
+const catalog=/* META */null
+const assets={songfeng,original,boxing,taichi,motion}
+export default {
+  data:{title:ui.title,sport:'',outfit:'',view:'',turn:'0°',action:'',hint:ui.loading,focus:0,info:''},
+  onLoad(){this.focus=0;this.ready=false;this.visible=false},
+  onReady(){this.ready=true;this.boot()},
+  onShow(){
+    this.visible=true
+    if(this.gym)this.gym.show()
+    else if(this.ready)this.boot()
+    else this.defer()
+  },
+  defer(){
+    if(this.wait!=null)return
+    this.wait=setTimeout(()=>{this.wait=null;this.boot()},150)
+  },
+  boot(){
+    if(this.dead||!this.visible||this.gym)return
+    this.clear()
+    try{
+      const ctx=wx.createCanvasContext('stage')
+      if(!ctx)throw Error('Canvas')
+      this.gym=createGym(ctx,{meta:catalog,read:id=>assets[id].arrayBuffer(),onChange:s=>this.hud(s)})
+      this.gym.show()
+    }catch{this.setData({hint:ui.error})}
+  },
+  hud(s){
+    if(!this.visible||this.dead)return
+    const mode=s.view==='unavailable'?'fixed':s.mode
+    const info=s.view==='tracking'||s.view==='calibrating'||s.view==='unavailable'?ui[s.view]:
+      s.paused?ui.paused:ui.live
+    this.setData({focus:this.focus,sport:ui.sports[s.sport]||ui.loading,outfit:s.model===2?(catalog.local?ui.models[2]+' V2':ui.training):ui.models[s.model]||'',
+      view:ui[mode],turn:s.yaw+'°',action:s.paused?ui.play:ui.pause,
+      hint:s.error?ui.error:s.loading?ui.loading:ui.menu[this.focus]+' · '+ui.hint,info})
+  },
+  clear(){if(this.wait!=null)clearTimeout(this.wait);this.wait=null},
+  onHide(){this.visible=false;this.clear();this.gym?.hide()},
+  onUnload(){this.onHide();this.dead=true;this.gym?.dispose();this.gym=null},
+  onKeyUp(e){
+    if(!this.visible||this.dead||e.repeat)return
+    const key=e.code
+    if(!this.gym){
+      if(key==='Enter'){e.preventDefault();this.boot()}
+      return
+    }
+    const g=this.gym,s=g.status()
+    if(key==='ArrowUp'||key==='ArrowDown'){
+      this.focus=(this.focus+(key==='ArrowUp'?4:1))%5
+      this.hud(s)
+    }else if(key==='ArrowLeft'||key==='ArrowRight')g.rotate(s.yaw+(key==='ArrowLeft'?-45:45))
+    else if(key==='KeyR'){g.rotate(0);g.recenter()}
+    else if(key==='KeyP'||key==='Space')g.pause()
+    else if(key==='Enter'){
+      if(s.error)g.select(s.target.sport,s.target.model)
+      else if(this.focus===0)g.select((s.target.sport+1)%4)
+      else if(this.focus===1)g.select(s.target.sport,(s.target.model+1)%3)
+      else if(this.focus===2)g.view(s.mode==='fixed'?'head':'fixed')
+      else if(this.focus===3)g.rotate(s.yaw+45)
+      else g.pause()
+    }else return
+    e.preventDefault()
+  }
+}
+</script>
+<page>
+<view class="body">
+  <canvas id="stage" class="plane" width="480" height="352"/>
+  <image class="logo" src="/assets/word.png" mode="aspectFit"/>
+  <text class="title">{{title}}</text>
+  <view class="menu">
+    <text class="{{focus===0?'chosen':'item'}}">{{focus===0?'› ':''}}{{sport}}</text>
+    <text class="{{focus===1?'chosen':'item'}}">{{focus===1?'› ':''}}{{outfit}}</text>
+    <text class="{{focus===2?'chosen':'item'}}">{{focus===2?'› ':''}}{{view}}</text>
+    <text class="{{focus===3?'chosen':'item'}}">{{focus===3?'› ':''}}{{turn}}</text>
+    <text class="{{focus===4?'chosen':'item'}}">{{focus===4?'› ':''}}{{action}}</text>
+  </view>
+  <text class="info">{{info}}</text>
+  <text class="hint">{{hint}}</text>
+</view>
+</page>
+<style>
+.body{width:480px;height:352px;background-color:#000000;}
+.plane{position:absolute;left:0;top:0;width:100%;height:100%;}
+.logo{position:absolute;left:12px;top:9px;width:102px;height:25px;}
+.title{position:absolute;right:12px;top:12px;font-size:17px;color:#40ff5e;}
+.menu{position:absolute;top:84px;left:10px;display:flex;flex-direction:column;gap:8px;}
+.item,.chosen{height:28px;line-height:28px;font-size:15px;color:#42c765;}
+.chosen{font-weight:600;color:#40ff5e;border-bottom:1px solid #40ff5e;}
+.info{position:absolute;right:12px;bottom:38px;font-size:14px;color:#40ff5e;}
+.hint{position:absolute;left:0;bottom:5px;width:100%;text-align:center;font-size:14px;color:#40ff5e;}
+</style>

@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.16.0 · 2026-12-25
+
+- [Salle de sport Misa](examples/characters/misa-gym/README.md) · Choisissez le tai-chi, la boxe, le footing ou la corde à sauter. Changez de tenue ou de point de vue. Le navigateur simule les rotations de tête. Les lunettes peuvent utiliser le capteur d’orientation.
+
 ## 0.15.2 · 2026-12-24
 
 - [Misa Songfeng · Tai-chi en 24 formes](index.html) · Le nouveau logo vert présente un taiji horizontal. La démonstration principale réunit les 24 figures de Misa Songfeng V3 dans une page hors ligne, un projet pour lunettes et un GLB animé.

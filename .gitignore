@@ -9,3 +9,6 @@ moon/_build/
 .env.*
 *.pem
 *.key
+
+# Local review inputs, evidence and AIX builds stay outside the source tree.
+/.gym-local/

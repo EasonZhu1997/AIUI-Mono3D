@@ -22,5 +22,9 @@
   "Misa-TaiChi": [
     "taichi",
     "misa-taichi/taichi.wasm"
+  ],
+  "Misa-Gym": [
+    "gym",
+    "misa-gym/gym.wasm"
   ]
 }

@@ -1,15 +1,18 @@
-﻿AIUI 单绿 3D 引擎 v0.15.2 · MIT
+﻿AIUI 单绿 3D 引擎 v0.16.0 · MIT
 
 简体中文  README.md
 English   README.en.md
 日本語    README.ja.md
 Français  README.fr.md
 
-双击 index.html 离线播放 Misa 松风二十四式，右上角可换语言和示例。
+双击 index.html 离线打开 Misa 运动馆。右上角可切换语言，或回到松风二十四式、360 和 eye-v3。
+运动馆接口、控制和本机试装见 examples/characters/misa-gym/README.md。
+npm run preview:gym -- ../Misa-Gym.html zh
+npm run demo:gym -- ../Misa-Gym-zh zh
 模型、原轨、授权边界和构建方法见 examples/characters/misa-taichi/README.md。
 npm run preview:taichi -- ../Misa-TaiChi.html zh
 npm run demo:taichi -- ../Misa-TaiChi-zh zh
-npm run dist:local -- ../dist-0152
+npm run dist:local -- ../dist-0160
 
 Misa 360 · 1,000 面全视角模型，见 examples/characters/misa-360/README.md
 npm run preview:misa-360 -- ../Misa-360.html
