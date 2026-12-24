@@ -1,24 +1,24 @@
 {
   "zh": {
-    "title":"Misa 运动馆","sports":["太极拳","拳击","慢跑","跳绳"],"models":["原装","松风","拳击"],
+    "title":"Misa 运动馆","inspect":"Misa 同帧对照","probe":"相交与遮挡","sports":["太极拳","拳击","慢跑","跳绳"],"models":["原装","松风","拳击"],
     "menu":["项目","服装","视角","旋转","播放"],"fixed":"固定","head":"头动","simulate":"模拟头动","tracking":"头动","calibrating":"保持静止","unavailable":"无姿态 · 已固定",
     "live":"播放中","play":"继续","pause":"暂停","paused":"已暂停","loading":"载入中…","error":"未能载入 · 轻点重试",
     "hint":"上下选项 · 轻点切换","center":"回正","angle":"朝向","roll":"侧倾","drag":"拖动画面旋转","look":"拖动模拟转头","timeline":"进度","language":"语言","demos":"经典演示","tai":"松风 · 二十四式","close":"关闭","local":"仅限本地审阅","training":"训练拳套","loop":"循环","retry":"重试"
   },
   "en": {
-    "title":"Misa Gym","sports":["Tai Chi","Boxing","Jogging","Jump rope"],"models":["Original","Songfeng","Boxing"],
+    "title":"Misa Gym","inspect":"Compare Misa poses","probe":"Contact or occlusion?","sports":["Tai Chi","Boxing","Jogging","Jump rope"],"models":["Original","Songfeng","Boxing"],
     "menu":["Sport","Outfit","View","Rotate","Playback"],"fixed":"Fixed","head":"Head tracking","simulate":"Simulate head turns","tracking":"Tracking","calibrating":"Hold still","unavailable":"No sensor · Fixed",
     "live":"Playing","play":"Resume","pause":"Pause","paused":"Paused","loading":"Loading…","error":"Load failed · Tap to retry",
     "hint":"Up/down to select · Tap to change","center":"Recenter","angle":"Direction","roll":"Roll","drag":"Drag to rotate","look":"Drag to simulate head turns","timeline":"Position","language":"Language","demos":"Classic demos","tai":"Songfeng · 24 forms","close":"Close","local":"Local review only","training":"Training gloves","loop":"Loop","retry":"Retry"
   },
   "ja": {
-    "title":"Misa スポーツジム","sports":["太極拳","ボクシング","ジョギング","縄跳び"],"models":["オリジナル","松風","ボクシング"],
+    "title":"Misa スポーツジム","inspect":"Misa の同一フレーム比較","probe":"交差と遮蔽","sports":["太極拳","ボクシング","ジョギング","縄跳び"],"models":["オリジナル","松風","ボクシング"],
     "menu":["種目","衣装","視点","回転","再生"],"fixed":"固定","head":"頭の動き","simulate":"頭の動きを再現","tracking":"追従中","calibrating":"動かずに待機","unavailable":"センサーなし · 固定",
     "live":"再生中","play":"再開","pause":"一時停止","paused":"停止中","loading":"読み込み中…","error":"読込失敗 · タップで再試行",
     "hint":"上下で選択 · タップで変更","center":"正面に戻す","angle":"向き","roll":"傾き","drag":"ドラッグで回転","look":"ドラッグで頭の動きを再現","timeline":"再生位置","language":"言語","demos":"従来のデモ","tai":"松風 · 二十四式","close":"閉じる","local":"ローカル確認用","training":"練習用グローブ","loop":"ループ","retry":"再試行"
   },
   "fr": {
-    "title":"Salle de sport Misa","sports":["Tai-chi","Boxe","Footing","Corde à sauter"],"models":["Classique","Songfeng","Boxe"],
+    "title":"Salle de sport Misa","inspect":"Comparer les poses","probe":"Intersection ou masquage","sports":["Tai-chi","Boxe","Footing","Corde à sauter"],"models":["Classique","Songfeng","Boxe"],
     "menu":["Sport","Tenue","Vue","Rotation","Lecture"],"fixed":"Fixe","head":"Suivi de tête","simulate":"Simuler la tête","tracking":"Suivi actif","calibrating":"Restez immobile","unavailable":"Sans capteur · Fixe",
     "live":"En lecture","play":"Reprendre","pause":"Pause","paused":"En pause","loading":"Chargement…","error":"Échec · Touchez pour réessayer",
     "hint":"Haut/bas pour choisir · Touchez pour changer","center":"Recentrer","angle":"Direction","roll":"Inclinaison","drag":"Glissez pour tourner","look":"Glissez pour simuler la tête","timeline":"Position","language":"Langue","demos":"Autres démos","tai":"Songfeng · 24 formes","close":"Fermer","local":"Essai local uniquement","training":"Gants de sport","loop":"Boucle","retry":"Réessayer"

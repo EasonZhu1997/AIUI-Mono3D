@@ -6,21 +6,23 @@ const eye=process.argv[2]==='--eye-v3'
 const title=eye?'Misa eye-v3':'Misa 360'
 const [target,lang='zh',profile='stock',...extra]=process.argv.slice(eye?3:2)
 const buffered=profile==='buffered'
-const direct=eye&&['r2','r2-zoom','b'].includes(profile)
+const timed=eye&&profile==='timed'
+const direct=eye&&['r2','r2-zoom','b','timed'].includes(profile)
 const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
 if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
 const license=text('LICENSE')+'\nAIUI Canvas Boost\n'+text('vendor/canvas-boost/LICENSE')
-const modules=direct?['lib/rg-direct.js',base+'misa.js',base+'direct.js']:
+const modules=timed?['lib/playback-metrics.js','lib/playback.js','lib/rigid-blend.js',
+  base+'misa.js',base+'direct.js','examples/characters/misa-eye-v3/playback.js']:direct?['lib/rg-direct.js',base+'misa.js',base+'direct.js']:
   ['vendor/canvas-boost/canvas-boost.js','lib/showcase.js',base+'misa.js']
 const src=modules.map(text).join('\n')
   .replace(/^import .*$/gm,'').replace(/^export /gm,'')
-const page=text(base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
+const page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
   .replace('/* LOCALE */null',JSON.stringify(translations[lang]))
   .replace('__ACTOR__',direct?'DirectMisa':'Misa360')
   .replace('/* OPTIONS */{}',JSON.stringify({reuse:profile==='reuse',sharedUpload:buffered}))

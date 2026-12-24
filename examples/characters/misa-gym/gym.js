@@ -1,108 +1,86 @@
-import {CharacterRack,characterTag,misaSlots} from '../../../lib/character.js'
+import {CharacterRack} from '../../../lib/character.js'
 import {SceneCamera} from '../../../lib/camera.js'
-import {createDirectShowcase} from '../../../lib/rg-direct.js'
+import {createPlayback} from '../../../lib/playback.js'
+import {PlaybackMetrics} from '../../../lib/playback-metrics.js'
+import {blendRigidPose} from '../../../lib/rigid-blend.js'
 import {studioLines} from './studio.js'
+import {gymTracks} from './tracks.js'
 
 export const gymSports=Object.freeze(['taichi','boxing','jog','rope'])
 export const gymModels=Object.freeze(['original','songfeng','boxing'])
 const wardrobe=[1,2,0,0]
 
-async function openPoses(key,record,read,tracks){
-  const bytes=new Uint8Array(await read(key))
-  if(bytes.length!==record.bytes||characterTag(bytes)!==record.tag)throw Error('Motion mismatch')
-  const result=await WebAssembly.instantiate(bytes,{})
-  const w=(result.instance||result).exports
-  if(key==='taichi'){
-    if(tracks[0].frames!==9450||tracks[0].fps!==30)throw Error('Tai Chi timeline')
-    w.init()
-    const pose=new Float32Array(336)
-    const compact=new Float32Array(w.memory.buffer,w.sample(0),324)
-    return (track,frame)=>{
-      w.sample(frame)
-      for(let j=0;j<27;j++)pose.set(compact.subarray(j*12,j*12+12),misaSlots[j]*12)
-      return pose
-    }
-  }
-  let end=0
-  for(const track of tracks.slice(1)){
-    if(track.offset!==end||!Number.isSafeInteger(track.frames)||track.frames<2||
-       !Number.isFinite(track.fps)||track.fps<=0||track.fps>120)throw Error('Motion track')
-    end+=track.frames*1344
-    if(end>w.memory.buffer.byteLength)throw RangeError('Motion capacity')
-  }
-  return (track,frame)=>new Float32Array(w.memory.buffer,track.offset+frame*1344,336)
-}
-
-// read(id) -> ArrayBuffer or Uint8Array, using the same five bundled files
-// in both hosts. Scheduler, scene, sensor, loading and reporting are injectable.
-export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createDirectShowcase,
-  scene=studioLines(),onChange=()=>{},onSubmit,capacity=2,host}={}){
+// A single timeline drives both hosts. Pose identity comes from world
+// matrices, never the view, a wall clock or the number of Canvas flushes.
+export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,
+  scene=studioLines(),onChange=()=>{},onSubmit,capacity=2,host,assets,hz=44,
+  blendMs=100,metrics=new PlaybackMetrics()}={}){
   if(meta.cast.length!==gymModels.length||meta.cast.some((d,i)=>d.id!==gymModels[i])||
     meta.tracks.length!==gymSports.length||meta.tracks.some((d,i)=>d.id!==gymSports[i]))
     throw Error('Gym catalog')
   const rack=new CharacterRack(meta.cast,d=>read(d.id),{capacity})
-  const poses=new Map()
+  const poses=gymTracks(meta,read,assets)
   const scale=meta.scale
   if((scale!==1&&scale!==2)||meta.cast.some(d=>d.scale!==scale))throw Error('Gym scale')
+  if(!Number.isFinite(blendMs)||blendMs<0)throw RangeError('Transition')
   const image=ctx.createImageData(480*scale,352*scale)
   if(image.data.length!==480*352*4*scale*scale)throw Error('Canvas size')
+  const now=()=>host?host.now():performance.now()
   let active=null,target={sport:0,model:1},request=0,visible=false,dead=false
-  let paused=false,loading=false,error=false,previous=0,time=0,viewState='fixed'
+  let paused=false,loading=false,error=false,time=0,viewState='fixed'
   function status(){
     return {sport:active?.sport,model:active?.model,target:{...target},loading,error,paused,
       visible,mode:camera.mode,view:camera.state,yaw:camera.yaw,time,frame:active?.frame}
   }
   const notify=()=>{if(!dead)onChange(status())}
-  function draw(a,actor,t,view){
-    const track=a.track
-    const frame=Math.floor(t*track.fps+1e-6)%track.frames
-    const matrices=a.sample(track,frame)
-    const rope=a.sport===3?frame*2*Math.PI/track.frames:-1
-    const pixels=actor.frame(matrices,view,{scene,rope})
-    a.frame=frame
-    return pixels
+  function raster(actor,clip,pose,row,view){
+    const rope=clip.sport===3?row*2*Math.PI/clip.count:-1
+    return actor.frame(pose,view,{scene,rope})
   }
-  function paint(screen,elapsed){
-    const dt=Math.max(0,elapsed-previous)
-    previous=elapsed
-    if(!active||dead||!visible)return
-    if(!paused)time=(time+dt)%(active.track.frames/active.track.fps)
+  function draw(frame){
+    if(!active||dead||!visible)return false
     const view=camera.view()
-    image.data.set(draw(active,rack.current,time,view))
-    screen.putImageData(image,0,0)
+    let pose=frame.poseKey
+    if(frame.from&&frame.weight<1){
+      // Some third-party files omit unused joint bases. In that case cut
+      // to the real destination pose instead of blending singular axes.
+      try{pose=blendRigidPose(frame.from.poseKey,pose,frame.weight)}catch(e){
+        if(!(e instanceof RangeError))throw e
+      }
+    }
+    image.data.set(raster(rack.current,active,pose,frame.row,view))
+    ctx.putImageData(image,0,0)
+    ctx.flush?.()
+    active.frame=frame.row
+    time=frame.phase*active.count/active.fps
     if(view.state!==viewState){viewState=view.state;notify()}
+    return {poseKey:pose}
   }
-  const loop=schedule(ctx,paint,{host,onSubmit})
+  const loop=schedule({host,hz,metrics,onSubmit,draw,continuous:()=>camera.mode==='head'})
   async function select(sport,model=wardrobe[sport]){
     if(dead)return false
     if(!Number.isInteger(sport)||!gymSports[sport]||!Number.isInteger(model)||!gymModels[model])
       throw RangeError('Gym selection')
-    const token=++request
+    const token=++request,inputAt=now()
     rack.cancel()
     target={sport,model}
     loading=true;error=false;notify()
     if(!visible)return false
-    const key=sport?'motion':'taichi'
     const valid=()=>token===request&&visible&&!dead
     try{
-      if(!poses.has(key)){
-        const job=openPoses(key,meta.files[key],read,meta.tracks).catch(err=>{poses.delete(key);throw err})
-        poses.set(key,job)
-      }
-      const sample=await poses.get(key)
-      if(!valid())return false
       const track=meta.tracks[sport]
-      const next={sport,model,sample,track}
+      const poseKey=await poses.select(track)
+      if(!valid())return false
+      const next={sport,model,poseKey,count:track.frames,fps:track.fps}
       const keep=active?.sport===sport
       return await rack.select(gymModels[model],actor=>{
-        // Prove the new module, pose and first raster before committing.
-        draw(next,actor,keep?time:0,camera.view())
+        const row=keep?active.frame:0
+        raster(actor,next,poseKey(row),row,camera.view())
       },()=>{
+        const fade=active&&!keep&&!paused?Math.min(blendMs,next.count*1000/next.fps):0
         active=next
-        if(!keep)time=0
         loading=false
-        if(!loopStarted){loopStarted=true;loop.show()}
-        loop.invalidate()
+        loop.play(next,{inputAt,offsetMs:keep?time*1000:0,blendMs:fade})
         notify()
       })
     }catch(err){
@@ -112,21 +90,21 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       return false
     }
   }
-  let loopStarted=false
   return {
-    status,select,
+    status,select,pulse:loop.pulse,
+    report:()=>({playback:metrics?.report(now()),assets:poses.stats()}),
     show(){
       if(dead||visible)return
       visible=true
       camera.show()
-      if(active){loopStarted=true;loop.show()}
+      loop.show()
       if(!active||loading)return select(target.sport,target.model)
       notify()
     },
     hide(){
       if(!visible)return
-      ++request;visible=loopStarted=false
-      rack.cancel();loop.hide();camera.hide()
+      ++request;visible=false
+      rack.cancel();poses.cancel();loop.hide();camera.hide()
     },
     pause(value=!paused){
       if(dead)return
@@ -141,12 +119,12 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
     simulate(q){if(camera.simulate(q)&&active)loop.invalidate()},
     seek(seconds){
       if(!active||!Number.isFinite(seconds)||seconds<0)return
-      time=seconds%(active.track.frames/active.track.fps)
-      loop.invalidate();notify()
+      loop.play(active,{offsetMs:seconds*1000})
+      notify()
     },
     dispose(){
       ++request;dead=true;visible=false
-      loop.dispose();camera.dispose();rack.dispose();poses.clear()
+      loop.dispose();camera.dispose();rack.dispose();poses.dispose()
       active=null
     }
   }

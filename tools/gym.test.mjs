@@ -7,7 +7,7 @@ import {Script} from 'node:vm'
 import {SceneCamera,CharacterRack,loadCharacter,inspectCharacter,characterTag} from 'aiui-mono3d'
 import {packCharacter,packMotions,digest} from 'aiui-mono3d/character/build'
 import {createGym} from 'aiui-mono3d/misa-gym'
-import {gymAssets} from '../examples/characters/misa-gym/source.mjs'
+import {gymAssets} from 'aiui-mono3d/misa-gym/build'
 import {gymProject} from '../examples/characters/misa-gym/generate.mjs'
 import {studioLines} from '../examples/characters/misa-gym/studio.js'
 
@@ -316,6 +316,8 @@ test('offline bundle, four localized AIUI projects, complete resources and defau
     assert(!('workers' in config))
     const ink=String(read(config.pages[0]+'.ink'))
     assert(ink.includes(ui[lang].title))
+    assert.doesNotMatch(ink,/wx\.request|globalThis\.fetch/)
+    assert(!config.permissions?.includes('INTERNET'))
     JSON.parse(ink.match(/<script def>(.*?)<\/script>/s)[1])
     const source=ink.match(/<script setup>(.*?)<\/script>/s)[1]
     const js=source.replace(/^import .*$/gm,'').replace('export default {','return {')
@@ -332,4 +334,151 @@ test('offline bundle, four localized AIUI projects, complete resources and defau
     }
     assert(read('AGENTS.md').length&&read('LICENSE').length&&read('assets/word.png').length)
   }
+})
+
+test('integrated clock: pose metrics exclude camera-only cuts, sleep and lost callbacks recover without a burst',async t=>{
+  const {Clock}=await import('./playback-fixtures.mjs')
+  const host=new Clock(),canvas=plane()
+  const gym=createGym(canvas,{meta,read:id=>files[id],host,blendMs:0})
+  await gym.show()
+  assert(await gym.select(2))
+  const before=digest(canvas.image)
+  const change=gym.report().playback.pose.count
+  gym.rotate(45)
+  assert.notEqual(digest(canvas.image),before)
+  assert.equal(gym.report().playback.pose.count,change)
+  assert.equal(gym.status().frame,0)
+  // No timeout callback is delivered. Only one 60 Hz display source remains.
+  for(let i=1;i<=240;i++){
+    host.timer=null
+    host.pulse(i*1000/60)
+  }
+  const report=gym.report().playback
+  assert(report.pose.worst1s>=40,JSON.stringify(report))
+  assert.equal(report.layer,null)
+  assert(report.firstToChangeMs>0)
+  assert.equal(gym.status().frame,90)
+  t.diagnostic(JSON.stringify({syntheticDisplayOnly:report.pose}))
+  host.raf=host.timer=null
+  const n=canvas.submits
+  host.nowMs+=3200
+  assert.equal(canvas.submits,n)
+  assert(gym.pulse())
+  assert.equal(canvas.submits,n+1)
+  assert.equal(gym.status().frame,132)
+  assert(!gym.pulse())
+  gym.hide()
+  host.nowMs+=49000
+  gym.show()
+  assert.equal(gym.status().frame,132)
+  host.advance(host.nowMs+75)
+  assert(gym.status().frame>132)
+  gym.dispose()
+})
+
+test('gym loads only requested verified data, retaining the coach on missing and equal-size corrupt chunks',async()=>{
+  const {files,meta,pack}=gymAssets()
+  const needed=meta.manifest.assets.find(x=>x.id==='jog')
+  let fault='missing'
+  const host=clock(),canvas=plane(),requests=[]
+  const gym=createGym(canvas,{meta,host,read:id=>{
+    assert.notEqual(id,'motion')
+    return files[id]
+  },assets:{readChunk:async part=>{
+    requests.push(part.sha256)
+    const bytes=Buffer.from(pack.chunks.get(part.sha256))
+    if(part.sha256===needed.chunks[0].sha256){
+      if(fault==='missing')throw Error('no chunk')
+      if(fault==='bad')bytes[0]^=1
+    }
+    return bytes
+  }}})
+  await gym.show()
+  gym.pause()
+  assert.equal(requests.length,0)
+  const last=digest(canvas.image)
+  assert.equal(await gym.select(2),false)
+  assert.equal(gym.status().sport,0)
+  assert.equal(digest(canvas.image),last)
+  assert.equal(requests.length,needed.chunks.length)
+  fault='bad'
+  assert.equal(await gym.select(2),false)
+  assert.equal(requests.length,needed.chunks.length+1)
+  assert.equal(digest(canvas.image),last)
+  fault=null
+  assert(await gym.select(2))
+  assert.equal(requests.length,needed.chunks.length+2)
+  assert.notEqual(digest(canvas.image),last)
+  assert.equal(gym.report().assets.invalid,1)
+  assert(await gym.select(2,1))
+  assert.equal(requests.length,needed.chunks.length+2)
+  assert.equal(gym.status().model,1)
+  gym.dispose()
+})
+
+test('built-in chunks need no network, optional Ink transport and smooth transition use actual source poses',async()=>{
+  const {files,meta,pack}=gymAssets(),host=clock(),canvas=plane()
+  const gym=createGym(canvas,{meta,host,read:id=>files[id]})
+  await gym.show()
+  const still=digest(canvas.image)
+  assert(await gym.select(2,1))
+  assert.equal(gym.report().assets.requests,0)
+  assert(gym.report().assets.builtin>0)
+  assert.equal(digest(canvas.image),still)
+  host.step(50)
+  assert.notEqual(digest(canvas.image),still)
+  const middle=digest(canvas.image)
+  gym.seek(.05)
+  assert.notEqual(digest(canvas.image),middle)
+  gym.dispose()
+  const requests=[]
+  const wx={request({url,success}){
+    const hash=url.split('/').at(-1).split('.')[0]
+    requests.push(hash)
+    success({statusCode:200,data:Uint8Array.from(pack.chunks.get(hash)).buffer})
+  }}
+  const app=createGym(canvas,{meta,host,read:id=>files[id],assets:{base:'https://example.invalid/poses',wx}})
+  await app.show()
+  assert(await app.select(3))
+  assert.deepEqual(requests,meta.manifest.assets.find(t=>t.id==='rope').chunks.map(c=>c.sha256))
+  app.dispose()
+})
+
+test('public imports expose the clock, optional readers, eye adapter and independent inspection tools',async()=>{
+  const main=await import('aiui-mono3d')
+  for(const key of ['createPlayback','createTimeline','PlaybackMetrics','blendRigidPose',
+    'AssetLoader','AssetSlot','webReader','inkReader','opfsStore']){
+    assert.equal(typeof main[key],'function',key)
+  }
+  assert.equal(typeof (await import('aiui-mono3d/misa-eye-v3/playback')).createEyePlayback,'function')
+  assert.equal(typeof (await import('aiui-mono3d/inspection')).inspectMotion,'function')
+  assert.equal(typeof (await import('aiui-mono3d/inspection/review')).reviewHTML,'function')
+  assert.equal(typeof (await import('aiui-mono3d/assets/build')).buildAssets,'function')
+})
+
+test('the web adapter reads only the selected pose chunks over loopback, without executable downloads',async t=>{
+  const {createServer}=await import('node:http')
+  const {once}=await import('node:events')
+  const {files,meta,pack}=gymAssets(),requests=[],reads=[]
+  const server=createServer((req,res)=>{
+    requests.push(req.url)
+    const hash=req.url.match(/^\/motions\/([a-f0-9]{64})\.bin$/)?.[1]
+    const part=pack.chunks.get(hash)
+    if(!part){res.writeHead(404);res.end();return}
+    res.end(part)
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>new Promise(resolve=>server.close(resolve)))
+  const base='http://127.0.0.1:'+server.address().port+'/motions'
+  const gym=createGym(plane(),{meta,host:clock(),read:id=>{reads.push(id);return files[id]},assets:{base}})
+  t.after(()=>gym.dispose())
+  await gym.show()
+  assert.deepEqual(requests,[])
+  assert(await gym.select(1))
+  const expected=meta.manifest.assets.find(x=>x.id==='boxing').chunks.map(c=>'/motions/'+c.sha256+'.bin')
+  assert.deepEqual(requests.sort(),expected.sort())
+  assert.deepEqual(reads,['taichi','songfeng','boxing'])
+  assert(await gym.select(1,0))
+  assert.deepEqual(requests.sort(),expected)
 })

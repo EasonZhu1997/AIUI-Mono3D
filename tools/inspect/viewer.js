@@ -52,7 +52,7 @@ function openInspection(){
   const {session,reports,labels}=JSON.parse($('data').textContent)
   const {models,clips,focus={}}=session,params=new URLSearchParams(location.search)
   for(const [key,value] of new URLSearchParams(location.hash.slice(1)))params.set(key,value)
-  const locale=(params.get('lang')||navigator.language).slice(0,2)
+  const locale=(params.get('lang')||document.documentElement.dataset.locale||navigator.language).slice(0,2)
   $('lang').value=Object.hasOwn(labels,locale)?locale:'en'
   const text=k=>labels[$('lang').value][k]
   const option=(id,key,label)=>$(id).add(new Option(label,key))

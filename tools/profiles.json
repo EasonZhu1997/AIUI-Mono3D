@@ -26,5 +26,9 @@
   "Misa-Gym": [
     "gym",
     "misa-gym/gym.wasm"
+  ],
+  "Misa-eye-v3-timed": [
+    "timed",
+    "misa-eye-v3/r2.wasm"
   ]
 }

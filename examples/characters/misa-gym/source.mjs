@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {buildAssets} from '../../../tools/assets.mjs'
 import {misaSlots,characterTag} from '../../../lib/character.js'
 import {product,transform} from '../../../lib/matrix.js'
 import {packCharacter,packMotions,digest} from '../../../tools/character.mjs'
@@ -104,15 +105,18 @@ export function gymAssets(dir,scale=1){
   const data=clips(),start=compact(data,150)
   const cast=[packCharacter('original',stock,{scale}),packCharacter('songfeng',silk,{scale}),
     packCharacter('boxing',local?.groups??gloves(),{scale})]
-  const motion=packMotions([
+  const exercises=[
     local?.clip??clip('boxing',48,72,i=>exercise(start,i/72,true)),
     clip('jog',60,150,i=>compact(data,900+i)),
     clip('rope',60,30,i=>exercise(start,i/30,false))
-  ])
+  ]
+  const version=JSON.parse(read('../../../package.json')).version
+  const pack=buildAssets({version,assets:Object.fromEntries(exercises.map(t=>[t.id,t.bytes]))})
+  const motion=packMotions(exercises)
   const files={taichi:read('../misa-taichi/taichi.wasm'),motion:motion.bytes}
   for(const {descriptor,bytes} of cast)files[descriptor.id]=bytes
-  const meta={scale,local:!!local,cast:cast.map(record=>record.descriptor),
+  const meta={version,manifest:pack.manifest,scale,local:!!local,cast:cast.map(record=>record.descriptor),
     tracks:[{id:'taichi',frames:9450,fps:30},...motion.records],
     files:Object.fromEntries(Object.entries(files).map(([key,b])=>[key,{bytes:b.length,tag:characterTag(b),sha256:digest(b)}]))}
-  return {files,meta}
+  return {files,meta,pack}
 }

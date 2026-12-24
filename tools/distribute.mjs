@@ -6,6 +6,7 @@ import {resolve,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import {verifyAix} from './aix-readback.mjs'
+import {writeAssets} from './assets.mjs'
 import {gymAssets} from '../examples/characters/misa-gym/source.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -29,6 +30,7 @@ for(const [stem,[profile,kernel]] of Object.entries(profiles)){
   const tai=profile==='taichi',gym=profile==='gym'
   if(!include(gym?'gym':tai?'taichi':'legacy'))continue
   const assets=gym?gymAssets(local):null
+  if(gym)writeAssets(join(out,'motions'),assets.pack,{http:true})
   for(const lang of ['zh','en','ja','fr']){
     const name=stem+(local?'-LOCAL-':'-')+lang,app=join(out,'projects',name)
     const pkg=join(out,'aix',name+'.aix'),preview=join(out,'previews',name+'.html')

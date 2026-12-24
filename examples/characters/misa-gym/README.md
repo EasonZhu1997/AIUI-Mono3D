@@ -22,7 +22,7 @@ npm ci --ignore-scripts --prefix examples/characters/misa-live
 npm run build:gym -- --check
 ```
 
-选择 zh、en、ja、fr。单页默认跟随浏览器语言。dist:local 会生成四个工程、AIX、同名解包目录、CLI 预览及 AIX.json。直接打开 web 下的 HTML 即可离线使用。CLI 预览页另需 Ink SDK。省略 gym 可同时生成原六种配置。每个工程有独立身份，每次重新打包都会生成新的 VERSION。
+选择 zh、en、ja、fr。单页默认跟随浏览器语言。dist:local 会生成四个工程、AIX、同名解包目录、CLI 预览及 AIX.json。直接打开 web 下的 HTML 即可离线使用。CLI 预览页另需 Ink SDK。省略 gym 可同时生成全部八种配置共 32 个工程，并在 motions 写出可选的内容寻址分片。每个工程有独立身份，每次重新打包都会生成新的 VERSION。
 
 眼镜版使用 480 × 352 原生画布，上下移动焦点，确认键依次切换当前项。菜单包括项目、服装、视角、旋转和播放。左右键转向，模拟器可用 P 暂停、R 回正。返回操作留给宿主。默认固定视角不订阅传感器。头动模式只使用 AbsoluteOrientationSensor 的 [x,y,z,w]，静止校准后对教练和场馆应用同一个眼点旋转。缺失、授权失败、数据中断或校准超时均回退固定视角。暂停和隐藏会停止监听，恢复后重新校准。实机视场、方向和帧率仍需单独验证。
 
@@ -50,6 +50,37 @@ rack.dispose()
 - `loadCharacter(descriptor,bytes)` 校验尺寸、绑定、模块及嵌入网格。运行时短校验值只适合发现受信包内错配。构建和分发另存 SHA-256。输出像素由实例复用，保留历史画面要复制。场景是不可变浮点线段，每条为两端的三维坐标和亮度，最多 380 条。
 - `CharacterRack.select(id,prepare,commit)` 支持异步装载，prepare 同步试绘，成功后再替换当前角色并调用 commit。重复请求合并，最近一次选择生效。隐藏时 cancel，退出时 dispose。每个实例的内存、相机和最近使用的角色缓存独立。
 - `createGym(ctx,{meta,read})` 见 [应用模块](gym.js)。read 接收资源 ID。运动和模型分别用 0 起始索引选择。比如 `gym.select(2,1)` 让松风服装执行慢跑，换装保持动作时刻。页面使用 show、hide、dispose。
+
+## 调度、可选分片与检测
+
+网页、Ink 页面和应用库共用 `createGym`。启动时只读松风与太极模块。首次切到其他项目时，离线包读取内置动作模块，按所选动作验证和缓存数据。支持 Web Crypto 的宿主通过 `AssetLoader` 和 `AssetSlot.select` 再校验分片和整轨 SHA-256。缺少此能力的旧宿主仍可使用包内数据。新动作和角色试绘成功后才换画面。缺片、错片或访问失败会保留原画，并允许重试。
+
+```js
+// 在 Node 构建端生成一套受信资源，页面端从本地包读取 files 和 meta。
+import {gymAssets} from 'aiui-mono3d/misa-gym/build'
+import {createGym} from 'aiui-mono3d/misa-gym'
+const {files,meta} = gymAssets()
+const gym = createGym(ctx, {meta, read:id => files[id]})
+await gym.show()
+await gym.select(2, 1)
+gym.pause(true)
+gym.rotate(45)
+console.log(gym.report())
+gym.dispose()
+```
+
+可选联网应用在构造时传入 `assets:{base}` 使用 `webReader`，或传入 `assets:{base,wx}` 使用 `inkReader`。base 指向 `motions` 中的分片目录，可另传 `store:opfsStore(navigator.storage)`。只允许读取清单固定的原始姿态，模型、Wasm 与太极始终来自受信包。外部输入必须通过摘要验证。开启联网前应按宿主要求声明权限。默认生成的网页和 AIX 仅含离线引擎。详见[分片与缓存](../../assets/README.md)。
+
+[播放调度](../misa-eye-v3/PLAYBACK.md)按经过时间选行，切换时默认用 100 ms 刚体过渡。暂停后切换直接显示目标姿态。44 Hz 是回调目标，`gym.report().playback` 区分提交、换姿和独立图层数据。显示脉冲可接替丢失的定时器。两种回调都停止时需要宿主 `pulse()` 或重新显示页面。休眠时调用 hide，恢复时调用 show。R2 仍为对照，B 为实验配置。用以下命令生成独立的 R2 调度示例和离线报告。
+
+```sh
+npm run demo:misa-eye-v3 -- ../Misa-eye-v3-timed-zh zh timed
+npm run inspect -- ../inspect-probe
+npm run inspect -- ../inspect-actors --misa
+npm run bench:playback -- ../playback-report
+```
+
+网页菜单的「Misa 同帧对照」展示两套公开模型的 Hello 片段，「相交与遮挡」展示原创探头。用左右键逐帧核对，切换视角并导出事件。完整命令覆盖 Misa 的八个动作。[检测](../../../tools/inspect/README.md)只在生成报告时执行，使用 `aiui-mono3d/inspection` 与 `aiui-mono3d/inspection/review` 独立入口。结果限于设定的部位对和离散时刻，不能证明所有交叉情况均已排除。
 
 ## 素材和导入
 

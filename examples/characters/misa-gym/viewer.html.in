@@ -68,7 +68,7 @@ iframe{border:0;width:100%;flex:1}
 <body>
 <main>
 <header>__WORD__<span>v__VERSION__</span><div class="spacer"></div>
-<select id="demo"><option value=""></option><option value="tai"></option><option value="classic">Misa 360</option><option value="eye">Misa eye-v3</option></select>
+<select id="demo"><option value=""></option><option value="tai"></option><option value="classic">Misa 360</option><option value="eye">Misa eye-v3</option><option value="inspect"></option><option value="probe"></option></select>
 <select id="lang"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="fr">Français</option></select>
 </header>
 <div id="local" hidden></div>
@@ -152,6 +152,8 @@ function locale(){
   $('timeline').setAttribute('aria-label',ui.timeline)
   $('demo').options[0].text=ui.demos
   $('demo').options[1].text=ui.tai
+  $('demo').options[4].text=ui.inspect
+  $('demo').options[5].text=ui.probe
   $('local').hidden=!catalog.local
   $('outfit').textContent=ui.menu[1]
   $('view').textContent=ui.menu[2]
@@ -211,7 +213,8 @@ $('demo').onchange=()=>{
   $('label').textContent=$('demo').selectedOptions[0].text
   $('demo').value=''
   const html=key==='tai'?legacy.tai.replace('@@CLASSIC@@',legacy.classic).replace('@@EYE@@',legacy.eye):new TextDecoder().decode(decode(legacy[key]))
-  frame.srcdoc=html.replace("const initial='auto'","const initial='"+$('lang').value+"'")
+  const page=html.replace('<html ','<html data-locale="'+$('lang').value+'" ')
+  frame.srcdoc=page.replace("const initial='auto'","const initial='"+$('lang').value+"'")
   $('other').showModal()
 }
 $('close').onclick=()=>$('other').close()

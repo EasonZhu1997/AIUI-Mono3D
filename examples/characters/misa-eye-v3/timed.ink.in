@@ -1,0 +1,71 @@
+<script def>{"navigationBarTitleText":"Misa eye-v3","schema":{"data":{"type":"object","properties":{}}}}</script>
+<script setup>
+import wx from 'wx'
+import model from '../../assets/misa360.wasm'
+// ENGINE
+const ui=/* LOCALE */null
+export default {
+  data:{name:'Misa eye-v3',angle:'0°',hint:ui.hint},
+  onShow(){
+    this.visible=true
+    if(this.loop)this.loop.show()
+    else if(!this.wait)this.wait=setTimeout(()=>this.open(),150)
+  },
+  onReady(){this.open()},
+  async open(){
+    if(this.wait!=null)clearTimeout(this.wait)
+    this.wait=null
+    if(!this.visible||this.dead||this.loop||this.loading)return
+    this.loading=true
+    try{
+      const result=await WebAssembly.instantiate(await model.arrayBuffer(),{})
+      if(!this.visible||this.dead)return
+      const ctx=wx.createCanvasContext('stage')
+      if(!ctx)throw Error('Canvas')
+      this.yaw=0;this.spin=false;this.paused=false
+      this.loop=createEyePlayback(ctx,(result.instance||result).exports,{
+        zoom:1.025,hz:44,onSubmit:f=>{
+          this.yaw=f.yaw
+          const angle=(Math.round(this.yaw*180/Math.PI)%360+360)%360
+          if(this.degree!==angle||this.last!==f.clip.id){
+            this.degree=angle;this.last=f.clip.id
+            this.setData({name:ui.names[this.last],angle:angle+'°'})
+          }
+        }})
+      this.loop.play(motions360.map((_,id)=>({id,durationMs:6000})))
+    }catch{
+      this.loop?.dispose();this.loop=null
+      if(!this.dead)this.setData({hint:ui.error})
+    }finally{this.loading=false}
+  },
+  onKeyUp(e){
+    if(!this.visible||this.dead||!this.loop||e.repeat)return
+    if(e.code==='KeyP')this.loop.setPaused(this.paused=!this.paused)
+    else if(e.code==='Enter'||e.code==='Space'){
+      this.spin=!this.spin
+      this.loop.setView({turn:this.spin?Math.PI*24/180:0})
+    }else if(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(e.code)){
+      this.spin=false
+      const dir=e.code==='ArrowLeft'||e.code==='ArrowUp'?-1:1
+      this.loop.setView({turn:0,yaw:(Math.round(this.yaw*4/Math.PI)+dir)*Math.PI/4})
+    }else return
+    e.preventDefault()
+  },
+  onHide(){
+    this.visible=false
+    if(this.wait!=null)clearTimeout(this.wait)
+    this.wait=null
+    this.loop?.hide()
+  },
+  onUnload(){this.dead=true;this.onHide();this.loop?.dispose();this.loop=null}
+}
+</script>
+<page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><image class="logo" src="/assets/icon.png"/><text class="name">{{name}}</text><text class="angle">{{angle}}</text><text class="hint">{{hint}}</text></view></page>
+<style>
+.body{width:480px;height:352px;background-color:#000;}
+.plane{position:absolute;left:0;top:0;width:480px;height:352px;}
+.logo{position:absolute;left:12px;top:11px;width:24px;height:24px;}
+.name{position:absolute;left:43px;top:12px;font-size:19px;color:#6fff9e;}
+.angle{position:absolute;right:14px;top:12px;font-size:16px;color:#57dc81;}
+.hint{position:absolute;left:0;bottom:4px;width:480px;text-align:center;font-size:14px;color:#70d689;}
+</style>

@@ -5,6 +5,7 @@
 ## 0.16.0 · 2026-12-25
 
 - [Misa Gym](examples/characters/misa-gym/README.md) · Choose Tai Chi, boxing, jogging or jump rope. Switch outfits, orbit or pause. The offline viewer simulates head turns. The glasses project can use the orientation sensor.
+- Playback follows elapsed time and counts submissions and pose changes separately. The gym runs offline and can verify optional motion chunks on demand. Open Classic demos to compare matching frames and inspect intersections. R2 remains the control. B is experimental. Frame rate and head tracking on glasses are unverified.
 
 ## 0.15.2 · 2026-12-24
 

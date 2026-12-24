@@ -35,11 +35,22 @@
     "./character": "./lib/character.js",
     "./camera": "./lib/camera.js",
     "./misa-gym": "./examples/characters/misa-gym/gym.js",
+    "./misa-gym/build": "./examples/characters/misa-gym/source.mjs",
     "./misa-gym.wasm": "./examples/characters/misa-gym/gym.wasm",
-    "./character/build": "./tools/character.mjs"
+    "./character/build": "./tools/character.mjs",
+    "./playback": "./lib/playback.js",
+    "./playback-metrics": "./lib/playback-metrics.js",
+    "./rigid-blend": "./lib/rigid-blend.js",
+    "./assets": "./lib/assets.js",
+    "./asset-io": "./lib/asset-io.js",
+    "./inspection": "./lib/inspection.js",
+    "./misa-eye-v3/playback": "./examples/characters/misa-eye-v3/playback.js",
+    "./misa-eye-v3/r2.wasm": "./examples/characters/misa-eye-v3/r2.wasm",
+    "./assets/build": "./tools/assets.mjs",
+    "./inspection/review": "./tools/inspect/review.mjs"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs tools/gym.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
+    "test": "node check.mjs && node --test recording.test.mjs tools/gym.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check && npm run test:playback && npm run test:assets && npm run test:inspect",
     "bake:glb": "node tools/glb/bake.mjs",
     "test:glb": "node --test tools/glb/bake.test.mjs examples/characters/misa-360/glb.test.mjs",
     "bench": "node bench.mjs",
@@ -72,7 +83,14 @@
     "build:gym": "node examples/characters/misa-gym/build.mjs",
     "demo:gym": "node tools/gym.mjs",
     "preview:gym": "node tools/gym.mjs --html",
-    "test:gym": "node --test tools/gym.test.mjs"
+    "test:gym": "node --test tools/gym.test.mjs",
+    "test:playback": "node --test tools/playback.test.mjs",
+    "test:assets": "node --test tools/assets.test.mjs tools/assets-http.test.mjs",
+    "test:inspect": "node --test tools/inspect/geometry.test.mjs tools/inspect/review.test.mjs",
+    "inspect": "node tools/inspect/run.mjs",
+    "demo:assets": "node examples/assets/demo.mjs",
+    "bench:assets": "node examples/assets/bench.mjs",
+    "bench:playback": "node tools/playback-bench.mjs"
   },
   "license": "MIT"
 }

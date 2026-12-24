@@ -13,7 +13,11 @@
 
 太極拳、ボクシング、ジョギング、縄跳びの 4 種目から選び、衣装と視点を切り替えられます。Web では頭の動きを再現し、眼鏡では姿勢センサーを選べます。
 
-[API · AIUI · Web](examples/characters/misa-gym/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
+**[オフライン版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-Gym.html)** · [AIX 全 32 本](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/SHA256SUMS)
+
+経過時間で姿勢を選び、描画の送信と姿勢の変化を別々に記録します。ジムはオフラインで動作し、必要に応じて分割した動作データを読み込んで検証できます。従来のデモから同一フレームの比較と交差の検査を開けます。 比較基準は R2 で、B は実験用です。実機でのフレームレートと頭部追跡は未検証です。
+
+[API · AIUI · Web](examples/characters/misa-gym/README.md) · [再生](examples/characters/misa-eye-v3/PLAYBACK.md) · [素材](examples/assets/README.md) · [検査](tools/inspect/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
 
 ```sh
 npm run preview:gym -- ../Misa-Gym.html

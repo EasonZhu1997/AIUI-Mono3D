@@ -1,3 +1,34 @@
+# Mono3D v0.16.0 · Misa 运动馆 · Misa Gym · Misa スポーツジム · Salle de sport Misa
+
+**[离线播放 · Play offline · オフライン再生 · Lecture hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-Gym.html)** · [演示与工程 · Showcase · デモ一式 · Projets](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Mono3D-v0.16.0-showcase.zip) · [源码 · Source · ソース · Code source](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Mono3D-v0.16.0-source.zip) · [AIX.json](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/AIX.json) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/SHA256SUMS)
+
+打开 `Misa-Gym.html` 选择运动和服装，拖动转向，按空格暂停。网页头动为模拟。完整包的 `web`、`projects`、`motions` 和 `inspection` 分别提供离线单页、四语工程、可选分片与同帧检测。
+
+Open `Misa-Gym.html` to choose a sport and an outfit. Drag to turn, press Space to pause. Head turns in the browser are simulated. The showcase includes the offline pages, projects in four languages, optional motion chunks and frame comparisons.
+
+`Misa-Gym.html` を開いて種目と衣装を選びます。ドラッグで回転し、スペースキーで一時停止します。Web では頭の動きを手動で再現します。デモ一式にはオフライン版、4 言語のプロジェクト、分割した動作データ、フレーム比較を収録しています。
+
+Ouvrez `Misa-Gym.html` et choisissez un sport et une tenue. Faites glisser pour tourner et appuyez sur Espace pour suspendre la lecture. Le navigateur simule les rotations de tête. L’archive contient les pages hors ligne, les projets en quatre langues, les segments de mouvement et les comparaisons image par image.
+
+[Misa-TaiChi](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-TaiChi.html) · [Misa-360](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-360.html) · [Misa-eye-v3](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3.html) · [Build](examples/characters/misa-gym/README.md) · [Assets](examples/characters/misa-taichi/ASSETS.md)
+
+## AIX · 0.16.0
+
+| AIUI ≥ 0.20.0 | 简体中文 | English | 日本語 | Français |
+| --- | --- | --- | --- | --- |
+| Misa-Gym | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-Gym-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-Gym-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-Gym-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-Gym-fr.aix) |
+| Misa-eye-v3-timed | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-timed-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-timed-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-timed-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-timed-fr.aix) |
+| Misa-360 | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-360-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-360-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-360-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-360-fr.aix) |
+| Misa-360-buffered | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-360-buffered-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-360-buffered-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-360-buffered-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-360-buffered-fr.aix) |
+| Misa-eye-v3-R2 | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-R2-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-R2-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-R2-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-R2-fr.aix) |
+| Misa-eye-v3-R2-zoom | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-R2-zoom-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-R2-zoom-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-R2-zoom-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-R2-zoom-fr.aix) |
+| Misa-eye-v3-B | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-B-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-B-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-B-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-eye-v3-B-fr.aix) |
+| Misa-TaiChi | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-TaiChi-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-TaiChi-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-TaiChi-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-TaiChi-fr.aix) |
+
+R2 · Control　/　R2-zoom · 1.025×　/　B · Experimental　/　timed · R2 + [createEyePlayback](examples/characters/misa-eye-v3/PLAYBACK.md)
+
+---
+
 # Mono3D v0.15.2 · Misa 松风
 
 **[离线播放 · Play offline · オフライン再生 · Lecture hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)**

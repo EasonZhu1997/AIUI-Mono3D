@@ -28,3 +28,4 @@ jobs:
       - run: npm run build:misa-render -- --check
       - run: npm run build:taichi -- --check
       - run: npm run test:taichi
+      - run: npm run build:gym -- --check
