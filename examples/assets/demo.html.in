@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mono3D · 离线动作库</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{background:#091210;color:#ebf8ef;font:16px/1.6 system-ui,sans-serif;margin:auto;max-width:940px;padding:6vh 4vw}
+header{display:flex;justify-content:space-between;border-bottom:1px solid #354842;padding-bottom:12px;color:#93b7a7}
+h1{font-size:clamp(22px,4vw,32px);letter-spacing:.02em;margin:16px 0}
+main{display:grid;grid-template-columns:1.35fr 1fr;gap:28px;align-items:center}
+canvas{width:100%;display:block;background:#030807;border-radius:12px}
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+button,select{background:#12241f;color:inherit;border:1px solid #36574c;border-radius:8px;padding:9px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{color:#0a2016;background:#85f4ae;border-color:#85f4ae}
+button:hover,select:hover{border-color:#9adbbf}
+menu{display:flex;gap:12px;flex-wrap:wrap;padding:0;align-items:center}
+input{accent-color:#8beca6}
+output{display:block;min-height:2em;color:#a2f3c6}
+#metrics,footer{font-size:14px;color:#94b8ac;font-variant-numeric:tabular-nums;margin-top:12px}
+@media(max-width:650px){main{display:block}.actions{margin-top:18px;grid-template-columns:repeat(3,1fr)}}
+</style>
+<header><strong>Mono3D</strong><span>本机演示 · Misa 4,062</span></header>
+<h1>离线动作库</h1>
+<main>
+  <canvas width="480" height="352" aria-label="当前动作"></canvas>
+  <section><div class="actions"></div><div id="metrics"></div></section>
+</main>
+<menu>
+  <select aria-label="首选传输格式"><option value="br">Brotli</option><option value="gzip">gzip</option><option value="identity">原件</option></select>
+  <label><input type="checkbox"> 仅离线读取</label>
+  <button id="reopen">重开缓存</button>
+  <button id="cancel">取消读取</button>
+  <button id="reset">回到内置动作</button>
+</menu>
+<output aria-live="polite">正在准备内置动作</output>
+<footer>先选踏步和慢跑，再勾选仅离线读取，重开缓存后播放组合。首次缺片时可取消离线模式，再点动作补齐。</footer>
+<script type="module">
+// LIBRARY
+const data=/* DATA */null
+const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+const kernel=from64(data.kernel),builtin=from64(data.builtin)
+const slot=new AssetSlot(await actor(kernel,builtin))
+const find=q=>document.querySelector(q)
+const ctx=find('canvas').getContext('2d')
+const metrics=find('#metrics'),message=find('output')
+const names=['挥手','踏步','点地','提膝','后勾腿','开合步','慢跑','放松','踏步＋慢跑']
+let loader,started=performance.now(),current='Hello'
+function reopen(){
+  slot.reset()
+  current='Hello'
+  const encodings=['br','gzip','identity']
+  loader=new AssetLoader(data.manifest,{version:data.version,builtin:{Hello:builtin},
+    store:opfsStore(navigator.storage),read:webReader(location.origin+'/chunks'),
+    encodings:encodings.slice(encodings.indexOf(find('select').value))})
+  status('挥手 · 内置动作')
+}
+function status(text){
+  const s=loader.stats
+  message.textContent=text
+  metrics.textContent='请求 '+s.requests+' 次 · 收到原始数据 '+s.receivedBytes+' B · 内置复用 '+s.builtin+' 片 · 缓存命中 '+s.hits+' 片'+
+    (s.skipped||s.storageErrors?' · 缓存未完整保存':'')
+  for(const b of document.querySelectorAll('.actions button'))b.setAttribute('aria-pressed',String(b.id===current))
+}
+data.manifest.assets.forEach(({id},index)=>{
+  const button=document.createElement('button')
+  button.id=id
+  button.textContent=names[index]
+  button.onclick=async()=>{
+    const start=performance.now()
+    try{
+      await slot.select(loader,id,{offline:find('input').checked,prepare:bytes=>actor(kernel,bytes),
+        onProgress:({loaded,total})=>status('正在读取 '+names[index]+' · '+loaded+' / '+total+' B')})
+      current=id
+      started=performance.now()
+      status(names[index]+' · 就绪用时 '+Math.round(started-start)+' ms')
+    }catch(error){
+      if(error.name!=='AbortError')status('读取失败，保留当前动作。可联网后重试。')
+    }
+  }
+  find('.actions').append(button)
+})
+find('#cancel').onclick=()=>{slot.cancel();status('已取消读取，保留当前动作')}
+find('#reset').onclick=()=>{slot.reset();current='Hello';status('挥手 · 内置动作')}
+find('#reopen').onclick=find('select').onchange=reopen
+find('input').onchange=()=>{slot.cancel();status(find('input').checked?'仅使用已有缓存':'允许读取本机资源')}
+reopen()
+function draw(now){
+  slot.current.paint(ctx,Math.max(0,now-started)/1000)
+  requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)
+addEventListener('pagehide',()=>slot.cancel())
+</script>
+</html>
