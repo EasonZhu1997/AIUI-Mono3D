@@ -18,6 +18,8 @@ const payload=html=>JSON.parse(html.match(/<script id="data" type="application\/
 test('synthetic comparison keeps projected overlap separate from transverse intersections',()=>{
   const session=sampleSession(),[a,b]=analyzeReview(session)
   assert.deepEqual([a.frames,b.frames],[72,72])
+  // Row 7 differed by one ULP on arm64 and x64 before fixture rounding.
+  for(const track of session.clips[0].tracks)assert.equal(track[7][13],-.684282914753)
   assert.equal(a.counts.intersection.frames,18)
   assert(!b.counts.intersection)
   assert(a.events.some(e=>e.frame===18&&e.kind==='intersection'&&e.length>0))

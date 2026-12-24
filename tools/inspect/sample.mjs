@@ -2,12 +2,17 @@
 // candidate's standoff changes. Both can cover the target in the front view.
 import {transform} from '../../lib/matrix.js'
 
+// Transcendentals can differ in the last bit between CPU architectures.
+// Pin this generated fixture before analysis, well below the 1e-8 geometric
+// tolerance. Imported models, raw motion and inspection results stay exact.
+const fixtureValue=x=>Math.round(x*1e12)/1e12
+
 function turn(name,slot,tone,rings){
   const points=[],indices=[],n=20
   rings.forEach(([y,r],j)=>{
     for(let k=0;k<n;k++){
       const a=k*2*Math.PI/n,i=j*n+k,l=j*n+(k+1)%n
-      points.push([r*Math.cos(a),y,r*Math.sin(a)])
+      points.push([r*Math.cos(a),y,r*Math.sin(a)].map(fixtureValue))
       if(j)indices.push(i-n,i,l,l,l-n,i-n)
     }
   })
@@ -25,7 +30,7 @@ export function sampleSession(){
   ]
   const frames=z=>Array.from({length:72},(_,i)=>[
     ...transform(),...transform(0,.09,z,0,0,.92*Math.cos(i*Math.PI/36))
-  ])
+  ].map(fixtureValue))
   function model(name,z){
     const shaft=turn('shaft',0,169,[[0,.08],[z,.08],[z+.04,.11],[z+.08,.09]])
     shaft.points=shaft.points.map(([x,y,d])=>[x,.09+d,y])
