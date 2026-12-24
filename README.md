@@ -1,8 +1,34 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/mono3d-dark.svg">
+  <img src="assets/brand/mono3d.svg" alt="Mono3D" width="224">
+</picture>
+
 # AIUI Mono3D · 单绿 3D 引擎
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.15.1**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+**v0.15.2**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+
+## Misa 松风 · 二十四式太极拳
+
+**[下载离线单页](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [完整演示包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [16 秒实录](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [四语下载与 24 个 AIX](DOWNLOADS.md)
+
+下载后用浏览器直接打开 `Misa-TaiChi.html`，无需联网。
+
+[本地入口](index.html) · [源码模板](examples/characters/misa-taichi/README.md) · [动画 GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [品牌图标](assets/brand/)
+
+下载源码后双击 `index.html`，Misa 会从起势开始，5 分 15 秒后收势并自然回环。拖动旋转，点招式名跳转，空格暂停，左右键逐帧查看。右上角可切换四种语言，也能进入 Misa 360 和 eye-v3。
+
+[![Misa 松风 · 二十四式太极拳](examples/characters/misa-taichi/preview-zh.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+
+```sh
+npm run preview:taichi -- ../Misa-TaiChi.html zh
+npm run demo:taichi -- ../Misa-TaiChi-zh zh
+```
+
+代码沿用 MIT。角色、动作与品牌的使用范围见 [ASSETS.md](examples/characters/misa-taichi/ASSETS.md)
+
+松风的设备表现尚未实测，以下其他示例的历史数据不能用于推算本例。
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
@@ -10,7 +36,9 @@
 
 ## [Misa 360 · 1,000 面全视角模型](examples/characters/misa-360/README.md)
 
-下载 [GitHub 版本](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)即可离线旋转查看角色。GLB 和眼镜示例共用 27 个关节、8 组循环动作。下列命令从源码根目录运行。
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+
+下载 [历史版 v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)即可离线旋转查看角色。GLB 和眼镜示例共用 27 个关节、8 组循环动作。下列命令从源码根目录运行。
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -97,7 +125,7 @@ npm `0.14.0` 支持 `zh`、`en`、`ja`。省略语言参数会在目标目录下
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-也可以直接告诉 Codex「请用 `$skill-installer` 安装 https://github.com/EasonZhu1997/AIUI-Mono3D/tree/main/skills/aiui-mono3d 」。
+也可以直接告诉 Codex「请用 `$skill-installer` 安装 https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d 」。
 
 **安装后试一句**
 

@@ -1,0 +1,58 @@
+{
+  "zh": {
+    "names": [
+      "挥手",
+      "踏步",
+      "向前点地",
+      "交替提膝",
+      "后勾腿",
+      "开合步",
+      "慢跑",
+      "放松踏步"
+    ],
+    "hint": "滑动换角度 · 轻点切换自动旋转",
+    "error": "模型加载失败"
+  },
+  "en": {
+    "names": [
+      "Wave",
+      "March",
+      "Forward toe taps",
+      "Alternating knee lifts",
+      "Heel curls",
+      "Step jacks",
+      "Jog",
+      "Easy march"
+    ],
+    "hint": "Swipe to turn · Tap to toggle auto-rotation",
+    "error": "Unable to load Misa"
+  },
+  "ja": {
+    "names": [
+      "手を振る",
+      "足踏み",
+      "前につま先タッチ",
+      "交互に膝上げ",
+      "かかとをお尻へ",
+      "開閉ステップ",
+      "ジョギング",
+      "ゆっくり足踏み"
+    ],
+    "hint": "スワイプで角度変更 · タップで自動回転を切り替え",
+    "error": "読み込みに失敗しました"
+  },
+  "fr": {
+    "names": [
+      "Signe de la main",
+      "Marche sur place",
+      "Pointe devant",
+      "Montées de genoux",
+      "Talons-fesses",
+      "Pas écartés",
+      "Course sur place",
+      "Marche douce"
+    ],
+    "hint": "Glissez pour pivoter · Touchez pour lancer ou arrêter la rotation",
+    "error": "Chargement impossible"
+  }
+}

@@ -7,3 +7,7 @@ examples/characters/preview.js linguist-generated=true
 demo.html -text
 
 examples/characters/misa-eye-v3/*.bin binary
+*.f32 binary
+assets/brand/*.png binary
+*.ico binary
+index.html -text

@@ -1,8 +1,34 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/mono3d-dark.svg">
+  <img src="assets/brand/mono3d.svg" alt="Mono3D" width="224">
+</picture>
+
 # AIUI Mono3D · 3D graphics for monochrome green displays
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.15.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.15.2** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+## Misa Songfeng · Tai Chi in 24 forms
+
+**[Download offline HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [Showcase ZIP](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [16 s recording](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [Downloads and 24 AIX files](DOWNLOADS.md)
+
+Open the downloaded `Misa-TaiChi.html` in a browser without a network connection.
+
+[Local page](index.html) · [Source template](examples/characters/misa-taichi/README.md) · [Animated GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [Brand assets](assets/brand/)
+
+Open `index.html` from the extracted source. Misa moves from Opening to Closing in 5:15, then loops. Drag to orbit, choose a form to jump to it, press Space to pause and use the arrow keys to step. The top menus switch languages and open Misa 360 or eye-v3.
+
+[![Misa Songfeng · Tai Chi in 24 forms](examples/characters/misa-taichi/preview-en.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+
+```sh
+npm run preview:taichi -- ../Misa-TaiChi.html en
+npm run demo:taichi -- ../Misa-TaiChi-en en
+```
+
+The code remains MIT licensed. See the terms for the model, motion and brand in [ASSETS.md](examples/characters/misa-taichi/ASSETS.md)
+
+Device performance for Songfeng is unmeasured. Historical results below belong to other examples.
 
 Mono3D renders 3D scenes on Rokid AIUI glasses. Use native Canvas strokes for a coach, a trail or a set of rings. Use the software rasterizer when the depth of each pixel matters. The four-ring demo lets you compare both approaches with the same motion and camera.
 
@@ -12,7 +38,9 @@ The horse demo now renders the tail correctly. Both Misa examples keep their ori
 
 ## [Misa 360 · 1,000 triangles](examples/characters/misa-360/README.md)
 
-Orbit the model offline with the [GitHub release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1). The GLB and glasses demo share 27 joints and eight loops. Run these commands from the repository root.
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+
+Orbit the model offline with the [archived v0.15.1 release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1). The GLB and glasses demo share 27 joints and eight loops. Run these commands from the repository root.
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -112,7 +140,7 @@ Install the [aiui-mono3d skill](skills/aiui-mono3d/SKILL.md) with the [Skills CL
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-In Codex, you can also ask `$skill-installer` to install [this directory](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/main/skills/aiui-mono3d). For example, ask the installed skill to do the following.
+In Codex, you can also ask `$skill-installer` to install [this directory](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d). For example, ask the installed skill to do the following.
 
 > Use $aiui-mono3d to make an offline preview of all four characters. Start with the monkey. Leave my existing project unchanged.
 

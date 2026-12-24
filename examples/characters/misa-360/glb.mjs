@@ -8,9 +8,9 @@ const names=['Eye.R','Eye.L','Head','Index.R','Middle.R','Ring.R','Little.R','Pa
   'Index.L','Middle.L','Ring.L','Little.L','Palm.L','Forearm.L','UpperArm.L','Thumb.R','Spine',
   'Foot.R','Shin.R','Thigh.R','Foot.L','Shin.L','Thigh.L','Hips','Thumb.L']
 const parents=[2,2,18,7,7,7,7,8,9,18,14,14,14,14,15,16,18,7,25,20,21,25,23,24,25,-1,14]
-function key(clips,frame){
+function key(clips,frame,sample){
   const world=names.map((_,j)=>{
-    const row=Array.from({length:12},(_,k)=>clips.readInt16LE(frame*648+j*24+2*k)/(k%4===3?10000:30000))
+    const row=sample?sample(clips,frame,j):Array.from({length:12},(_,k)=>clips.readInt16LE(frame*648+j*24+2*k)/(k%4===3?10000:30000))
     return new Matrix4().set(...row,0,0,0,1)
   })
   return world.map((m,j)=>{
@@ -20,9 +20,9 @@ function key(clips,frame){
     return {translation:t.toArray(),rotation:q.normalize().toArray(),scale:[1,j<2?s.y:1,1]}
   })
 }
-export function glb(clips,{vertices,idx}=original,{name='Misa 360',doubleSided=false}={}){
+export function glb(clips,{vertices,idx}=original,{name='Misa 360',doubleSided=false,sample,timeline=motions,rate=60,credit}={}){
   const doc={
-    asset:{version:'2.0',generator:'AIUI Mono3D • '+name,copyright:'2026 AIUI Mono3D contributors, MIT'},
+    asset:{version:'2.0',generator:'AIUI Mono3D • '+name,copyright:credit??'2026 AIUI Mono3D contributors, MIT'},
     scene:0,scenes:[{name,nodes:[0,26]}],
     materials:[{name:'Rokid Green',pbrMetallicRoughness:{roughnessFactor:.82,metallicFactor:0}}],
     accessors:[],bufferViews:[],buffers:[],animations:[]
@@ -45,7 +45,7 @@ export function glb(clips,{vertices,idx}=original,{name='Misa 360',doubleSided=f
     if(offset%4)add(Buffer.alloc(4-offset%4))
     return doc.accessors.push(acc)-1
   }
-  const neutral=key(clips,0),bind=[]
+  const neutral=key(clips,0,sample),bind=[]
   function matrix(i){
     if(bind[i])return bind[i]
     const n=neutral[i],m=new Matrix4().compose(new Vector3(...n.translation),new Quaternion(...n.rotation),new Vector3(...n.scale))
@@ -75,10 +75,10 @@ export function glb(clips,{vertices,idx}=original,{name='Misa 360',doubleSided=f
   doc.skins=[{name:'Misa skeleton',skeleton:26,joints:names.map((_,i)=>i+1),
      inverseBindMatrices:accessor('MAT4',Float32Array.from(inv))}]
   let base=0
-  for(const [name,count] of motions){
+  for(const [name,count] of timeline){
     const channels=[],samplers=[]
-    const poses=Array.from({length:count},(_,i)=>key(clips,base+i))
-    const input=accessor('SCALAR',Float32Array.from({length:count+1},(_,i)=>i/60),true)
+    const poses=Array.from({length:count},(_,i)=>key(clips,base+i,sample))
+    const input=accessor('SCALAR',Float32Array.from({length:count+1},(_,i)=>i/rate),true)
     for(let j=0;j<names.length;j++)for(const path of ['translation','rotation','scale']){
       const frames=poses.map(a=>a[j][path]).concat([poses[0][j][path]])
       if(path==='rotation'){

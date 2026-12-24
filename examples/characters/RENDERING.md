@@ -1,8 +1,8 @@
-# Misa 360 与 eye-v3 的渲染选项 · 0.15.1
+# Misa 360 与 eye-v3 的渲染选项 · 0.15.2
 
-[下载示例包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360-v0.15.1.zip) · [原版 Misa 360](misa-360/README.md) · [Misa eye-v3](misa-eye-v3/README.md) · [MIT](../../LICENSE)
+[太极与全部四语示例](misa-taichi/README.md) · [历史示例包 v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360-v0.15.1.zip) · [原版 Misa 360](misa-360/README.md) · [Misa eye-v3](misa-eye-v3/README.md) · [MIT](../../LICENSE)
 
-解压后双击 `Misa-360.html` 或 `Misa-eye-v3.html`。两份网页都用原版 Wasm，可以断网拖动、切换八组动作、按空格暂停、用左右键逐帧查看。要试双缓冲或原画缓存，请在 AIUI 模拟器里打开对应的中文 AIX。两款角色均有 1,000 个三角面，Misa 360 有 931 个顶点，eye-v3 有 869 个分组顶点。模型、动作、光照、分辨率和原始下载文件中的 GLB、Wasm 均保留。
+解压后双击 `Misa-360.html` 或 `Misa-eye-v3.html`。两份网页都用原版 Wasm，可以断网拖动、切换八组动作、按空格暂停、用左右键逐帧查看。要试双缓冲或原画缓存，请在 AIUI 模拟器里打开对应语言的 AIX。两款角色均有 1,000 个三角面，Misa 360 有 931 个顶点，eye-v3 有 869 个分组顶点。模型、动作、光照、分辨率和原始下载文件中的 GLB、Wasm 均保留。
 
 ## 选用与回退
 

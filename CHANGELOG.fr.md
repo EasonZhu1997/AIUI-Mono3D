@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.15.2 · 2026-12-24
+
+- [Misa Songfeng · Tai-chi en 24 formes](index.html) · Le nouveau logo vert présente un taiji horizontal. La démonstration principale réunit les 24 figures de Misa Songfeng V3 dans une page hors ligne, un projet pour lunettes et un GLB animé.
+- Les cinq profils AIX existants restent disponibles. Le générateur reprend les corrections en anglais, en japonais et en français. Le rendu est de 960 × 704 sur le Web et de 480 × 352 sur les lunettes. [Code du modèle](examples/characters/misa-taichi/README.md)
+- Les performances de Songfeng sur les lunettes restent à mesurer. Les résultats ci-dessous concernent d’autres exemples.
+
 ## 0.15.1 · 2026-12-24
 
 - Mettre à jour le noyau intégré à la démo du cheval et vérifier que son initialisation préserve la mémoire partagée.

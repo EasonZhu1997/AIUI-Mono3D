@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
-function leb(n,signed=false){
+export function leb(n,signed=false){
   const a=[]
   do{
     const low=n&127
@@ -15,7 +15,7 @@ function leb(n,signed=false){
   }while(true)
   return Buffer.from(a)
 }
-function segment(at,bytes){
+export function segment(at,bytes){
   return Buffer.concat([Buffer.from([0,65]),leb(at,true),Buffer.from([11]),leb(bytes.length),bytes])
 }
 

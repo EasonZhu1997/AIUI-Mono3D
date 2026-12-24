@@ -1,8 +1,34 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/mono3d-dark.svg">
+  <img src="assets/brand/mono3d.svg" alt="Mono3D" width="224">
+</picture>
+
 # AIUI Mono3D · 緑色単色ディスプレイ向け 3D エンジン
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
-**v0.15.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.15.2** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+## Misa 松風 · 二十四式太極拳
+
+**[HTML をダウンロード](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [デモ一式](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [16 秒の映像](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [4 言語のダウンロードと 24 本の AIX](DOWNLOADS.md)
+
+ダウンロードした `Misa-TaiChi.html` はオフラインで開けます。
+
+[ローカル版](index.html) · [サンプルのソース](examples/characters/misa-taichi/README.md) · [アニメーション付き GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [ロゴ素材](assets/brand/)
+
+展開したフォルダーの `index.html` を開くと、起勢から収勢までの 5 分 15 秒を繰り返し再生します。ドラッグで視点を変え、型の名前から各動作に移動できます。スペースキーで一時停止、左右キーでコマ送り。右上で言語を変更したり、Misa 360 と eye-v3 を開いたりできます。
+
+[![Misa 松風 · 二十四式太極拳](examples/characters/misa-taichi/preview-ja.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+
+```sh
+npm run preview:taichi -- ../Misa-TaiChi.html ja
+npm run demo:taichi -- ../Misa-TaiChi-ja ja
+```
+
+コードは MIT ライセンスです。キャラクター、動作、ロゴの利用範囲は次の資料で確認できます。 [ASSETS.md](examples/characters/misa-taichi/ASSETS.md)
+
+松風の実機性能は未測定です。以下の過去の測定値は別の作例のものです。
 
 Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するためのエンジンです。ランニングコーチや軌道、リングは Canvas の線で軽快に描けます。物体の前後関係をピクセルごとに判定する場合は、ソフトウェアラスタライザを使います。4 本のリングを使ったデモでは、同じ動きと視点で両方の描画方式を比較できます。
 
@@ -12,7 +38,9 @@ Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するため
 
 ## [Misa 360 · 1,000 三角形](examples/characters/misa-360/README.md)
 
-[GitHub リリース](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)からダウンロードするとオフラインで全方向から確認できます。GLB とグラス用デモは 27 個のジョイントと 8 種類の動作を共有します。以下はリポジトリのルートで実行します。
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+
+[旧版 v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)からダウンロードするとオフラインで全方向から確認できます。GLB とグラス用デモは 27 個のジョイントと 8 種類の動作を共有します。以下はリポジトリのルートで実行します。
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -112,7 +140,7 @@ npm run bench
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-Codex では、`$skill-installer` に[このディレクトリ](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/main/skills/aiui-mono3d)のインストールを依頼することもできます。インストール後は、例えば次のように依頼できます。
+Codex では、`$skill-installer` に[このディレクトリ](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d)のインストールを依頼することもできます。インストール後は、例えば次のように依頼できます。
 
 > $aiui-mono3d を使って、4 種類のキャラクターを切り替えられるオフラインプレビューを作ってください。最初にサルを表示し、既存のプロジェクトはそのままにしてください。
 

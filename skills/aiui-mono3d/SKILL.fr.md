@@ -4,7 +4,9 @@
 
 Choisissez entre un aperçu de style, un personnage dans une page existante et une scène 3D. Pour comparer les styles, générez un aperçu hors ligne. Pour intégrer un personnage, repérez le canevas, le cycle de vie, le rappel de dessin et les commandes de compilation existants. Conservez les interactions. Un aperçu ne requiert aucune modification d’identité, de service ou de lunettes.
 
-Pour voir le dos, incliner la vue ou utiliser le GLB animé, choisissez [Misa 360](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.1/examples/characters/misa-360). À la racine du dépôt v0.15.1, lancez `npm run preview:misa-360 -- ../Misa-360.html` ou `npm run demo:misa-360 -- ../misa-360-fr fr`. Mesurez séparément ce modèle de 1 000 triangles et 27 articulations.
+Pour le tai-chi, ouvrez [Misa Songfeng](../../index.html) ou lancez `npm run demo:taichi -- ../Misa-TaiChi-fr fr`. Vérifiez [les droits des ressources](../../examples/characters/misa-taichi/ASSETS.md).
+
+Pour voir le dos, incliner la vue ou utiliser le GLB animé, choisissez [Misa 360](../../examples/characters/misa-360/README.md). À la racine du dépôt v0.15.2, lancez `npm run preview:misa-360 -- ../Misa-360.html` ou `npm run demo:misa-360 -- ../misa-360-fr fr`. Mesurez séparément ce modèle de 1 000 triangles et 27 articulations.
 
 ## Personnages et aperçu
 

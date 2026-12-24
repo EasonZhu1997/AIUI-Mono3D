@@ -8,12 +8,7 @@ const [target,lang='zh',profile='stock',...extra]=process.argv.slice(eye?3:2)
 const buffered=profile==='buffered'
 const direct=eye&&['r2','r2-zoom','b'].includes(profile)
 const compare=profile==='r2-zoom'||profile==='b'
-const translations={
-  zh:['挥手 踏步 向前点地 交替提膝 后勾腿 开合步 慢跑 放松踏步','滑动换角度 · 轻点切换自动旋转','模型加载失败'],
-  en:['Hello March Target Knee Curl Open Jog Easy','Swipe to turn · Tap for auto orbit','Unable to load Misa'],
-  ja:['手振り 足踏み つま先タッチ 膝上げ かかと上げ 開閉ステップ ジョギング 足踏み','スワイプで回転 · タップで自動回転の切替','読み込みに失敗しました'],
-  fr:['Salut Marche Cible Genou Talon Ouverture Course Retour','Glisser pour pivoter · Toucher pour tourner','Chargement impossible']
-}
+const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
 if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
   throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b]')
@@ -25,9 +20,8 @@ const modules=direct?['lib/rg-direct.js',base+'misa.js',base+'direct.js']:
   ['vendor/canvas-boost/canvas-boost.js','lib/showcase.js',base+'misa.js']
 const src=modules.map(text).join('\n')
   .replace(/^import .*$/gm,'').replace(/^export /gm,'')
-const [titles,hint,error]=translations[lang]
 const page=text(base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
-  .replace('/* LOCALE */null',JSON.stringify({names:titles.split(' '),hint,error}))
+  .replace('/* LOCALE */null',JSON.stringify(translations[lang]))
   .replace('__ACTOR__',direct?'DirectMisa':'Misa360')
   .replace('/* OPTIONS */{}',JSON.stringify({reuse:profile==='reuse',sharedUpload:buffered}))
   .replace('__LOOP__',direct?'createDirectShowcase':'createShowcase')
@@ -43,6 +37,7 @@ const name=title+' '+lang.toUpperCase()+(profile==='stock'?'':' '+profile)
 const {version}=JSON.parse(read('package.json'))
 save('AGENTS.md',title+' '+version+' · '+profile+'\n\nKeep the generated page, license and Wasm together. Run aix check before packing.\n')
 save('LICENSE',license)
+save('assets/icon.png',read('assets/brand/mark-128.png'))
 save('assets/misa360.wasm',wasm)
 save('pages/index/index.ink',page)
 const uuid=randomUUID()

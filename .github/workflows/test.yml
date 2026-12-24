@@ -26,3 +26,5 @@ jobs:
       - run: npm run build:misa-eye-v3 -- --check
       - run: npm run test:misa-eye-v3
       - run: npm run build:misa-render -- --check
+      - run: npm run build:taichi -- --check
+      - run: npm run test:taichi

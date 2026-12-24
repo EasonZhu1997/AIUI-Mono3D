@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml;base64,__MARK__">
 <title>__TITLE__ · Mono3D</title>
 <style>
 *{box-sizing:border-box}
@@ -48,19 +49,24 @@ h2{font-size:14px;font-weight:600;margin:22px 0 10px}
 footer{border-top:1px solid var(--rule);padding:20px 0 28px;margin-top:28px;line-height:1.7}
 #hint{font-size:13px;color:#aec2b8}
 @media(max-width:810px){section{grid-template-columns:1fr;gap:0}main{padding:0 16px;max-width:660px}header{height:58px;margin-bottom:16px}.overlay{top:8px;left:10px;right:10px}h1{font-size:34px;margin:10px 0}h2{margin-top:14px}.play{padding:12px 0}footer{display:block}.metrics{gap:13px}}
+.logo svg{width:clamp(102px,20vw,148px);height:auto}
+.grid button{white-space:normal;line-height:1.3;padding:9px 7px}
+.metrics{flex-wrap:wrap;gap:8px 13px}
+header code{font-size:11px}#lang{font:inherit;color:inherit;border:1px solid var(--rule);border-radius:6px;padding:5px;background:#112019}
+@media(max-width:470px){header code{display:none}.grid small{display:none}.grid button{text-align:center;font-size:13px}}
 __EXTRA_CSS__</style>
 <main>
 <header>
-<div class="logo"><svg width="27" height="30" viewBox="0 0 28 32" stroke="#b6ff78" stroke-width="2" fill="none" stroke-linejoin="round"><path d="M14 1 27 8v16L14 31 1 24V8ZM1 8l13 8 13-8M14 16v15M1 16l13 8 13-8"/><path d="m8 4 13 8"/></svg>Mono3D</div><code>V__VERSION__　/　__EDITION__</code>
+<div class="logo">__LOGO__</div><code>V__VERSION__　/　__EDITION__</code><select id="lang" aria-label="Language"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="fr">Français</option></select>
 </header>
 <section>
 <div>
  <div class="stage">
  <div class="overlay"><span class="dot" id="current">MISA</span><code id="position"></code></div>
  <div class="ring"></div>
- <canvas id="surface" width="480" height="352" tabindex="0" aria-label="拖动可旋转 Misa"></canvas>
+ <canvas id="surface" width="480" height="352" tabindex="0" aria-label="Misa"></canvas>
  </div>
- <div class="play"><button id="pause" aria-label="暂停">Ⅱ</button><input type="range" id="time" aria-label="选择动作帧" min="0" max="149" value="0"><code id="readout"></code></div>
+ <div class="play"><button id="pause" aria-label="Pause">Ⅱ</button><input type="range" id="time" aria-label="Frame" min="0" max="149" value="0"><code id="readout"></code></div>
  <div id="hint"></div>
 </div>
 <aside>
@@ -77,33 +83,33 @@ __EXTRA_CSS__</style>
 /* LICENSE */
 __MODULE__
 const $=name=>document.getElementById(name)
-const zh=navigator.language.toLowerCase().startsWith('zh')
-document.documentElement.lang=zh?'zh-CN':'en'
-const moveNames=zh?['挥手','踏步','向前点地','交替提膝','后勾腿','开合步','慢跑','放松踏步']:motions360
+const labels=__LABELS__
+const strings={
+ zh:['正面','背面','俯视','仰视','三角面','顶点','关节','动作','查看角度','自动环绕','重置视角','拖动旋转 · 空格暂停 · 方向键逐帧查看','暂停','播放','选择动作帧'],
+ en:['Front','Back','Top','Bottom','triangles','vertices','joints','motions','View','Orbit','Reset view','Drag to rotate · Space to pause · Arrow keys to step','Pause','Play','Frame'],
+ ja:['正面','背面','上から','下から','三角形','頂点','関節','動作','視点','自動回転','視点を戻す','ドラッグで回転 · スペースで停止 · 左右キーでコマ送り','一時停止','再生','フレーム'],
+ fr:['Face','Dos','Dessus','Dessous','triangles','sommets','articulations','mouvements','Vue','Rotation','Réinitialiser','Glissez pour tourner · Espace pour la pause · Flèches pour avancer image par image','Pause','Lire','Image']
+}
+const initial='__LANG__',browser=navigator.language.slice(0,2)
+let lang=Object.hasOwn(labels,initial)?initial:Object.hasOwn(labels,browser)?browser:'en'
+let moveNames,views,str
 const angles=[[0,0],[45,0],[90,0],[135,0],[180,0],[225,0],[270,0],[0,90],[0,-90]]
-const views=zh?['正面','右前','右侧','右后','背面','左后','左侧','俯视','仰视']:['Front','45°','90°','135°','Back','225°','270°','Top','Bottom']
 const canvas=$('surface'),ctx=canvas.getContext('2d'),tau=Math.PI*2
 const bytes=Uint8Array.from(atob('__BYTES__'),x=>x.charCodeAt(0))
 const actor=new Misa360(new WebAssembly.Instance(new WebAssembly.Module(bytes),{}).exports)
-$('numbers').innerHTML=zh?'<span><b>1,000</b> 三角面</span>__DETAIL__<span><b>27</b> 关节</span><span><b>8</b> 动作</span>':'<span><b>1,000</b> tris</span>__VERTS__<span><b>27</b> joints</span><span><b>8</b> clips</span>'
-$('a').textContent=zh?'动作':'Motion'
-$('b').textContent=zh?'查看角度':'View'
-$('turn').textContent=zh?'自动环绕':'Orbit'
-$('reset').textContent=zh?'重置视角':'Reset view'
-$('hint').textContent=zh?'拖动旋转 · 空格暂停 · 方向键逐帧查看':'Drag to rotate · Space to pause · Arrow keys to step'
 let current=0,t=0,yaw=0,pitch=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,spinning=false,prev=0,drag,dirty=true
 const on=(el,v)=>el.setAttribute('aria-pressed',String(v))
 function playingState(flag){
  playing=flag
  $('pause').textContent=playing?'Ⅱ':'▶'
- $('pause').ariaLabel=playing?(zh?'暂停':'Pause'):(zh?'播放':'Play')
+ $('pause').ariaLabel=str[playing?12:13]
  dirty=true
 }
 function choose(id){
  current=id;t=0
  $('time').max=duration360(id)*60-1
  ;[...$('clips').children].forEach((btn,i)=>on(btn,i===id))
- $('current').textContent=motions360[id].toUpperCase()
+ $('current').textContent=moveNames[id]
  dirty=true
 }
 function orbit(onOff){spinning=onOff;on($('turn'),spinning);dirty=true}
@@ -126,6 +132,16 @@ function tick(now){
  }
  requestAnimationFrame(tick)
 }
+function localize(){
+ lang=$('lang').value
+ document.documentElement.lang=lang
+ str=strings[lang]
+ moveNames=labels[lang].names
+ views=[str[0],'45°','90°','135°',str[1],'225°','270°',str[2],str[3]]
+ $('numbers').innerHTML=['1,000','__VERTICES__','27','8'].map((x,i)=>'<span><b>'+x+'</b> '+str[4+i]+'</span>').join('')
+ for(const [i,id] of ['a','b','turn','reset','hint'].entries())$(id).textContent=str[7+i]
+ $('surface').ariaLabel=str[11];$('time').ariaLabel=str[14]
+ $('clips').replaceChildren();$('views').replaceChildren()
 for(const [i,title] of moveNames.entries()){
  const btn=document.createElement('button');btn.innerHTML='<small>0'+(i+1)+'</small>'+title
  btn.onclick=()=>choose(i);$('clips').append(btn)
@@ -134,6 +150,11 @@ for(const [i,title] of views.entries()){
  const btn=document.createElement('button');btn.textContent=title
  btn.onclick=()=>{orbit(false);aim(...angles[i])};$('views').append(btn)
 }
+const save=t;choose(current);t=save;aim(yaw,pitch);playingState(playing)
+}
+$('lang').value=lang
+$('lang').onchange=localize
+localize()
 $('pause').onclick=()=>playingState(!playing)
 $('turn').onclick=()=>orbit(!spinning)
 $('reset').onclick=()=>{orbit(false);aim(0,0)}
@@ -142,7 +163,7 @@ canvas.onpointerdown=e=>{orbit(false);canvas.setPointerCapture(e.pointerId);drag
 canvas.onpointermove=e=>{if(drag)aim(drag[2]+(e.clientX-drag[0])*.7,drag[3]+(e.clientY-drag[1])*.5)}
 canvas.onlostpointercapture=()=>{drag=null}
 document.addEventListener('keydown',e=>{
- if(e.target.tagName==='INPUT')return
+ if(['INPUT','SELECT'].includes(e.target.tagName))return
  if(e.code==='Space'){e.preventDefault();playingState(!playing)}
  if(['ArrowLeft','ArrowRight'].includes(e.code)){
    e.preventDefault();playingState(false)

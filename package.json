@@ -1,6 +1,6 @@
 {
   "name": "aiui-mono3d",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "private": true,
   "type": "module",
   "description": "480x352 monochrome 3D rendering, native canvas tubes and frame pacing for AIUI",
@@ -25,7 +25,13 @@
     "./tubes": "./lib/tubes.js",
     "./misa-360": "./examples/characters/misa-360/misa.js",
     "./misa-360.wasm": "./examples/characters/misa-360/misa360.wasm",
-    "./misa-360.glb": "./examples/characters/misa-360/Misa.glb"
+    "./misa-360.glb": "./examples/characters/misa-360/Misa.glb",
+    "./misa-taichi": "./examples/characters/misa-taichi/actor.js",
+    "./misa-taichi.wasm": "./examples/characters/misa-taichi/taichi.wasm",
+    "./misa-taichi-hd.wasm": "./examples/characters/misa-taichi/taichi-hd.wasm",
+    "./misa-taichi.glb": "./examples/characters/misa-taichi/Misa-TaiChi.glb",
+    "./logo.svg": "./assets/brand/mono3d.svg",
+    "./mark.svg": "./assets/brand/mark.svg"
   },
   "scripts": {
     "test": "node check.mjs && node --test recording.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check",
@@ -52,7 +58,12 @@
     "build:misa-render": "node examples/characters/misa-eye-v3/render-build.mjs",
     "build:misa-masks": "node examples/characters/misa-eye-v3/mask-build.mjs",
     "check:occlusion": "node tools/check-occlusion.mjs",
-    "test:misa-render": "node --test tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs tools/showcase.test.mjs"
+    "test:misa-render": "node --test tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs tools/showcase.test.mjs",
+    "build:taichi": "node examples/characters/misa-taichi/build.mjs",
+    "demo:taichi": "node tools/taichi.mjs",
+    "preview:taichi": "node tools/taichi.mjs --html",
+    "test:taichi": "node --test tools/taichi.test.mjs",
+    "dist:local": "node tools/distribute.mjs"
   },
   "license": "MIT"
 }

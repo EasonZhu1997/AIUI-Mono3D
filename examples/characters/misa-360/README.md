@@ -1,8 +1,8 @@
-# Misa 360 · AIUI Mono3D v0.15.1
+# Misa 360 · AIUI Mono3D v0.15.2
 
 [渲染选项、对照与回退 / Rendering profiles](../RENDERING.md)
 
-[下载模型包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360-v0.15.1.zip) · [GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa.glb) · [离线旋转预览](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360.html) · [中文眼镜示例](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360-zh.aix)
+[当前四语演示](../../../index.html) · 历史版 v0.15.1 资源 [下载模型包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360-v0.15.1.zip) · [GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa.glb) · [离线旋转预览](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360.html) · [中文眼镜示例](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.1/Misa-360-zh.aix)
 
 ![Misa 的正面、侧面、背面、俯视、仰视和动作](Misa.png)
 
@@ -10,7 +10,7 @@
 
 ## 先看效果
 
-打开下载好的 `Misa-360.html`，拖动角色改变方向，点动作名切换动作。空格暂停，左右键逐帧看动作。页面自带 WebAssembly 和动作数据，可以断网使用。中文 AIX 每 6 秒切换示范动作，滑动按 45° 换角度，轻点切换自动旋转。
+打开下载好的 `Misa-360.html`，拖动角色改变方向，点动作名切换动作。空格暂停，左右键逐帧看动作。页面自带 WebAssembly 和动作数据，可以断网使用。四语 AIX 每 6 秒切换示范动作，滑动按 45° 换角度，轻点切换自动旋转。
 
 **English** · Open `Misa-360.html` offline. Drag to orbit, pick a clip, press Space to pause and use the arrow keys to step. `Misa.glb` contains one skinned mesh with vertex colors and all eight loops. The Wasm demo uses its own monochrome lighting.
 
@@ -58,7 +58,7 @@ requestAnimationFrame(draw)
 
 ## 从仓库生成
 
-在 GitHub v0.15.1 源码根目录使用 Node.js 22 或 24，指定尚不存在的输出路径。语言参数可选 `zh`、`en`、`ja`、`fr`。npm 0.14.0 的旧版热身命令仍用原来的模型。
+在 v0.15.2 源码根目录使用 Node.js 22 或 24，指定尚不存在的输出路径。语言参数可选 `zh`、`en`、`ja`、`fr`。npm 0.14.0 的旧版热身命令仍用原来的模型。
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html

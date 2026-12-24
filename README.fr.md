@@ -1,8 +1,34 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/mono3d-dark.svg">
+  <img src="assets/brand/mono3d.svg" alt="Mono3D" width="224">
+</picture>
+
 # AIUI Mono3D · Moteur 3D pour écrans verts monochromes
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français**
 
-**v0.15.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.15.2** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+## Misa Songfeng · Tai-chi en 24 formes
+
+**[Télécharger le fichier HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [Démo complète](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [Extrait de 16 s](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [Téléchargements et 24 AIX](DOWNLOADS.md)
+
+Une fois téléchargé, le fichier `Misa-TaiChi.html` s’ouvre hors ligne dans le navigateur.
+
+[Page locale](index.html) · [Code du modèle](examples/characters/misa-taichi/README.md) · [GLB animé](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [Logos](assets/brand/)
+
+Ouvrez `index.html` dans le dossier décompressé. Misa enchaîne les 24 figures en 5 min 15 s, puis reprend au début. Faites glisser pour tourner ou choisissez une figure dans la liste. La barre d’espace met la lecture en pause. Les flèches permettent de passer d’une image à l’autre. Les menus en haut à droite donnent accès aux quatre langues, à Misa 360 et à eye-v3.
+
+[![Misa Songfeng · Tai-chi en 24 formes](examples/characters/misa-taichi/preview-fr.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+
+```sh
+npm run preview:taichi -- ../Misa-TaiChi.html fr
+npm run demo:taichi -- ../Misa-TaiChi-fr fr
+```
+
+Le code reste sous licence MIT. Pour les conditions d’utilisation du personnage, des mouvements et du logo, consultez [ASSETS.md](examples/characters/misa-taichi/ASSETS.md)
+
+Les performances de Songfeng sur les lunettes restent à mesurer. Les résultats ci-dessous concernent d’autres exemples.
 
 Mono3D dessine des scènes 3D sur les lunettes Rokid compatibles AIUI. Pour un coach, une piste ou des anneaux, commencez par les traits natifs de Canvas. Pour gérer les occultations pixel par pixel, utilisez le moteur de rastérisation logicielle. La démo des quatre anneaux compare les deux méthodes à mouvement et caméra identiques.
 
@@ -12,7 +38,9 @@ La queue du cheval ne laisse plus de traînée. Les deux modèles Misa conserven
 
 ## [Misa 360 · 1 000 triangles](examples/characters/misa-360/README.md)
 
-Téléchargez la [version GitHub](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1) pour faire pivoter le modèle hors ligne. Le GLB et la démo pour lunettes partagent 27 articulations et huit animations en boucle. Exécutez ces commandes à la racine du dépôt.
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+
+Téléchargez l’[archive v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1) pour faire pivoter le modèle hors ligne. Le GLB et la démo pour lunettes partagent 27 articulations et huit animations en boucle. Exécutez ces commandes à la racine du dépôt.
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -123,7 +151,7 @@ Installez la [compétence aiui-mono3d](skills/aiui-mono3d/SKILL.fr.md) avec la [
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-Dans Codex, vous pouvez aussi demander à `$skill-installer` d’installer [ce dossier](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/main/skills/aiui-mono3d). Essayez ensuite cette demande.
+Dans Codex, vous pouvez aussi demander à `$skill-installer` d’installer [ce dossier](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d). Essayez ensuite cette demande.
 
 > Avec $aiui-mono3d, crée un aperçu hors ligne des quatre personnages. Commence par le singe et conserve mon projet actuel tel quel.
 

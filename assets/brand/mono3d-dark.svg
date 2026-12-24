@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 528 128" width="528" height="128" role="img" aria-label="Mono3D">
+<circle cx="64" cy="64" r="62" fill="#063828"/>
+<path fill="#65fa9e" d="M5 64a59 59 0 0 1 118 0a29.5 29.5 0 0 1-59 0a29.5 29.5 0 0 0-59 0Z"/>
+<circle cx="64" cy="64" r="58" fill="none" stroke="#65fa9e" stroke-width="4"/>
+<circle cx="34.5" cy="64" r="10.5" fill="#65fa9e"/>
+<circle cx="93.5" cy="64" r="10.5" fill="#063828"/>
+<g fill="none" stroke="#9bffbf" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
+<path d="M160 94V34l26 39 26-39v60"/>
+<circle cx="250" cy="72" r="22"/>
+<path d="M288 94V51m0 19a20 20 0 0 1 40 0v24"/>
+<circle cx="366" cy="72" r="22"/>
+<path d="M405 35h39l-24 25h6c29 0 27 36-2 36-9 0-16-3-21-9"/>
+<path d="M464 34h19a30 30 0 0 1 0 60h-19Z"/>
+</g>
+</svg>

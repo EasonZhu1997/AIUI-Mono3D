@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
+## 0.15.2 · 2026-12-24
+
+- [Misa Songfeng · Tai Chi in 24 forms](index.html) · The horizontal green Tai Chi mark accompanies a new lead example. Songfeng V3 performs all 24 forms in an offline viewer, a glasses project and an animated GLB.
+- All five existing AIX profiles remain available. The generator includes the revised English, Japanese and French labels. The web raster is 960 × 704 and the glasses raster is 480 × 352. [Source template](examples/characters/misa-taichi/README.md)
+- Device performance for Songfeng is unmeasured. Historical results below belong to other examples.
+
 ## 0.15.1 · 2026-12-24
 
 - Update the embedded horse renderer and guard shared memory during instantiation.

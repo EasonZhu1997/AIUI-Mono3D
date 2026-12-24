@@ -1,0 +1,26 @@
+{
+  "Misa-360": [
+    "stock",
+    "misa-360/misa360.wasm"
+  ],
+  "Misa-360-buffered": [
+    "buffered",
+    "misa-360/speed.wasm"
+  ],
+  "Misa-eye-v3-R2": [
+    "r2",
+    "misa-eye-v3/r2.wasm"
+  ],
+  "Misa-eye-v3-R2-zoom": [
+    "r2-zoom",
+    "misa-eye-v3/r2.wasm"
+  ],
+  "Misa-eye-v3-B": [
+    "b",
+    "misa-eye-v3/b.wasm"
+  ],
+  "Misa-TaiChi": [
+    "taichi",
+    "misa-taichi/taichi.wasm"
+  ]
+}

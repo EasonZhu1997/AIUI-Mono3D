@@ -61,11 +61,12 @@ export default {
   }
 }
 </script>
-<page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><text class="name">{{name}}</text><text class="angle">{{angle}}</text><text class="hint">{{hint}}</text></view></page>
+<page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><image class="logo" src="/assets/icon.png"/><text class="name">{{name}}</text><text class="angle">{{angle}}</text><text class="hint">{{hint}}</text></view></page>
 <style>
 .body{width:480px;height:352px;background-color:#000;}
 .plane{position:absolute;left:0;top:0;width:480px;height:352px;}
-.name{position:absolute;left:14px;top:12px;font-size:19px;color:#6fff9e;}
+.logo{position:absolute;left:12px;top:11px;width:24px;height:24px;}
+.name{position:absolute;left:43px;top:12px;font-size:19px;color:#6fff9e;}
 .angle{position:absolute;right:14px;top:12px;font-size:16px;color:#57dc81;}
 .hint{position:absolute;left:0;bottom:4px;width:480px;text-align:center;font-size:14px;color:#70d689;}
 </style>
