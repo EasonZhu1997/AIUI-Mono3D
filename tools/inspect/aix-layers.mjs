@@ -74,7 +74,8 @@ export function inspectLayers(root){
   return {version,packed,projects,...report}
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   if(process.argv.length!==3)throw Error('node tools/inspect/aix-layers.mjs <layered build>')
   console.log(JSON.stringify(inspectLayers(process.argv[2]),null,2))
 }

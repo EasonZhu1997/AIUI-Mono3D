@@ -46,7 +46,8 @@ export function actionServer(directory,record=()=>{}){
   })
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const [dir,port,...extra]=process.argv.slice(2)
   if(!dir||!Number.isInteger(+port)||+port<1||+port>65535||extra.length)
     throw Error('node tools/aix-layers/server.mjs <build/actions> <loopback port>')

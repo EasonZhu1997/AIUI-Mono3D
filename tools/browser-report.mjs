@@ -36,7 +36,8 @@ export function checkBrowserReport(report){
   assert.ok(healthyMonitor(monitor),'Invalid Gym monitor: '+monitor)
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   if(process.argv.length!==4||process.argv[2]!=='--check')throw Error('Use --check browser.json')
   checkBrowserReport(JSON.parse(readFileSync(process.argv[3],'utf8')))
 }

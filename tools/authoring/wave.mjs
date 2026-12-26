@@ -22,7 +22,8 @@ export function wave(){
   return {source,baked,model:models[1],options}
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const dir=process.argv[2]
   if(!dir)throw Error('Usage: node tools/authoring/wave.mjs NEW_DIRECTORY')
   const {source,baked,model,options}=wave()

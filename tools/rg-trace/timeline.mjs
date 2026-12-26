@@ -96,7 +96,8 @@ function render(data){
   if(!worst1s)show(0)
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const [input,output,...extra]=process.argv.slice(2)
   if(!input||!output||extra.length)throw Error('node tools/rg-trace/timeline.mjs <continuous.json[.gz]> <new.html>')
   const data=timeline(readTrace(input))

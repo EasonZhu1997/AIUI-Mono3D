@@ -25,7 +25,8 @@ export function inspectAssets(directory,version,{http=false}={}){
   return http?{...report,brBytes,gzipBytes}:report
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const [dir,version,option,...extra]=process.argv.slice(2)
   if(!dir||!version||extra.length||option&&option!=='--http')
     throw Error('node tools/inspect/assets.mjs <pack directory> <expected version> [--http]')

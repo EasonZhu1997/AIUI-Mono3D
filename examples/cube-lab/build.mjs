@@ -1,5 +1,4 @@
 import {readFileSync,writeFileSync} from 'node:fs'
-import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {bundleModules,checkOfflineScript} from '../../tools/bundle.mjs'
 
@@ -21,7 +20,8 @@ export function cubePage(){
   const template=readFileSync(new URL('index.html.in',import.meta.url),'utf8')
   return template.replace('/* LAB */',()=>script)
 }
-if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const out=process.argv[2]??'cube-lab.html'
   if(!out.endsWith('.html'))throw Error('Expected an HTML output file')
   writeFileSync(out,cubePage())

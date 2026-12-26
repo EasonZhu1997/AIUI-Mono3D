@@ -295,7 +295,8 @@ export async function probe(mode,id){
   }finally{await r.close()}
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const [mode,id,...rest]=process.argv.slice(2)
   assert(!rest.length&&['matrix','native','reuse','playback','wall'].includes(mode),'matrix | native | reuse | playback | wall')
   const result=mode==='matrix'?{tiers:matrix()}:mode==='native'?await native(id):

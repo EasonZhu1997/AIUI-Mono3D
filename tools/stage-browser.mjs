@@ -30,7 +30,8 @@ export async function waitForStage(name,read,timeout=3000){
   }finally{clearTimeout(timer)}
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const [html,out]=process.argv.slice(2)
   if(!html||!out)throw Error('Supply <stage.html> <new screenshot directory>')
   const url=pathToFileURL(html),results=[]

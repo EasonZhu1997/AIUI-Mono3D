@@ -97,7 +97,8 @@ export function editorHTML({cpuOnly=false}={}){
     .replace('/* STYLE */',()=>read('style.css')).replace('// EDITOR',()=>code)
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const out=process.argv[2]
   if(!out||process.argv.length>4||process.argv[3]&&process.argv[3]!=='--cpu-only')
     throw Error('Usage: node examples/scene-editor/build.mjs NEW.html [--cpu-only]')

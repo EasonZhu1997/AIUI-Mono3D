@@ -208,7 +208,8 @@ export function summarizePairs(pairs,mode,count){
   return summary
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const {values,positionals}=parseArgs({allowPositionals:true,options:{
     verify:{type:'boolean'},
     mode:{type:'string',default:'live'},pairs:{type:'string',default:'12'},frames:{type:'string',default:'90'}}})

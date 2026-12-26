@@ -24,7 +24,8 @@ export function runShort(input,output){
   return {windows:summary,pause:data.pause}
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const [input,output,...extra]=process.argv.slice(2)
   try{
     if(extra.length||!input||!output)throw Error('node tools/rg-trace/short-report.mjs <local.zip> <new.html>')

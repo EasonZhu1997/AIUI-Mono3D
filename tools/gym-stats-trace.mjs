@@ -74,7 +74,8 @@ async function diagnose(call,evaluate,trace,enabled,frames){
   return {enabled,writes,run,renderer:traceStats(events)}
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const {values,positionals:[file,...rest]}=parseArgs({allowPositionals:true,
     options:{frames:{type:'string',default:'90'},pairs:{type:'string',default:'2'}}})
   const frames=Number(values.frames),pairs=Number(values.pairs)

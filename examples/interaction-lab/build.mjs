@@ -1,6 +1,5 @@
 // Build a single local file without a web server or an external loader.
 import {readFileSync,writeFileSync} from 'node:fs'
-import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {bundleModules,checkOfflineScript} from '../../tools/bundle.mjs'
 import {bakeSequence} from '../../lib/sequence.js'
@@ -59,7 +58,8 @@ export async function templatePage(assets=gymAssets()){
   return local('examples/interaction-lab/index.html.in').toString()
     .replace('/* LICENSE */',()=>local('LICENSE').toString()).replace('/* LAB */',()=>script)
 }
-if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const out=process.argv[2]
   if(!out?.endsWith('.html'))throw Error('Supply a new .html path')
   writeFileSync(out,await templatePage(),{flag:'wx'})

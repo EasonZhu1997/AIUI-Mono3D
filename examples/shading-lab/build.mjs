@@ -1,5 +1,4 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
-import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {bundleModules,checkOfflineScript} from '../../tools/bundle.mjs'
 
@@ -22,7 +21,8 @@ export function shadingPage(){
     .replace('<!-- MIT -->',()=>'<!--\n'+read('../../LICENSE')+'-->')
     .replace('/* LAB */',()=>script)
 }
-if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const dir=new URL('../../.gym-local/shading/',import.meta.url)
   mkdirSync(dir,{recursive:true})
   writeFileSync(new URL('index.html',dir),shadingPage())

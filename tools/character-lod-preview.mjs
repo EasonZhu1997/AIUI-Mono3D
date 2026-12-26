@@ -79,7 +79,8 @@ ${engine}
   save('preview.html',page)
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   if(!process.argv[2])throw Error('Usage: node tools/character-lod-preview.mjs NEW_DIRECTORY')
   writeLodPreview(process.argv[2])
 }

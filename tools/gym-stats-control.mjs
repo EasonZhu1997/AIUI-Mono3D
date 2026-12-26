@@ -117,7 +117,8 @@ async function run(file,dir,confirm){
   }
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const {values,positionals:[file,dir,...rest]}=parseArgs({allowPositionals:true,
     options:{confirm:{type:'boolean'}}})
   if(!file||!dir||rest.length)throw Error('node tools/gym-stats-control.mjs <gym.html> <new directory> [--confirm]')
