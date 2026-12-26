@@ -9,16 +9,24 @@ const auto=runs.at(-1)
 const short=[91,92].map(id=>readWindows(file('seek30-'+id)))
 const windows=[[442,466,450,462],[622,650,631,643],[704,744,720,735],[1130,1212,1149,1204]]
 
-test('feed measured work to the deadline pacer without assuming a universal fit',()=>{
-  assert.deepEqual(runs.map(t=>{
-    const p=new FramePacer({rates:[40,30,15],recoveryMs:1800})
-    let different=0
+test('recovery needs repeated position feedback, excluding expected holds of slower sources',()=>{
+  const pacer=()=>new FramePacer({rates:[40,30,15],recoveryMs:1800})
+  const mismatches=runs.map(t=>{
+    const timing=pacer(),sampled=pacer()
+    let different=0,position=-1
     for(const s of t.samples){
-      if(p.hz!==s.band)different++
-      p.sample(s.t/1000,s.work/1000)
+      if(timing.hz!==s.band)different++
+      assert.equal(sampled.hz,s.band)
+      position+=s.advance
+      timing.sample(s.t/1000,s.work/1000)
+      sampled.sample(s.t/1000,s.work/1000,position,s.hz)
     }
     return different
-  }),[0,105,0,0])
+  })
+  assert.deepEqual(mismatches,[0,105,0,0])
+  const recovery=runs[1].samples.filter(s=>s.t>28015452&&s.t<=29530941)
+  assert.equal(recovery.filter(s=>!s.advance).length,2)
+  assert(recovery.every(s=>s.hz===60&&s.band===30))
 })
 
 test('four uninterrupted runs, clock origin, source gaps and last return outside the course',()=>{

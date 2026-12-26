@@ -23,7 +23,7 @@ Ces mesures historiques viennent d’une page autonome sur RG, à vitesse normal
 | 90 | 36 895 | 35 518 | 35 517 | 1 | 453 | 484 |
 | 91 | 42 415 | 42 355 | 42 354 | 1 | 152 | 157 |
 
-`returned` utilise le retour de l’envoi du personnage. La série 91 atteint 33,61 changements par seconde, avec un dernier retour 4 138 µs après la fin. `carried` donne le numéro de l’envoi et la distance en segments. On compte 1 120 reprises du segment précédent et 146 du deuxième précédent. En rejouant les durées de travail avec `FramePacer.sample`, 105 paliers diffèrent pour la série 89.
+`returned` utilise le retour de l’envoi du personnage. La série 91 atteint 33,61 changements par seconde, avec un dernier retour 4 138 µs après la fin. `carried` donne le numéro de l’envoi et la distance en segments. On compte 1 120 reprises du segment précédent et 146 du deuxième précédent. Avec `FramePacer.sample(now,cost,position,sourceHz)`, les paliers concordent sur les quatre séries. Sans position source, 105 paliers diffèrent sur la série 89. Les répétitions attendues des sources lentes sont exclues.
 
 `seek30-91/92` contient quatre fenêtres aux mêmes positions avec une cible explicite de 30 Hz, soit 174 s par série. Le découpage conserve le retard initial `firstUs` et exclut les intervalles entre deux sauts. Les totaux sont 3 879 et 3 946 changements. Le dernier retour de 92 dépasse la fenêtre de 4 825 µs. Entre 720 et 735 s, on passe de 264 à 449 changements. Entre 1 149 et 1 204 s, les deux séries restent à 825 sur 1 650. Le précalcul diffère du parcours continu.
 

@@ -622,11 +622,14 @@ class FramePacer {
   }
   // For an owner that already schedules deadlines. Do not call ready()
   // on this path. There are no rejected display pulses to count as spare.
-  sample(now,cost,pose,warm=true){
-    if(!Number.isFinite(now)||!Number.isFinite(cost)||cost<0)throw new RangeError('sample')
+  // A source position identifies a cell, independent of visual equality.
+  // Repeating a cell is expected while displaying a slower source.
+  sample(now,cost,position,sourceHz=this.hz,warm=true){
+    if(!Number.isFinite(now)||!Number.isFinite(cost)||cost<0||
+       !Number.isFinite(sourceHz)||sourceHz<=0)throw new RangeError('sample')
     if(this.now!=null&&now<=this.now)this.reset()
     this.now=now
-    return this.advance(cost,pose,warm,true)
+    return this.advance(cost,sourceHz<this.hz?undefined:position,warm,true)
   }
   advance(cost,pose,warm,timed){
     const now=this.now,previous=this.last;
@@ -1049,7 +1052,10 @@ function createPlayback({host=playbackHost(),adaptive=false,hz=adaptive?40:44,dr
       }
     }
     if(pacer&&!retry&&(!force||pacer.last==null)){
-      const target=pacer.sample(now,clock()-now)
+      const {clip,row}=frame
+      const still=frame.from||clip.count===1||(clip.loop===false&&row===clip.count-1)
+      const position=still?undefined:frame.serial+'/'+row
+      const target=pacer.sample(now,clock()-now,position,clip.fps)
       if(target!==rate){
         rate=target
         period=1000/rate
