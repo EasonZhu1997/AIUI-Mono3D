@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"未记录","version":"motion-preview-1","revision":"未记录","device":"未记录","host":"未记录","clock":"60 Hz 源帧","conditions":"固定镜头，录屏未记录","summary":"1,350 个预渲染姿势，转头需实时路径","reproduced":"未复测","files":[]} -->
+
 # Misa motion transitions · Preview
 
 This page covers the pre-rendered preview. [Misa Live](dynamic.en.md) renders and caches poses on the glasses.

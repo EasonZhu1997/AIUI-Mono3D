@@ -2,6 +2,16 @@
 
 [简体中文](README.md) · [English](README.en.md) · 日本語 · [Français](README.fr.md)
 
+## RG 短時間計測のオフラインレポート
+
+`RG_SHORT_ZIP` に 2026-12-27 の短時間計測 ZIP のローカルパスを設定します。リポジトリのルートで Node 22 または 24 と Info-ZIP の `unzip` を使用します。ブラウザ検証にはローカルの Chrome も必要です。出力は上書きしません。`rg.html` 単体で開けます。アプリ 28 区間とシステムのみの 4 区間を再計算して元の集計と照合し、相対時刻、固定ラベル、集計値だけを出力します。短時間計測の分位数はゼロ始まりの floor((N−1)×p) です。レイヤーとプロセスの時計は独立しており、光学出力、総遅延、装着時の挙動は判定できません。生の ZIP はローカルに保管してください。
+
+```sh
+out=$(mktemp -d)
+node tools/rg-trace/short-report.mjs "$RG_SHORT_ZIP" "$out/rg.html" > "$out/rg.json"
+node tools/rg-trace/check-short-report.mjs "$out/rg.html"
+```
+
 ## 追加の比較と再生設定
 
 ```sh

@@ -30,6 +30,30 @@ test('bad frame offsets are rejected before Wasm can clear user memory',async()=
   assert.equal(bytes.findIndex(x=>x!==0x5a),-1)
 })
 
+test('span ordering keeps empty and exact-end ranges valid after memory growth',async()=>{
+  const mem=new WebAssembly.Memory({initial:70,maximum:71})
+  const r=await loadMono3D(kernel,mem,scratch,mem.buffer.byteLength-pixelBytes)
+  r.begin()
+  const end=mem.buffer.byteLength
+  assert.equal(r.meshSpan(4,0,4),false)
+  assert.equal(r.meshSpan(0,0,4),true)
+  assert.equal(r.meshSpan(end,end,4),true)
+  assert.equal(r.meshSpan(end,end+4,4),false)
+  assert.equal(r.meshSpan(0x80000000,0x80000000,4),false)
+  assert.equal(r.meshSpan(0xfffffffc,0x100000000,4),false)
+  r.draw({...mesh,vertices:0,count:0,length:0},transform(),500)
+  assert.equal(r.finish(),0)
+  const detached=r.pixels
+  mem.grow(1)
+  assert.equal(detached.byteLength,0)
+  r.begin()
+  assert.equal(r.pixels.buffer,mem.buffer)
+  assert.equal(r.pixels.byteOffset,end-pixelBytes)
+  assert.equal(r.meshSpan(end,end+4,4),true)
+  assert.equal(r.meshSpan(end+4,end,4),false)
+  assert.equal(r.finish(),0)
+})
+
 test('a bad mesh descriptor never projects or reads a partial triangle',async()=>{
   const r=await fixture()
   for(const scale of [1,2]){

@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"未记录","version":"Ink 0.22.0-rc.20261217151341，引擎版本未记录","revision":"未记录","device":"Rokid RG","host":"Ink 0.22.0-rc.20261217151341","clock":"提交返回时间","conditions":"静置，固定镜头，40 Hz 上限，未录屏","summary":"全身马匹实时 3.91、回放 38.50 次提交/秒","reproduced":"未复测","files":[]} -->
+
 # 固定镜头的序列帧回放
 
 **简体中文** · [Français](sequence.fr.md)

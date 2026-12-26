@@ -14,10 +14,9 @@ if(!dir?.trim()||extra.length||!['Horse','Jog','Open'].includes(subject)||
   throw Error('node tools/rg-realtime.mjs <new directory> Horse|Jog|Open native|direct|buffered|cycle')
 
 const tool=horse?'showcase.mjs':'dynamic.mjs'
-execFileSync(process.execPath,[fileURLToPath(new URL(tool,import.meta.url)),dir,'zh'])
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\r\n','\n')
 const license=read('LICENSE')+'\nAIUI Canvas Boost 0.4.0\n'+read('vendor/canvas-boost/LICENSE')
-const files=['vendor/canvas-boost/canvas-boost.js']
+const files=['lib/host-capabilities.js','lib/canvas-boost-host.js','vendor/canvas-boost/canvas-boost.js']
 if(horse)files.push('lib/matrix.js','lib/mono3d.js','examples/horse.js')
 const code=bundleModules(files)
 let start=0
@@ -67,6 +66,7 @@ const page=read('examples/rg-realtime.ink.in')
   .replaceAll('SUBJECT',subject)
   .replace('ORDER',horse?'012210':'012210120021201102')
   .replace('PERIOD',horse?'12000':'6000')
+execFileSync(process.execPath,[fileURLToPath(new URL(tool,import.meta.url)),dir,'zh'])
 const write=(file,data)=>writeFileSync(join(dir,file),data)
 write('pages/index/index.ink',page)
 write('LICENSE',license)

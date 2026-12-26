@@ -1,6 +1,7 @@
 // Same foreground loop on glasses and in the offline browser demo.
 import { MotionTransition, MotionWarmup } from '../../lib/transition.js'
 import { createRowDecoder } from '../../lib/rows.js'
+import { submitContext } from '../../lib/host-capabilities.js'
 
 export async function motionPlayer({ctx, clips, palette, kernel, bytes, clock, request, cancel, update}){
   const gate=new MotionTransition()
@@ -57,7 +58,7 @@ export async function motionPlayer({ctx, clips, palette, kernel, bytes, clock, r
         if(!prepared[i])decode(active,i,pic.data)
         if(shown===-1)ctx.clearRect(0,0,480,352)
         ctx.putImageData(pic,active.x,active.y)
-        if(ctx.flush)ctx.flush()
+        submitContext(ctx)
         slot=target;shown=i;draws++
         if(prepared.length&&slot>=prepared.length)prepared=[]
       }

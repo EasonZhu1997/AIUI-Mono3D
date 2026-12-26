@@ -31,12 +31,7 @@ export default {
       if(this.dead){player.dispose();return}
       this.spatial=spatial
       this.player=player
-      this.trim=()=>player.pressure()
-      try{
-        if(typeof wx.onMemoryWarning==='function'){
-          wx.onMemoryWarning(this.trim)
-        }
-      }catch(e){}
+      this.unbind=bindHostEvents(wx,{onMemoryWarning:()=>player.pressure()})
       if(!this.hidden)this.resume()
     }catch(e){
       console.error('Misa initialization failed',String(e))
@@ -55,9 +50,13 @@ export default {
     if(this.player)this.player.hide()
     if(this.spatial)this.spatial.stop()
   },
-  onUnload(){this.dead=true;this.onHide();if(this.player)this.player.dispose();this.player=null
-    try{if(this.trim&&typeof wx.offMemoryWarning==='function')wx.offMemoryWarning(this.trim)}catch(e){}
-    this.trim=null
+  onUnload(){
+    this.dead=true
+    this.unbind?.()
+    this.unbind=null
+    this.onHide()
+    this.player?.dispose()
+    this.player=this.spatial=null
   },
   onMemoryWarning(){if(this.player)this.player.pressure()},
   onKeyUp(e){

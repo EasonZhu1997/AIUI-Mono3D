@@ -1,9 +1,11 @@
+import {stagePage} from '../../../tools/quality-input.mjs'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {reviewHTML} from '../../../tools/inspect/review.mjs'
 import {misaSession} from '../../../tools/inspect/misa.mjs'
 import {sampleSession} from '../../../tools/inspect/sample.mjs'
+import {gymEngine} from '../../../tools/gym-bundle.mjs'
 import {gymAssets} from './source.mjs'
 import {offline} from '../misa-taichi/preview.mjs'
 import {viewer} from '../misa-360/viewer.mjs'
@@ -13,31 +15,18 @@ const text=f=>read(f).toString().replaceAll('\r\n','\n')
 const {version}=JSON.parse(read('../../../package.json'))
 const labels=JSON.parse(read('ui.json'))
 const license=text('../../../LICENSE')+'\n'+text('../misa-taichi/ASSETS.md')
-const modules=['../../../lib/orientation.js','../../../lib/camera.js','../../../lib/character.js',
-  '../../../lib/pacing.js','../../../lib/playback-metrics.js','../../../lib/playback.js','../../../lib/rigid-blend.js',
-  '../../../lib/asset-io.js','../../../lib/assets.js','studio.js','tracks.js','gym.js']
-// The self-contained pages never request INTERNET permission. Keep stores
-// and digests, but leave the opt-in HTTP adapters in the ESM library only.
-function offlineModule(path){
-  const src=text(path)
-  if(!path.endsWith('/asset-io.js'))return src
-  const [stores,http]=src.split('// Optional HTTP transports')
-  if(!http)throw Error('Missing transport boundary')
-  return stores+"function webReader(){throw Error('Offline build')}\nconst inkReader=webReader"
-}
 function bundle(local){
   const rights=license+(local?'\nLocal review only. Do not redistribute imported assets.\n':'')
-  const engine='/*\n'+rights+'*/\n'+modules.map(offlineModule).join('\n')
-    .replace(/^import .*$/gm,'').replace(/^export /gm,'')
+  const engine='/*\n'+rights+'*/\n'+gymEngine()
   return {engine,rights}
 }
 
-export function gymProject(target,lang='zh',local){
+export function gymProject(target,lang='zh',local,packActor){
   if(!Object.hasOwn(labels,lang))throw Error('Gym locale')
-  const {files,meta}=gymAssets(local)
+  const {files,meta}=gymAssets(local,1,packActor)
   const {rights,engine}=bundle(local)
   const uuid=randomUUID(),name=labels[lang].title+' '+lang.toUpperCase()+(local?' LOCAL':'')
-  const page=text('index.ink.in').replace('// ENGINE',()=>engine)
+  const page=stagePage(text('index.ink.in'),'gym').replace('// ENGINE',()=>engine)
     .replace('/* META */null',()=>JSON.stringify(meta))
     .replace('/* LOCALE */null',()=>JSON.stringify(labels[lang]))
   mkdirSync(target)

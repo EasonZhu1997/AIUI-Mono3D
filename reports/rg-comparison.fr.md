@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"未记录","version":"基线 7533421 / Canvas Boost 0.4.0","revision":"7533421","device":"Rokid RG","host":"Android 12","clock":"SurfaceFlinger 去重呈现","conditions":"静置，合成转头，未录屏","summary":"跟练优先更新视角，真人转头待验证","reproduced":"未复测","files":[]} -->
+
 # Mesures RG et protocole sur les lunettes
 
 [简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · **Français** · [JSON](rg-comparison.json) · [3D sans réutilisation d’images](rg-realtime.fr.md) · [PR n° 10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
@@ -69,7 +71,7 @@ Fournissez une fonction synchrone `paintModel` qui dessine une image complète s
 <a id="protocol"></a>
 ## Protocole sur appareil
 
-À la racine du dépôt, utilisez Node.js 22 ou 24, la CLI AIX et ADB avec une seule paire de développement disponible. Choisissez des dossiers neufs. Les commandes installent la relecture en français. Pour les autres projets, remplacez `misa-replay` par `misa-spatial` ou `mono-showcase`. Vous pouvez remplacer `fr` par `zh`, `en` ou `ja`.
+À la racine du dépôt, utilisez Node.js 22 ou 24, la CLI AIX et ADB avec une seule paire de développement disponible. Choisissez des dossiers neufs. Ces commandes préparent le paquet de relecture en français. Pour les autres projets, remplacez `misa-replay` par `misa-spatial` ou `mono-showcase`. Vous pouvez remplacer `fr` par `zh`, `en` ou `ja`.
 
 ```sh
 npm run demo:spatial -- ../misa-spatial
@@ -77,14 +79,20 @@ npm run demo:trajectory -- ../misa-replay
 npm run demo:showcase -- ../mono-showcase
 aix check ../misa-replay/fr
 aix pack ../misa-replay/fr -o ../misa-replay-fr.aix
-aix install ../misa-replay-fr.aix
-aix launch-page ../misa-replay-fr.aix pages/index/index
+```
+
+**Pour une construction locale, arrêtez-vous après la création du paquet.** Avec la CLI AIX 1.0.0, `install` a renvoyé `Phone upload: dispatched`. L’indexation distante reste à vérifier. La désinstallation peut également demander une suppression à distance. Obtenez une autorisation spécifique pour chaque opération. Avant le lancement, définissez `ANDROID_SERIAL` avec le numéro de série de la paire de test autorisée et libre. Vérifiez que l’identifiant, la version et le SHA-256 du paquet de test déjà installé correspondent à l’archive locale. `launch-page` ouvre la page installée sans modifier son code.
+
+```sh
+: "${ANDROID_SERIAL:?ANDROID_SERIAL}"
+export ANDROID_SERIAL
+aix launch-page ../misa-replay-fr.aix pages/index/index -s "$ANDROID_SERIAL"
 ```
 
 Vérifiez la couche au premier plan. Lancez la mesure quand « Relecture » apparaît et changez de fichier à chaque essai.
 
 ```sh
-adb shell dumpsys SurfaceFlinger --list
+adb -s "${ANDROID_SERIAL:?ANDROID_SERIAL}" shell dumpsys SurfaceFlinger --list
 node tools/rg.mjs 60 "#0" > jog-1.json
 ```
 

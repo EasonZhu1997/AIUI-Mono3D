@@ -84,7 +84,7 @@ async function loadMono3D(bytes,memory,scratch,out){
 // truncates a fractional offset or converts a missing argument to zero.
 function validSpan(start,end,alignment,capacity){
   return Number.isSafeInteger(start)&&start>=0&&start%alignment===0&&
-    end<=capacity&&end<=0x7fffffff;
+    end>=start&&end<=capacity&&end<=0x7fffffff;
 }
 function finiteMatrix(m){
   if(m?.length!==12)return false;
@@ -99,18 +99,39 @@ class Mono3D{
     if(!validSpan(scratch,scratch+workBytes(1),4,capacity)||!validSpan(out,out+pixelBytes,4,capacity))
       throw new RangeError('invalid frame storage');
     this.pixels=new Uint8Array(memory.buffer,out,pixelBytes);
+    this.outputOffset=out;
+    this.planes=null;
+    this.posePass=()=>{
+      const draw=this.poseDraw
+      this.begin(this.poseScale)
+      try{
+        if(draw(this)?.then)throw TypeError('Synchronous render required')
+        this.finish()
+      }finally{this.scale=0}
+    }
+  }
+  // memory.grow(0) can detach existing views too. Only rebind after checking
+  // the original output address and disjoint spans against the new buffer.
+  storage(scale){
+    const buffer=this.memory.buffer,end=this.scratch+workBytes(scale);
+    if(this.out!==this.outputOffset||!validSpan(this.scratch,end,4,buffer.byteLength)||
+       !validSpan(this.out,this.out+pixelBytes,4,buffer.byteLength)||
+       (end>this.out&&this.scratch<this.out+pixelBytes))throw new RangeError('invalid depth storage');
+    if(this.pixels.buffer!==buffer||this.pixels.byteLength!==pixelBytes){
+      this.pixels=new Uint8Array(buffer,this.out,pixelBytes);
+      this.planes=null;
+    }
+    if(this.pixels.byteOffset!==this.out)throw new RangeError('invalid frame storage');
+    return buffer;
   }
   begin(scale=1){
     this.scale=0;
     if(scale!==1&&scale!==2)throw new RangeError('invalid sample scale');
-    const end=this.scratch+workBytes(scale),capacity=this.memory.buffer.byteLength;
-    if(this.pixels.byteLength!==pixelBytes||!validSpan(this.scratch,end,4,capacity)||
-       this.out!==this.pixels.byteOffset||(end>this.out&&this.scratch<this.out+pixelBytes))
-      throw new RangeError('invalid depth storage');
+    this.storage(scale);
     // 1x writes RGBA during draw(), so begin() also clears the output.
     this.wasm.begin(this.scratch,scale,this.out);
     this.scale=scale;
-    this.depthEnd=end;
+    this.depthEnd=this.scratch+workBytes(scale);
   }
   meshSpan(start,end,alignment){
     return validSpan(start,end,alignment,this.memory.buffer.byteLength)&&
@@ -136,25 +157,37 @@ class Mono3D{
   }
   // A complete 1x pass with disposable input vertices, never a partial
   // layer. 2x owns additional sample and intensity planes and stays live.
-  renderPose(cache,frame,state,draw,{scale=1,warm=false}={}){
-    const render=()=>{
-      this.begin(scale)
-      try{
-        if(draw(this)?.then)throw TypeError('Synchronous render required')
-        this.finish()
-      }finally{this.scale=0}
-    }
-    if(!cache||scale!==1||frame.from){
-      if(warm)return false
-      cache?.clear()
-      render()
-      return {hit:false}
-    }
-    const buffer=this.memory.buffer
-    const planes={...state,width:480,rgba:new Uint32Array(buffer,this.out,pixelBytes/4),
-      depth:new Uint32Array(buffer,this.scratch,pixelBytes/4)}
+  renderPose(cache,frame,state,draw,options){
+    const scale=options?.scale===undefined?1:options.scale,warm=options?.warm
+    if(warm&&(!cache||scale!==1||frame?.from||this.poseDraw||typeof draw!=='function'))return false
+    if(this.poseDraw)throw Error('Nested renderPose')
+    if(typeof draw!=='function')throw TypeError('Pose callback')
     this.scale=0
-    return warm?cache.warm(frame,planes,render):cache.draw(frame,planes,render)
+    this.poseDraw=draw
+    this.poseScale=scale
+    try{
+      if(!cache||scale!==1||frame?.from){
+        cache?.clear(scale===2?'scale2':'blend')
+        this.posePass()
+        return {hit:false}
+      }
+      const buffer=this.storage(1)
+      if(!this.planes||this.planes.depth.byteOffset!==this.scratch)
+        this.planes={width:480,rgba:new Uint32Array(buffer,this.out,pixelBytes/4),
+          depth:new Uint32Array(buffer,this.scratch,pixelBytes/4)}
+      const p=this.planes
+      p.camera=state?.camera
+      p.geometry=state?.geometry
+      p.material=state?.material
+      p.lighting=state?.lighting
+      p.depthState=state?.depthState
+      p.generation=state?.generation
+      return warm?cache.warm(frame,p,this.posePass):cache.draw(frame,p,this.posePass)
+    }finally{
+      this.poseDraw=null
+      const p=this.planes
+      if(p)p.camera=p.geometry=p.material=p.lighting=p.depthState=p.generation=null
+    }
   }
 }
 
@@ -246,7 +279,7 @@ class FramePacer {
   }
   clearWindow(){
     this.n=this.span=this.work=this.late=this.stalls=this.excess=this.repeated=this.spare=0;
-    this.pose=undefined;
+    this.pose=this.segment=undefined;
   }
   // Call once per display opportunity. Keep phase through small jitter,
   // never submit a catch-up burst after suspension.
@@ -281,23 +314,26 @@ class FramePacer {
   // on this path. There are no rejected display pulses to count as spare.
   // A source position identifies a cell, independent of visual equality.
   // Repeating a cell is expected while displaying a slower source.
-  sample(now,cost,position,sourceHz=this.hz,warm=true){
+  sample(now,cost,position,sourceHz=this.hz,warm=true,segment){
     if(!Number.isFinite(now)||!Number.isFinite(cost)||cost<0||
        !Number.isFinite(sourceHz)||sourceHz<=0)throw new RangeError('sample')
-    if(this.now!=null&&now<=this.now)this.reset()
+    if(now===this.now)return this.hz
+    if(this.now!=null&&now<this.now)this.reset()
     this.now=now
-    return this.advance(cost,sourceHz<this.hz?undefined:position,warm,true)
+    return this.advance(cost,sourceHz<this.hz?undefined:position,warm,true,segment)
   }
-  advance(cost,pose,warm,timed){
+  advance(cost,pose,warm,timed,segment){
     const now=this.now,previous=this.last;
     this.last=now;
-    const repeats=pose!=null&&pose===this.pose;
+    // A cut may reuse a row number. Compare both fields without building a key.
+    const repeats=pose!=null&&pose===this.pose&&segment===this.segment;
     this.pose=pose;
+    this.segment=segment;
     if(previous==null)return this.hz;
     const gap=now-previous,period=1000/this.hz,n=++this.n;
     this.span+=gap;
     this.work+=Math.min(2*period,cost);
-    this.spare+=this.skips;this.skips=0;
+    if(!timed){this.spare+=this.skips;this.skips=0}
     if(repeats)this.repeated++;
     if(gap>period*1.36)this.late++;
     if(gap>=Math.max(90,period*1.8)){this.stalls++;this.excess=gap-period}
@@ -319,6 +355,8 @@ class FramePacer {
       this.stable=null;
     }else{
       if(!warm)this.stable=null;
+      // Keep collecting this window until recovery can be evaluated.
+      // Busy/urgent windows above can always step down earlier.
       if(this.span<1500)return this.hz;
       const higher=this.rates[this.level-1];
       if(higher&&warm&&this.stalls===0&&this.late<=n*recoveryLate&&
@@ -348,22 +386,30 @@ function createTubes(capacity=128,lens=focalFor()){
   function begin(){n=0}
   // A path stores triples of object coordinates. Width is in world units.
   function path(points,matrix,width,light=225,closed=false){
-    if(points.length%3||points.length<6||matrix.length!==12||!(width>0)||!Number.isFinite(light))
+    if(!Number.isSafeInteger(points?.length)||points.length%3||points.length<6||matrix?.length!==12||
+       !Number.isFinite(width)||!(width>0)||!Number.isFinite(light))
       throw new RangeError('invalid path');
+    for(let i=0;i<12;i++)if(!Number.isFinite(matrix[i]))throw new RangeError('invalid tube matrix');
     const end=points.length;
-    let x=0,y=0,z=0;
+    // Stage writes in unused slots. Invalid input or overflow leaves earlier
+    // paths intact and cannot expose a prefix of this one to draw().
+    let x=0,y=0,z=0,next=n;
     for(let j=0;j<end+(closed?3:0);j+=3){
       const k=j%end,u=points[k],v=points[k+1],w=points[k+2],a=matrix;
+      if(!Number.isFinite(u)||!Number.isFinite(v)||!Number.isFinite(w))throw new RangeError('invalid tube point');
       const depth=-(a[8]*u+a[9]*v+a[10]*w+a[11]);
       const scale=depth>=.14?lens/depth:0;
       const X=240+scale*(a[0]*u+a[1]*v+a[2]*w+a[3]);
       const Y=176-scale*(a[4]*u+a[5]*v+a[6]*w+a[7]);
+      if(!Number.isFinite(Math.fround(X))||!Number.isFinite(Math.fround(Y))||!Number.isFinite(Math.fround(depth)))
+        throw new RangeError('invalid tube projection');
       if(j&&scale&&z>=.14){
         const r=width*lens/(depth+z);
+        if(!Number.isFinite(Math.fround(2*r)))throw new RangeError('invalid tube width');
         if(Math.max(X,x)>=-r&&Math.min(X,x)<480+r&&Math.max(Y,y)>=-r&&Math.min(Y,y)<352+r){
-          if(n===capacity)throw new RangeError('tube capacity');
-          const p=n*7;
-          ids[n++]=p;
+          if(next===capacity)throw new RangeError('tube capacity');
+          const p=next*7;
+          ids[next++]=p;
           data[p]=x;data[p+1]=y;data[p+2]=X;data[p+3]=Y;
           data[p+4]=Math.max(1,2*r);data[p+5]=(depth+z)*.5;
           data[p+6]=Math.max(1,Math.min(255,light));
@@ -371,6 +417,7 @@ function createTubes(capacity=128,lens=focalFor()){
       }
       x=X;y=Y;z=depth;
     }
+    n=next;
   }
   function draw(ctx,shine=false){
     // Small fixed buffers. No per-segment objects or per-pixel JS work.

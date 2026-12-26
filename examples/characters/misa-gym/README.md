@@ -97,3 +97,30 @@ MONO3D_LOCAL_GYM="$PWD/.gym-local/input" npm run dist:local -- .gym-local/try-on
 ```
 
 默认构建不会自动扫描本地目录。去掉环境变量并重新生成即回到内置资源。需要完全回退可继续使用 v0.15.2 的单页及对应 AIX。
+
+## 单角色场景和输入
+
+可选的 [场景适配器](../../../lib/scene.js) 使用相同的 `createGym`、一台相机和一条播放时钟。旧工程继续直接调用 `createGym`。以下代码沿用已有的画布 `ctx`、包内清单 `meta` 和读取函数 `read`。场景只允许一个角色、动作和原地旋转，资源标识由挂载函数解析。
+
+```js
+import {defineScene,createMono3DPlayer} from 'aiui-mono3d/scene'
+import {createGym} from 'aiui-mono3d/misa-gym'
+
+const scene=defineScene({
+  camera:{mode:'simulate',yaw:0},
+  layers:[{asset:'songfeng',clip:'taichi'}],
+  hotspots:[{id:'pause',x:208,y:148,width:64,height:56,dwellMs:650}]
+})
+const player=createMono3DPlayer(ctx,{
+  scene,
+  mount:(canvas,options)=>createGym(canvas,{...options,meta,read}),
+  onConfirm:id=>{if(id==='pause')player.setPaused(true)}
+})
+await player.show()
+player.simulate([0,0,0,1])
+// 宿主离开时调用 player.hide()，卸载时 await player.dispose()
+```
+
+`fixed` 为默认机位，`simulate` 使用模拟四元数。真实朝向需显式选择 `head` 并获得宿主权限，使用稳定校准，漂移时调用 `recenter()`。停留命中只使用头部旋转，不能识别眼球或位置。热点坐标基于 480 × 352 参考画面。暂停、失去追踪、重校准和大间隔中断停留。无传感器时可通过 `dispatch('tap',{x,y})`、`swipe`（±1）、`focus`（标识）、`confirm`、`back` 或 `voice`（宿主解析的标识）操作。
+
+`createGym` 可传 `onError`，`stats()` 提供播放状态，`report()` 另含资源和角色数。调用 `await gym.pressure()` 取消待切换动作、释放非当前角色和自有缓存，保留当前帧。共享存储由调用方释放。带 `#mono3d-stats` 打开首页可看低频诊断读数。参见 [宿主兼容性](../../../docs/HOST-COMPATIBILITY.md) 与 [离线构建及复验](../../../tools/BUILD-CHECKS.md)。

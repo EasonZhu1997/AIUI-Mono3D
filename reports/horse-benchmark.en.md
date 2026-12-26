@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"未记录","version":"马术大师 0.12.0","revision":"未记录","device":"i9-13900K / 模拟器","host":"Node 26.13.1 / Ink 0.22.0","clock":"桌面绘制与画布流采样","conditions":"四视角，模拟器注入转头","summary":"内核计时与整包转头需分别复测","reproduced":"未复测","files":[]} -->
+
 # Original horse benchmark · Equestrian app v0.12.0
 
 [简体中文](单绿3D引擎实测.md) · **English** · [日本語](horse-benchmark.ja.md) · [Français](horse-benchmark.fr.md) · [Back to Mono3D](../README.en.md)

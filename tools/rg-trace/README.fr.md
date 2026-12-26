@@ -2,6 +2,16 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · Français
 
+## Rapport interactif hors ligne des mesures RG courtes
+
+Définissez `RG_SHORT_ZIP` avec le chemin local du ZIP des mesures courtes du 2026-12-27. À la racine du dépôt, utilisez Node 22 ou 24 et `unzip` d’Info-ZIP. Le contrôle du navigateur exige aussi Chrome en local. La commande refuse tout écrasement. Ouvrez `rg.html` seul. L’outil recalcule les 28 phases applicatives et les 4 fenêtres système, puis les compare aux résumés d’origine. Seuls les temps relatifs, libellés fixes et agrégats sont exportés. Les quantiles utilisent l’indice floor((N−1)×p) à partir de zéro. Les horloges indépendantes de la couche et du processus ne permettent de déduire ni sortie optique, ni latence totale, ni résultat au porté. Conservez le ZIP brut en local.
+
+```sh
+out=$(mktemp -d)
+node tools/rg-trace/short-report.mjs "$RG_SHORT_ZIP" "$out/rg.html" > "$out/rg.json"
+node tools/rg-trace/check-short-report.mjs "$out/rg.html"
+```
+
 ## Comparaisons supplémentaires et réglages
 
 ```sh

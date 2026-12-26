@@ -1,6 +1,7 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {inspectMotion,inspectionCSV} from '../../lib/inspection.js'
+import {bundleModules} from '../bundle.mjs'
 
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8')
 const json=data=>JSON.stringify(data,(_,v)=>ArrayBuffer.isView(v)?Array.from(v):v)
@@ -23,8 +24,7 @@ export function analyzeReview({models,clips,options={}}){
 // Use the same transform, camera and export routines as the offline scan.
 // The generated file needs neither a server nor access to the source files.
 export function reviewHTML(session,reports=analyzeReview(session)){
-  const source=['../../lib/inspect-geometry.js','../../lib/inspection.js','viewer.js']
-    .map(file=>read(file).replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
+  const source=bundleModules(['lib/inspect-geometry.js','lib/inspection.js','tools/inspect/viewer.js'])
   const payload=json({session,reports,labels:JSON.parse(read('ui.json'))}).replaceAll('<','\\u003c')
   return read('viewer.html.in').replace('/* LICENSE */',()=> '/*\n'+read('../../LICENSE')+'*/')
     .replace('__LOGO__',()=>read('../../assets/brand/mono3d-dark.svg'))

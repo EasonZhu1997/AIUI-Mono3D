@@ -1,6 +1,7 @@
 import {tubeOrbit} from './tubes.js';
 import {createOrbit} from './orbit.js';
 import {FramePacer} from '../lib/pacing.js';
+import {submitContext} from '../lib/host-capabilities.js';
 
 // The caller owns the display loop and cancels it when the page is hidden.
 // Fixed 30 Hz for A/B tests. Omit rates in your own app for adaptive pacing.
@@ -43,7 +44,7 @@ export async function orbitTest(bytes,ctx,clock,onStage=()=>{},pathTest=false){
         dst.set(model.pixels);
         ctx.putImageData(frame,0,0);
       }
-      if(ctx.flush)ctx.flush();
+      submitContext(ctx);
       const cost=clock()-now;
       pacer.submit(cost);
       timings.push(cost);

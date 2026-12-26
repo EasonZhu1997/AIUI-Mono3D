@@ -4,15 +4,23 @@ import {characterTag,misaSlots} from '../../../lib/character.js'
 
 // Never execute bytes supplied by a chunk reader. Only packaged, versioned
 // Wasm is instantiated, and optional external data is limited to raw poses.
-async function internal(id,meta,read){
-  const bytes=new Uint8Array(await read(id))
-  const pin=meta.files[id]
+async function internal(pin,input){
+  const bytes=new Uint8Array(input)
   if(bytes.length!==pin.bytes||characterTag(bytes)!==pin.tag)throw Error('Motion mismatch')
   const result=await WebAssembly.instantiate(bytes,{})
   return (result.instance||result).exports
 }
-async function forms(meta,read){
-  const w=await internal('taichi',meta,read)
+// The host's whole-file reader has no abort contract. Detach its waiters
+// without retaining the gym or decoding bytes that arrive after cancellation.
+function pendingMotion(id,pin,input){
+  const job={id}
+  job.ready=new Promise((resolve,reject)=>{
+    job.cancel=()=>{job.cancelled=true;resolve()}
+    input.then(bytes=>job.cancelled?undefined:internal(pin,bytes)).then(resolve,reject)
+  })
+  return job
+}
+function forms(meta,w){
   if(meta.tracks[0].frames!==9450||meta.tracks[0].fps!==30)throw Error('Tai Chi timeline')
   w.init()
   const compact=new Float32Array(w.memory.buffer,w.sample(0),324)
@@ -31,11 +39,10 @@ async function forms(meta,read){
 
 export function gymTracks(meta,read,{base,wx,readChunk,store,digest,offline=false}={}){
   const slot=new AssetSlot(null),cache=new Map()
-  const transport=readChunk||(base&&(wx?inkReader(base,wx):webReader(base)))
-  let loader,source,closed=false,epoch=0
-  async function setup(){
+  const transport=readChunk||(base&&(wx?inkReader(base,wx,{digest}):webReader(base,{digest})))
+  let loader,source,pending,closed=false,epoch=0
+  function setup(memory){
     const builtin={}
-    const memory=transport?null:(await internal('motion',meta,read)).memory.buffer
     let end=0
     for(const t of meta.tracks.slice(1)){
       if(t.offset!==end||!Number.isSafeInteger(t.frames)||t.frames<2||
@@ -53,24 +60,61 @@ export function gymTracks(meta,read,{base,wx,readChunk,store,digest,offline=fals
     }
     return builtin
   }
-  function cancel(){epoch++;slot.cancel()}
+  function replace(file){
+    const token=++epoch
+    // A switch between clips in the same package can share the cold read.
+    // Explicit cancellation, pressure or disposal always retires it.
+    if(pending&&pending.id!==file){
+      pending.cancel()
+      pending=null
+    }
+    slot.cancel()
+    return token
+  }
+  function cancel(){replace()}
   function ready(track,bytes){
     if(bytes.length!==track.frames*1344)throw RangeError('Clip size')
     return row=>new Float32Array(bytes.buffer,bytes.byteOffset+row*1344,336)
   }
   return {
     cancel,
-    stats:()=>loader?{...loader.stats}:null,
-    async select(track){
-      cancel()
-      const token=epoch
+    stats:()=>loader?{...loader.stats,...loader.resourceStats()}:null,
+    pressure(){
       if(closed)return
-      const id=track.id
-      if(cache.has(id))return cache.get(id)
+      cancel()
+      slot.reset()
+      cache.clear()
+      return loader?.pressure()
+    },
+    async select(track){
+      if(closed)return
+      const id=track.id,cached=cache.get(id)
+      const file=id==='taichi'?id:!transport&&!source?'motion':null
+      const token=replace(cached?null:file)
+      if(token!==epoch)return
+      if(cached)return cached
       let sample
-      if(id==='taichi')sample=await forms(meta,read)
-      else{
-        if(!source)source=setup().catch(err=>{source=null;throw err})
+      if(file){
+        let job=pending
+        if(!job){
+          const input=Promise.resolve().then(()=>job.cancelled?undefined:read(file))
+          pending=job=pendingMotion(file,meta.files[file],input)
+        }
+        let w
+        try{w=await job.ready}catch(err){
+          if(token!==epoch)return
+          throw err
+        }finally{
+          if(pending===job)pending=null
+        }
+        if(token!==epoch)return
+        if(file==='taichi')sample=forms(meta,w)
+        else source=Promise.resolve(setup(w.memory.buffer))
+      }
+      if(id!=='taichi'){
+        if(!source)source=Promise.resolve(setup())
+        // Keep the existing async boundary. A selection started by an abort
+        // callback must outlive the outer slot reset and pressure sweep.
         const builtin=await source
         if(token!==epoch)return
         if(loader){
@@ -83,8 +127,11 @@ export function gymTracks(meta,read,{base,wx,readChunk,store,digest,offline=fals
       return sample
     },
     dispose(){
-      closed=true;cancel();slot.reset();cache.clear()
+      if(closed)return
+      closed=true;cancel();slot.dispose();cache.clear()
+      const done=loader?.dispose()
       loader=source=null
+      return done
     }
   }
 }

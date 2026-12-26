@@ -7,15 +7,22 @@ import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import {verifyAix} from './aix-readback.mjs'
 import {writeAssets} from './assets.mjs'
+import {readProfiles,projectArgs} from './profiles.mjs'
 import {gymAssets} from '../examples/characters/misa-gym/source.mjs'
+import {report} from './bench-report.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const read=f=>readFileSync(join(root,f))
 const {version}=JSON.parse(read('package.json'))
-const profiles=JSON.parse(read('tools/profiles.json'))
 const [dest,filter='all',...rest]=process.argv.slice(2)
-if(!dest?.trim()||rest.length||!['all','legacy','taichi','gym'].includes(filter))
-  throw Error('npm run dist:local -- <new directory> [all|legacy|taichi|gym]')
+const usage='npm run dist:local -- <new directory> [all|legacy|taichi|gym]'
+if(dest==='--help'&&process.argv.length===3){
+  console.log(usage+'\nRequires local aix and Reader 1.0.0 (AIX_CLI or PATH). Checks, packs and reads back local files only. Default group is all.')
+  process.exit(0)
+}
+if(!dest?.trim()||dest.startsWith('-')||rest.length||!['all','legacy','taichi','gym'].includes(filter))
+  throw Error(usage)
+const profiles=readProfiles()
 const local=process.env.MONO3D_LOCAL_GYM
 if(local&&filter!=='gym')throw Error('Local inputs require the isolated gym build')
 const out=resolve(dest)
@@ -34,9 +41,7 @@ for(const [stem,[profile,kernel]] of Object.entries(profiles)){
   for(const lang of ['zh','en','ja','fr']){
     const name=stem+(local?'-LOCAL-':'-')+lang,app=join(out,'projects',name)
     const pkg=join(out,'aix',name+'.aix'),preview=join(out,'previews',name+'.html')
-    if(gym)node('tools/gym.mjs',app,lang)
-    else if(tai)node('tools/taichi.mjs',app,lang)
-    else node('tools/misa-360.mjs',...stem.startsWith('Misa-eye')?['--eye-v3']:[],app,lang,profile)
+    node(...projectArgs(stem,profile,app,lang))
     const check=cli('check',app,'--format','json')
     writeFileSync(join(out,'checks',name+'.json'),check)
     assert.deepEqual(JSON.parse(check).diagnostics,[])
@@ -86,3 +91,8 @@ if(!process.env.AIX_ONLY&&include('gym'))node('tools/gym.mjs','--html',join(out,
 copyFileSync(join(root,'LICENSE'),join(out,'LICENSE'))
 copyFileSync(join(root,'examples/characters/misa-taichi/ASSETS.md'),join(out,'ASSETS.md'))
 if(local)writeFileSync(join(out,'LOCAL-ONLY.txt'),'Imported assets for local review only. Do not redistribute.\n')
+// Keep AIX.json's existing array contract. Publish the build summary last.
+writeFileSync(join(out,'build.json'),JSON.stringify(report('dist-local',{
+  filter,local:!!local,packages:records.length,aixOnly:!!process.env.AIX_ONLY,
+  manifestSha256:sha(join(out,'AIX.json'))
+}),null,2)+'\n',{flag:'wx'})

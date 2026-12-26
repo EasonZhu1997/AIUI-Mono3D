@@ -24,7 +24,9 @@ export default {
       if(!ctx)throw Error('Canvas')
       this.yaw=0;this.spin=false;this.paused=false
       this.loop=createEyePlayback(ctx,(result.instance||result).exports,{
-        zoom:1.025,/* CADENCE */hz:44,onSubmit:f=>{
+        zoom:1.025,/* CADENCE */hz:44,
+        onError:(_,{fatal})=>{if(fatal&&!this.dead)this.setData({hint:ui.error})},
+        onSubmit:f=>{
           this.yaw=f.yaw
           const angle=(Math.round(this.yaw*180/Math.PI)%360+360)%360
           if(this.degree!==angle||this.last!==f.clip.id){

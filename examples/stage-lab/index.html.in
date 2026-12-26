@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'">
+<title>双人训练场 · Mono3D</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}
+body{margin:0;background:#101514;color:#f2f8f4;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{width:min(1112px,93%);margin:0 auto;padding:34px 0}
+header,.row,.transport,.brand,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:32px}.brand{font-size:21px;font-weight:650;letter-spacing:-.7px}
+.brand svg{width:35px;height:35px}small,footer,output,.chip{font:13px/1.5 ui-monospace,monospace;color:#acbcb5}
+.chip{color:#83ecae;border:1px solid #325541;border-radius:30px;padding:5px 14px}
+article{display:grid;grid-template-columns:2.1fr 1fr;align-items:center;gap:clamp(20px,4vw,54px)}
+h1{font-size:clamp(26px,3vw,40px);line-height:1.15;margin:0 0 11px;letter-spacing:-1px}
+p{color:#abbaaf;margin:0 0 24px;font-size:14px}
+article>*{min-width:0}section{position:relative}canvas{display:block;width:100%;height:auto;background:#020705;
+  border-radius:15px;border:1px solid #304a3c;image-rendering:pixelated}
+#cover{position:absolute;inset:8% 2.5%;background:#07100b;place-items:center;color:#97b3a0}
+#cover:not([hidden]){display:grid}
+fieldset{margin:0;padding:0;border:none;min-width:0}
+button{font:inherit;color:#dbe6de;border:1px solid #34423c;border-radius:8px;
+  background:#1a221e;padding:8px 14px;cursor:pointer}
+button:enabled:hover{border-color:#6deea1}
+button:focus-visible,canvas:focus-visible,input:focus-visible{outline:2px solid #9cffc3;outline-offset:4px}
+button[aria-pressed=true]{background:#75f1a8;border-color:#75f1a8;color:#103422;font-weight:600}
+button:disabled{opacity:.54;cursor:default}
+.group{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0 24px}
+label,b{font-weight:550}b em{color:#73eba4;margin-right:8px;font:600 14px ui-monospace,monospace}
+.row>button{font-size:13px;border:0;background:none;color:#87e6ad;padding:3px}
+input{width:100%;margin:16px 0 7px;accent-color:#77f3a7}
+.transport{margin-top:16px;justify-content:flex-start}.transport output{margin-left:auto;text-align:right}
+footer{border-top:1px solid #2a3830;margin-top:32px;padding-top:16px;flex-wrap:wrap}
+#error{color:#ffc09a}#live{font-size:13px;color:#a8ceb4;margin:10px 0 0}
+@media(max-width:830px){article{grid-template-columns:1fr}main{max-width:630px;padding:20px 0}
+header{margin-bottom:18px}footer{margin-top:18px}.transport{gap:7px}button{padding:7px 11px}}
+</style></head>
+<body><main>
+<header><div class="brand">__MARK__ Mono3D</div><span class="chip">● 离线预览</span></header>
+<article>
+<div>
+<section><canvas id="plane" width="480" height="352" tabindex="0" aria-label="双角色画布，聚焦后按回车让左侧角色慢跑"></canvas>
+<div id="cover" hidden>画布已隐藏，动作计时已停止</div></section>
+<div class="transport"><button id="pause">暂停</button><button id="hide">隐藏画布</button><output id="status">正在加载</output></div>
+</div>
+<aside>
+<h1>双人训练场</h1><p>两名角色共用一个时钟，可分别切换动作。</p>
+<fieldset id="controls" disabled>
+<b><em>A</em>左侧角色</b><div class="group" id="left"></div>
+<b><em>B</em>右侧角色</b><div class="group" id="right"></div>
+<div class="row"><label for="angle">模拟转头 <output id="degree">0°</output></label><button id="reset">回正</button></div>
+<input id="angle" type="range" min="-3.5" max="3.5" step=".5" value="0">
+<small>播放时，向左或向右转满 3°，保持 450 毫秒。左转让 A 跳绳，右转让 B 慢跑。</small>
+</fieldset><p id="live" aria-live="polite">画布聚焦后，按回车让 A 慢跑。</p>
+</aside></article>
+<footer><span>480 × 352　单绿 · CPU Wasm</span><span>局部画布 456 × 296　｜　模拟 3DoF</span></footer>
+<div id="error" role="alert"></div>
+</main>
+<script>
+'use strict'
+/*
+__LICENSE__
+*/
+__ENGINE__
+void runTraining(__META__,__FILES__).catch(error=>{
+  document.getElementById('error').textContent=String(error)
+  document.documentElement.dataset.test='failed'
+})
+</script></body></html>

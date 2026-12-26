@@ -1,5 +1,7 @@
 // Offline, fixed-view capture. Keep both clocks in integer microseconds.
-import {readFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {report as localReport} from '../bench-report.mjs'
 import {pathToFileURL} from 'node:url'
 import {gunzipSync} from 'node:zlib'
 import {samePose} from '../../lib/playback-metrics.js'
@@ -14,8 +16,7 @@ function check(ok,message){
   if(!ok)throw RangeError(message)
 }
 
-function readData(path){
-  const bytes=readFileSync(path)
+function readData(path,bytes=readFileSync(path)){
   const data=bytes[0]===31&&bytes[1]===139?gunzipSync(bytes,{maxOutputLength:32*1024*1024}):bytes
   return JSON.parse(data.toString('utf8'))
 }
@@ -94,14 +95,28 @@ function intervals(times){
     over50:gaps.filter(x=>x>50000).length,over100:gaps.filter(x=>x>100000).length}
 }
 
-// Exact [t,t+1s) minimum on the microsecond grid. Counts can decrease
-// only when the left edge moves one microsecond past a submission.
-export function seconds(times,end,origin=0){
-  const bins=Array(Math.floor((end-origin)/second)).fill(0)
+// Exact [t,t+1s) minimum on an integer grid. Share the sweep with the
+// nanosecond compositor clock without rounding it to microseconds.
+export function timeBuckets(times,end,origin,units){
+  const bins=Array(Math.floor((end-origin)/units)).fill(0)
   for(const t of times){
-    const i=Math.floor((t-origin)/second)
+    const i=Math.floor((t-origin)/units)
     if(i>=0&&i<bins.length)bins[i]++
   }
+  let left=0,right=0,rolling=null
+  for(let i=-1;i<times.length;i++){
+    const from=i<0?origin:times[i]+1
+    if(from<origin)continue
+    if(from+units>end)break
+    while(left<times.length&&times[left]<from)left++
+    while(right<times.length&&times[right]<from+units)right++
+    if(!rolling||right-left<rolling.count)rolling={from,count:right-left}
+  }
+  return {bins,rolling}
+}
+
+export function seconds(times,end,origin=0){
+  const {bins,rolling}=timeBuckets(times,end,origin,second)
   function below(limit){
     let total=0,run=0,longest=0,first=null
     for(const [i,n] of bins.entries()){
@@ -111,18 +126,9 @@ export function seconds(times,end,origin=0){
     }
     return {total,longest,first}
   }
-  let left=0,right=0,rolling=null
-  for(let i=-1;i<times.length;i++){
-    const fromUs=i<0?origin:times[i]+1
-    if(fromUs<origin)continue
-    if(fromUs+second>end)break
-    while(left<times.length&&times[left]<fromUs)left++
-    while(right<times.length&&times[right]<fromUs+second)right++
-    if(!rolling||right-left<rolling.count)rolling={fromUs,count:right-left}
-  }
   const minimum=bins.length?bins.reduce((a,b)=>Math.min(a,b)):null
   return {full:bins.length,minimum,first:bins.length?bins.indexOf(minimum):null,
-    below30:below(30),below40:below(40),rolling}
+    below30:below(30),below40:below(40),rolling:rolling&&{fromUs:rolling.from,count:rolling.count}}
 }
 
 function counts(samples){
@@ -231,13 +237,29 @@ export function workWindows(samples,rates=[40,30,15]){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const budget=process.argv[2]==='--work'
-  const [file,...args]=process.argv.slice(budget?3:2)
-  check(file&&args.length%2===0,'usage: node tools/rg-trace/analyze.mjs [--work] file.json[.gz] [fromSec toSec] ...')
+  const usage='npm run trace:analyze -- [--report <new JSON file> <capture label>] [--work] <local capture.json[.gz]> [fromSec toSec] ...'
+  if(process.argv[2]==='--help'&&process.argv.length===3){
+    console.log(usage+'\nPrints local results. --report adds the input digest, supplied source label and analysis host. --work models one continuous capture.')
+    process.exit(0)
+  }
+  const params=process.argv.slice(2)
+  let dest,label
+  if(params[0]==='--report'){
+    ;[,dest,label]=params.splice(0,3)
+    check([dest,label].every(v=>v?.trim()&&!v.startsWith('-')),usage)
+  }
+  const budget=params[0]==='--work'
+  const [file,...args]=params.slice(budget?1:0)
+  check(file?.trim()&&!file.startsWith('-')&&args.length%2===0,usage)
   const ranges=[]
   const micros=value=>Math.round(Number(value)*second)
-  for(let i=0;i<args.length;i+=2)ranges.push([micros(args[i]),micros(args[i+1])])
-  const data=readData(file)
+  for(let i=0;i<args.length;i+=2){
+    const from=micros(args[i]),to=micros(args[i+1])
+    check(args[i].trim()&&integer(from)&&integer(to)&&from<to,usage)
+    ranges.push([from,to])
+  }
+  const bytes=readFileSync(file)
+  const data=readData(file,bytes)
   function summarize(record){
     const trace=decode(record)
     const report=analyze(trace,ranges)
@@ -250,5 +272,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     return report
   }
   if(Array.isArray(data))check(!ranges.length&&!budget,'analyze seek windows individually')
-  console.log(JSON.stringify(Array.isArray(data)?data.map(summarize):summarize(data),null,2))
+  const analysis=Array.isArray(data)?data.map(summarize):summarize(data)
+  if(dest){
+    const archive=localReport('trace-analysis',{label,sha256:createHash('sha256').update(bytes).digest('hex'),analysis})
+    writeFileSync(dest,JSON.stringify(archive,null,2)+'\n',{flag:'wx'})
+  }
+  console.log(JSON.stringify(analysis,null,2))
 }

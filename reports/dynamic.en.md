@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"2026-12-20","version":"Misa Live 0.3.1","revision":"未记录","device":"Rokid RG","host":"Ink 0.22.0-rc.20261217151341","clock":"SurfaceFlinger 去重呈现","conditions":"480×352，未录屏","summary":"快跑 60 秒平均 59.48 FPS","reproduced":"未复测","files":[]} -->
+
 # Misa Live · On-device frame cache
 
 [简体中文](dynamic.md) · [English](dynamic.en.md) · [日本語](dynamic.ja.md) · [Français](dynamic.fr.md) · [GitHub Release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/dynamic-preview-1)

@@ -15,6 +15,8 @@
 
 **[离线运动馆](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [下载 32 个 AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 
+从本开发分支的根目录按[接入指南](docs/INTEGRATION.md)运行三个离线模板和画布检查。英日技能指南、画质档位与独立调试面板也随这份源码提供。
+
 按经过时间播放动作，分别记录画面提交与实际换姿。运动馆默认离线运行，支持按需读取并校验动作分片。经典演示菜单新增同帧对照与相交检查。 R2 仍是对照，B 为实验配置。实机帧率与头动效果待验证。
 
 [API · AIUI · Web](examples/characters/misa-gym/README.md) · [调度](examples/characters/misa-eye-v3/PLAYBACK.md) · [分片](examples/assets/README.md) · [检测](tools/inspect/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
@@ -134,13 +136,13 @@ npm `0.14.0` 支持 `zh`、`en`、`ja`。省略语言参数会在目标目录下
 
 ## AI Skill
 
-[aiui-mono3d](skills/aiui-mono3d/SKILL.md) 把上面四款画风做成了可运行的角色。用 [Skills CLI](https://skills.sh/docs/cli) 安装到开发项目。
+[本分支技能指南](skills/aiui-mono3d/SKILL.md)介绍四种角色画风。下方 [Skills CLI](https://skills.sh/docs/cli) 命令从仓库安装，未锁定版本。
 
 ```sh
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-也可以直接告诉 Codex「请用 `$skill-installer` 安装 https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d 」。
+要安装发布版，可请 Codex 用 `$skill-installer` 安装 [v0.16.1 技能目录](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.16.1/skills/aiui-mono3d)。该版仅有中法指南，脚本只有 `create.mjs` 和 `fr.mjs`。
 
 **安装后试一句**
 
@@ -205,6 +207,7 @@ node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey
 | 画有遮挡的模型 | [三角形光栅器](lib/mono3d.js)、[立方体](examples/cube.js) 和 [马匹](examples/horse.js) |
 | 重复播放固定镜头 | [序列帧缓存](lib/sequence.js) · [接入示例、真机数据与限制](reports/sequence.md) |
 | 控制帧率或减面 | [帧率调度](lib/pacing.js) 和 [离线网格简化](lib/lod.js) |
+| 选择舞台和画质 | [双人舞台](examples/stage-lab/README.md)与[画质档位](examples/stage-lab/QUALITY.md)按需导入。Gym 支持 1× 和 2×，eye-v3 与 360 保留 1×。默认 stock 不变。另见[可选光照与深度遮挡](examples/shading-lab/README.md) |
 | 一起完善 | [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [致谢](#致谢) · [许可证](LICENSE) |
 
 ## 录屏实验室

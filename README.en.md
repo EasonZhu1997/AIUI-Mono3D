@@ -15,6 +15,8 @@ Choose Tai Chi, boxing, jogging or jump rope. Switch outfits, orbit or pause. Th
 
 **[Offline gym](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Download 32 AIX packages](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 
+Use this development checkout for [three offline starters and Canvas checks](docs/INTEGRATION.en.md), English and Japanese skill guides, quality profiles and the standalone debug panel.
+
 Playback follows elapsed time and counts submissions and pose changes separately. The gym runs offline and can verify optional motion chunks on demand. Open Classic demos to compare matching frames and inspect intersections. R2 remains the control. B is experimental. Frame rate and head tracking on glasses are unverified.
 
 [API · AIUI · Web](examples/characters/misa-gym/README.md) · [Playback](examples/characters/misa-eye-v3/PLAYBACK.md) · [Assets](examples/assets/README.md) · [Inspection](tools/inspect/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
@@ -120,6 +122,7 @@ Download and extract the repository. Keep the directory structure intact.
 | Test on glasses | Open [recording.ink](recording.ink) in the AIUI single-page debugger. Follow the [recording guide](reports/recording.en.md). |
 | Draw solid objects | Start with the [cube](examples/cube.js), then look at the [horse](examples/horse.js) and the [original benchmark](reports/horse-benchmark.en.md). |
 | Control frame timing or simplify a mesh | See [frame pacing](lib/pacing.js) and [mesh reduction](lib/lod.js). |
+| Choose a stage and quality profile | [Stage](examples/stage-lab/README.md) and [quality profiles](examples/stage-lab/QUALITY.md) are opt-in. Gym supports 1× and 2×. Eye-v3 and 360 use 1×. Stock remains the default. See [lighting and depth](examples/shading-lab/README.md). |
 
 Run these commands from the repository root. The core tests run offline without installing npm dependencies.
 
@@ -153,13 +156,13 @@ Each original test showed one lightweight skeleton for 10 or 15 measured seconds
 
 ## AI Skill
 
-Install the [aiui-mono3d skill](skills/aiui-mono3d/SKILL.md) with the [Skills CLI](https://skills.sh/docs/cli).
+Read the [English guide for this checkout](skills/aiui-mono3d/SKILL.en.md). The [Skills CLI](https://skills.sh/docs/cli) command below installs from the repository without pinning a release.
 
 ```sh
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-In Codex, you can also ask `$skill-installer` to install [this directory](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d). For example, ask the installed skill to do the following.
+For a pinned release, ask Codex to use `$skill-installer` with the [v0.16.1 skill directory](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.16.1/skills/aiui-mono3d). That tag includes Chinese and French guides and only two scripts, `create.mjs` and `fr.mjs`. Try this prompt after installation.
 
 > Use $aiui-mono3d to make an offline preview of all four characters. Start with the monkey. Leave my existing project unchanged.
 

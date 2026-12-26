@@ -1,31 +1,195 @@
-// Concatenate the repository's explicit module lists for standalone Ink and
-// offline HTML. Only one-line, unaliased named imports are supported. Fail
-// at build time instead of dropping an unresolved name from the script.
+// Build-time only. Standalone Ink and HTML scripts share a lexical scope:
+// no module loader, eval or parser is shipped to the device.
 import {readFileSync} from 'node:fs'
 import {posix} from 'node:path'
 import {Script} from 'node:vm'
+import {parse} from './vendor/acorn/acorn.mjs'
 
-const declaration=/^export (?:async )?(?:class|function|const) (\w+)/gm
-export function bundleModules(files,optional=[]){
-  const modules=new Map()
-  for(const file of files){
-    const source=readFileSync(new URL('../'+file,import.meta.url),'utf8').replaceAll('\r\n','\n')
-    const names=new Set(Array.from(source.matchAll(declaration),m=>m[1]))
-    modules.set(file,{source,names})
+function fail(file,node,message){
+  const {line,column}=node.loc.start
+  throw new SyntaxError(file+':'+line+':'+(column+1)+' '+message)
+}
+
+export function parseJS(source,file,sourceType='module'){
+  try{return parse(source,{sourceType,ecmaVersion:'latest',locations:true})}
+  catch(error){throw new SyntaxError(file+': '+error.message,{cause:error})}
+}
+
+// Walk syntax nodes only. Module-looking text in regexes, templates and
+// comments must not alter dependency resolution or the generated script.
+function walk(node,visit,parent,key){
+  if(visit(node,parent,key)===false)return
+  for(const [field,child] of Object.entries(node)){
+    if(Array.isArray(child)){
+      for(const item of child)if(item?.type)walk(item,visit,node,field)
+    }else if(child?.type)walk(child,visit,node,field)
   }
-  const output=files.map(file=>{
-    const {source}=modules.get(file)
-    return source.replace(/^import .*$/gm,line=>{
-      const match=/^import \{([^}]+)\} from ['"](\.{1,2}\/[^'"]+)['"];?$/.exec(line)
-      if(!match)throw new SyntaxError(file+' unsupported import: '+line)
-      const dependency=posix.join(posix.dirname(file),match[2])
-      for(const name of match[1].split(',').map(s=>s.trim())){
-        if(!modules.get(dependency)?.names.has(name)&&!optional.includes(dependency+'#'+name))
-          throw new SyntaxError(file+' unresolved import: '+name+' from '+dependency)
+}
+function rejectLoader(file,node){
+  if(node.type==='ImportExpression')fail(file,node,'dynamic import is unavailable offline')
+  if(node.type==='MetaProperty'&&node.meta.name==='import')fail(file,node,'unsupported import.meta')
+}
+export function checkOfflineScript(source,file,sourceType,allowedImports=[]){
+  const tree=parseJS(source,file,sourceType)
+  walk(tree,node=>{
+    rejectLoader(file,node)
+    if(node.type==='ImportDeclaration'&&allowedImports.includes(node.source.value))return
+    if(node.type==='ImportDeclaration'||node.source&&node.type.startsWith('Export'))
+      fail(file,node,'unexpected module dependency '+node.source.value)
+  })
+  return tree
+}
+
+// Validate the fully assembled script. Concatenating two valid fragments
+// can still create duplicate bindings in the shared page scope.
+export function checkInlinePage(file,html,tag='<script>'){
+  const match=html.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i)
+  if(!match||!match[0].startsWith(tag)||!match[1].trim()||
+     html.match(/<\/?script\b/gi).length!==2)throw Error(file+': expected one inline '+tag)
+  checkOfflineScript(match[1],file,tag==='<script>'?'script':'module')
+  return match
+}
+
+function bindings(pattern,visit){
+  if(!pattern)return
+  switch(pattern.type){
+    case 'Identifier':visit(pattern);break
+    case 'RestElement':bindings(pattern.argument,visit);break
+    case 'AssignmentPattern':bindings(pattern.left,visit);break
+    case 'ArrayPattern':for(const el of pattern.elements)bindings(el,visit);break
+    case 'ObjectPattern':
+      for(const field of pattern.properties)bindings(field.value??field.argument,visit)
+  }
+}
+
+function analyze(file,source){
+  const tree=parseJS(source,file)
+  const names=new Map(),imports=[],cuts=[]
+  for(const node of tree.body){
+    if(node.type==='ImportDeclaration'){
+      const path=node.source.value
+      if(!/^\.{1,2}\//.test(path)||/[\\?#\0]/.test(path)||node.attributes?.length||
+         !node.specifiers.length||node.specifiers.some(s=>s.type!=='ImportSpecifier'||s.imported.type!=='Identifier'))
+        fail(file,node,'expected a relative named import, got '+source.slice(node.start,node.end))
+      const dependency=posix.join(posix.dirname(file),path)
+      if(dependency.startsWith('../'))fail(file,node,'import outside source tree: '+path)
+      imports.push({dependency,node})
+      cuts.push([node.start,node.end,''])
+    }else if(node.type==='ExportNamedDeclaration'){
+      if(node.source)fail(file,node,'unsupported re-export from '+node.source.value)
+      const decl=node.declaration
+      if(decl){
+        if(decl.type==='VariableDeclaration'){
+          for(const {id} of decl.declarations)bindings(id,x=>names.set(x.name,x.name))
+        }else names.set(decl.id.name,decl.id.name)
+        cuts.push([node.start,decl.start,''])
+      }else{
+        for(const {local,exported} of node.specifiers){
+          if(exported.type!=='Identifier'||exported.name==='default')fail(file,node,'expected named exports')
+          names.set(exported.name,local.name)
+        }
+        cuts.push([node.start,node.end,''])
       }
-      return ''
-    }).replace(/^export (?=(?:async )?(?:class|function|const) )/gm,'')
-  }).join('\n')
-  new Script(output,{filename:files.join(', ')}) // Parse only, including declaration collisions.
+    }else if(node.type.startsWith('Export'))fail(file,node,'unsupported '+node.type+' (use named exports)')
+  }
+  return {file,source,tree,names,imports,cuts}
+}
+
+// Rewrite references, never "const alias = value": that would freeze a
+// mutable export. Reject ambiguous shadowing rather than silently capturing
+// a different local. Properties, labels and shorthand names retain their keys.
+function rewrite({file,source,tree,cuts},imports){
+  const aliases=new Map([...imports].filter(([key,value])=>key!==value))
+  const reserved=new Set([...aliases.keys(),...aliases.values()])
+  function binding(id){
+    if(reserved.has(id.name))fail(file,id,'binding shadows bundled alias: '+id.name)
+  }
+  function assigned(id){
+    if(imports.has(id.name))fail(file,id,'assignment to imported binding '+id.name)
+  }
+  walk(tree,(node,parent,key)=>{
+    rejectLoader(file,node)
+    switch(node.type){
+      case 'ImportDeclaration':return false
+      case 'ExportSpecifier':return false
+      case 'VariableDeclarator':bindings(node.id,binding);break
+      case 'CatchClause':bindings(node.param,binding);break
+      case 'FunctionDeclaration':case 'FunctionExpression':case 'ArrowFunctionExpression':
+        for(const p of node.params)bindings(p,binding)
+        // falls through
+      case 'ClassDeclaration':case 'ClassExpression':if(node.id)binding(node.id);break
+      case 'AssignmentExpression':case 'ForOfStatement':case 'ForInStatement':bindings(node.left,assigned);break
+      case 'UpdateExpression':bindings(node.argument,assigned);break
+      case 'Identifier':{
+        const name=aliases.get(node.name)
+        if(!name||key==='label'||((key==='key'||key==='property')&&!parent.computed))break
+        const prefix=parent.shorthand?node.name+': ':''
+        cuts.push([node.start,node.end,prefix+name])
+      }
+    }
+  })
+  let out='',offset=0
+  for(const [start,end,value] of cuts.sort((a,b)=>a[0]-b[0])){
+    // Keep line numbers stable for the optional development source map.
+    out+=source.slice(offset,start)+value+'\n'.repeat(source.slice(start,end).split('\n').length-1)
+    offset=end
+  }
+  return out+source.slice(offset)
+}
+
+const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
+export function bundleModules(files,optional=[],{load=read,onModule}={}){
+  const modules=new Map(),visiting=new Set(),done=new Set(),parts=[],vars=new Map()
+  for(const file of files){
+    if(!file||posix.normalize(file)!==file||file.startsWith('../')||posix.isAbsolute(file)||/[\\?#%\0]/.test(file))
+      throw Error('Expected a repository-relative module path: '+file)
+    if(modules.has(file))throw Error('Duplicate bundle input: '+file)
+    const mod=analyze(file,load(file).replaceAll('\r\n','\n'))
+    // Unlike let/const, two top-level var declarations can silently collapse
+    // into a single binding when scripts are concatenated.
+    for(const node of mod.tree.body){
+      const decl=node.declaration??node
+      if(decl.kind==='var')for(const {id} of decl.declarations)bindings(id,x=>{
+        const owner=vars.get(x.name)
+        if(owner&&owner!==file)fail(file,x,'var '+x.name+' also declared in '+owner)
+        vars.set(x.name,file)
+      })
+    }
+    modules.set(file,mod)
+  }
+  function emit(mod){
+    const {file,imports,names}=mod
+    if(done.has(file))return
+    visiting.add(file)
+    const locals=new Map()
+    for(const {dependency,node} of imports){
+      if(visiting.has(dependency))fail(file,node,'cyclic dependency on '+dependency)
+      const target=modules.get(dependency)
+      if(target)emit(target)
+      for(const spec of node.specifiers){
+        const name=spec.imported.name,local=spec.local.name,original=target?.names.get(name)
+        if(!original&&(target||local!==name||!optional.includes(dependency+'#'+name)))
+          fail(file,spec,'unresolved import: '+name+' from '+dependency)
+        locals.set(local,original??name)
+      }
+    }
+    for(const [key,name] of names)if(locals.has(name))names.set(key,locals.get(name))
+    const part=rewrite(mod,locals)
+    // An expression (including an IIFE after comments or imports) must not
+    // continue a previous module's unterminated initializer.
+    const first=mod.tree.body.find(n=>n.type!=='ImportDeclaration'&&!(n.type==='ExportNamedDeclaration'&&!n.declaration))
+    onModule?.(file,mod.source,part)
+    parts.push(parts.length&&first?.type==='ExpressionStatement'?';'+part:part)
+    visiting.delete(file)
+    done.add(file)
+  }
+  for(const mod of modules.values())emit(mod)
+  const output=parts.join('\n')
+  // A module parse also rejects duplicate top-level functions that classic
+  // scripts silently overwrite. V8 checks compatibility with a classic host.
+  const filename=files.join(', ')
+  parseJS(output,filename)
+  try{new Script(output,{filename})}
+  catch(error){throw new SyntaxError(filename+': '+error.message,{cause:error})}
   return output
 }

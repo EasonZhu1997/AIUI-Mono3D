@@ -16,6 +16,30 @@ export function init():void{
   }
 }
 
+// For finite endpoints the *original rounded integer* is monotone in i.
+// Find its first crossing, including the truncation toward zero near -1.
+function crossing(x:f32,d:f32,n:f32,limit:i32,lo:i32,hi:i32):i32{
+  const up=d>0
+  while(lo<hi){
+    const mid=(lo+hi)>>1
+    if((i32(x+d*(f32(mid)/n)+.5)<limit)==up)lo=mid+1
+    else hi=mid
+  }
+  return lo
+}
+@inline function clip(x:f32,d:f32,n:f32,last:f32,size:i32,lo:i32,hi:i32):i32{
+  // The second endpoint at t=1 is never sampled. Use the actual last
+  // rounded coordinate to avoid false crossings on a fully visible line.
+  const a=i32(x+.5),b=i32(x+d*last+.5)
+  if(d>0){
+    if(a<0)lo=crossing(x,d,n,0,lo,hi)
+    if(b>=size)hi=crossing(x,d,n,size,lo,hi)
+  }else{
+    if(a>=size)lo=crossing(x,d,n,size,lo,hi)
+    if(b<0)hi=crossing(x,d,n,0,lo,hi)
+  }
+  return lo|(hi<<16)
+}
 // Project both endpoints before stepping screen pixels in inverse depth.
 function segment(x:f32,y:f32,z:f32,u:f32,v:f32,w:f32,g:i32):void{
   const ax=c*x+s*z,ay=y-eye,az=c*z-s*x-dist
@@ -31,6 +55,26 @@ function segment(x:f32,y:f32,z:f32,u:f32,v:f32,w:f32,g:i32):void{
   const steps=i32(min<f32>(4096,Mathf.ceil(max(abs(x1-x0),abs(y1-y0)))))
   if(isDefined(MISA_RETINA))g=min<i32>(255,g+37)
   const color=0xff000000|((g/3)<<16)|(g<<8)|(g/6)
+  // Keep short runs (especially the cord) and overflow on the scalar path.
+  // The two 16-bit fields can hold both ends of a 4096-step segment.
+  if(isDefined(MISA_CLIP_SEGMENTS)&&steps>=16){
+    const dx=x1-x0,dy=y1-y0,n=f32(steps)
+    if(isFinite(dx)&&isFinite(dy)){
+      const last=f32(steps-1)/n
+      const h=clip(x0,dx,n,last,width,0,steps)
+      const v=clip(y0,dy,n,last,height,h&65535,h>>>16)
+      for(let i=v&65535;i<(v>>>16);i++){
+        const t=f32(i)/n
+        const px=i32(x0+dx*t+.5),py=i32(y0+dy*t+.5)
+        const at=(px+py*width)*4,d=(<f32>1-t)/a+t/b
+        if(d>load<f32>(at,depth)){
+          store<f32>(at,d,depth)
+          store<u32>(at,color,rgba)
+        }
+      }
+      return
+    }
+  }
   for(let i=0;i<steps;i++){
     const t=f32(i)/f32(steps)
     const px=i32(x0+(x1-x0)*t+.5),py=i32(y0+(y1-y0)*t+.5)

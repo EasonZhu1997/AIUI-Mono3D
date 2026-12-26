@@ -6,6 +6,7 @@ import {transform} from '../lib/matrix.js';
 import {preparePasture,stations} from '../examples/horse.js';
 import {bakeSequence,SequencePlayer} from '../lib/sequence.js';
 import {wrapSequence} from './sequence-asset.mjs';
+import {report} from './bench-report.mjs';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url));
 const scene=read('demo.html').toString().match(/const scene=.*?bytes\('([A-Za-z0-9+/=]+)'\)/)[1];
@@ -48,7 +49,9 @@ function benchmark(view){
     live_ms:live,replay_ms:replay};
 }
 
-if(process.argv.length===2){
+if(process.argv.length===3&&process.argv[2]==='--json'){
+  console.log(JSON.stringify(report('sequence',{passes:8,count,rows:stations.map((_,i)=>benchmark(i))}),null,2));
+}else if(process.argv.length===2){
   console.log('Node '+process.version+' | 480 × 352 | '+room.mesh.length/3+' triangles | 1x');
   console.table(stations.map((_,i)=>benchmark(i)));
   console.log('Mean ms per frame including one RGBA copy. 8 × 40 per path. No canvas or display.');
@@ -63,7 +66,7 @@ if(process.argv.length===2){
   put('app.json',JSON.stringify({pages:['pages/index/index'],agentName:french
     ?(hybrid?'Mono3D Hybride':'Mono3D Lecture'):(hybrid?'Mono3D 混合渲染':'Mono3D 回放测试'),
     nativeVersion:'0.0.1',engine:'>=0.20.0'}));
-  for(const name of ['lib/matrix.js','lib/mono3d.js','lib/pacing.js','lib/sequence.js','examples/horse.js','LICENSE'])
+  for(const name of ['lib/host-capabilities.js','lib/matrix.js','lib/mono3d.js','lib/pacing.js','lib/sequence.js','examples/horse.js','LICENSE'])
     put(name,read(name));
   put('assets/scene.wasm',Buffer.from(scene,'base64'));
   put('assets/mono3d.wasm',wasm);
@@ -90,4 +93,4 @@ if(process.argv.length===2){
     for(const [key,value] of Object.entries(labels))page=page.replaceAll(key,value);
   }
   put('pages/index/index.ink',page);
-}else throw Error('usage: node tools/sequence-bench.mjs [--app|--hybrid new-directory [fr]]');
+}else throw Error('usage: node tools/sequence-bench.mjs [--json | --app|--hybrid new-directory [fr]]');

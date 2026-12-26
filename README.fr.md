@@ -15,6 +15,8 @@ Choisissez le tai-chi, la boxe, le footing ou la corde à sauter. Changez de ten
 
 **[Salle hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Télécharger les 32 paquets AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 
+Cette branche de développement propose [trois modèles hors ligne et la vérification du canevas](docs/INTEGRATION.fr.md), les guides de la compétence en anglais et en japonais, les profils de qualité et le panneau de diagnostic autonome.
+
 La lecture suit le temps écoulé et compte séparément les envois à l’écran et les changements de posture. La salle fonctionne hors ligne et peut vérifier des segments de mouvement à la demande. Dans Autres démos, comparez les mêmes images et examinez les intersections. R2 reste la référence et B est expérimental. La cadence et le suivi de tête sur lunettes restent à vérifier.
 
 [API · AIUI · Web](examples/characters/misa-gym/README.md) · [Lecture](examples/characters/misa-eye-v3/PLAYBACK.md) · [Ressources](examples/assets/README.md) · [Inspection](tools/inspect/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
@@ -131,6 +133,7 @@ npm run demo:fr -- ../mono3d-fr
 | Tester sur les lunettes | Chargez [recording.ink](recording.ink) dans le débogueur monopage AIUI. Suivez le [protocole d’enregistrement](reports/recording.fr.md). |
 | Dessiner des volumes | Étudiez [le cube](examples/cube.js), [le cheval](examples/horse.js) et les [mesures initiales](reports/horse-benchmark.fr.md). |
 | Régler la cadence ou alléger un modèle | Consultez [le régulateur](lib/pacing.js) et [la simplification du maillage](lib/lod.js). |
+| Choisir une scène et un profil | [Stage](examples/stage-lab/README.md) et les [profils de qualité](examples/stage-lab/QUALITY.md) sont facultatifs. Gym accepte 1× et 2×, eye-v3 et 360 restent à 1×. Le rendu stock reste activé par défaut. Voir [éclairage et profondeur](examples/shading-lab/README.md). |
 
 À la racine du dépôt, les tests du moteur fonctionnent hors ligne sans installer de dépendances npm.
 
@@ -164,13 +167,13 @@ Chaque essai affichait un seul squelette léger pendant 10 ou 15 secondes mesur�
 
 ## Compétence pour agents
 
-Installez la [compétence aiui-mono3d](skills/aiui-mono3d/SKILL.fr.md) avec la [CLI Skills](https://skills.sh/docs/cli).
+Consultez le [guide de cette branche](skills/aiui-mono3d/SKILL.fr.md). La commande [Skills CLI](https://skills.sh/docs/cli) ci-dessous installe la compétence depuis le dépôt sans fixer de version.
 
 ```sh
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-Dans Codex, vous pouvez aussi demander à `$skill-installer` d’installer [ce dossier](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d). Essayez ensuite cette demande.
+Pour installer la version publiée, demandez à Codex d’utiliser `$skill-installer` avec le [dossier de la version v0.16.1](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.16.1/skills/aiui-mono3d). Cette version contient les guides en chinois et en français et deux scripts seulement, `create.mjs` et `fr.mjs`. Essayez ensuite cette demande.
 
 > Avec $aiui-mono3d, crée un aperçu hors ligne des quatre personnages. Commence par le singe et conserve mon projet actuel tel quel.
 

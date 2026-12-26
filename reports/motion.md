@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"未记录","version":"motion-preview-1","revision":"未记录","device":"未记录","host":"未记录","clock":"60 Hz 源帧","conditions":"固定镜头，录屏未记录","summary":"1,350 个预渲染姿势，转头需实时路径","reproduced":"未复测","files":[]} -->
+
 # Misa 跟练 · 动作切换试用版
 
 此页记录预渲染版。需要在眼镜上从关节数据生成画面，可试用 [Misa Live 动态缓存版](dynamic.md)。

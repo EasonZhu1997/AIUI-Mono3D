@@ -41,13 +41,15 @@ export default {
           const next=()=>{
             if(this.hidden)return
             this.raf=requestAnimationFrame(next)
-            try{paint(screen);screen.flush()}catch(e){this.fail(e)}
+            try{paint(screen);submitContext(screen)}catch(e){this.fail(e)}
           }
           this.raf=requestAnimationFrame(next)
         }else{
-          this.owner=createRenderer({context:screen,width:480,height:352,doubleBuffer:mode==='buffered'})
+          const adapter=adaptCanvasBoost(screen)
+          this.owner=createRenderer({...adapter,width:480,height:352,doubleBuffer:mode==='buffered'})
           this.owner.start(ctx=>{
             try{
+              if(ctx===adapter.context)ctx=screen
               if(mode==='buffered'&&ctx===screen)throw Error('Offscreen unavailable')
               paint(ctx)
             }catch(e){this.fail(e)}

@@ -1,8 +1,16 @@
 # Mono3D 其他场景与测量
 
-**简体中文** · [Français](engine.fr.md)
+**简体中文** · [English](engine.en.md) · [日本語](engine.ja.md) · [Français](engine.fr.md) · [技能](../SKILL.md)
 
-角色模块已随技能提供。以下扩展依赖 [AIUI-Mono3D 仓库](https://github.com/EasonZhu1997/AIUI-Mono3D) 的源码。先找项目已有的引擎副本。缺少时按任务需要将仓库取到独立目录，保留相对路径和 MIT 许可。下列接口对照 v0.14.0，使用其他版本时检查对应导出。
+角色模块随技能提供。Cube、Gym 和 Stage 需要本地完整仓库。按[当前导出与迁移边界](../../../docs/INTEGRATION.md)核对版本，保留相对路径、MIT 许可和素材说明。
+
+## 复用页面
+
+- 用 `node "<skill>/scripts/check-page.mjs" ./page.html` 只读检查 HTML 或 Ink。多画布时追加目标 id。只检查静态标签，`scale: null` 表示要在运行时核对像素尺寸。不会执行页面或确认生命周期。
+- [静态角色](pages.md#static)与 `mono3d-runner.js` 放在同一目录。初始化 `const draw = mountStill(ctx)`，在宿主背景之后调 `draw()`。[Ink 示例](pages.md#ink)使用专用画布，把模块复制到工程的 `lib/`，合并已有回调。共用画布时由宿主统一清屏和提交。
+- 以下 ESM 片段从仓库根解析路径。[立方体](pages.md#cube)用 `const cube = mountCube(ctx, bytes, 'simulate')`，`bytes` 来自本地 `assets/mono3d.wasm`。保留对象，处理 `await cube.ready` 的失败并释放。可见时调 `cube.show()`，再试 `cube.simulate([0,0,0,1])`。在原循环调 `cube.draw(elapsedMs)`，全屏写入后绘制 HUD。隐藏用 `hide()`，卸载用 `dispose()`，包含加载未结束时。
+- [运动馆](pages.md#gym)用 `const player = mountCoach(ctx, {meta, read, onChange, onError})`。生成的 Gym Ink 页面已有 `meta: catalog` 和 `read: id => assets[id].arrayBuffer()`。在原有启动点选用此适配器，保留原菜单时继续使用 `createGym`。播放器自带时钟，依次接入 `await player.show()`、`await player.hide()` 和 `await player.dispose()`。处理加载失败、拒绝及 `onChange` 的错误状态。
+- `SceneCamera` 默认为 `fixed`。授权后才选 `head`，桌面用 `simulate`。只支持原地转头，漂移时 `recenter()`。无有效朝向时保留固定视角和按键。`GazeController` 只用头向，用 `mode: 'simulate'` 启动教练后可调 `player.simulate([0,0,0,1])` 测试中心停留暂停。固定视角用 `player.dispatch('tap', {x:240,y:176})`，`player.setPaused(false)` 恢复。轻量菜单和双人教练改用 [Stage](pages.md#stage)，例如 `mountStage(ctx, {meta, read, menu: false})`。
 
 ## 轨道、线框、空间圆环
 

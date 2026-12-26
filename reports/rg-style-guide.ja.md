@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"未记录","version":"未记录","revision":"未记录","device":"Rokid RG","host":"未记录","clock":"SurfaceFlinger 去重呈现及视频时间戳","conditions":"四款跑者，含系统录屏","summary":"沿用动作，分别比较呈现、录屏和 CPU","reproduced":"未复测","files":[]} -->
+
 # RG で動きが伝わるキャラクターを描く
 
 [简体中文](rg-style-guide.md) · [English](rg-style-guide.en.md) · **日本語** · [Français](rg-style-guide.fr.md) · [概要](../README.ja.md#キャラクターの選び方) · [1 秒ごとの記録](rg-styles/results.json)

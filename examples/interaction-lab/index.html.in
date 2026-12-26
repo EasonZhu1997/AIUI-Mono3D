@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'">
+<title>Mono3D · 3DoF 交互模板</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff2ed;color:#162c25;font:15px/1.6 system-ui,"PingFang SC",sans-serif}
+main{max-width:1020px;margin:0 auto;padding:32px 26px}header,nav,.bar,.pair,.facts{display:flex;align-items:center;gap:12px}
+header,.bar,.pair,.facts{justify-content:space-between}header{padding-bottom:19px;border-bottom:1px solid #c8d3cb}
+header b{font-size:21px;letter-spacing:-.8px}b i{display:inline-block;width:19px;height:19px;background:#155d44;border:4px double #d3fa9b;transform:rotate(45deg);margin:0 11px 0 4px}
+header span,.small,footer{font-size:13px;color:#465e53}h1{font-size:clamp(25px,3.6vw,35px);margin:21px 0 18px;line-height:1.22;letter-spacing:-1px}
+button{font:inherit;font-weight:600;line-height:1.4;color:inherit;cursor:pointer;border:1px solid #bacbc1;border-radius:9px;min-height:42px;padding:8px 13px;background:#fcfdfb}
+button:enabled:hover{border-color:#217453;background:#edf8ed}button[aria-pressed=true],button[aria-pressed=true]:enabled:hover{background:#17533e;border-color:#17533e;color:#fff}
+button:disabled{cursor:default;opacity:.55}:focus-visible{outline:3px solid #26976b;outline-offset:3px}
+nav{gap:6px;margin-bottom:17px}nav button{background:transparent;border-color:transparent}nav small{font:12px ui-monospace,monospace;margin-right:8px}
+section{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);overflow:hidden;border-radius:18px;box-shadow:0 5px 24px #18382c0d;background:#fff}
+.viewer{background:#07130f;color:#cde4d5;padding:16px 21px;display:flex;flex-direction:column;justify-content:space-between}
+.bar{font:12px ui-monospace,monospace;letter-spacing:.04em;min-height:23px}.led{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:#bff297}
+.surface{position:relative;isolation:isolate;background:#000;aspect-ratio:480/352;overflow:hidden;border-radius:6px;margin:12px 0;container-type:inline-size}
+canvas{width:100%;height:100%;display:block;touch-action:manipulation}canvas:focus-visible{outline-offset:-4px}
+#aim{pointer-events:none;position:absolute;top:50%;left:50%;width:19px;height:19px;transform:translate(-50%,-50%);border:1px solid #e2ffca;border-radius:50%;background:#0004;box-shadow:0 0 0 1px #0006}
+#aim:before{content:"";position:absolute;inset:6px;border-radius:50%;background:#dcffb6}
+#targets button{position:absolute;font-size:clamp(12px,3.4cqw,19px);padding:0;min-height:0;border:1px solid #669276;background:#0d1a11;color:#beedc6}
+#targets button[aria-pressed=true]{background:#bff297;color:#102f1b}#targets button.focus{outline:2px solid white;outline-offset:2px}
+#menuNote{position:absolute;left:0;top:66%;text-align:center;width:100%;font-size:clamp(12px,3.2cqw,18px);color:#94c6a4;pointer-events:none}
+#menuNote b{display:block;font-size:1.45em;color:#e1fdd6}
+#cue{font-size:14px;color:#d8f6cc}.meter{width:34%;height:4px;border-radius:9px;background:#294138;overflow:hidden}.meter i{display:block;width:100%;height:100%;background:#bff297;transform:scaleX(0);transform-origin:left}
+aside{padding:25px;display:flex;flex-direction:column;gap:16px}h2{font-size:24px;line-height:1.25;margin:0 0 8px}p{margin:0}
+#help{color:#465e53;font-size:14px}fieldset{border:0;min-width:0;padding:0;margin:0;display:grid;gap:15px}
+#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#choices button{padding:8px 3px;min-width:0;font-size:14px}
+#choices button.focus{box-shadow:inset 0 0 0 2px #6fc498}#choices:empty{display:none}
+.angle{padding:15px 0;border-block:1px solid #e1e8e1}output{font-variant-numeric:tabular-nums;font-weight:600}
+input{display:block;width:100%;margin:13px 0 2px;accent-color:#17583e;height:24px;cursor:pointer}
+.pair button{flex:1}.primary{background:#c5f49e;border-color:#abe185}.primary:enabled:hover{background:#d6f9be}
+#notice{font-size:14px;color:#275443;min-height:44px}#notice.error{color:#9d281e}
+#save{margin-top:auto;font-size:14px;background:transparent;padding:0;min-height:30px;border:0;align-self:flex-start;text-decoration:underline;text-underline-offset:4px}
+footer{padding:18px 0;max-width:78ch}footer b{color:#18382d}
+@media(max-width:740px){main{padding:16px}section{grid-template-columns:1fr}.viewer{padding:12px}aside{gap:13px;padding:19px}h1{margin:17px 0}nav button{flex:1;font-size:14px;padding:8px 2px}nav small{display:none}header{padding-bottom:13px}header span{font-size:12px}.surface{margin:7px 0}h2{font-size:20px}#notice{min-height:22px}}
+</style>
+</head>
+<body>
+<main>
+  <header><b><i></i>Mono3D</b><span>离线预览 · 模拟朝向</span></header>
+  <h1>3DoF 交互模板</h1>
+  <nav aria-label="切换场景">
+    <button value="coach" aria-pressed="true"><small>01</small>角色教练</button>
+    <button value="tour" aria-pressed="false"><small>02</small>空间导览</button>
+    <button value="menu" aria-pressed="false"><small>03</small>轻量菜单</button>
+  </nav>
+  <section>
+    <div class="viewer">
+      <div class="bar"><span><i class="led"></i><span id="state">载入中</span></span><span>480 × 352</span></div>
+      <div class="surface">
+        <canvas width="480" height="352" tabindex="0" aria-label="交互画布，左右键模拟转头"></canvas>
+        <div id="targets"></div><i id="aim" hidden></i>
+        <div id="menuNote" hidden><b id="playing"></b>固定视角片段 · 12 fps</div>
+      </div>
+      <div class="bar"><span id="cue"></span><div class="meter" hidden><i id="progress"></i></div></div>
+    </div>
+    <aside>
+      <div><h2 id="title">角色教练</h2><p id="help"></p></div>
+      <fieldset id="actions" disabled>
+        <div id="choices"></div>
+        <div class="angle">
+          <div class="pair"><label for="angle">模拟转头</label><output id="value" for="angle">0°</output></div>
+          <input id="angle" type="range" min="-8" max="8" step="1" value="0">
+          <div class="facts small"><span>向左 8°</span><span>向右 8°</span></div>
+        </div>
+      </fieldset>
+      <div class="pair"><button id="pause" class="primary" disabled>暂停</button><button id="reset" disabled>回正</button></div>
+      <p id="notice" role="status"></p>
+      <button id="save" disabled>下载场景 JSON ↓</button>
+    </aside>
+  </section>
+  <footer><b>仅模拟原地旋转。</b>页面不读取传感器，也不申请权限。左右键调整朝向，数字键选择第几项。接入设备时需先获得授权并完成校准，无有效朝向时保留按键和指针操作。</footer>
+</main>
+<!--
+/* LICENSE */
+-->
+<script>/* LAB */</script>
+</body>
+</html>
