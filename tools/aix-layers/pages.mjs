@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {parse} from '../vendor/acorn/acorn.mjs'
 import {gymEngine} from '../gym-bundle.mjs'
 import {clientPins} from './catalog.mjs'
+import {cacheOnly} from './offline.mjs'
 
 const text={
   zh:['↑/↓ 动作 · ←/→ 转向','加载动作中','动作不可用 · R 返回内置动作'],
@@ -11,9 +12,30 @@ const text={
   fr:['↑/↓ Action · ←/→ Tourner','Chargement','Indisponible · R pour revenir']
 }
 
-export function bankSource(){
+export function usesNetwork(base){
+  if(base===undefined)return false
+  if(typeof base!=='string'||!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/actions$/.test(base)||!new URL(base).port)
+    throw Error('Expected an explicit local http://127.0.0.1:<port>/actions URL')
+  return true
+}
+
+export function bankSource(network=true){
   return bundleModules(['lib/asset-io.js','lib/assets.js','tools/aix-layers/source.js',
-    'tools/aix-layers/poses.js','tools/aix-layers/runtime.js'])
+    'tools/aix-layers/poses.js','tools/aix-layers/runtime.js'],[],network?{}:{load:cacheOnly})
+}
+
+export function gymSources(network){
+  const modules=[]
+  const offline=gymEngine(file=>modules.push(file))
+  const source='tools/aix-layers/source.js'
+  const layered=network?bundleModules([...modules,source]):
+    offline+'\n'+bundleModules([source],['lib/asset-io.js#openAssetStore'],{load:cacheOnly})
+  return {offline,layered}
+}
+
+export function bankLoader(defer,network){
+  return defer?deferredBank:
+    'const loadBank=(()=>{\n'+bankSource(network)+'\nreturn ()=>({actionBank})\n})()'
 }
 export const bankPath='lib/actions.js'
 export const deferredBank="const loadBank=()=>import('../../"+bankPath+"')"
@@ -21,10 +43,10 @@ export const deferredBank="const loadBank=()=>import('../../"+bankPath+"')"
 // CLI 1.0.0 rewrites .js files even without -O. Emit a stable spelling
 // of this one module up front so its manifest pin and verifyAix compare
 // exact bytes. Never apply this to page templates or to third-party code.
-let moduleBytes
-export function bankModule(){
-  if(moduleBytes)return Buffer.from(moduleBytes)
-  const source=bankSource()+'\nexport {actionBank}'
+const moduleBytes=new Map()
+export function bankModule(network=true){
+  if(moduleBytes.has(network))return Buffer.from(moduleBytes.get(network))
+  const source=bankSource(network)+'\nexport {actionBank}'
   const tokens=[],products=new Map()
   const options={ecmaVersion:'latest',sourceType:'module'}
   function normalize(node,record=false){
@@ -53,8 +75,8 @@ export function bankModule(){
     end=fold?.end??token.end
   }
   assert.deepEqual(normalize(parse(code,options)),expected,'Bank normalization changed the AST')
-  moduleBytes=Buffer.from(code)
-  return Buffer.from(moduleBytes)
+  moduleBytes.set(network,Buffer.from(code))
+  return Buffer.from(code)
 }
 
 // Adapt *only* fresh outputs of the official project builders. Fail at
@@ -68,6 +90,7 @@ export function layeredPage(source,manifest,lang,options){
   const before=(needle,addition)=>edit(needle,addition+needle)
   const after=(needle,addition)=>edit(needle,needle+addition)
   const {browserCache,...settings}=options
+  const network=usesNetwork(settings.base)
   let setup='const motionOptions={wx,...'+JSON.stringify(settings)+'}\n'
   if(browserCache){
     setup+='motionOptions.hostCache=(()=>{\n'+bundleModules(['tools/aix-layers/ink-cache.js'])+'\nreturn inkCache()\n})()\n'
@@ -75,11 +98,8 @@ export function layeredPage(source,manifest,lang,options){
     after('  onUnload(){','motionOptions.hostCache.dispose();')
   }
   if(manifest.kind==='gym'){
-    const modules=[]
-    const offline=gymEngine(file=>modules.push(file))
-    // Use the actual transport exports once, instead of appending a
-    // second copy of the loader to the standalone offline Gym engine.
-    edit(offline,bundleModules([...modules,'tools/aix-layers/source.js']))
+    const {offline,layered}=gymSources(network)
+    edit(offline,layered)
     edit("import motion from '../../assets/motion.wasm'\n",'')
     edit('const assets={songfeng,original,boxing,taichi,motion}',setup+'const assets={songfeng,original,boxing,taichi}')
     before('this.gym=createGym(ctx,','this.actions=actionSource(motionOptions)\n      ')
@@ -91,8 +111,7 @@ export function layeredPage(source,manifest,lang,options){
       "    if(!s.loading&&(s.sport>0||s.error))traceAction(s.error?'failed':'ready',{...this.gym.report().assets,...this.actions.stats(),current:s.sport},this.actions.usage)\n")
   }else{
     const [hint,loading,error]=text[lang]
-    const engine=manifest.runtime?deferredBank:
-      'const loadBank=(()=>{\n'+bankSource()+'\nreturn ()=>({actionBank})\n})()'
+    const engine=bankLoader(!!manifest.runtime,network)
     before('export default {',setup+'const motionPins='+JSON.stringify(clientPins(manifest))+'\n'+
       'const motionUi='+JSON.stringify({hint,loading,error})+'\n'+
       engine+'\n'+bundleModules(['tools/aix-layers/controls.js'])+'\n')

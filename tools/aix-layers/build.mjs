@@ -11,7 +11,7 @@ import {verifyAix} from '../aix-readback.mjs'
 import {writeAssets} from '../assets.mjs'
 import {inspectLayers} from '../inspect/aix-layers.mjs'
 import {catalog,mergePacks,pin,planFor,profiles,transportManifest,version,wirePins} from './catalog.mjs'
-import {bankModule,bankPath,layeredPage} from './pages.mjs'
+import {bankModule,bankPath,layeredPage,usesNetwork} from './pages.mjs'
 
 const root=fileURLToPath(new URL('../../',import.meta.url))
 const json=path=>JSON.parse(readFileSync(path))
@@ -43,8 +43,7 @@ function choose(list,filter){
 export function buildLayers(target,{profile='all',lang='all',base,identity=false,trace=false,browserCache=false,
     pack=false,defer=false,brQuality,gzipLevel}={}){
   if(process.env.MONO3D_LOCAL_GYM)throw Error('Only the public Gym catalog is supported')
-  if(base!==undefined&&(!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/actions$/.test(base)||!new URL(base).port))
-    throw Error('Expected an explicit local http://127.0.0.1:<port>/actions URL')
+  const network=usesNetwork(base)
   const selected=choose(Object.values(profiles).map(v=>v[0]),profile)
   const languages=choose(['zh','en','ja','fr'],lang)
   const plans=Object.keys(profiles).filter(s=>selected.includes(profiles[s][0])).map(planFor)
@@ -59,7 +58,7 @@ export function buildLayers(target,{profile='all',lang='all',base,identity=false
     const records=[]
     for(const plan of plans){
       const manifest=catalog(plan,wire)
-      const module=defer&&plan.kind!=='gym'?bankModule():null
+      const module=defer&&plan.kind!=='gym'?bankModule(network):null
       if(module)manifest.runtime={path:bankPath,encoding:'identity',...pin(module)}
       for(const locale of languages){
         const name=plan.stem+'-'+locale,app=join(out,'projects',name)
@@ -81,7 +80,7 @@ export function buildLayers(target,{profile='all',lang='all',base,identity=false
         const src=layeredPage(readFileSync(page,'utf8'),manifest,locale,{base,identity,trace,browserCache})
         writeFileSync(page,src)
         save(join(assets,'manifest.json'),manifest)
-        if(base){
+        if(network){
           const path=join(app,'app.json'),config=json(path)
           assert.equal(config.permissions,undefined)
           save(path,{...config,permissions:['INTERNET']})
