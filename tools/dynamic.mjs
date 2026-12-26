@@ -1,5 +1,6 @@
 // Node 22/24. With a language, build a single AIX source tree.
 // Without it, build all four. The fixed-view demo also includes an offline HTML.
+import {bundleModules} from './bundle.mjs'
 import {readFileSync as read,writeFileSync as write,mkdirSync as mkdir} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {join,resolve} from 'node:path'
@@ -30,8 +31,7 @@ const clips=motions.map(([id,count,x,y,width,height])=>{
 const modules=['lib/pose-cache.js','lib/transition.js','lib/dynamic.js',
                'examples/motion/labels.js','examples/dynamic/player.js']
 if(spatial)modules.push('lib/mono3d.js','lib/spatial.js','lib/orientation.js',replay?'examples/dynamic/trajectory.js':'examples/dynamic/tracking.js')
-const engine=modules.map(text).join('\n').replace(/^import .*$/gm,'').replace(/^export /gm,'')
-if(/^(import|export) /m.test(engine))throw Error('check dynamic imports')
+const engine=bundleModules(modules,spatial?[]:['lib/spatial.js#createSpatialLayer'])
 const code='/*\n'+license.trim()+'\n*/\nconst scene='+JSON.stringify({name:'Misa',clips})+'\n'+engine
 const page=text('examples/dynamic/index.ink.in').replace('// ENGINE',()=>code)
   .replace('/* TRACKING */null',replay?

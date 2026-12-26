@@ -1,0 +1,54 @@
+{
+  "zh": {
+    "allPairs": "全部部位",
+    "title": "动作检查", "action": "动作", "views": "视角", "mark": "高亮部位", "zoom": "局部放大",
+    "original": "原版", "candidate": "候选版", "flagged": "待查帧", "current": "当前帧", "none": "本帧没有匹配记录",
+    "issues": "问题帧", "all": "全部记录", "empty": "此动作没有匹配记录", "play": "播放", "pause": "暂停",
+    "prev": "上一帧", "next": "下一帧", "earlier": "上一个匹配帧", "later": "下一个匹配帧",
+    "hint": "← → 逐帧 · 空格播放 · 点击记录定位部件和视角", "scope": "正交视图 · 离散帧检查 · 黄线可透过表面显示",
+    "invalid": "无效姿态", "bounds": "超出范围", "degenerate": "退化三角形", "intersection": "表面相交", "touch": "边界接触",
+    "suspect": "可疑穿插", "allowed": "允许接触", "adjacent": "相邻面", "occlusion": "投影遮挡", "jump": "姿态跳变",
+    "repeat": "重复姿态", "seam": "循环接缝", "front": "前方", "length": "交线长度", "distance": "位移", "gap": "深度差",
+    "rule": "筛查部位", "faces": "面号", "short": "交线过短", "coplanar": "共面重叠", "stride": "矩阵数量异常",
+    "matrix": "非有限数值", "world": "坐标溢出", "noPose": "未绘制无效帧"
+  },
+  "en": {
+    "allPairs": "All pairs",
+    "title": "Motion inspection", "action": "Action", "views": "Views", "mark": "Highlight parts", "zoom": "Close-up",
+    "original": "Original", "candidate": "Candidate", "flagged": "Flagged frames", "current": "Current frame", "none": "No matches on this frame",
+    "issues": "Flagged frames", "all": "All records", "empty": "No matching frames in this action", "play": "Play", "pause": "Pause",
+    "prev": "Previous frame", "next": "Next frame", "earlier": "Previous match", "later": "Next match",
+    "hint": "← → Step · Space to play · Select a record to locate parts and view", "scope": "Orthographic views · Sampled surfaces · X-ray segment overlay",
+    "invalid": "Invalid pose", "bounds": "Out of bounds", "degenerate": "Degenerate triangle", "intersection": "Surface crossing", "touch": "Boundary contact",
+    "suspect": "Possible crossing", "allowed": "Allowed contact", "adjacent": "Adjacent faces", "occlusion": "Projection overlap", "jump": "Pose jump",
+    "repeat": "Repeated pose", "seam": "Loop mismatch", "front": "In front", "length": "Segment length", "distance": "Displacement", "gap": "Depth gap",
+    "rule": "Selected pair", "faces": "Faces", "short": "Short segment", "coplanar": "Coplanar overlap", "stride": "Invalid matrix count",
+    "matrix": "Non-finite value", "world": "Coordinate overflow", "noPose": "Invalid frame skipped"
+  },
+  "ja": {
+    "allPairs": "すべての部位",
+    "title": "モーション検査", "action": "動作", "views": "視点", "mark": "部位を強調", "zoom": "拡大",
+    "original": "元のモデル", "candidate": "比較モデル", "flagged": "要確認フレーム", "current": "現在のフレーム", "none": "このフレームに該当する記録はありません",
+    "issues": "要確認フレーム", "all": "すべての記録", "empty": "この動作に該当する記録はありません", "play": "再生", "pause": "一時停止",
+    "prev": "前のフレーム", "next": "次のフレーム", "earlier": "前の該当フレーム", "later": "次の該当フレーム",
+    "hint": "← → コマ送り · スペースで再生 · 記録を選択して部位と視点を確認", "scope": "正投影 · 収録フレームの表面検査 · 交線を透過表示",
+    "invalid": "無効な姿勢", "bounds": "範囲外", "degenerate": "縮退三角形", "intersection": "表面の交差", "touch": "境界の接触",
+    "suspect": "交差の疑い", "allowed": "許容された接触", "adjacent": "隣接面", "occlusion": "投影の重なり", "jump": "姿勢の急変",
+    "repeat": "姿勢の重複", "seam": "ループのずれ", "front": "手前", "length": "交線の長さ", "distance": "変位", "gap": "奥行きの差",
+    "rule": "検査ペア", "faces": "面番号", "short": "短い交線", "coplanar": "同一平面上の重なり", "stride": "行列数の不一致",
+    "matrix": "非有限値", "world": "座標のオーバーフロー", "noPose": "無効なフレームをスキップ"
+  },
+  "fr": {
+    "allPairs": "Toutes les paires",
+    "title": "Contrôle du mouvement", "action": "Action", "views": "Vues", "mark": "Surbrillance", "zoom": "Gros plan",
+    "original": "Original", "candidate": "Candidat", "flagged": "À vérifier", "current": "Image actuelle", "none": "Aucun résultat pour cette image",
+    "issues": "Images à vérifier", "all": "Tous les résultats", "empty": "Aucun résultat pour cette action", "play": "Lire", "pause": "Pause",
+    "prev": "Image précédente", "next": "Image suivante", "earlier": "Résultat précédent", "later": "Résultat suivant",
+    "hint": "← → Pas à pas · Espace pour lire · Sélectionnez un résultat pour voir les pièces et l’angle", "scope": "Projection orthographique · Surfaces échantillonnées · Segments en transparence",
+    "invalid": "Pose invalide", "bounds": "Hors limites", "degenerate": "Triangle dégénéré", "intersection": "Intersection des surfaces", "touch": "Contact en bordure",
+    "suspect": "Intersection possible", "allowed": "Contact autorisé", "adjacent": "Faces adjacentes", "occlusion": "Recouvrement visuel", "jump": "Saut de pose",
+    "repeat": "Pose répétée", "seam": "Raccord de boucle", "front": "Devant", "length": "Longueur du segment", "distance": "Déplacement", "gap": "Écart de profondeur",
+    "rule": "Paire examinée", "faces": "Faces", "short": "Segment court", "coplanar": "Recouvrement coplanaire", "stride": "Nombre de matrices incorrect",
+    "matrix": "Valeur non finie", "world": "Dépassement de coordonnées", "noPose": "Image invalide ignorée"
+  }
+}

@@ -1,16 +1,61 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/mono3d-dark.svg">
+  <img src="assets/brand/mono3d.svg" alt="Mono3D" width="224">
+</picture>
+
 # AIUI Mono3D · Moteur 3D pour écrans verts monochromes
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français**
 
-**v0.15.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.16.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+## [Salle de sport Misa](index.html)
+
+Choisissez le tai-chi, la boxe, le footing ou la corde à sauter. Changez de tenue ou de point de vue. Le navigateur simule les rotations de tête. Les lunettes peuvent utiliser le capteur d’orientation.
+
+**[Salle hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Télécharger les 32 paquets AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
+
+La lecture suit le temps écoulé et compte séparément les envois à l’écran et les changements de posture. La salle fonctionne hors ligne et peut vérifier des segments de mouvement à la demande. Dans Autres démos, comparez les mêmes images et examinez les intersections. R2 reste la référence et B est expérimental. La cadence et le suivi de tête sur lunettes restent à vérifier.
+
+[API · AIUI · Web](examples/characters/misa-gym/README.md) · [Lecture](examples/characters/misa-eye-v3/PLAYBACK.md) · [Ressources](examples/assets/README.md) · [Inspection](tools/inspect/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
+
+```sh
+npm run preview:gym -- ../Misa-Gym.html
+npm run demo:gym -- ../Misa-Gym-fr fr
+```
+
+## Misa Songfeng · Tai-chi en 24 formes
+
+**[Télécharger le fichier HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [Démo complète](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [Extrait de 16 s](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [Téléchargements et 24 AIX](DOWNLOADS.md)
+
+Une fois téléchargé, le fichier `Misa-TaiChi.html` s’ouvre hors ligne dans le navigateur.
+
+[Page locale](index.html) · [Code du modèle](examples/characters/misa-taichi/README.md) · [GLB animé](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [Logos](assets/brand/)
+
+Dans la salle, choisissez Songfeng dans le menu Autres démos. Misa enchaîne les 24 figures en 5 min 15 s, puis reprend au début. Faites glisser pour tourner ou choisissez une figure dans la liste. La barre d’espace met la lecture en pause. Les flèches permettent de passer d’une image à l’autre. Les menus en haut à droite donnent accès aux quatre langues, à Misa 360 et à eye-v3.
+
+[![Misa Songfeng · Tai-chi en 24 formes](examples/characters/misa-taichi/preview-fr.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+
+```sh
+npm run preview:taichi -- ../Misa-TaiChi.html fr
+npm run demo:taichi -- ../Misa-TaiChi-fr fr
+```
+
+Le code reste sous licence MIT. Pour les conditions d’utilisation du personnage, des mouvements et du logo, consultez [ASSETS.md](examples/characters/misa-taichi/ASSETS.md)
+
+Les performances de Songfeng sur les lunettes restent à mesurer. Les résultats ci-dessous concernent d’autres exemples.
 
 Mono3D dessine des scènes 3D sur les lunettes Rokid compatibles AIUI. Pour un coach, une piste ou des anneaux, commencez par les traits natifs de Canvas. Pour gérer les occultations pixel par pixel, utilisez le moteur de rastérisation logicielle. La démo des quatre anneaux compare les deux méthodes à mouvement et caméra identiques.
 
 [Installation](#installer-mono3d-avec-npm) · [Misa en français](#essayer-misa-en-français) · [Modèles](#modèles-animés) · [Performances sur RG](#combien-de-triangles-sur-rg) · [API](#tracer-des-anneaux-avec-canvas) · [Contribuer](CONTRIBUTING.fr.md) · [Historique](CHANGELOG.fr.md)
 
+La queue du cheval ne laisse plus de traînée. Les deux modèles Misa conservent leurs huit mouvements et leur qualité d’origine. Les [options de rendu](examples/characters/RENDERING.md) proposent la réutilisation des images identiques, le double tampon et le cache R2 pour eye-v3. L’expérience B est désactivée par défaut. Cette version a été testée en local et sur simulateur. Les mesures sur lunettes ci-dessous proviennent d’essais antérieurs.
+
 ## [Misa 360 · 1 000 triangles](examples/characters/misa-360/README.md)
 
-Téléchargez la [version GitHub](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.0) pour faire pivoter le modèle hors ligne. Le GLB et la démo pour lunettes partagent 27 articulations et huit animations en boucle. Exécutez ces commandes à la racine du dépôt.
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+
+Téléchargez l’[archive v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1) pour faire pivoter le modèle hors ligne. Le GLB et la démo pour lunettes partagent 27 articulations et huit animations en boucle. Exécutez ces commandes à la racine du dépôt.
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -94,7 +139,7 @@ npm test
 npm run bench
 ```
 
-Après une modification de `lib/` ou des exemples du laboratoire, exécutez `npm run demo` puis `npm test`. Incluez dans le commit les deux fichiers régénérés, `recording.html` et `recording.ink`. La page du cheval conserve son noyau d’origine.
+Après une modification de `lib/` ou des exemples du laboratoire, exécutez `npm run demo` puis `npm test`. Incluez dans le commit les deux fichiers régénérés, `recording.html` et `recording.ink`. La compilation synchronise aussi le noyau de `demo.html`.
 
 ## Lecture à vue fixe et 3D en direct
 
@@ -121,7 +166,7 @@ Installez la [compétence aiui-mono3d](skills/aiui-mono3d/SKILL.fr.md) avec la [
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-Dans Codex, vous pouvez aussi demander à `$skill-installer` d’installer [ce dossier](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/main/skills/aiui-mono3d). Essayez ensuite cette demande.
+Dans Codex, vous pouvez aussi demander à `$skill-installer` d’installer [ce dossier](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d). Essayez ensuite cette demande.
 
 > Avec $aiui-mono3d, crée un aperçu hors ligne des quatre personnages. Commence par le singe et conserve mon projet actuel tel quel.
 
@@ -240,6 +285,8 @@ Chargez ensemble [le noyau Wasm](assets/mono3d.wasm), [l’interface JavaScript]
 3. Appelez `draw(mesh, matrix, focal)` pour chaque objet. `vertices` et `indices` sont des décalages en octets. `count` compte les sommets, `length` les indices et `solid` les premiers indices pour lesquels les faces arrière peuvent être éliminées. Mettez `solid` à zéro pour une surface ouverte. Les matrices 3 × 4 sont rangées par lignes. La focale s’exprime en pixels de sortie. La projection écrase les sommets de travail. Rechargez-les avant chaque dessin.
 4. `finish()` renvoie le nombre de pixels éclairés. Copiez la vue RGBA partagée `pixels` dans ImageData et affichez-la. Le noir devient transparent. Les objets d’une même image partagent le tampon de profondeur.
 5. Pour une rotation autour d’un point fixe, mettez en cache une vue élargie avec `offAxis` et `reproject`. Redessinez si la position de l’œil, le modèle, la lumière ou la pose change. La démo équestre détaille la vue une fois la tête stabilisée.
+
+Réservez des plages distinctes. Alignez la zone de travail, la sortie et les sommets sur 4 octets, les indices sur 2. Les valeurs `length` et `solid` doivent être des multiples de 3 avec `0 ≤ solid ≤ length`. Pour la projection seule, utilisez `length: 0`. Le moteur vérifie les plages et les paramètres de projection. Au chargement, vérifiez que chaque indice est inférieur à `count`, que les coordonnées sont finies et que l’intensité est comprise entre 0 et 255. Vous évitez ainsi de parcourir la géométrie à chaque image.
 
 Un seul sommet à moins de 0,14 m suffit à écarter le triangle entier. Le moteur gère projection, intensité et occultations. L’application fournit textures et éclairage. Le tri des transparences, la physique, la stéréoscopie et le suivi en translation restent à sa charge.
 

@@ -1,0 +1,242 @@
+[
+  {
+    "id": "q01",
+    "name": "起势",
+    "file": "clips/q01.f32",
+    "start": 0,
+    "duration": 10,
+    "frames": 301,
+    "fps": 30,
+    "sha256": "6b61f028735ee6b5cb21ac94ef6469b84df804d295ea3731b510efbce2e9820a"
+  },
+  {
+    "id": "q02",
+    "name": "左右野马分鬃",
+    "file": "clips/q02.f32",
+    "start": 10,
+    "duration": 21,
+    "frames": 631,
+    "fps": 30,
+    "sha256": "726b940c293b13322b60382db1161270d828d8f3c7e0456f54269d51155dde3e"
+  },
+  {
+    "id": "q03",
+    "name": "白鹤亮翅",
+    "file": "clips/q03.f32",
+    "start": 31,
+    "duration": 8,
+    "frames": 241,
+    "fps": 30,
+    "sha256": "31492b645ced49d06068563a0180bb15557a2293ececbe6ff937a777caa36104"
+  },
+  {
+    "id": "q04",
+    "name": "左右搂膝拗步",
+    "file": "clips/q04.f32",
+    "start": 39,
+    "duration": 24,
+    "frames": 721,
+    "fps": 30,
+    "sha256": "49572a69342c775f9cf5db3b49a340116e32216bfe6981b30bca7bf539b3c2a7"
+  },
+  {
+    "id": "q05",
+    "name": "手挥琵琶",
+    "file": "clips/q05.f32",
+    "start": 63,
+    "duration": 7,
+    "frames": 211,
+    "fps": 30,
+    "sha256": "f419aec218c45871e8a110eb71362344e2f69f82c31ec8180cf337b648df1cd6"
+  },
+  {
+    "id": "q06",
+    "name": "左右倒卷肱",
+    "file": "clips/q06.f32",
+    "start": 70,
+    "duration": 24,
+    "frames": 721,
+    "fps": 30,
+    "sha256": "fdaa04978a263d0d8a173a4d2588130118f827c1fe659cf099c5a00369011e28"
+  },
+  {
+    "id": "q07",
+    "name": "左揽雀尾",
+    "file": "clips/q07.f32",
+    "start": 94,
+    "duration": 20,
+    "frames": 601,
+    "fps": 30,
+    "sha256": "13c1f936d1ffb9edfeaa4cbe1bafaec14b90cb3365cfeb1ade4c40c5b188f24b"
+  },
+  {
+    "id": "q08",
+    "name": "右揽雀尾",
+    "file": "clips/q08.f32",
+    "start": 114,
+    "duration": 20,
+    "frames": 601,
+    "fps": 30,
+    "sha256": "1d456d00a049aa5a055f1a4be1a34e6c58879e824c6bbe6fa633c88467fca183"
+  },
+  {
+    "id": "q09",
+    "name": "单鞭",
+    "file": "clips/q09.f32",
+    "start": 134,
+    "duration": 10,
+    "frames": 301,
+    "fps": 30,
+    "sha256": "bb8c0aad9049aaf6795a16d71efdcb54d28fd57c6fd2da890feb01696bed952a"
+  },
+  {
+    "id": "q10",
+    "name": "云手",
+    "file": "clips/q10.f32",
+    "start": 144,
+    "duration": 24,
+    "frames": 721,
+    "fps": 30,
+    "sha256": "9ba9aa5425ad37f6a4df5959800f979c01e56039fc1d7f904d5438bd82cd42f8"
+  },
+  {
+    "id": "q11",
+    "name": "单鞭",
+    "file": "clips/q11.f32",
+    "start": 168,
+    "duration": 8,
+    "frames": 241,
+    "fps": 30,
+    "sha256": "9897ac78797be3e45be4a7e40382e04b2910f4aac9c60c03ba22f75c13419497"
+  },
+  {
+    "id": "q12",
+    "name": "高探马",
+    "file": "clips/q12.f32",
+    "start": 176,
+    "duration": 7,
+    "frames": 211,
+    "fps": 30,
+    "sha256": "46a9aecd417941e9b777bf1789d740c0b75d78ca69f50615a103c38a9af080e3"
+  },
+  {
+    "id": "q13",
+    "name": "右蹬脚",
+    "file": "clips/q13.f32",
+    "start": 183,
+    "duration": 10,
+    "frames": 301,
+    "fps": 30,
+    "sha256": "a7f60104a066ce3de624673beef837f5955b1dbb9082f1abfacd20c39593429c"
+  },
+  {
+    "id": "q14",
+    "name": "双峰贯耳",
+    "file": "clips/q14.f32",
+    "start": 193,
+    "duration": 8,
+    "frames": 241,
+    "fps": 30,
+    "sha256": "81494a017ba4d91441ca29ecf8d54e0e45d9cf23fbd245db9a16271b19350f45"
+  },
+  {
+    "id": "q15",
+    "name": "转身左蹬脚",
+    "file": "clips/q15.f32",
+    "start": 201,
+    "duration": 12,
+    "frames": 361,
+    "fps": 30,
+    "sha256": "a8a60911b94d22484bf90b821ceaca0a5180a1ac3ddd282d11c4a625d676756d"
+  },
+  {
+    "id": "q16",
+    "name": "左下势独立",
+    "file": "clips/q16.f32",
+    "start": 213,
+    "duration": 14,
+    "frames": 421,
+    "fps": 30,
+    "sha256": "a5cd423c62f52d53d0c486528a787c828af157569a2e7e8ff2a1bcde2047a810"
+  },
+  {
+    "id": "q17",
+    "name": "右下势独立",
+    "file": "clips/q17.f32",
+    "start": 227,
+    "duration": 14,
+    "frames": 421,
+    "fps": 30,
+    "sha256": "d48083c72c8665fe7b4149ffe37b5c203d74cdfc1af099396e544afb992ec41d"
+  },
+  {
+    "id": "q18",
+    "name": "左右穿梭",
+    "file": "clips/q18.f32",
+    "start": 241,
+    "duration": 18,
+    "frames": 541,
+    "fps": 30,
+    "sha256": "48d68403300fb1dad0ad81b5a511a11780984ac7177ea70c4e2338fe66a5331f"
+  },
+  {
+    "id": "q19",
+    "name": "海底针",
+    "file": "clips/q19.f32",
+    "start": 259,
+    "duration": 8,
+    "frames": 241,
+    "fps": 30,
+    "sha256": "1f1ae2c5b9b897233e41c08f4f24da0c3547c8b38791ad4d10ad864b165385b9"
+  },
+  {
+    "id": "q20",
+    "name": "闪通臂",
+    "file": "clips/q20.f32",
+    "start": 267,
+    "duration": 8,
+    "frames": 241,
+    "fps": 30,
+    "sha256": "865ee8f60a762763ca1531dbcae596a18538d2c566d27a01d2b1aa0bf5815332"
+  },
+  {
+    "id": "q21",
+    "name": "转身搬拦捶",
+    "file": "clips/q21.f32",
+    "start": 275,
+    "duration": 14,
+    "frames": 421,
+    "fps": 30,
+    "sha256": "8e723e53468d960475f2687c4c3d91ad5615cfc89c9d71273d65661b35237023"
+  },
+  {
+    "id": "q22",
+    "name": "如封似闭",
+    "file": "clips/q22.f32",
+    "start": 289,
+    "duration": 8,
+    "frames": 241,
+    "fps": 30,
+    "sha256": "1e82ed3b659c777dd5df3077d7e2d445f31a52871264d93fdbb7126f4ccaa31c"
+  },
+  {
+    "id": "q23",
+    "name": "十字手",
+    "file": "clips/q23.f32",
+    "start": 297,
+    "duration": 10,
+    "frames": 301,
+    "fps": 30,
+    "sha256": "4234af122e44d556ad466d41c6e2b4438857e6e5d821d4b0454db45d22440c9f"
+  },
+  {
+    "id": "q24",
+    "name": "收势",
+    "file": "clips/q24.f32",
+    "start": 307,
+    "duration": 8,
+    "frames": 241,
+    "fps": 30,
+    "sha256": "cbb5ccbda7bd66847e05ee9ca68f6346a562b7763ac496d3ae3d9cb47c468163"
+  }
+]

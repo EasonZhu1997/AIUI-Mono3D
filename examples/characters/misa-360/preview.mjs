@@ -1,25 +1,11 @@
+import {viewer} from './viewer.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {deflateSync,crc32} from 'node:zlib'
 import {Misa360} from './misa.js'
 const read=f=>readFileSync(new URL(f,import.meta.url))
 const eye=process.argv[2]==='--eye-v3'
 const wasm=read(eye?'../misa-eye-v3/misa-eye-v3.wasm':'misa360.wasm')
-export function offline(){
-  return read('viewer.html.in').toString().replace('/* LICENSE */',()=> '/*\n'+read('../../../LICENSE')+'*/')
-    .replace('__EXTRA_CSS__',eye?`
-h1,h1 span{letter-spacing:-.035em}
-.metrics{gap:8px 14px;flex-wrap:wrap}
-.metrics span{white-space:nowrap}
-@media(max-width:810px){footer span{display:block}}
-`:'')
-    .replace('__TITLE__',eye?'Misa eye-v3':'Misa 360')
-    .replace('__EDITION__',eye?'OPTIONAL':'360°')
-    .replace('__VARIANT__',eye?'eye-v3':'360°')
-    .replace('__DETAIL__',eye?'<span><b>869</b> 顶点</span>':'')
-    .replace('__VERTS__',eye?'<span><b>869</b> verts</span>':'')
-    .replace('__MODULE__',()=> read('misa.js').toString().replace(/^export /gm,''))
-    .replace('__BYTES__',()=>wasm.toString('base64'))
-}
+export function offline(){return viewer(eye)}
 // Render eight separate cameras directly at the dimensions of the contact sheet.
 function sheet(){
   const w=264,h=336,W=w*4,H=h*2

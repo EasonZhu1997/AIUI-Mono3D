@@ -1,4 +1,5 @@
 // Generate a standalone Ink project using the checked-in, measured mesh.
+import {bundleModules} from './bundle.mjs'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
@@ -21,8 +22,7 @@ if(!WebAssembly.validate(bytes))throw Error('Invalid Misa kernel')
 const license=text('LICENSE')+'\nAIUI Canvas Boost 0.4.0\n'+text('vendor/canvas-boost/LICENSE')
 const modules=['lib/matrix.js','lib/orientation.js','examples/dynamic/tracking.js',
   'vendor/canvas-boost/canvas-boost.js','lib/showcase.js',here+'misa-motion.js',here+'misa.js']
-const engine=modules.map(text).join('\n').replace(/^import .*$/gm,'').replace(/^export /gm,'')
-if(/^(import|export) /m.test(engine))throw Error('Check live mesh imports')
+const engine=bundleModules(modules)
 const page=text(here+'index.ink.in').replace('// ENGINE',()=>'/*\n'+license+'*/\n'+engine)
 
 function build(target,language){

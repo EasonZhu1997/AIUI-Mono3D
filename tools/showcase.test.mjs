@@ -229,3 +229,86 @@ test('rotating the RG modes resets the animation and leaves no callbacks behind'
     app.onUnload()
   }
 })
+
+test('Misa 360 profiles repaint on visibility and interaction with one direct canvas loop',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mono3d-misa-ui-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  for(const profile of ['stock','reuse']){
+    const dest=join(dir,profile)
+    execFileSync(process.execPath,['tools/misa-360.mjs',dest,'zh',profile])
+    const read=p=>readFileSync(join(dest,p))
+    const {version}=JSON.parse(readFileSync('package.json'))
+    assert.equal(JSON.parse(read('app.json')).nativeVersion,version)
+    const agent=JSON.parse(read('agent.json'))
+    assert.equal(agent.version,version)
+    assert.equal(agent.id,'develop.rokid.agent.'+read('.aix/agent-id').toString().trim())
+    const ink=read('pages/index/index.ink').toString()
+    assert.deepEqual(JSON.parse(ink.split('<script def>')[1].split('</script>')[0]).schema.data,{type:'object',properties:{}})
+    assert.match(ink,/<canvas id="stage" class="plane" width="480" height="352"/)
+    assert.match(ink,/\.plane\{[^}]*width:480px;height:352px/)
+    const script=ink.split('<script setup>')[1].split('</script>')[0]
+      .replace(/^import .*$/gm,'').replace('export default {','return {')
+    const make=new Function('wx','model','performance','requestAnimationFrame',
+      'cancelAnimationFrame','setTimeout','clearTimeout','Canvas',script)
+    const frames=[]
+    const {screen,step,host,stopped}=stage(false,data=>frames.push(createHash('sha256').update(data).digest('hex')))
+    const app=make({createCanvasContext:()=>screen},{arrayBuffer:()=>read('assets/misa360.wasm')},host,
+      host.requestAnimationFrame,host.cancelAnimationFrame,host.setTimeout,host.clearTimeout,null)
+    app.setData=o=>Object.assign(app.data,o)
+    app.onShow();await app.onReady()
+    assert.equal(app.actor.reuse,profile!=='stock')
+    step();const f=frames.at(-1)
+    app.onKeyUp({code:'ArrowRight'});step()
+    assert.notEqual(f,frames.at(-1))
+    app.onHide();stopped()
+    assert.equal(app.actor.valid,false)
+    const n=frames.length
+    app.onShow();app.onShow();step()
+    assert.equal(frames.length,n+1)
+    app.onUnload();stopped()
+  }
+})
+
+test('RG P40 generated project rotates full frames, presents urgent input directly and releases surfaces',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mono3d-p40-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const dest=join(dir,'buffered')
+  execFileSync(process.execPath,['tools/misa-360.mjs',dest,'zh','buffered'])
+  const read=p=>readFileSync(join(dest,p))
+  const bytes=read('assets/misa360.wasm')
+  assert(bytes.equals(readFileSync('examples/characters/misa-360/speed.wasm')))
+  const script=read('pages/index/index.ink').toString().split('<script setup>')[1].split('</script>')[0]
+    .replace(/^import .*$/gm,'').replace('export default {','return {')
+  const make=new Function('wx','model','performance','requestAnimationFrame',
+    'cancelAnimationFrame','setTimeout','clearTimeout','Canvas',script)
+  for(const fail of [false,true]){
+    const frames=[]
+    const {screen,step,host,stopped,surfaces,presented}=stage(fail,data=>frames.push(createHash('sha256').update(data).digest('hex')))
+    const app=make({createCanvasContext:()=>screen},{arrayBuffer:()=>bytes},host,host.requestAnimationFrame,
+      host.cancelAnimationFrame,host.setTimeout,host.clearTimeout,function Canvas(w,h){return host.createCanvas(w,h)})
+    app.setData=o=>Object.assign(app.data,o)
+    app.onShow();await app.onReady()
+    assert.equal(app.actor.reuse,false)
+    assert.equal(app.actor.sharedUpload,true)
+    assert.equal(app.loop.stats().mode,fail?'direct':'buffered')
+    step();step()
+    assert.equal(surfaces.length,fail?0:2)
+    assert.equal(presented.length,fail?2:1)
+    const previous=frames.at(-1)
+    app.onKeyUp({code:'ArrowRight'});step()
+    assert.notEqual(frames.at(-1),previous)
+    assert.equal(app.yaw,45)
+    assert.equal(app.loop.stats().detail.pending,0)
+    assert.equal(presented.length,fail?3:2)
+    app.onKeyUp({code:'Enter'});step()
+    assert(app.yaw>45)
+    app.onHide();stopped()
+    assert.equal(app.actor.pic,null)
+    app.onShow();app.onShow();step();step()
+    app.loop.pressure()
+    assert.equal(app.loop.stats().mode,'direct')
+    const n=presented.length
+    step();assert.equal(presented.length,n+1)
+    app.onUnload();stopped()
+  }
+})

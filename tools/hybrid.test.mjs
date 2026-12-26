@@ -142,3 +142,33 @@ test('hybrid Ink sample carries two independent, decodable views and a live scen
     assert.deepEqual(new Uint8Array(section),b);
   }
 });
+
+test('fractional millisecond loop periods keep live and replay aligned at every boundary',()=>{
+  for(const [count,fps] of [[7,60],[16,60],[13,24],[17,59],[50,60],[61,120]]){
+    const bytes=bakeSequence({width:1,height:1,count,fps,draw:i=>Uint8Array.of(i,0,0,0)});
+    const h=new HybridPlayer(new SequencePlayer(bytes),seconds=>seconds);
+    const camera=transform();
+    for(let frame=1;frame<=count*100;frame++){
+      const t=frame*1000/fps;
+      assert.equal(h.frame(t)[0],frame%count,'at '+t+' ms');
+      assert.equal(h.frame(t,camera),frame%count/fps);
+      assert.equal(h.frame(t-.001)[0],(frame-1)%count);
+    }
+    assert.equal(h.frame(1000*count)[0],0);
+    assert(Number.isFinite(h.frame(Number.MAX_VALUE,camera)));
+  }
+});
+
+test('unaligned preload releases its input after parsing and can finish in later slices',async()=>{
+  const h=new HybridPlayer(new SequencePlayer(tiny()),()=>0,{now:()=>0});
+  const clip=bakeSequence({count:1,draw:()=>new Uint8Array(480*352*4).fill(33)});
+  const padded=new Uint8Array(clip.length+1);
+  padded.set(clip,1);
+  await h.preload('next',()=>padded.subarray(1));
+  assert.equal(h.idle(4),false);
+  assert.notEqual(h.next.player.ops.buffer,padded.buffer);
+  assert.ok(!h.next.bytes);
+  for(let i=0;i<12&&!h.next.ready;i++)h.idle(4);
+  assert(h.activate('next'));
+  assert(h.frame(0).every(v=>v===33));
+});

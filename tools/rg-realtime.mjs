@@ -1,5 +1,6 @@
 // Build a fixed-mode or counterbalanced AIX test of per-frame rendering.
 // Reuse the public asset builders and the pinned Canvas Boost implementation.
+import {bundleModules} from './bundle.mjs'
 import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -18,7 +19,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8').replac
 const license=read('LICENSE')+'\nAIUI Canvas Boost 0.4.0\n'+read('vendor/canvas-boost/LICENSE')
 const files=['vendor/canvas-boost/canvas-boost.js']
 if(horse)files.push('lib/matrix.js','lib/mono3d.js','examples/horse.js')
-const code=files.map(read).join('\n').replace(/^import .*$/gm,'').replace(/^export /gm,'')
+const code=bundleModules(files)
 let start=0
 for(const [name,n] of motions){
   if(name===subject)break

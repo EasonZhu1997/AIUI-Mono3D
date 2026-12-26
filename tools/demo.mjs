@@ -1,20 +1,33 @@
 // Build the offline demo from our local ES modules. No npm dependencies.
 import {readFileSync,writeFileSync} from 'node:fs';
+import {gymOffline} from '../examples/characters/misa-gym/generate.mjs';
+import {syncHorse} from './horse-kernel.mjs';
+import {bundleModules} from './bundle.mjs';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const read=name=>readFileSync(name,'utf8').replaceAll('\r\n','\n');
 const files=['lib/matrix.js','lib/mono3d.js','lib/pacing.js','lib/tubes.js','examples/orbit.js','examples/tubes.js'];
-const source=files.map(x=>read(x).replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n');
-if(/^(import|export) /m.test(source))throw Error('unhandled module syntax');
-const page=read('examples/lab.html.in').replace('// BUNDLE',()=>source)
- .replace("'WASM'","'"+readFileSync('assets/mono3d.wasm').toString('base64')+"'");
-if(process.argv.includes('--check')){
-  if(page!==read('recording.html'))throw Error('run node tools/demo.mjs');
-}else writeFileSync('recording.html',page);
-const replay=read('examples/replay.js').replace(/^import .*$/gm,'').replace(/^export /gm,'');
+const source=bundleModules(files);
+const replay=bundleModules([...files,'examples/replay.js']);
+const kernel=readFileSync('assets/mono3d.wasm');
+const mark=readFileSync('assets/brand/mark.svg').toString('base64');
+const word=read('assets/brand/mono3d-dark.svg');
+const home=gymOffline();
+const page=read('examples/lab.html.in').replace('__VERSION__',JSON.parse(read('package.json')).version)
+ .replace('__LOGO__',()=>word).replace('__MARK__',mark)
+ .replace('// BUNDLE',()=>source)
+ .replace("'WASM'","'"+kernel.toString('base64')+"'");
 const ink=read('examples/replay.ink.in')
- .replace('// BUNDLE',()=>source+'\n'+replay)
- .replace('BINARY',JSON.stringify([...readFileSync('assets/mono3d.wasm')]));
-if(process.argv.includes('--check')){
-  if(ink!==read('recording.ink'))throw Error('run node tools/demo.mjs');
-}else writeFileSync('recording.ink',ink);
+ .replace('// BUNDLE',()=>replay)
+ .replace('BINARY',JSON.stringify([...kernel]));
+
+// Validate every input before replacing any of the existing demos.
+const snapshot=read('demo.html');
+const horse=syncHorse(snapshot,kernel);
+const pages=[['index.html',home],['recording.html',page],['recording.ink',ink]];
+if(horse!==snapshot)pages.push(['demo.html',horse]);
+for(const [file,content] of pages){
+  if(process.argv.includes('--check')){
+    if(content!==read(file))throw Error('Stale '+file+'. Run npm run demo');
+  }else writeFileSync(file,content);
+}

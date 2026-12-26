@@ -7,6 +7,7 @@ export async function motionPlayer({ctx, clips, palette, kernel, bytes, clock, r
   const warm=new MotionWarmup({maxBytes:4*1024*1024,frames:12,estimateMs:5})
   const decode=await createRowDecoder(kernel,new Uint8Array(palette))
   let action=0,active=null,prepared=[],surface=null,loop=null,epoch=0,elapsed=0,prev=0
+  let callback=null
   let shown=-1,slot=-1,paused=false,enabled=true,hidden=true,dead=false,error=false
   let start=0,draws=0,rate=0,lastUpdate=0,hit=0
   const allocate=c=>ctx.createImageData(c.width,c.height)
@@ -31,6 +32,7 @@ export async function motionPlayer({ctx, clips, palette, kernel, bytes, clock, r
             rate,hit,ready:warm.queue.reduce((sum,item)=>sum+item.images.length,0)})
   }
   function stop(){
+    callback=null
     if(loop!=null)cancel(loop)
     loop=null
   }
@@ -41,16 +43,13 @@ export async function motionPlayer({ctx, clips, palette, kernel, bytes, clock, r
   function fail(){
     clear();error=true;notify()
   }
-  function tick(){
+  function tick(run){
     loop=null
     if(dead||hidden||!active)return
     try{
       const now=clock()
       elapsed+=Math.max(0,now-prev);prev=now
-      const natural=Math.floor(elapsed*60/1000)
-      const full=!enabled||gate.hz===60
-      // Limit callback jitter to a single source tick. A longer pause seeks.
-      const target=full&&slot>=0&&Math.abs(natural-slot-1)<2?slot+1:natural
+      const target=gate.frameAt(elapsed,60,slot,enabled)
       const i=target%active.count
       const due=!enabled||gate.ready(now,active.quiet[i]==='1')
       if((due||paused)&&i!==shown){
@@ -73,13 +72,15 @@ export async function motionPlayer({ctx, clips, palette, kernel, bytes, clock, r
         start=now;draws=0
       }
       if(now-lastUpdate>105){notify();lastUpdate=now}
-      loop=request(tick)
+      if(callback===run)loop=request(run)
     }catch(e){fail()}
   }
   function play(keep){
     stop()
     prev=start=clock();draws=rate=0
-    gate.begin(prev,keep);notify();tick()
+    function run(){if(callback===run)tick(run)}
+    callback=run
+    gate.begin(prev,keep);notify();run()
   }
   async function select(id,position=0){
     if(dead||hidden)return

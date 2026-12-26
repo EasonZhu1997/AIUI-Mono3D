@@ -1,4 +1,5 @@
 // Node.js only. Build an offline browser demo and four standalone Ink projects.
+import {bundleModules} from './bundle.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -17,8 +18,7 @@ const license=await source('LICENSE')
 await writeFile(join(dest,'LICENSE'),license)
 const example='examples/motion/'
 const modules=['lib/transition.js','lib/rows.js',example+'labels.js',example+'player.js']
-const bundle=(await Promise.all(modules.map(source))).join('\n').replace(/^import .*$/gm,'').replace(/^export /gm,'')
-if(/^(import|export) /m.test(bundle))throw Error('check motion example imports')
+const bundle=bundleModules(modules)
 const code='/*\n'+license.trim()+'\n*/\n'+bundle
 const kernel=await read('assets/rows.wasm')
 const scene={name:values.space?'Space':'Misa',first:values.space?0:6,clips:[]}

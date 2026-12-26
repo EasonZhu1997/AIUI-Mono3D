@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#051510">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,__MARK__">
+<title>Mono3D · Misa</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--jade:#8efeb1;--soft:#c4dcd0;--line:#d1ffe026;--bg:#061711;--mono:ui-monospace,"SF Mono",Consolas,monospace}
+body{margin:0;color:#efefe5;background:var(--bg);font:15px/1.5 system-ui,-apple-system,"PingFang SC","Yu Gothic",sans-serif}
+button,select,input{color:inherit;font:inherit;cursor:pointer;accent-color:var(--jade)}
+button,select{background:none;border:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:9px 12px;min-height:42px;border-radius:8px}
+select{appearance:none;padding-right:34px;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23b5d9bf' stroke-width='1.5' d='m3 6 5 5 5-5'/%3E%3C/svg%3E") right 10px center / 15px 15px no-repeat}
+option{color:#ecfff1;background:#0b241c}
+button:hover,select:hover{background-color:#c4ffd411}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:2px solid var(--jade);outline-offset:3px}
+button svg,.smallIcon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+main{width:100%;min-height:620px;height:100vh;height:100svh;position:relative;display:flex;flex-direction:column;isolation:isolate;background:radial-gradient(ellipse at 50% 59%,#34684b 0,#143e32 31%,#08251f 58%,#03120e 95%);overflow:hidden}
+#scenery,.vignette{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+.vignette{z-index:-1;background:linear-gradient(#02110d96,transparent 25%,transparent 60%,#03110dc9 85%,#041510 100%),linear-gradient(90deg,#02100c70,transparent 38%,transparent 78%,#02100c38)}
+header,nav,.logo,.language,.row,.time,.actions,.camera,.transport,.identity{display:flex;align-items:center}
+header,.row{justify-content:space-between}
+header{padding:0 4.4%;min-height:84px;gap:10px}
+.logo{gap:19px}
+.logo svg{width:146px;height:auto}
+.version,code,.time,.kicker,.tag{font:12px/1.3 var(--mono);letter-spacing:.07em;font-variant-numeric:tabular-nums}
+.version{padding-left:19px;border-left:1px solid var(--line);color:var(--soft)}
+nav,.language{gap:6px}
+nav select{font-size:14px}
+.language{border-left:1px solid var(--line);padding-left:18px;margin-left:8px;color:var(--soft)}
+.language select{padding-left:1px}
+.scene{position:relative;flex:1;min-height:0;display:grid;place-items:center}
+#stage{position:absolute;width:100%;height:100%;max-height:48vw;object-fit:contain;display:block;cursor:grab;touch-action:none}
+#stage:active{cursor:grabbing}
+.title{position:absolute;top:19%;left:4.4%;width:26%;pointer-events:none}
+.kicker{display:flex;align-items:center;gap:13px;color:var(--jade);letter-spacing:.2em;font-size:13px}
+.kicker:before{content:"";height:1px;width:34px;background:var(--jade)}
+h1{margin:19px 0 23px;font:normal clamp(40px,4.1vw,78px)/1.2 Georgia,serif;letter-spacing:-.035em;text-wrap:balance}
+:lang(zh) h1,:lang(ja) h1{font-family:"Songti SC","Hiragino Mincho ProN","Noto Serif CJK SC",serif;line-height:1.28;letter-spacing:.08em;font-size:clamp(32px,3.4vw,72px)}
+.identity{gap:12px;color:var(--soft);font-size:14px}
+.identity i{width:5px;height:5px;background:var(--jade);border-radius:50%}
+.turn{position:absolute;right:6%;bottom:16%;text-align:center;color:var(--soft);max-width:17%;font-size:12px}
+.dial{display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:9px}
+.dial button{border:1px solid var(--line);border-radius:50%;width:40px;height:40px;min-height:40px;padding:8px}
+#degrees{width:55px;color:var(--jade);font-size:15px}
+.deck{margin:0 auto;width:min(89%,1380px);padding:16px 0 max(28px,env(safe-area-inset-bottom));position:relative}
+.time{gap:16px;color:var(--soft);font-size:13px;letter-spacing:.01em}
+.time span:first-child{color:var(--jade)}
+.rail{flex:1;height:28px;display:flex;align-items:center;position:relative}
+.track,.progress{height:3px;position:absolute;left:0;right:0;background:#aacfb83b;border-radius:2px}
+.progress{background:var(--jade);width:var(--done,0)}
+.progress:after{position:absolute;content:"";width:11px;height:11px;border-radius:50%;background:var(--jade);right:-5.5px;top:-4px;box-shadow:0 0 14px #8bffae70}
+#ticks i{position:absolute;top:10px;width:1px;height:9px;background:#e3ffef76}
+#seek{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0}
+.rail:focus-within{outline:1px solid var(--jade);outline-offset:4px}
+.actions{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;margin-top:20px}
+.form{min-width:0;display:grid;align-items:center}
+.tag{color:var(--jade);font-size:11px;text-transform:uppercase;letter-spacing:.14em}
+#form{justify-self:start;max-width:100%;padding:0 30px 0 0;font-size:clamp(15px,1.45vw,23px);min-height:34px;text-overflow:ellipsis;font-weight:500}
+.transport{gap:6px;justify-content:center}
+.transport button{color:var(--soft)}
+#pause{background:var(--jade);color:#042419;min-height:52px;min-width:117px;border-radius:28px;font-weight:650;padding:12px 19px;margin:0 5px}
+#pause:hover{background:#b0ffca}
+#pause svg{fill:currentColor;stroke:none}
+.camera{justify-content:flex-end;gap:8px}
+.camera select,.camera button{border:1px solid var(--line);border-radius:24px;font-size:14px;color:var(--soft)}
+#orbit[aria-pressed=true]{color:var(--jade);border-color:var(--jade)}
+#replay{font-size:14px}
+dialog{background:#0b1210;color:#effff4;border:1px solid #59947670;border-radius:16px;padding:0;width:min(1240px,95vw);height:min(930px,93svh)}
+dialog::backdrop{background:#000a}
+dialog[open]{display:flex;flex-direction:column}
+dialog .row{padding:5px 14px 5px 24px;background:#10281d}
+iframe{flex:1;width:100%;border:0}
+[hidden]{display:none!important}
+@media(max-width:1050px){
+ .deck{width:93%}.title{left:5%;width:25%;top:15%}.turn{right:4%}.actions{gap:8px}
+ .camera{gap:4px}.transport{gap:0}.transport button{padding:8px}
+ #pause{min-width:98px}.camera button{padding:9px}.dial{gap:2px}
+}
+@media(max-width:840px),(max-aspect-ratio:13/10){
+ main{min-height:540px}
+ header{min-height:64px;padding:0 5%}
+ .logo svg{width:120px}.logo{gap:10px}.version{padding-left:9px;font-size:11px}
+ .title{top:5px;left:5%;width:90%;text-align:center;height:78px}
+ .kicker{justify-content:center;font-size:11px;gap:8px}.kicker:before,.identity{display:none}
+ h1,:lang(zh) h1,:lang(ja) h1{font-size:clamp(24px,5.4vw,34px);margin:7px 0 0;line-height:1.2}
+ .turn{display:none}.scene{overflow:hidden}
+ #stage{max-height:none;top:76px;left:-20%;width:140%;height:calc(100% - 76px)}
+ .deck{width:90%;padding:0 0 max(19px,env(safe-area-inset-bottom))}
+ .time{font-size:12px;gap:12px}
+ .actions{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:9px;margin-top:6px}
+ .form{display:flex;justify-content:center;gap:10px;min-width:0}
+ #form{font-size:17px;max-width:74%;padding-right:24px;background-position:right 1px center}
+ .tag{font-size:10px;letter-spacing:.06em;white-space:nowrap}
+ .transport{gap:6px}.transport button{padding:9px 11px}
+ #pause{min-height:46px;min-width:110px}#replay{gap:6px}
+ .camera{justify-content:center;gap:10px}
+ .camera button,.camera select{min-height:38px;padding-top:7px;padding-bottom:7px;font-size:13px}
+ nav select{font-size:13px}.language{padding-left:9px;margin-left:1px}
+}
+@media(max-width:540px){
+ .version,.language svg{display:none}
+ header{padding:0 4%;min-height:58px}.logo svg{width:106px}
+ nav,nav select{gap:0;font-size:12px}.language{padding-left:6px}nav select{padding:7px 20px 7px 5px;background-position:right 1px center}
+ .deck{width:92%}.transport{gap:2px}
+ .transport button{padding:8px 9px}#pause{padding:9px 12px;min-width:98px}#replay{font-size:13px}
+}
+@media(max-width:370px){
+ .logo svg{width:88px}nav select{font-size:11px}header{gap:4px}.language{padding-left:2px}
+ #form{font-size:15px}.tag{font-size:9px}.transport button{padding:8px 5px}
+}
+@media(max-height:510px) and (min-aspect-ratio:3/2){
+ main{min-height:340px}header{min-height:46px}.version,.turn,.identity,.kicker{display:none}
+ .title{left:4%;width:23%;top:27%;text-align:left}h1,:lang(zh) h1,:lang(ja) h1{font-size:clamp(19px,3vw,30px)}
+ #stage{width:100%;left:0;top:0;height:100%}
+ .deck{padding:0 0 8px;width:95%}.actions{display:flex;justify-content:space-between;margin-top:0;gap:2px}
+ .transport{gap:2px}.form{display:grid;max-width:27%;justify-content:start;gap:0}
+ .camera{gap:2px}.camera button,.camera select,#replay{font-size:12px}.camera button,.transport button{padding:5px}
+ #form{font-size:13px;max-width:100%;min-height:26px}.tag{font-size:9px}
+ #pause{min-height:38px;padding:6px 11px;min-width:76px}
+}
+.formSlot{position:relative;min-width:0;max-width:100%;width:fit-content;min-height:36px;display:flex;align-items:center}
+.formSlot #form{position:absolute;inset:0;width:100%;max-width:none;height:100%;padding:0;opacity:0}
+.formSlot:focus-within{outline:1px solid var(--jade)}
+#chosen{display:flex;align-items:center;gap:14px;line-height:1.22;font-size:clamp(16px,1.45vw,22px);text-wrap:balance}
+#chosen:after{content:"";width:7px;height:7px;border:solid var(--jade);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-4px 4px 0;flex:none}
+@media(max-width:840px),(max-aspect-ratio:13/10){#chosen{font-size:15px;gap:6px}.form{min-height:40px}.formSlot{max-width:75%}.tag{flex:none}}
+@media(max-height:510px) and (min-aspect-ratio:3/2){#chosen{font-size:12px;gap:4px}.formSlot{max-width:100%;min-height:28px}.actions{min-height:50px}}
+@media(max-width:370px){#chosen{font-size:13px}.actions{gap:5px}.deck{padding-bottom:10px}}
+</style>
+</head>
+<body>
+<main>
+<canvas aria-hidden="true" id="scenery"></canvas><div class="vignette"></div>
+<header>
+<div class="logo">__WORD__<span class="version">v__VERSION__</span></div>
+<nav>
+<select id="demo" aria-label="Demos"><option value="main">Misa</option><option value="classic">Misa 360</option><option value="eye">Misa eye-v3</option></select>
+<label class="language"><svg aria-hidden="true" class="smallIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3Q4 12 12 21Q20 12 12 3Z"/></svg><select id="lang"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="fr">Français</option></select></label>
+</nav>
+</header>
+<section class="scene">
+<div class="title">
+<div class="kicker">MISA <span> / </span><span id="subtitle"></span></div>
+<h1 id="title"></h1>
+<div class="identity"><i></i><span id="render"></span></div>
+</div>
+<canvas id="stage" tabindex="0" width="960" height="704" aria-label="Misa"></canvas>
+<div class="turn">
+<div class="dial"><button id="left"><svg viewBox="0 0 24 24"><path d="M4 9h9a6 6 0 1 1 0 12M9 4 4 9l5 5"/></svg></button><code id="degrees">0°</code><button id="right"><svg viewBox="0 0 24 24"><path d="M20 9h-9a6 6 0 1 0 0 12m4-17 5 5-5 5"/></svg></button></div>
+<span id="drag"></span>
+</div>
+</section>
+<section class="deck">
+<div class="time"><span id="position">00:00</span><div class="rail"><div class="track"></div><div id="ticks"></div><div class="progress"></div><input id="seek" type="range" min="0" max="9449" step="1" value="0"></div><span>05:15</span></div>
+<div class="actions">
+<div class="form"><label class="tag" for="form" id="number"></label><div class="formSlot"><span id="chosen"></span><select id="form"></select></div></div>
+<div class="transport">
+<button id="prev"><svg viewBox="0 0 24 24"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg></button>
+<button id="pause"><svg viewBox="0 0 24 24"><path id="state"></path></svg><span id="playText"></span></button>
+<button id="next"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg></button>
+<button id="replay"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></svg><span></span></button>
+</div>
+<div class="camera">
+<select id="view"></select>
+<button id="orbit" aria-pressed="false"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-30 12 12)"/><circle cx="12" cy="12" r="2"/></svg><span></span></button>
+</div>
+</div>
+</section>
+</main>
+<dialog id="secondary"><div class="row"><span id="other"></span><button id="close">✕</button></div><iframe title="Misa"></iframe></dialog>
+<script>
+__ENGINE__
+const $=id=>document.getElementById(id)
+const labels=__LABELS__
+const languages={
+ zh:['示例','实时三维 · 单绿','返回太极','左转','右转'],
+ en:['Demos','Real-time 3D · Mono green','Back to Tai Chi','Turn left','Turn right'],
+ ja:['作例','リアルタイム 3D · 緑単色','太極拳に戻る','左へ回転','右へ回転'],
+ fr:['Démos','3D temps réel · Vert monochrome','Retour au tai-chi','Tourner à gauche','Tourner à droite']
+}
+const decode=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0))
+const raster=new WebAssembly.Instance(new WebAssembly.Module(decode('__MODEL__')),{}).exports
+raster.init()
+const ctx=$('stage').getContext('2d')
+const picture=ctx.createImageData(960,704)
+let displayed=-1
+const old={classic:'__CLASSIC__',eye:'__EYE__'}
+const initial='__INITIAL__',system=navigator.language.slice(0,2)
+const pad=n=>String(n).padStart(2,'0')
+let t=0,yaw=0,playing=true,spinning=false,previous=null,drag=null,ui,last=-1,dirty=true,other=false
+const options=(element,values)=>element.replaceChildren(...values.map(([v,s])=>new Option(s,v)))
+const label=(id,s)=>{$(id).setAttribute('aria-label',s);$(id).title=s}
+function frameTime(seconds){return pad(Math.floor(seconds/60))+':'+pad(Math.floor(seconds%60))}
+function play(flag){
+ playing=flag
+ $('playText').textContent=playing?ui.pause:ui.play
+ $('state').setAttribute('d',playing?'M5 4h5v16H5zm9 0h5v16h-5z':'M6 3l14 9-14 9Z')
+ previous=null;dirty=true
+}
+function orbit(flag){
+ spinning=flag
+ $('orbit').setAttribute('aria-pressed',String(flag))
+ dirty=true
+}
+function aim(a){
+ yaw=((a%360)+360)%360
+ const angle=Math.round(yaw)%360
+ $('degrees').textContent=angle+'°'
+ $('view').options[0].textContent=angle+'°'
+ $('view').value=angle%45?'free':String(angle)
+ dirty=true
+}
+function localize(){
+ const lang=$('lang').value,extra=languages[lang]
+ document.documentElement.lang=lang==='zh'?'zh-CN':lang
+ ui=labels[lang]
+ document.title='Mono3D · Misa · '+ui.title
+ for(const id of ['subtitle','title','drag'])$(id).textContent=ui[id]
+ for(const id of ['replay','orbit'])$(id).querySelector('span').textContent=ui[id]
+ $('render').textContent=extra[1]
+ $('demo').options[0].textContent=extra[0]
+ for(const id of ['form','lang','view','prev','next'])label(id,ui[id])
+ for(const [id,s] of Object.entries({seek:ui.time,stage:ui.drag,close:extra[2],left:extra[3],right:extra[4],demo:extra[0]}))label(id,s)
+ options($('form'),ui.names.map((s,i)=>[i,pad(i+1)+'  '+s]))
+ options($('view'),[['free',ui.view],['0',ui.front],['45','+45°'],['90','+90°'],['135','+135°'],['180',ui.back],['225','−135°'],['270','−90°'],['315','−45°']])
+ $('view').options[0].disabled=true
+ aim(yaw);play(playing);last=-1
+}
+function seek(sec){
+ t=((sec%taichiSeconds)+taichiSeconds)%taichiSeconds
+ previous=null;dirty=true
+}
+function draw(){
+ const i=formAt(t+1e-8)
+ if(i!==last){
+   $('number').textContent=ui.form+' '+pad(i+1)+' / 24'
+   $('form').value=i
+   $('chosen').textContent=ui.names[i]
+   last=i
+ }
+ const frame=Math.min(9449,Math.floor(t*30+1e-7))
+ $('seek').value=frame
+ $('seek').setAttribute('aria-valuetext',frameTime(t)+' · '+ui.names[i])
+ $('position').textContent=frameTime(t+1e-8)
+ document.querySelector('.rail').style.setProperty('--done',frame/9449*100+'%')
+ const radians=yaw*Math.PI/180
+ raster.sample(frame)
+ const address=raster.render(Math.cos(radians),Math.sin(radians),141)
+ picture.data.set(new Uint8ClampedArray(raster.memory.buffer,address,picture.data.length))
+ ctx.putImageData(picture,0,0)
+ displayed=frame
+ dirty=false
+}
+function tick(now){
+ if(!document.hidden&&!other){
+  const dt=previous===null?0:Math.max(0,now-previous)/1000
+  previous=now
+  if(playing){
+   t=(t+dt)%taichiSeconds
+   if(spinning)aim(yaw+14*dt)
+  }
+  if(dirty||Math.floor(t*30+1e-7)!==displayed)draw()
+ }
+ requestAnimationFrame(tick)
+}
+$('lang').value=Object.hasOwn(labels,initial)?initial:Object.hasOwn(labels,system)?system:'en'
+$('lang').onchange=localize
+for(const start of formStarts.slice(1)){
+ const mark=document.createElement('i')
+ mark.style.left=start/315*100+'%';$('ticks').append(mark)
+}
+$('pause').onclick=()=>play(!playing)
+$('replay').onclick=()=>{orbit(false);aim(0);seek(0);play(true)}
+$('seek').oninput=e=>{play(false);seek(Number(e.target.value)/30)}
+$('form').onchange=e=>seek(formStarts[Number(e.target.value)])
+$('prev').onclick=()=>seek(formStarts[(formAt(t)+23)%24])
+$('next').onclick=()=>seek(formStarts[(formAt(t)+1)%24])
+$('view').onchange=e=>{orbit(false);aim(Number(e.target.value))}
+$('left').onclick=()=>{orbit(false);aim(Math.round(yaw/45)*45-45)}
+$('right').onclick=()=>{orbit(false);aim(Math.round(yaw/45)*45+45)}
+$('orbit').onclick=()=>{orbit(!spinning);if(spinning)play(true)}
+$('stage').onpointerdown=e=>{
+ $('stage').setPointerCapture(e.pointerId);orbit(false);drag=[e.clientX,yaw]
+}
+$('stage').onpointermove=e=>{if(drag)aim(drag[1]+(e.clientX-drag[0])*.58)}
+$('stage').onlostpointercapture=()=>{drag=null}
+document.addEventListener('visibilitychange',()=>{previous=null})
+document.addEventListener('keydown',e=>{
+ if(other||['INPUT','SELECT'].includes(e.target.tagName))return
+ if(e.code==='Space'){e.preventDefault();play(!playing)}
+ if(e.code==='ArrowRight'||e.code==='ArrowLeft'){
+   e.preventDefault();play(false)
+   seek((Math.floor(t*30+1e-7)+(e.code==='ArrowRight'?1:-1))/30)
+ }
+})
+$('demo').onchange=e=>{
+ const key=e.target.value
+ if(!old[key])return
+ other=true
+ $('other').textContent=e.target.selectedOptions[0].textContent
+ $('secondary').showModal()
+ document.querySelector('iframe').srcdoc=new TextDecoder().decode(decode(old[key])).replace("const initial='auto'","const initial='"+$('lang').value+"'")
+ e.target.value='main'
+}
+$('close').onclick=()=>$('secondary').close()
+$('secondary').onclose=()=>{document.querySelector('iframe').removeAttribute('srcdoc');other=false;previous=null}
+localize();draw();requestAnimationFrame(tick)
+// Original static landscape. Only the transparent foreground is animated.
+function landscape(){
+ const el=$('scenery'),w=el.clientWidth,h=el.clientHeight,dpr=Math.min(2,devicePixelRatio||1)
+ el.width=Math.round(w*dpr);el.height=Math.round(h*dpr)
+ const g=el.getContext('2d');g.scale(dpr,dpr)
+ const box=$('stage').getBoundingClientRect(),unit=Math.min(box.width/480,box.height/352)
+ const cx=w/2,cy=box.top+box.height*.5,floor=cy+unit*150
+ let seed=1531
+ const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
+ const radius=unit*164
+ const halo=g.createLinearGradient(0,cy-radius,0,cy+radius)
+ halo.addColorStop(0,'#b8ebbf29');halo.addColorStop(.81,'#c5ffdc00')
+ g.beginPath();g.arc(cx,cy,radius,0,Math.PI*2);g.fillStyle=halo;g.fill()
+ g.strokeStyle='#acffb836';g.lineWidth=1;g.stroke()
+ g.beginPath();g.arc(cx,cy,radius+7,-2.7,-.7);g.strokeStyle='#a2ffc751';g.stroke()
+ function pine(x,y,size,color){
+   g.fillStyle=color;g.beginPath()
+   g.moveTo(x,y-size)
+   for(const side of [1,-1]){
+     const left=side<0
+     for(let b=0;b<5;b++){
+       const k=left?4-b:b
+       g.lineTo(x+side*size*(.06+.03*k),y-size*(.79-.17*k))
+       g.lineTo(x+side*size*(.02+.01*k),y-size*(.8-.17*k))
+     }
+     if(!left)g.lineTo(x,y)
+   }
+   g.fill()
+ }
+ const basis=Math.min(h,w*.78)
+ for(let layer=0;layer<5;layer++){
+  const mountain=g.createLinearGradient(0,floor-basis*(.62-.08*layer),0,floor+12)
+  mountain.addColorStop(0,['#42715a','#225543','#143e31','#0b3027','#07211c'][layer])
+  mountain.addColorStop(1,'#0c231d12')
+  g.beginPath();g.moveTo(0,h)
+  const trees=[]
+  for(let x=0;x<=w+2;x+=2){
+   const t=x/w,edge=Math.abs(2*t-1)
+   const shape=.32+.12*Math.sin(t*12+layer*2)+.04*Math.sin(t*32+layer)+.018*Math.cos(t*66+layer)+.007*rand()
+   const y=floor-basis*((.6+edge*.8)*shape*(1-layer*.12)+.11*edge-.07*layer)
+   g.lineTo(x,y)
+   if(layer>1&&rand()<.32&&edge>.44)trees.push([x,y+2,(.008+rand()*.033)*basis])
+  }
+  g.lineTo(w,h);g.closePath();g.fillStyle=mountain;g.fill()
+  for(const [x,y,s] of trees)pine(x,y,s,['','','#1c4637','#0b3027','#071e19'][layer])
+ }
+ for(let i=0;i<240;i++){
+   const y=floor-30+rand()*72,x=rand()*w
+   g.fillStyle='rgba(162,233,191,'+(.025+rand()*.07)+')'
+   g.fillRect(x,y,rand()*w*.09,.65)
+ }
+ for(let i=0;i<3;i++){
+   g.beginPath();g.ellipse(cx,floor+1,unit*(101+i*26),unit*(11+i*4),0,0,2*Math.PI)
+   g.strokeStyle=['#98fbb87a','#9cfbbc43','#9cfbbc1e'][i];g.stroke()
+ }
+ for(let i=0;i<100;i++){
+   g.fillStyle='rgba(207,254,200,'+rand()*.25+')'
+   g.fillRect(rand()*w,rand()*floor,rand()*1.6,1.3)
+ }
+}
+new ResizeObserver(landscape).observe($('stage'))
+landscape()
+</script>
+</body>
+</html>

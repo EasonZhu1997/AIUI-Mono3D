@@ -1,7 +1,7 @@
 // Single-channel 3D mesh rasterizer for Misa. One mutable colour plane, one z-buffer.
 // All addresses are byte offsets in the module's fixed heap.
 const rig:i32=4096,cam:i32=5400,base:i32=8192
-const vert:i32=153600,idx:i32=220000,depth:i32=280000,rgba:i32=960000
+const vert:i32=153600,idx:i32=220000,depth:i32=280000,rgba:i32=isDefined(MISA_RETINA)?3000000:960000
 @inline function f(p:i32):f32{return load<f32>(p)}
 let n:i32=0,m:i32=0
 export function init():i32{
@@ -112,7 +112,9 @@ export function skin(cx:f32,cy:f32,zoom:f32,eye:f32,dist:f32,angle:f32):void{
  }
 }
 export function draw(W:i32,H:i32):i32{
- if(u32(W)>480||u32(H)>352||W<=0||H<=0)unreachable()
+ if(isDefined(MISA_RETINA)){
+   if(W!=960||H!=704)unreachable()
+ }else if(u32(W)>480||u32(H)>352||W<=0||H<=0)unreachable()
  memory.fill(depth,0,W*H*4);memory.fill(rgba,0,W*H*4)
  for(let at=idx;at<idx+12*m;at+=12)face(load<i32>(at),load<i32>(at+4),load<i32>(at+8),W,H)
  return rgba

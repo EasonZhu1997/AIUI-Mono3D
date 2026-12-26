@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071612">
+<link rel="icon" href="data:image/svg+xml;base64,__MARK__">
+<title>Mono3D · Misa</title>
+<style>
+:root{color-scheme:dark;--mint:#8df8b0;--soft:#aec9b9;--rim:#a0eec933;--ink:#061711;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+body{background:#071612;color:#f3fff4;margin:0;font:15px/1.4 system-ui,-apple-system,"PingFang SC",sans-serif}
+main{width:min(1200px,94%);margin:auto;padding-bottom:24px}
+header,.row,.split,.buttons,.badge,.now{display:flex;align-items:center;gap:10px}
+header{height:82px;border-bottom:1px solid var(--rim);margin-bottom:30px}
+header svg{width:149px;height:auto;margin-right:8px}
+header span,.badge,.num,time,.kicker{font:13px var(--mono);color:var(--soft);letter-spacing:.05em}
+.spacer{flex:1}
+button,select,input{font:inherit;accent-color:var(--mint);color:inherit;cursor:pointer;min-width:0}
+button,select{border:1px solid var(--rim);padding:10px 14px;background-color:#0b211b;border-radius:9px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover,select:hover{background-color:#15392a}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+button:active{transform:translateY(1px)}
+button[aria-pressed=true],.primary{background:var(--mint);color:#032718;font-weight:600;border-color:transparent}
+[hidden]{display:none!important}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(282px,28%);gap:clamp(18px,3vw,46px);align-items:center}
+.stage{position:relative;border-radius:22px;background:radial-gradient(ellipse at 50% 64%,#0d3524,#02100b 75%);border:1px solid #73b08c48;overflow:hidden}
+canvas{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.now,.badge,.guide{position:absolute;pointer-events:none}
+.now{top:4%;left:4%;border-radius:18px;background:#051510cd;padding:7px 13px;font-size:13px;color:var(--mint)}
+.dot{width:7px;height:7px;border-radius:100%;background:currentColor}
+.badge{top:5%;right:4%;color:var(--mint)}
+.guide{bottom:3%;left:0;width:100%;text-align:center;color:#afcfbb;font-size:13px}
+.transport{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;margin-top:14px}
+.transport button{min-width:108px}
+#timeline{width:100%;height:4px}
+time{color:#defde5;letter-spacing:0}
+aside{padding:4px 0}
+h1{font-size:clamp(30px,3.15vw,48px);line-height:1.13;letter-spacing:-.03em;margin:10px 0 26px;font-weight:620}
+.kicker{color:var(--mint);letter-spacing:.16em}
+label,.group{display:block;color:var(--soft);margin:22px 0 9px;font-size:14px}
+#sports{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#sports button{position:relative;align-items:flex-start;flex-direction:column;text-align:left;padding:13px 14px;min-height:78px}
+.num{color:inherit;font-size:12px;opacity:.75}
+#sports svg{width:29px;height:29px;position:absolute;top:8px;right:10px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55}
+#models{display:flex;gap:6px;flex-wrap:wrap}
+#models button{flex:1 1 auto;padding:10px 8px}
+.buttons{gap:6px}
+.buttons button{flex:1 1 auto;padding:10px 8px}
+#orbit{width:100%;display:flex;gap:10px;align-items:center;margin-top:10px}
+#orbit button{padding-inline:12px;flex:1}
+#roll{width:100%}
+#center{white-space:nowrap}
+#local{color:#fbdda1;margin-bottom:12px}
+#retry{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%)}
+dialog{width:min(1450px,98%);height:96dvh;max-height:none;border:none;padding:0;background:#071612}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#010604e8}
+dialog .split{justify-content:space-between;padding:8px 16px}
+iframe{border:0;width:100%;flex:1}
+@media(min-width:1000px) and (max-height:820px){main{width:min(94%,calc(136vh + 50px))}header{height:64px;margin-bottom:18px}h1{margin-bottom:18px}label,.group{margin-top:16px}}
+@media(max-width:850px){.hero{display:flex;flex-direction:column;gap:16px}section,aside{width:100%}header{height:62px;margin-bottom:12px}header span{display:none}header svg{width:120px}header select{padding:8px;max-width:33%}#sports{grid-template-columns:repeat(4,1fr)}.kicker{display:none}h1{font-size:25px;margin:0 0 12px}aside{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}aside>*:first-child,.controls{grid-column:1/-1}.group,label{margin:12px 0 6px}}
+@media(max-width:540px){body{font-size:13px}main{width:94%}header{gap:6px}header svg{width:93px;margin:0}header select{font-size:12px;padding:6px 3px}aside{display:block}#sports{gap:5px}#sports button{padding:10px 7px;min-height:70px;justify-content:space-between;font-size:12px}#sports svg{width:19px;height:19px;right:5px}.now,.guide,.badge{font-size:11px}.transport{gap:8px}.transport button{min-width:75px;padding:9px}time{font-size:11px}h1{font-size:21px}.stage{border-radius:14px}}
+</style>
+</head>
+<body>
+<main>
+<header>__WORD__<span>v__VERSION__</span><div class="spacer"></div>
+<select id="demo"><option value=""></option><option value="tai"></option><option value="classic">Misa 360</option><option value="eye">Misa eye-v3</option><option value="inspect"></option><option value="probe"></option></select>
+<select id="lang"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="fr">Français</option></select>
+</header>
+<div id="local" hidden></div>
+<div class="hero">
+<section>
+<div class="stage">
+<canvas id="stage" width="960" height="704"></canvas>
+<div class="now"><i class="dot"></i><span id="now" aria-live="polite"></span></div>
+<div class="badge" id="badge"></div><div class="guide" id="guide"></div>
+<button id="retry" hidden></button>
+</div>
+<div class="transport"><button id="play" class="primary"></button><input type="range" min="0" max="1000" id="timeline"><time id="time"></time></div>
+</section>
+<aside>
+<div class="controls">
+<div class="kicker">MONO3D &nbsp; / &nbsp; 01 — 04</div>
+<h1 id="title"></h1>
+<div id="sports">
+<button><span class="num">01</span><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M16 4a6 6 0 0 1 0 12a6 6 0 0 0 0 12M16 9v2m0 10v2"/></svg><span></span></button>
+<button><span class="num">02</span><svg viewBox="0 0 32 32"><path d="M10 22C7 19 4 15 5 12q2-3 5 1V8q1-6 10-4q9 3 6 11l-4 8M9 21l14 2-1 6-14-2zM10 13l4 3"/></svg><span></span></button>
+<button><span class="num">03</span><svg viewBox="0 0 32 32"><path d="M4 20l4-9 5 4 5-3q2 6 8 7q4 1 3 6H5zM5 22h23M19 16l-3 2m6 0-2 2M4 6h9M2 9h4"/></svg><span></span></button>
+<button><span class="num">04</span><svg viewBox="0 0 32 32"><path d="M7 11C7 33 25 33 25 11M5 5h4v9H5zM23 5h4v9h-4zM13 5h6m-5 4h4"/></svg><span></span></button>
+</div>
+</div>
+<div>
+<div class="group" id="outfit"></div>
+<div id="models"><button></button><button></button><button></button></div>
+</div>
+<div>
+<div class="group" id="view"></div>
+<div class="buttons"><button id="fixed"></button><button id="simulate"></button></div>
+<div id="orbit"><button id="left">−45°</button><button id="center"></button><button id="right">+45°</button></div>
+<div id="rollPanel" hidden><label for="roll" id="rollLabel"></label><input id="roll" type="range" min="-12" max="12" value="0"></div>
+</div>
+</aside>
+</div>
+</main>
+<dialog id="other"><div class="split"><span id="label"></span><button id="close"></button></div><iframe title="Misa"></iframe></dialog>
+<script>
+__ENGINE__
+const catalog=__META__,labels=__LABELS__,files=__FILES__,legacy=__LEGACY__
+const $=id=>document.getElementById(id), initial='__INITIAL__', system=navigator.language.slice(0,2)
+const canvas=$('stage'),ctx=canvas.getContext('2d'),camera=new SceneCamera({simulation:true})
+const decode=raw=>Uint8Array.from(atob(raw),c=>c.charCodeAt(0))
+const surface={createImageData:(w,h)=>ctx.createImageData(w,h),putImageData:(p,x,y)=>ctx.putImageData(p,x,y),flush(){}}
+const gym=createGym(surface,{meta:catalog,read:id=>decode(files[id]),camera,onChange:render,onSubmit:progress})
+let ui,drag,pan=0,tilt=0,roll=0
+function buttons(id,fn){Array.from($(id).children).forEach(fn)}
+function apply(el,yes){el.setAttribute('aria-pressed',String(yes))}
+function render(s){
+  const sport=s.sport??s.target.sport,model=s.model??s.target.model
+  buttons('sports',(el,i)=>apply(el,i===sport))
+  buttons('models',(el,i)=>apply(el,i===model))
+  $('now').textContent=s.error?ui.error:s.loading?ui.loading:ui.sports[sport]+' · '+(s.paused?ui.paused:ui.live)
+  $('play').textContent=s.paused?'▶  '+ui.play:'Ⅱ  '+ui.pause
+  $('badge').textContent=Math.round(s.yaw)+'°'
+  $('retry').hidden=!s.error
+  $('guide').textContent=s.mode==='fixed'?ui.drag:ui.look
+  $('rollPanel').hidden=s.mode==='fixed'
+  apply($('fixed'),s.mode==='fixed')
+  apply($('simulate'),s.mode==='simulate')
+  progress()
+}
+function stamp(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+function progress(){
+  const s=gym.status(),track=catalog.tracks[s.sport]
+  if(!track)return
+  const duration=track.frames/track.fps
+  $('timeline').value=Math.round(1000*s.time/duration)
+  const value=duration>=10?stamp(s.time)+' / '+stamp(duration):s.time.toFixed(2)+' / '+duration.toFixed(2)+' s'
+  if($('time').textContent!==value)$('time').textContent=value
+}
+function locale(){
+  const lang=$('lang').value
+  document.documentElement.lang=lang==='zh'?'zh-CN':lang
+  ui=labels[lang]
+  document.title='Mono3D · '+ui.title
+  for(const id of ['title','fixed','simulate','center','close','retry','local'])$(id).textContent=ui[id]
+  $('lang').setAttribute('aria-label',ui.language)
+  $('demo').setAttribute('aria-label',ui.demos)
+  $('timeline').setAttribute('aria-label',ui.timeline)
+  $('demo').options[0].text=ui.demos
+  $('demo').options[1].text=ui.tai
+  $('demo').options[4].text=ui.inspect
+  $('demo').options[5].text=ui.probe
+  $('local').hidden=!catalog.local
+  $('outfit').textContent=ui.menu[1]
+  $('view').textContent=ui.menu[2]
+  $('rollLabel').textContent=ui.roll
+  buttons('sports',(el,i)=>{el.lastElementChild.textContent=ui.sports[i];el.onclick=()=>gym.select(i)})
+  buttons('models',(el,i)=>{
+    el.textContent=i===2?(catalog.local?ui.models[2]+' V2':ui.training):ui.models[i]
+    el.onclick=()=>gym.select(gym.status().target.sport,i)
+  })
+  render(gym.status())
+}
+$('lang').value=labels[initial]?initial:labels[system]?system:'en'
+$('lang').onchange=locale
+$('retry').onclick=()=>{const t=gym.status().target;gym.select(t.sport,t.model)}
+$('play').onclick=()=>gym.pause()
+$('left').onclick=()=>gym.rotate(camera.yaw-45)
+$('right').onclick=()=>gym.rotate(camera.yaw+45)
+function reset(){roll=tilt=pan=0;$('roll').value=0}
+$('center').onclick=()=>{reset();gym.rotate(0);gym.recenter()}
+$('fixed').onclick=()=>{reset();gym.view('fixed')}
+$('simulate').onclick=()=>{reset();gym.view('simulate')}
+function look(){
+  const a=pan/2,b=tilt/2,c=roll/2
+  const {cos,sin}=Math
+  gym.simulate([cos(a)*sin(b)*cos(c)+sin(a)*cos(b)*sin(c),sin(a)*cos(b)*cos(c)-cos(a)*sin(b)*sin(c),
+    cos(a)*cos(b)*sin(c)-sin(a)*sin(b)*cos(c),cos(a)*cos(b)*cos(c)+sin(a)*sin(b)*sin(c)])
+}
+$('roll').oninput=()=>{roll=Number($('roll').value)*Math.PI/180;look()}
+$('timeline').oninput=()=>{
+  const track=catalog.tracks[gym.status().sport]
+  if(track)gym.seek(Math.min(track.frames-1,track.frames*Number($('timeline').value)/1000)/track.fps)
+}
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId)
+  drag={x:e.clientX,y:e.clientY,yaw:camera.yaw,pan,tilt}
+}
+canvas.onpointermove=e=>{
+  if(!drag)return
+  const dx=(e.clientX-drag.x)/canvas.clientWidth,dy=(e.clientY-drag.y)/canvas.clientHeight
+  if(camera.mode==='fixed')gym.rotate(drag.yaw+dx*360)
+  else{pan=Math.min(.21,Math.max(-.21,drag.pan+dx*.6));tilt=Math.min(.14,Math.max(-.14,drag.tilt-dy*.45));look()}
+}
+canvas.onlostpointercapture=()=>{drag=null}
+document.onkeydown=e=>{
+  if($('other').open||['SELECT','INPUT'].includes(e.target.tagName))return
+  if(e.code==='Space')gym.pause()
+  else if(e.code==='ArrowLeft'||e.code==='ArrowRight')gym.rotate(camera.yaw+(e.code==='ArrowLeft'?-45:45))
+  else if(e.code==='ArrowUp'||e.code==='ArrowDown')gym.select((gym.status().target.sport+(e.code==='ArrowUp'?3:1))%4)
+  else return
+  e.preventDefault()
+}
+const frame=document.querySelector('iframe')
+$('demo').onchange=()=>{
+  const key=$('demo').value
+  if(!key)return
+  gym.hide()
+  $('label').textContent=$('demo').selectedOptions[0].text
+  $('demo').value=''
+  const html=key==='tai'?legacy.tai.replace('@@CLASSIC@@',legacy.classic).replace('@@EYE@@',legacy.eye):new TextDecoder().decode(decode(legacy[key]))
+  const page=html.replace('<html ','<html data-locale="'+$('lang').value+'" ')
+  frame.srcdoc=page.replace("const initial='auto'","const initial='"+$('lang').value+"'")
+  $('other').showModal()
+}
+$('close').onclick=()=>$('other').close()
+$('other').onclose=()=>{frame.removeAttribute('srcdoc');if(!document.hidden)gym.show()}
+document.onvisibilitychange=()=>{if(document.hidden)gym.hide();else if(!$('other').open)gym.show()}
+window.onpagehide=e=>{if(e.persisted)gym.hide();else gym.dispose()}
+window.onpageshow=()=>{if(!$('other').open&&!document.hidden)gym.show()}
+locale()
+if(!document.hidden)gym.show()
+</script>
+</body>
+</html>

@@ -1,16 +1,61 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/mono3d-dark.svg">
+  <img src="assets/brand/mono3d.svg" alt="Mono3D" width="224">
+</picture>
+
 # AIUI Mono3D · 緑色単色ディスプレイ向け 3D エンジン
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
-**v0.15.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.16.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+## [Misa スポーツジム](index.html)
+
+太極拳、ボクシング、ジョギング、縄跳びの 4 種目から選び、衣装と視点を切り替えられます。Web では頭の動きを再現し、眼鏡では姿勢センサーを選べます。
+
+**[オフライン版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [AIX 全 32 本](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
+
+経過時間で姿勢を選び、描画の送信と姿勢の変化を別々に記録します。ジムはオフラインで動作し、必要に応じて分割した動作データを読み込んで検証できます。従来のデモから同一フレームの比較と交差の検査を開けます。 比較基準は R2 で、B は実験用です。実機でのフレームレートと頭部追跡は未検証です。
+
+[API · AIUI · Web](examples/characters/misa-gym/README.md) · [再生](examples/characters/misa-eye-v3/PLAYBACK.md) · [素材](examples/assets/README.md) · [検査](tools/inspect/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
+
+```sh
+npm run preview:gym -- ../Misa-Gym.html
+npm run demo:gym -- ../Misa-Gym-ja ja
+```
+
+## Misa 松風 · 二十四式太極拳
+
+**[HTML をダウンロード](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [デモ一式](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [16 秒の映像](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [4 言語のダウンロードと 24 本の AIX](DOWNLOADS.md)
+
+ダウンロードした `Misa-TaiChi.html` はオフラインで開けます。
+
+[ローカル版](index.html) · [サンプルのソース](examples/characters/misa-taichi/README.md) · [アニメーション付き GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [ロゴ素材](assets/brand/)
+
+ジムの「従来のデモ」から松風の二十四式を選んでください。 起勢から収勢までの 5 分 15 秒を繰り返し再生します。ドラッグで視点を変え、型の名前から各動作に移動できます。スペースキーで一時停止、左右キーでコマ送り。右上で言語を変更したり、Misa 360 と eye-v3 を開いたりできます。
+
+[![Misa 松風 · 二十四式太極拳](examples/characters/misa-taichi/preview-ja.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+
+```sh
+npm run preview:taichi -- ../Misa-TaiChi.html ja
+npm run demo:taichi -- ../Misa-TaiChi-ja ja
+```
+
+コードは MIT ライセンスです。キャラクター、動作、ロゴの利用範囲は次の資料で確認できます。 [ASSETS.md](examples/characters/misa-taichi/ASSETS.md)
+
+松風の実機性能は未測定です。以下の過去の測定値は別の作例のものです。
 
 Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するためのエンジンです。ランニングコーチや軌道、リングは Canvas の線で軽快に描けます。物体の前後関係をピクセルごとに判定する場合は、ソフトウェアラスタライザを使います。4 本のリングを使ったデモでは、同じ動きと視点で両方の描画方式を比較できます。
 
 [クイックスタート](#クイックスタート) · [キャラクターモデル](#キャラクターモデル) · [描画負荷の目安](#描画負荷の目安) · [実装例](#canvas-でリングを描く) · [開発に参加する](CONTRIBUTING.ja.md) · [変更履歴](CHANGELOG.ja.md)
 
+馬の尾が地面まで伸びる不具合を修正しました。Misa の両モデル、8 種類の動き、標準画質はそのままです。[描画設定と戻し方](examples/characters/RENDERING.md)で、同一フレームの再利用、ダブルバッファ、eye-v3 の R2 キャッシュを試せます。実験 B は初期状態で無効です。今回はローカルとシミュレーターで確認しました。以下のグラス実測値は過去の検証結果です。
+
 ## [Misa 360 · 1,000 三角形](examples/characters/misa-360/README.md)
 
-[GitHub リリース](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.0)からダウンロードするとオフラインで全方向から確認できます。GLB とグラス用デモは 27 個のジョイントと 8 種類の動作を共有します。以下はリポジトリのルートで実行します。
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+
+[旧版 v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)からダウンロードするとオフラインで全方向から確認できます。GLB とグラス用デモは 27 個のジョイントと 8 種類の動作を共有します。以下はリポジトリのルートで実行します。
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -83,7 +128,7 @@ npm test
 npm run bench
 ```
 
-`lib/` や比較デモのサンプルを変更したら、`npm run demo` で再生成してから `npm test` を実行してください。生成した `recording.html` と `recording.ink` は両方コミットします。馬のデモには当時のカーネルが埋め込まれています。
+`lib/` や比較デモのサンプルを変更したら、`npm run demo` で再生成してから `npm test` を実行してください。生成した `recording.html` と `recording.ink` は両方コミットします。馬のデモ `demo.html` にも同じカーネルを埋め込みます。
 
 ## 固定視点の再生とリアルタイム 3D
 
@@ -110,7 +155,7 @@ npm run bench
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-Codex では、`$skill-installer` に[このディレクトリ](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/main/skills/aiui-mono3d)のインストールを依頼することもできます。インストール後は、例えば次のように依頼できます。
+Codex では、`$skill-installer` に[このディレクトリ](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d)のインストールを依頼することもできます。インストール後は、例えば次のように依頼できます。
 
 > $aiui-mono3d を使って、4 種類のキャラクターを切り替えられるオフラインプレビューを作ってください。最初にサルを表示し、既存のプロジェクトはそのままにしてください。
 
@@ -229,6 +274,8 @@ async function initCube(ctx) {
 3. 物体ごとに `draw(mesh, matrix, focal)` を呼びます。`vertices` と `indices` はバイトオフセット、`count` は頂点数、`length` はインデックス数です。`solid` には先頭から背面カリングの対象にするインデックス数を指定します。閉じていない面の場合は 0 を推奨します。行列は行優先の 3 × 4、焦点距離は出力ピクセル単位です。投影時に作業用の頂点データが上書きされるため、描画前に毎回元のデータをコピーします。
 4. `finish()` は点灯ピクセル数を返します。共有 RGBA ビュー `pixels` を ImageData にコピーし、キャンバスに反映します。黒い部分は透明です。1 フレーム内の複数の物体で深度バッファを共有できます。
 5. 視点の位置が固定されている場合は、`offAxis` と `reproject` で広めの視野をキャッシュできます。視点の位置、メッシュ、照明、姿勢が変わったら再描画します。馬術アプリでは頭の動きが止まった時点で精細な表示に切り替えます。
+
+各バッファの範囲が重ならないようにします。作業領域、出力、頂点の開始位置は 4 バイト境界、インデックスは 2 バイト境界に揃えます。`length` と `solid` は 3 の倍数で、`0 ≤ solid ≤ length` を満たす必要があります。投影だけを行う場合は `length: 0` を指定します。描画時には範囲と投影パラメーターを検査します。毎フレームの走査を避けるため、各インデックスが `count` 未満、座標が有限、輝度が 0～255 であることを読み込み時に確認してください。
 
 距離 0.14 m より手前に頂点がある三角形は、全体を描画対象から外します。カーネルは投影、輝度、遮蔽を処理します。テクスチャと照明は呼び出し側で扱います。半透明面の並べ替え、物理演算、立体視、位置追跡は対象外です。
 

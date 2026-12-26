@@ -1,0 +1,77 @@
+<script def>{"navigationBarTitleText":"Mono3D · Misa","schema":{"data":{"type":"object","properties":{}}}}</script>
+<script setup>
+import wx from 'wx'
+import model from '../../assets/taichi.wasm'
+// ENGINE
+const ui=/* LOCALE */null
+export default {
+  data:{name:'Misa',angle:'0°',hint:ui.hint},
+  async onReady(){
+    try{
+      const result=await WebAssembly.instantiate(await model.arrayBuffer(),{})
+      if(this.dead)return
+      const ctx=wx.createCanvasContext('stage')
+      if(!ctx)throw Error('stage')
+      this.actor=new MisaTaiChi((result.instance||result).exports)
+      this.yaw=this.time=this.previous=0
+      this.paused=false
+      this.loop=createDirectShowcase(ctx,(screen,elapsed)=>{
+        if(!this.paused)this.time=(this.time+Math.max(0,elapsed-this.previous))%taichiSeconds
+        this.previous=elapsed
+        const i=formAt(this.time)
+        if(i!==this.last||this.yaw!==this.angle||this.paused!==this.still){
+          this.last=i
+          this.angle=this.yaw
+          this.still=this.paused
+          this.setData({name:(i<9?'0':'')+(i+1)+'  '+ui.names[i],angle:this.yaw+'°',hint:this.paused?ui.paused:ui.hint})
+        }
+        this.actor.paint(screen,this.time,this.yaw,121)
+      })
+      if(!this.hidden)this.loop.show()
+    }catch(e){
+      this.loop?.dispose()
+      this.actor=this.loop=null
+      if(!this.dead)this.setData({hint:ui.error})
+    }
+  },
+  onShow(){this.hidden=false;this.loop?.show()},
+  onHide(){this.hidden=true;this.loop?.hide()},
+  onUnload(){this.dead=true;this.loop?.dispose();this.loop=this.actor=null},
+  onKeyUp(event){
+    const {code,repeat}=event
+    if(!this.loop||this.dead||this.hidden||repeat)return
+    if(['KeyP','Enter','NumpadEnter','Space'].includes(code)){
+      this.paused=!this.paused
+      this.loop.setPaused(this.paused)
+    }else if(code==='ArrowLeft'||code==='ArrowRight'){
+      this.yaw=(this.yaw+(code==='ArrowLeft'?315:45))%360
+    }else if(code==='ArrowUp'||code==='ArrowDown'){
+      const delta=code==='ArrowUp'?-1:1
+      this.time=formStarts[(formAt(this.time)+delta+formStarts.length)%formStarts.length]
+    }else if(code==='KeyR'){
+      this.time=this.yaw=0
+      this.paused=false
+      this.loop.setPaused(false)
+    }else return
+    event.preventDefault?.()
+    this.loop.invalidate()
+  }
+}
+</script>
+<page>
+<view class="body">
+  <canvas id="stage" class="plane" width="480" height="352"/>
+  <image class="logo" src="/assets/icon.png"/>
+  <text class="name">{{name}}</text>
+  <text class="angle">{{angle}}</text>
+  <text class="hint">{{hint}}</text>
+</view>
+</page>
+<style>
+.body{width:480px;height:352px;background-color:#000;}
+.plane{position:absolute;left:0;top:0;width:480px;height:352px;}
+.logo{position:absolute;left:12px;top:8px;width:24px;height:24px;}
+.name{position:absolute;left:44px;top:9px;font-size:18px;color:#6fff9e;}
+.angle{position:absolute;right:12px;top:10px;font-size:16px;color:#57dc81;}
+.hint{position:absolute;left:0;bottom:4px;width:480px;text-align:center;font-size:14px;color:#70d689;}
+</style>

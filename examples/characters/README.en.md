@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Français](README.fr.md) · [Back to Mono3D](../../README.en.md)
 
+**[Misa Songfeng · Tai Chi in 24 forms](misa-taichi/README.md)** · [Play offline](../../index.html) · [Animated GLB](misa-taichi/Misa-TaiChi.glb)
+
 **[Misa 360 · 1,000 triangles](misa-360/README.md)** · [GLB](misa-360/Misa.glb) · [360°](misa-360/Misa.png)
 
 [Misa eye-v3](misa-eye-v3/README.md) · Optional example with 869 vertices, a right index ring and bare wrists

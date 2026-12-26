@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJNb25vM0QiPgo8Y2lyY2xlIGN4PSI2NCIgY3k9IjY0IiByPSI2MiIgZmlsbD0iIzA2MzgyOCIvPgo8cGF0aCBmaWxsPSIjNjVmYTllIiBkPSJNNSA2NGE1OSA1OSAwIDAgMSAxMTggMGEyOS41IDI5LjUgMCAwIDEtNTkgMGEyOS41IDI5LjUgMCAwIDAtNTkgMFoiLz4KPGNpcmNsZSBjeD0iNjQiIGN5PSI2NCIgcj0iNTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzY1ZmE5ZSIgc3Ryb2tlLXdpZHRoPSI0Ii8+CjxjaXJjbGUgY3g9IjM0LjUiIGN5PSI2NCIgcj0iMTAuNSIgZmlsbD0iIzY1ZmE5ZSIvPgo8Y2lyY2xlIGN4PSI5My41IiBjeT0iNjQiIHI9IjEwLjUiIGZpbGw9IiMwNjM4MjgiLz4KPC9zdmc+Cg==">
 <title>Mono3D · 录屏实验室</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#080d0d;color:#e2eeeb;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
 main{max-width:1100px;padding:20px clamp(15px,4vw,40px);margin:auto}header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-header{padding:6px 0 14px;border-bottom:1px solid #253632;letter-spacing:.06em}header strong{font-size:19px}strong span,a,.live{color:#8afca1} #error{color:#ff9e80}
+header{padding:6px 0 14px;border-bottom:1px solid #253632;letter-spacing:.06em}header strong{font-size:19px}header strong svg{width:100%;height:auto}strong span,a,.live{color:#8afca1} #error{color:#ff9e80}
 p,footer,header small,small,.hud{color:#a1b9b2}h1{font-size:clamp(26px,3vw,40px);line-height:1.2;letter-spacing:-.03em;margin:28px 0 10px}p{margin:8px 0 19px}
 section{display:grid;grid-template-columns:1.5fr 1fr;gap:24px}article{min-width:0}.controls{display:grid;gap:9px;margin-top:10px}
 button,select{cursor:pointer;background:#121f1c;color:inherit;border:1px solid #395049;font:inherit;border-radius:9px;padding:9px 15px}
@@ -17,7 +18,22 @@ dd{margin:0;font:600 clamp(22px,2.6vw,32px) ui-monospace,monospace;color:#abfbbc
 input{accent-color:#7af397;max-width:58%;width:100%}footer{border-top:1px solid #253632;padding:15px 0;font-size:14px}a{text-underline-offset:5px}
 @media(max-width:720px){section{grid-template-columns:1fr;gap:10px}h1{margin-top:14px}dl{margin:8px 0}.controls button{padding:6px 10px}}
 </style></head><body><main>
-<header><strong>AIUI <span>Mono3D</span></strong><small>v0.14.0　／　480 × 352</small></header>
+<header><strong style="display:flex;width:130px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 528 128" width="528" height="128" role="img" aria-label="Mono3D">
+<circle cx="64" cy="64" r="62" fill="#063828"/>
+<path fill="#65fa9e" d="M5 64a59 59 0 0 1 118 0a29.5 29.5 0 0 1-59 0a29.5 29.5 0 0 0-59 0Z"/>
+<circle cx="64" cy="64" r="58" fill="none" stroke="#65fa9e" stroke-width="4"/>
+<circle cx="34.5" cy="64" r="10.5" fill="#65fa9e"/>
+<circle cx="93.5" cy="64" r="10.5" fill="#063828"/>
+<g fill="none" stroke="#9bffbf" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
+<path d="M160 94V34l26 39 26-39v60"/>
+<circle cx="250" cy="72" r="22"/>
+<path d="M288 94V51m0 19a20 20 0 0 1 40 0v24"/>
+<circle cx="366" cy="72" r="22"/>
+<path d="M405 35h39l-24 25h6c29 0 27 36-2 36-9 0-16-3-21-9"/>
+<path d="M464 34h19a30 30 0 0 1 0 60h-19Z"/>
+</g>
+</svg>
+</strong><small>v0.16.1　／　480 × 352</small></header>
 <h1>同一段动作，三种画法</h1>
 <p>拖动陀螺改变视角，双击回正。切换画法时，四个环的运动相位保持一致。</p>
 <section><article>
@@ -54,35 +70,68 @@ function product(a,b) {
 
 // AIUI single-green pinhole renderer. The 30° diagonal is a nominal FOV;
 // use the calibrated active display diagonal here when available.
-const focalFor=(fov=30)=>Math.hypot(240,176)/Math.tan(fov*Math.PI/360);
+function focalFor(fov=30){
+  if(!Number.isFinite(fov)||fov<=0||fov>=180)throw new RangeError('invalid diagonal field of view');
+  return Math.hypot(240,176)/Math.tan(fov*Math.PI/360);
+}
 const pixelBytes=480*352*4;
 const workBytes=scale=>480*352*5*scale*scale;
 async function loadMono3D(bytes,memory,scratch,out){
   const library=await WebAssembly.instantiate(bytes,{env:{memory}});
   return new Mono3D((library.instance||library).exports,memory,scratch,out);
 }
+// The kernel uses signed i32 end pointers. Check byte ranges before Wasm
+// truncates a fractional offset or converts a missing argument to zero.
+function validSpan(start,end,alignment,capacity){
+  return Number.isSafeInteger(start)&&start>=0&&start%alignment===0&&
+    end<=capacity&&end<=0x7fffffff;
+}
+function finiteMatrix(m){
+  if(m?.length!==12)return false;
+  for(let i=0;i<12;i++)if(!Number.isFinite(m[i])||!Number.isFinite(Math.fround(m[i])))return false;
+  return true;
+}
 class Mono3D{
   constructor(kernel,memory,scratch,out){
     this.wasm=kernel;this.memory=memory;
     this.scratch=scratch;this.out=out;
-    if((scratch|out)&3||scratch<0||out<0||out+pixelBytes>memory.buffer.byteLength)throw Error('invalid frame storage');
+    const capacity=memory.buffer.byteLength;
+    if(!validSpan(scratch,scratch+workBytes(1),4,capacity)||!validSpan(out,out+pixelBytes,4,capacity))
+      throw new RangeError('invalid frame storage');
     this.pixels=new Uint8Array(memory.buffer,out,pixelBytes);
   }
   begin(scale=1){
-    const end=this.scratch+workBytes(scale);
-    if((scale!==1&&scale!==2)||end>this.memory.buffer.byteLength||
-      (end>this.out&&this.scratch<this.out+pixelBytes))throw Error('invalid depth storage');
-    this.scale=scale;
+    this.scale=0;
+    if(scale!==1&&scale!==2)throw new RangeError('invalid sample scale');
+    const end=this.scratch+workBytes(scale),capacity=this.memory.buffer.byteLength;
+    if(this.pixels.byteLength!==pixelBytes||!validSpan(this.scratch,end,4,capacity)||
+       this.out!==this.pixels.byteOffset||(end>this.out&&this.scratch<this.out+pixelBytes))
+      throw new RangeError('invalid depth storage');
     // 1x writes RGBA during draw(), so begin() also clears the output.
     this.wasm.begin(this.scratch,scale,this.out);
+    this.scale=scale;
+    this.depthEnd=end;
+  }
+  meshSpan(start,end,alignment){
+    return validSpan(start,end,alignment,this.memory.buffer.byteLength)&&
+      (end<=this.scratch||start>=this.depthEnd)&&(end<=this.out||start>=this.out+pixelBytes);
   }
   // XYZ + intensity [0,255] Float32 vertices, rewritten to screen space.
   // Validated Uint16 triangles: closed front-facing shells before open sheets.
-  draw(mesh,matrix,focal){
-    this.wasm.draw(this.scratch,this.scale,mesh.vertices,mesh.count,
-      mesh.indices,mesh.solid,mesh.length,focal,...matrix);
+  draw({vertices,count,indices,solid=0,length},matrix,focal){
+    if(!this.scale)throw new Error('call begin before draw');
+    const vEnd=vertices+count*16,iEnd=indices+length*2;
+    if(!Number.isSafeInteger(count)||count<0||!Number.isSafeInteger(length)||length<0||length%3||
+       !Number.isSafeInteger(solid)||solid<0||solid>length||solid%3||
+       !this.meshSpan(vertices,vEnd,4)||
+       (length&&(!count||!this.meshSpan(indices,iEnd,2)||(vertices<iEnd&&indices<vEnd))))
+      throw new RangeError('invalid mesh storage or triangle count');
+    if(!finiteMatrix(matrix)||!Number.isFinite(focal)||!(Math.fround(focal)>0)||
+       !Number.isFinite(Math.fround(focal*this.scale)))throw new RangeError('invalid projection');
+    this.wasm.draw(this.scratch,this.scale,vertices,count,length?indices:0,solid,length,focal,...matrix);
   }
   finish(){
+    if(!this.scale)throw new Error('call begin before finish');
     return this.wasm.finish(this.scratch,this.scale,this.out);
   }
 }
@@ -102,6 +151,9 @@ function reproject(c,source,m,lens){
   // cx, cy are relative to the top-left of the source, which may be
   // just a small transparent actor rectangle from a larger reference frame.
   const {surface,l,cx,cy,width=480,height=352}=source;
+  if(!finiteMatrix(m)||!Number.isFinite(lens)||lens<=0||!Number.isFinite(l)||l<=0||
+     !Number.isFinite(cx)||!Number.isFinite(cy)||!Number.isSafeInteger(width)||width<1||
+     !Number.isSafeInteger(height)||height<1)throw new RangeError('invalid reprojection');
   if(m[10]<.24)return false;
   const straight=Math.abs(m[0]-1)+Math.abs(m[5]-1)+Math.abs(m[10]-1)<1e-14;
   if(straight){
@@ -112,10 +164,17 @@ function reproject(c,source,m,lens){
   // A cropped pose can supply a single immutable Canvas snapshot for all
   // patches. This path owns a stage with an identity transform. The public
   // drawImage path also supports an existing caller transform.
-  const pattern=source.pattern;
+  if(!source.pattern)return projectTiles(c,source,m,lens,width,height);
+  c.save();
+  try{
+    c.fillStyle=source.pattern;
+    return projectTiles(c,source,m,lens,width,height);
+  }finally{c.restore();}
+}
+function projectTiles(c,source,m,lens,width,height){
+  const {pattern,surface,l,cx,cy}=source;
   const tw=source.tileWidth>=1?source.tileWidth:48,th=source.tileHeight>=1?source.tileHeight:44;
   let any=false;
-  if(pattern){c.save();c.fillStyle=pattern;}
   for(let j=0;j<height;j+=th)for(let k=0;k<width;k+=tw){
     const w=Math.min(tw,width-k),h=Math.min(th,height-j);
     const x=k+w*.5-cx,y=cy-j-h*.5,z=l*m[10]-m[8]*x-m[9]*y;
@@ -133,13 +192,14 @@ function reproject(c,source,m,lens){
       c.setTransform(a,b,e,d,X-a*tx-e*ty,Y-b*tx-d*ty);
       c.fillRect(k-u0,j-v0,ww,hh);
     }else{
-      c.save();c.transform(a,b,e,d,X,Y);
-      c.drawImage(surface,k-u0,j-v0,ww,hh,-w/2-u0,-h/2-v0,ww,hh);
-      c.restore();
+      c.save();
+      try{
+        c.transform(a,b,e,d,X,Y);
+        c.drawImage(surface,k-u0,j-v0,ww,hh,-w/2-u0,-h/2-v0,ww,hh);
+      }finally{c.restore();}
     }
     any=true;
   }
-  if(pattern)c.restore();
   return any;
 }
 

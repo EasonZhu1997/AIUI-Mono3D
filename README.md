@@ -1,14 +1,59 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/mono3d-dark.svg">
+  <img src="assets/brand/mono3d.svg" alt="Mono3D" width="224">
+</picture>
+
 # AIUI Mono3D · 单绿 3D 引擎
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.15.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+**v0.16.1**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+
+## [Misa 运动馆](index.html)
+
+选择太极拳、拳击、慢跑或跳绳，随时换装、转动视角或暂停。网页可模拟头动，眼镜工程可选姿态传感器。
+
+**[离线运动馆](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [下载 32 个 AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
+
+按经过时间播放动作，分别记录画面提交与实际换姿。运动馆默认离线运行，支持按需读取并校验动作分片。经典演示菜单新增同帧对照与相交检查。 R2 仍是对照，B 为实验配置。实机帧率与头动效果待验证。
+
+[API · AIUI · Web](examples/characters/misa-gym/README.md) · [调度](examples/characters/misa-eye-v3/PLAYBACK.md) · [分片](examples/assets/README.md) · [检测](tools/inspect/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
+
+```sh
+npm run preview:gym -- ../Misa-Gym.html
+npm run demo:gym -- ../Misa-Gym-zh zh
+```
+
+## Misa 松风 · 二十四式太极拳
+
+**[下载离线单页](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [完整演示包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [16 秒实录](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [四语下载与 24 个 AIX](DOWNLOADS.md)
+
+下载后用浏览器直接打开 `Misa-TaiChi.html`，无需联网。
+
+[本地入口](index.html) · [源码模板](examples/characters/misa-taichi/README.md) · [动画 GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [品牌图标](assets/brand/)
+
+在运动馆右上角的经典演示中选择松风二十四式。 Misa 会从起势开始，5 分 15 秒后收势并自然回环。拖动旋转，点招式名跳转，空格暂停，左右键逐帧查看。右上角可切换四种语言，也能进入 Misa 360 和 eye-v3。
+
+[![Misa 松风 · 二十四式太极拳](examples/characters/misa-taichi/preview-zh.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+
+```sh
+npm run preview:taichi -- ../Misa-TaiChi.html zh
+npm run demo:taichi -- ../Misa-TaiChi-zh zh
+```
+
+代码沿用 MIT。角色、动作与品牌的使用范围见 [ASSETS.md](examples/characters/misa-taichi/ASSETS.md)
+
+松风的设备表现尚未实测，以下其他示例的历史数据不能用于推算本例。
 
 给单色眼镜做三维场景时，哪些细节值得算到每个像素？这个仓库提供两种绘制方式，方便你在同一段动作上比较速度、遮挡和轮廓。
 
+观马演示已修复马尾拉丝。两款 Misa 均保留原模型、八个动作和默认画质。试用 [渲染选项与回退](examples/characters/RENDERING.md)，可选择相同画面复用、双缓冲或 eye-v3 的 R2 原画缓存。B 遮挡实验默认关闭。本版只在本机与模拟器验证，文中的历次眼镜数据各有独立测试条件。
+
 ## [Misa 360 · 1,000 面全视角模型](examples/characters/misa-360/README.md)
 
-下载 [GitHub 版本](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.0)即可离线旋转查看角色。GLB 和眼镜示例共用 27 个关节、8 组循环动作。下列命令从源码根目录运行。
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+
+下载 [历史版 v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)即可离线旋转查看角色。GLB 和眼镜示例共用 27 个关节、8 组循环动作。下列命令从源码根目录运行。
 
 ```sh
 npm run preview:misa-360 -- ../Misa-360.html
@@ -95,7 +140,7 @@ npm `0.14.0` 支持 `zh`、`en`、`ja`。省略语言参数会在目标目录下
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-也可以直接告诉 Codex「请用 `$skill-installer` 安装 https://github.com/EasonZhu1997/AIUI-Mono3D/tree/main/skills/aiui-mono3d 」。
+也可以直接告诉 Codex「请用 `$skill-installer` 安装 https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d 」。
 
 **安装后试一句**
 
@@ -179,7 +224,7 @@ npm test
 npm run bench
 ```
 
-改动 `lib/` 或 `examples/` 后，执行 `npm run demo` 重建离线实验室和 AIUI 单页，再跑测试。旧版马匹页单独保留原始快照。每次提交会检查演示页是否和源代码一致。
+改动 `lib/` 或 `examples/` 后，执行 `npm run demo` 重建离线实验室和 AIUI 单页，再跑测试。观马页保留原场景，构建时同步打包后的共享内存内核。每次提交会检查演示页是否和源代码一致。
 
 ## 固定镜头的动作回放
 
@@ -259,6 +304,8 @@ AIUI 页面通过相对路径导入 wasm 资源，用 `await asset.arrayBuffer()
 4. 调用 `finish()` 返回发光像素数。从 `pixels` 读取共享 RGBA 视图，复制到 ImageData 后提交画布。黑色区域使用透明背景。多次绘制可共用同一片深度缓冲。
 5. 固定眼点转头可选用 `offAxis` 和 `reproject` 做视野缓存。观察点、网格、光照或物体姿势改变时必须重新绘制。缓存只适用于 3DoF。视线停稳时，马术大师会再用精细网格计算一次。
 
+用字节偏移量指定互不重叠的缓冲区。工作区、输出和顶点按 4 字节对齐，索引按 2 字节对齐。`length` 和 `solid` 应为 3 的倍数，且 `0 ≤ solid ≤ length`。`length: 0` 只做投影。渲染器检查地址范围和投影参数。加载模型时还需检查每个索引小于 `count`、顶点坐标有限、亮度在 0 到 255 之间，避免每帧重复扫描。
+
 本版针对已知大小、固定观察范围的模型。深度小于 0.14 米的顶点会令相应三角形被舍弃，不做近裁剪面的三角形拆分。没有材质贴图、透明排序、物理碰撞、双目视差与空间定位。纹理和光照可由场景转换成顶点亮度，光栅化核心只负责单绿投影与遮挡。
 
 ## 编译与校验
@@ -274,7 +321,7 @@ npm test
 
 使用共享内存时请加载 `assets/mono3d.wasm`。当前内核没有动态分配，但 MoonBit 编译器仍会生成一段分配器初始化数据。直接加载中间文件会在实例化时改写场景的第 10000 至 10023 字节，可能拉长马尾的三角形。`tools/kernel.mjs` 只移除已核对的初始化段，遇到未知数据段会停止。更换编译器时请复核内核是否仍然完全使用调用方提供的工作区。
 
-`demo.html` 是随包演示快照，自带构建时的内核。改动源码并编译后，用 `node check.mjs` 和 `node bench.mjs` 测试更新后的 `assets/mono3d.wasm`。无需重建演示页即可运行这两项测试。
+改动内核并编译后，用 `node check.mjs` 和 `node bench.mjs` 测试更新后的 `assets/mono3d.wasm`。再运行 `npm run demo` 同步观马页和录屏实验室。
 
 ## 致谢
 

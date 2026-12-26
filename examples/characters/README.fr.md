@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français** · [Accueil](../../README.fr.md)
 
+**[Misa Songfeng · Tai-chi en 24 formes](misa-taichi/README.md)** · [Lecture hors ligne](../../index.html) · [GLB animé](misa-taichi/Misa-TaiChi.glb)
+
 **[Misa 360 · 1 000 triangles](misa-360/README.md)** · [GLB](misa-360/Misa.glb) · [360°](misa-360/Misa.png)
 
 [Misa eye-v3](misa-eye-v3/README.md) · Complément facultatif avec 869 sommets, une bague à l’index droit et les poignets nus

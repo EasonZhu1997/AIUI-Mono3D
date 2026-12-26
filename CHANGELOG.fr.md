@@ -2,6 +2,28 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.16.1 · 2026-12-26
+
+- Vérifier les plages de mémoire partagée, les triangles et les paramètres de projection avant le rendu. Le détourage GLB combine les valeurs alpha du matériau, des sommets et de la texture.
+- Corriger les retours en arrière sur les écrans à fréquence élevée et le choix des images aux limites des boucles. Ignorer les rappels des sessions précédentes et mieux gérer les défaillances du cache, des capteurs et du canevas.
+- Réutiliser les images encodées lorsque les images clés choisies respectent déjà la limite de recherche. Ajouter une comparaison image par image et vérifier les dépendances et le noyau avant de remplacer les pages de démonstration.
+
+## 0.16.0 · 2026-12-25
+
+- [Salle de sport Misa](examples/characters/misa-gym/README.md) · Choisissez le tai-chi, la boxe, le footing ou la corde à sauter. Changez de tenue ou de point de vue. Le navigateur simule les rotations de tête. Les lunettes peuvent utiliser le capteur d’orientation.
+- La lecture suit le temps écoulé et compte séparément les envois à l’écran et les changements de posture. La salle fonctionne hors ligne et peut vérifier des segments de mouvement à la demande. Dans Autres démos, comparez les mêmes images et examinez les intersections. R2 reste la référence et B est expérimental. La cadence et le suivi de tête sur lunettes restent à vérifier.
+
+## 0.15.2 · 2026-12-24
+
+- [Misa Songfeng · Tai-chi en 24 formes](index.html) · Le nouveau logo vert présente un taiji horizontal. La démonstration principale réunit les 24 figures de Misa Songfeng V3 dans une page hors ligne, un projet pour lunettes et un GLB animé.
+- Les cinq profils AIX existants restent disponibles. Le générateur reprend les corrections en anglais, en japonais et en français. Le rendu est de 960 × 704 sur le Web et de 480 × 352 sur les lunettes. [Code du modèle](examples/characters/misa-taichi/README.md)
+- Les performances de Songfeng sur les lunettes restent à mesurer. Les résultats ci-dessous concernent d’autres exemples.
+
+## 0.15.1 · 2026-12-24
+
+- Mettre à jour le noyau intégré à la démo du cheval et vérifier que son initialisation préserve la mémoire partagée.
+- Conserver les commandes habituelles pour les deux modèles Misa. Ajouter la réutilisation des images identiques, le double tampon, le cache R2 à pleine résolution et le masquage des faces occultées pour eye-v3. Comparer B avec R2 au même zoom. B est désactivé par défaut. Utiliser le même identifiant pour le projet et son AIX. [Options et vérification](examples/characters/RENDERING.md)
+
 ## 0.15.0 · 2026-12-22
 
 - [Misa 360](examples/characters/misa-360/README.md) · Ajout de Misa sous tous les angles avec 1 000 triangles, un GLB animé, une visionneuse hors ligne, une démo en quatre langues pour lunettes et des tests image par image.

@@ -2,6 +2,28 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
+## 0.16.1 · 2026-12-26
+
+- Validate shared memory ranges, triangle counts and projection inputs before rendering. GLB cutouts now combine material, vertex and texture alpha.
+- Fix backward motion on high refresh displays and sampling at loop boundaries. Discard callbacks from previous runs and recover from cache, sensor and canvas failures.
+- Reuse encoded frames when the automatic keyframe plan already meets the seek limit. Add a frame comparison tool and check demo imports and kernels before replacing pages.
+
+## 0.16.0 · 2026-12-25
+
+- [Misa Gym](examples/characters/misa-gym/README.md) · Choose Tai Chi, boxing, jogging or jump rope. Switch outfits, orbit or pause. The offline viewer simulates head turns. The glasses project can use the orientation sensor.
+- Playback follows elapsed time and counts submissions and pose changes separately. The gym runs offline and can verify optional motion chunks on demand. Open Classic demos to compare matching frames and inspect intersections. R2 remains the control. B is experimental. Frame rate and head tracking on glasses are unverified.
+
+## 0.15.2 · 2026-12-24
+
+- [Misa Songfeng · Tai Chi in 24 forms](index.html) · The horizontal green Tai Chi mark accompanies a new lead example. Songfeng V3 performs all 24 forms in an offline viewer, a glasses project and an animated GLB.
+- All five existing AIX profiles remain available. The generator includes the revised English, Japanese and French labels. The web raster is 960 × 704 and the glasses raster is 480 × 352. [Source template](examples/characters/misa-taichi/README.md)
+- Device performance for Songfeng is unmeasured. Historical results below belong to other examples.
+
+## 0.15.1 · 2026-12-24
+
+- Update the embedded horse renderer and guard shared memory during instantiation.
+- Keep both Misa entry points. Add repeat-frame reuse, double buffering, the full-resolution eye-v3 R2 cache and occlusion masks. Compare B with R2 at the same zoom. B is off by default. Use a single agent ID for each generated project and AIX. [Rendering options and verification](examples/characters/RENDERING.md)
+
 ## 0.15.0 · 2026-12-22
 
 - [Misa 360](examples/characters/misa-360/README.md) · Added the full-orbit Misa model with 1,000 triangles, an animated GLB, an offline viewer, a glasses demo in four languages and frame-by-frame checks.

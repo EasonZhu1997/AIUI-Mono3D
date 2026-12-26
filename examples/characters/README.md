@@ -2,6 +2,8 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
+**[Misa 松风 · 二十四式太极拳](misa-taichi/README.md)** · [离线播放](../../index.html) · [动画 GLB](misa-taichi/Misa-TaiChi.glb)
+
 **[Misa 360 · 1,000 面全视角模型](misa-360/README.md)** · [GLB](misa-360/Misa.glb) · [360°](misa-360/Misa.png)
 
 [Misa eye-v3](misa-eye-v3/README.md) · 可选补充，869 顶点、右食指戒圈、双腕无表

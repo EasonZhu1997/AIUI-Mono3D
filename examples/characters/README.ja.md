@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md) · [Mono3D に戻る](../../README.ja.md)
 
+**[Misa 松風 · 二十四式太極拳](misa-taichi/README.md)** · [オフライン再生](../../index.html) · [アニメーション付き GLB](misa-taichi/Misa-TaiChi.glb)
+
 **[Misa 360 · 1,000 三角形](misa-360/README.md)** · [GLB](misa-360/Misa.glb) · [360°](misa-360/Misa.png)
 
 [Misa eye-v3](misa-eye-v3/README.md) · 追加サンプル。869 頂点、右手の人差し指に指輪、両手首に時計なし
