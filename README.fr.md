@@ -141,6 +141,8 @@ npm run bench
 
 Avec `npm run test:rg-trace`, [analysez les relevés RG et testez la lecture et le cache](tools/rg-trace/README.fr.md). Vous pouvez aussi utiliser vos propres mesures hors ligne, sans lunettes ni fichiers d’animation.
 
+`createEyePlayback(ctx, wasm, {adaptive:true, reuse:true})` active la cadence adaptative, la réutilisation exacte des couleurs et de la profondeur des deux segments précédents et le précalcul sur temps libre. Mesurez le coût avec `npm run bench:reuse`. La mise en cache peut ralentir le premier rendu. [Utilisation et retour au mode initial](tools/rg-trace/README.fr.md)
+
 Après une modification de `lib/` ou des exemples du laboratoire, exécutez `npm run demo` puis `npm test`. Incluez dans le commit les deux fichiers régénérés, `recording.html` et `recording.ink`. La compilation synchronise aussi le noyau de `demo.html`.
 
 ## Lecture à vue fixe et 3D en direct

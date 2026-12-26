@@ -39,6 +39,7 @@
     "./misa-gym.wasm": "./examples/characters/misa-gym/gym.wasm",
     "./character/build": "./tools/character.mjs",
     "./playback": "./lib/playback.js",
+    "./raster-cache": "./lib/raster-cache.js",
     "./playback-metrics": "./lib/playback-metrics.js",
     "./rigid-blend": "./lib/rigid-blend.js",
     "./assets": "./lib/assets.js",
@@ -85,14 +86,15 @@
     "demo:gym": "node tools/gym.mjs",
     "preview:gym": "node tools/gym.mjs --html",
     "test:gym": "node --test tools/gym.test.mjs",
-    "test:rg-trace": "node --test tools/rg-trace/analyze.test.mjs tools/rg-trace/playback.test.mjs tools/rg-trace/assets.test.mjs",
-    "test:playback": "node --test tools/playback.test.mjs",
+    "test:rg-trace": "node --test tools/rg-trace/analyze.test.mjs tools/rg-trace/followup.test.mjs tools/rg-trace/playback.test.mjs tools/rg-trace/assets.test.mjs",
+    "test:playback": "node --test tools/playback.test.mjs tools/reuse.test.mjs",
     "test:assets": "node --test tools/assets.test.mjs tools/assets-http.test.mjs",
     "test:inspect": "node --test tools/inspect/geometry.test.mjs tools/inspect/review.test.mjs",
     "inspect": "node tools/inspect/run.mjs",
     "demo:assets": "node examples/assets/demo.mjs",
     "bench:assets": "node examples/assets/bench.mjs",
-    "bench:playback": "node tools/playback-bench.mjs"
+    "bench:playback": "node tools/playback-bench.mjs",
+    "bench:reuse": "node tools/reuse-bench.mjs"
   },
   "license": "MIT"
 }

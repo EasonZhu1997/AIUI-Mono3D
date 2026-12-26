@@ -82,6 +82,28 @@ class Mono3D{
     if(!this.scale)throw new Error('call begin before finish');
     return this.wasm.finish(this.scratch,this.scale,this.out);
   }
+  // A complete 1x pass with disposable input vertices, never a partial
+  // layer. 2x owns additional sample and intensity planes and stays live.
+  renderPose(cache,frame,state,draw,{scale=1,warm=false}={}){
+    const render=()=>{
+      this.begin(scale)
+      try{
+        if(draw(this)?.then)throw TypeError('Synchronous render required')
+        this.finish()
+      }finally{this.scale=0}
+    }
+    if(!cache||scale!==1||frame.from){
+      if(warm)return false
+      cache?.clear()
+      render()
+      return {hit:false}
+    }
+    const buffer=this.memory.buffer
+    const planes={...state,width:480,rgba:new Uint32Array(buffer,this.out,pixelBytes/4),
+      depth:new Uint32Array(buffer,this.scratch,pixelBytes/4)}
+    this.scale=0
+    return warm?cache.warm(frame,planes,render):cache.draw(frame,planes,render)
+  }
 }
 
 // A 3DoF eye rotates without translating. At fixed eye position the set of
@@ -201,6 +223,17 @@ class FramePacer {
     if(!Number.isFinite(cost)||cost<0)throw new RangeError('cost');
     if(!this.accepted||this.last===this.now)throw new Error('call ready before submit');
     this.accepted=false;
+    return this.advance(cost,pose,warm,false)
+  }
+  // For an owner that already schedules deadlines. Do not call ready()
+  // on this path. There are no rejected display pulses to count as spare.
+  sample(now,cost,pose,warm=true){
+    if(!Number.isFinite(now)||!Number.isFinite(cost)||cost<0)throw new RangeError('sample')
+    if(this.now!=null&&now<=this.now)this.reset()
+    this.now=now
+    return this.advance(cost,pose,warm,true)
+  }
+  advance(cost,pose,warm,timed){
     const now=this.now,previous=this.last;
     this.last=now;
     const repeats=pose!=null&&pose===this.pose;
@@ -217,10 +250,14 @@ class FramePacer {
     // its normal budget. Two or more stalls restore the original span.
     const elapsed=this.span-(this.stalls===1?this.excess:0);
     const urgent=gap>=600||this.stalls>=3||(n>=5&&this.repeated===n);
-    const busy=(n>=5&&this.repeated>=n*.6)||(elapsed>=650&&(
-      elapsed>period*n*1.28||this.work>n*period*.72||
-      (this.late>=3&&this.late>n*.25&&elapsed>period*n*1.1)||
-      this.repeated>n*(elapsed<1200?.30:.15)));
+    const countHolds=!timed||this.hz>15
+    const workLimit=timed ? .78 : .72
+    const lateLimit=timed ? .32 : .25
+    const recoveryLate=timed ? .15 : .10
+    const busy=(countHolds&&n>=5&&(!timed||elapsed>=250)&&this.repeated>=n*.6)||(elapsed>=650&&(
+      elapsed>period*n*1.28||this.work>n*period*workLimit||
+      (this.late>=3&&this.late>n*lateLimit&&elapsed>period*n*(timed?1.15:1.1))||
+      (countHolds&&this.repeated>n*(elapsed<1200?.30:.15))));
     const before=this.level;
     if(urgent||busy){
       this.level=Math.min(this.rates.length-1,urgent?this.rates.length-1:this.level+1);
@@ -229,8 +266,8 @@ class FramePacer {
       if(!warm)this.stable=null;
       if(this.span<1500)return this.hz;
       const higher=this.rates[this.level-1];
-      if(higher&&warm&&this.stalls===0&&this.late<=n*.1&&
-         this.work<n*710/higher&&this.spare>=n*.4&&this.repeated<=1){
+      if(higher&&warm&&this.stalls===0&&this.late<=n*recoveryLate&&
+         this.work<n*710/higher&&(timed||this.spare>=n*.4)&&this.repeated<=1){
         if(this.stable==null)this.stable=now-this.span;
         if(now-this.stable>=this.recoveryMs){this.level--;this.stable=null}
       }else this.stable=null;

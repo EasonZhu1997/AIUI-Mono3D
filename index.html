@@ -568,6 +568,111 @@ class CharacterRack {
   }
 }
 
+// Render cadence and motion time are independent. Feed a monotonic clock (ms).
+// Use one instance per foreground scene. No dependency on wx or a browser.
+class FramePacer {
+  constructor({rates=[40,30,20,15,10], recoveryMs=4500}={}) {
+    if (!Array.isArray(rates)||!rates.length||rates.some((h,i)=>
+        !Number.isFinite(h)||h<1||h>240||(i&&rates[i-1]<=h)) ||
+        !Number.isFinite(recoveryMs)||recoveryMs<1500)
+      throw new RangeError('rates must descend and recovery must be >= 1500 ms');
+    this.rates=rates.slice();
+    this.recoveryMs=recoveryMs;
+    this.reset();
+  }
+  get hz(){return this.rates[this.level]}
+  reset(){
+    this.level=0;
+    this.due=this.last=this.stable=this.now=null;
+    this.skips=0;this.accepted=false;
+    this.clearWindow();
+  }
+  clearWindow(){
+    this.n=this.span=this.work=this.late=this.stalls=this.excess=this.repeated=this.spare=0;
+    this.pose=undefined;
+  }
+  // Call once per display opportunity. Keep phase through small jitter,
+  // never submit a catch-up burst after suspension.
+  ready(now){
+    if(!Number.isFinite(now))throw new RangeError('time');
+    if(this.now!=null&&now<this.now)this.reset();
+    this.now=now;this.accepted=false;
+    const period=1000/this.hz;
+    if(this.due!=null&&now<this.due-Math.min(7,period*.22)){
+      this.skips++;
+      return false;
+    }
+    if(this.due==null||now-this.due>period*.55)this.due=now;
+    this.due+=period;this.accepted=true;
+    return true;
+  }
+  // A bounded preparation budget, usable after either a draw or a skip.
+  idleMs(now,limit=6,reserve=6){
+    if(![now,limit,reserve].every(Number.isFinite)||limit<0||reserve<0)
+      throw new RangeError('invalid budget');
+    return this.due==null?0:Math.max(0,Math.min(limit,this.due-now-reserve));
+  }
+  // Call exactly once after a successful ready(). Only pass a pose ID
+  // when the actor is supposed to move. A held pose is not a dropped frame.
+  submit(cost,pose,warm=true){
+    if(!Number.isFinite(cost)||cost<0)throw new RangeError('cost');
+    if(!this.accepted||this.last===this.now)throw new Error('call ready before submit');
+    this.accepted=false;
+    return this.advance(cost,pose,warm,false)
+  }
+  // For an owner that already schedules deadlines. Do not call ready()
+  // on this path. There are no rejected display pulses to count as spare.
+  sample(now,cost,pose,warm=true){
+    if(!Number.isFinite(now)||!Number.isFinite(cost)||cost<0)throw new RangeError('sample')
+    if(this.now!=null&&now<=this.now)this.reset()
+    this.now=now
+    return this.advance(cost,pose,warm,true)
+  }
+  advance(cost,pose,warm,timed){
+    const now=this.now,previous=this.last;
+    this.last=now;
+    const repeats=pose!=null&&pose===this.pose;
+    this.pose=pose;
+    if(previous==null)return this.hz;
+    const gap=now-previous,period=1000/this.hz,n=++this.n;
+    this.span+=gap;
+    this.work+=Math.min(2*period,cost);
+    this.spare+=this.skips;this.skips=0;
+    if(repeats)this.repeated++;
+    if(gap>period*1.36)this.late++;
+    if(gap>=Math.max(90,period*1.8)){this.stalls++;this.excess=gap-period}
+    // One delayed wake should not throttle a whole sequence. Count it at
+    // its normal budget. Two or more stalls restore the original span.
+    const elapsed=this.span-(this.stalls===1?this.excess:0);
+    const urgent=gap>=600||this.stalls>=3||(n>=5&&this.repeated===n);
+    const countHolds=!timed||this.hz>15
+    const workLimit=timed ? .78 : .72
+    const lateLimit=timed ? .32 : .25
+    const recoveryLate=timed ? .15 : .10
+    const busy=(countHolds&&n>=5&&(!timed||elapsed>=250)&&this.repeated>=n*.6)||(elapsed>=650&&(
+      elapsed>period*n*1.28||this.work>n*period*workLimit||
+      (this.late>=3&&this.late>n*lateLimit&&elapsed>period*n*(timed?1.15:1.1))||
+      (countHolds&&this.repeated>n*(elapsed<1200?.30:.15))));
+    const before=this.level;
+    if(urgent||busy){
+      this.level=Math.min(this.rates.length-1,urgent?this.rates.length-1:this.level+1);
+      this.stable=null;
+    }else{
+      if(!warm)this.stable=null;
+      if(this.span<1500)return this.hz;
+      const higher=this.rates[this.level-1];
+      if(higher&&warm&&this.stalls===0&&this.late<=n*recoveryLate&&
+         this.work<n*710/higher&&(timed||this.spare>=n*.4)&&this.repeated<=1){
+        if(this.stable==null)this.stable=now-this.span;
+        if(now-this.stable>=this.recoveryMs){this.level--;this.stable=null}
+      }else this.stable=null;
+    }
+    if(this.level!==before)this.due=now+1000/this.hz;
+    this.clearWindow();
+    return this.hz;
+  }
+}
+
 // A pose key is a stable scalar or an immutable view of the actual pose.
 // Never include camera, time, clip name, cache slot or submission number.
 function samePose(a,b){
@@ -682,6 +787,7 @@ class PlaybackMetrics {
 
 
 
+
 function nonnegative(ms){
   if(!Number.isFinite(ms)||ms<0)throw RangeError('Invalid playback time')
   return ms
@@ -738,6 +844,7 @@ function createTimeline(source,{repeat,offsetMs=0,from=null,blendMs=0}={}){
     const fade=first?blendMs:clip.blendMs??0
     frame.elapsedMs=ended?durationMs:elapsedMs
     frame.segment=lo
+    frame.serial=cycles?Math.floor(elapsedMs/durationMs)*clips.length+lo:lo
     frame.segmentMs=segmentMs
     frame.ended=ended
     frame.nextSegmentMs=ends[lo]-local
@@ -757,7 +864,25 @@ function createTimeline(source,{repeat,offsetMs=0,from=null,blendMs=0}={}){
     }
     return frame
   }
-  return {durationMs,sample}
+  return {durationMs,sample,repeat:cycles,boundaries:Object.freeze(ends)}
+}
+
+// A target inside a source cell tolerates timer jitter around its edge.
+// At 40 Hz a 30/32 Hz source needs one additional display opportunity
+// every 3/4 cells. A static camera still submits each distinct pose once.
+function sourceDeadline(frame,hz,phaseMs,moving,repeat,clocked){
+  const fps=frame.clip.fps
+  if(frame.from)return
+  if(phaseMs&&hz===40&&(fps===30||fps===32)&&(moving||clocked)){
+    const cell=1000/fps
+    const index=Math.floor(frame.timeMs/cell+1e-6)
+    const half=(index+.5)*cell+phaseMs-frame.timeMs
+    if(index%(fps===30?3:4)===0&&half>0)return half
+    return frame.nextRowMs+phaseMs
+  }
+  if(phaseMs&&hz===fps&&(hz===30||hz===40))return frame.nextRowMs+phaseMs
+  if(!moving&&(fps<=hz||(repeat&&!clocked)))return frame.nextRowMs+
+    (hz===40&&(fps===30||fps===32)?phaseMs:0)
 }
 
 function playbackHost(){
@@ -769,15 +894,34 @@ function playbackHost(){
 
 // One deadline timer and (when available) a display pulse which can rescue
 // a lost timer. Either can advance playback on its own. Neither owns time.
-function createPlayback({host=playbackHost(),hz=44,draw,metrics,onSubmit,onEnd,
-                                continuous=false}={}){
+function createPlayback({host=playbackHost(),adaptive=false,hz=adaptive?40:44,draw,metrics,onSubmit,onEnd,
+                                continuous=false,phaseMs=adaptive?7:0,
+                                warm,warmMs=4,onReset}={}){
   if(!Number.isFinite(hz)||hz<1||hz>240||typeof draw!=='function'||
+     (adaptive&&hz!==40&&hz!==30)||!Number.isFinite(phaseMs)||phaseMs<0||phaseMs>=12.5||
+     !Number.isFinite(warmMs)||warmMs<0||(warm!=null&&typeof warm!=='function')||
      !['now','setTimeout','clearTimeout'].every(k=>typeof host[k]==='function'))
     throw RangeError('Invalid playback host, draw or rate')
-  const period=1000/hz,watch=host.requestAnimationFrame&&host.cancelAnimationFrame
+  const pacer=adaptive?new FramePacer({rates:hz===40?[40,30,15]:[30,15,10],recoveryMs:1800}):null
+  const watch=host.requestAnimationFrame&&host.cancelAnimationFrame
+  let rate=hz,period=1000/hz,warmBlocked=false,previousTime=null,missMs=0
+  let lastClock=null,correction=0
   let timeline=null,visible=true,paused=false,dead=false,finished=false,retry=false
   let pending=0,epoch=0,timer=null,raf=null,base=null,held=0,previous=null,lastDraw=null
 
+  function clock(){
+    const raw=host.now()
+    if(!Number.isFinite(raw))throw RangeError('Invalid playback clock')
+    if(lastClock!=null&&raw<lastClock){
+      // A restarted host clock must not leave a timer waiting for the old
+      // epoch, or let a cached pose skip the first repaint after recovery.
+      correction+=lastClock-raw
+      retry=true
+      reset()
+    }
+    lastClock=raw
+    return raw+correction
+  }
   function elapsed(now){
     return base==null?held:Math.max(0,now-base)
   }
@@ -787,8 +931,17 @@ function createPlayback({host=playbackHost(),hz=44,draw,metrics,onSubmit,onEnd,
     if(raf)host.cancelAnimationFrame(raf.id)
     timer=raf=null
   }
+  function reset(){
+    pacer?.reset()
+    rate=hz
+    period=1000/hz
+    warmBlocked=false
+    missMs=0
+    previousTime=null
+    onReset?.()
+  }
   function pulse(){
-    if(!timer||host.now()<timer.at)return false
+    if(!timer||clock()<timer.at)return false
     const at=timer.at
     host.clearTimeout(timer.id)
     timer=null
@@ -798,10 +951,10 @@ function createPlayback({host=playbackHost(),hz=44,draw,metrics,onSubmit,onEnd,
   function observe(){
     if(!watch||!timer)return
     if(raf){
-      if(host.now()-raf.since<Math.max(100,period*2))return
+      if(clock()-raf.since<Math.max(100,period*2))return
       host.cancelAnimationFrame(raf.id)
     }
-    const job=raf={since:host.now()}
+    const job=raf={since:clock()}
     job.id=host.requestAnimationFrame(()=>{
       if(raf!==job)return
       raf=null
@@ -815,35 +968,43 @@ function createPlayback({host=playbackHost(),hz=44,draw,metrics,onSubmit,onEnd,
       if(timer!==job)return
       timer=null
       // Some hosts truncate fractional delays.
-      if(host.now()<at){schedule(at);return}
+      if(clock()<at){schedule(at);return}
       run(false,at)
-    },Math.max(1,Math.ceil(at-host.now())))
+    },Math.max(1,Math.ceil(at-clock())))
     observe()
   }
   function run(force,due,rescued=false){
     if(!timeline||dead||!visible)return
-    const token=epoch,now=host.now()
+    const token=epoch,now=clock()
+    if(previousTime!=null&&now-previousTime>=600){
+      // Never carry a speculative result over a suspended host clock.
+      onReset?.()
+      force=true
+    }
+    previousTime=now
     const frame=timeline.sample(elapsed(now))
+    frame.hz=rate
     const moving=typeof continuous==='function'?continuous(frame):continuous
     // A cut can change the camera or the surface while keeping the same
     // source pose. Repaint that cut, but leave pose counting to the key.
     const repeat=!retry&&!frame.from&&!moving&&lastDraw?.segment===frame.segment&&
       samePose(previous,frame.poseKey)
-    let end=now,origin=due??now
+    let end=now,origin=due??now,result
     if(force||!repeat){
       // Synchronous. Returning false means no frame was committed. Keep
       // the first sample pinned until it really lands, then use wall time.
-      const result=draw(frame)
+      result=draw(frame)
       if(result?.then)throw TypeError('Prepare asynchronously before draw')
       if(token!==epoch)return
-      end=host.now()
+      end=clock()
+      if(result?.hit===false)missMs=end-now
       retry=result===false
       if(!retry){
         if(base==null&&!paused&&!finished){base=end-held;origin=end}
         previous=result?.poseKey??(frame.from?null:frame.poseKey)
         lastDraw=frame
         metrics?.submit(end,previous,{hit:result?.hit,costMs:end-now})
-        onSubmit?.(frame,{at:end,hit:result?.hit,poseKey:previous,costMs:end-now})
+        onSubmit?.(frame,{at:end,hit:result?.hit,distance:result?.distance,poseKey:previous,costMs:end-now})
         if(token!==epoch)return
       }
     }
@@ -861,17 +1022,46 @@ function createPlayback({host=playbackHost(),hz=44,draw,metrics,onSubmit,onEnd,
     // A display-only host can wake up to one refresh late. Clamping each
     // such pulse to a fraction of a tick repeatedly loses the original phase
     // (e.g. 44 Hz on a 60 Hz display degrades towards every second pulse).
-    let next=rescued&&now-origin<period*3?origin+period:Math.max(now-period*.45,origin)+period
-    if(base!=null&&!retry){
-      if(!moving&&!frame.from&&(frame.clip.fps<=hz||repeat))
-        next=base+frame.elapsedMs+frame.nextRowMs
-      next=Math.min(next,base+frame.elapsedMs+frame.nextSegmentMs)
+    function deadline(){
+      let next=rescued&&now-origin<period*3?origin+period:Math.max(now-period*.45,origin)+period
+      if(base!=null&&!retry){
+        const start=base+frame.elapsedMs
+        const wait=sourceDeadline(frame,rate,phaseMs,moving,repeat,!!pacer)
+        if(wait!=null)next=start+wait
+        next=Math.min(next,start+frame.nextSegmentMs)
+      }
+      return next
+    }
+    let next=deadline()
+    if(!force&&warm&&warmMs&&missMs<=warmMs&&!warmBlocked&&!moving&&!frame.from&&rate>=30&&
+       result?.hit&&!result.distance&&!result.warmed&&end-now<10){
+      const begin=clock()
+      if(begin+warmMs+6<=next){
+        const candidate=timeline.sample(next-base)
+        if(!candidate.from&&!candidate.ended){
+          const stop=begin+warmMs
+          const job=warm(candidate,stop)
+          if(token!==epoch)return
+          end=clock()
+          if(job?.then)throw TypeError('Warm must be synchronous')
+          if(end>stop)warmBlocked=true
+        }
+      }
+    }
+    if(pacer&&!retry&&(!force||pacer.last==null)){
+      const target=pacer.sample(now,clock()-now)
+      if(target!==rate){
+        rate=target
+        period=1000/rate
+        origin=now
+        next=deadline()
+      }
     }
     schedule(Math.max(end+1,next))
   }
   function play(source,options={}){
     if(dead)return
-    const now=host.now(),inputAt=options.inputAt??now
+    const now=clock(),inputAt=options.inputAt??now
     if(!Number.isFinite(inputAt)||inputAt>now)throw RangeError('Invalid input time')
     const last=options.matchPhase&&timeline?.sample(elapsed(now))
     const first=Array.isArray(source)?source[0]:source
@@ -880,20 +1070,31 @@ function createPlayback({host=playbackHost(),hz=44,draw,metrics,onSubmit,onEnd,
     // partially mixed pose. Don't keep a linked history of old timelines.
     const from=lastDraw&&{clip:lastDraw.clip,row:lastDraw.row,timeMs:lastDraw.timeMs,
       phase:lastDraw.phase,poseKey:previous,mixed:!!lastDraw.from}
-    const next=createTimeline(source,{...options,offsetMs,from})
+    const resume=options.preserveTime&&timeline
+    const next=createTimeline(source,{...options,repeat:options.repeat??resume?.repeat,offsetMs,from})
+    if(resume&&(resume.repeat!==next.repeat||resume.boundaries.length!==next.boundaries.length||
+       resume.boundaries.some((end,i)=>end!==next.boundaries[i])))throw RangeError('Timeline boundaries changed')
+    const at=resume?elapsed(now):0
     pending++
     cancel()
+    if(resume)onReset?.()
+    else reset()
     timeline=next
     previous=base=lastDraw=null
-    held=0
+    held=at
+    if(resume&&!paused)base=now-at
     finished=retry=false
     metrics?.input(inputAt)
     run(true)
   }
   async function prepare(load,options={}){
     if(dead||!visible)return false
-    const ticket=++pending,inputAt=options.inputAt??host.now()
-    const stale=()=>ticket!==pending
+    const start=clock(),timeout=options.timeoutMs??Infinity
+    if(timeout!==Infinity)nonnegative(timeout)
+    const ticket=++pending,inputAt=options.inputAt??start
+    const stale=()=>ticket!==pending||options.signal?.aborted||clock()-start>=timeout||
+      !!(options.preserveTime&&(finished||paused))
+    if(stale())return false
     let clip
     try{clip=await load(stale)}catch(e){if(stale())return false;throw e}
     if(stale())return false
@@ -901,18 +1102,21 @@ function createPlayback({host=playbackHost(),hz=44,draw,metrics,onSubmit,onEnd,
     return true
   }
   function freeze(){
-    held=elapsed(host.now())
+    held=elapsed(clock())
     base=null
     cancel()
+    reset()
   }
   function restart(){
     cancel()
-    if(!paused&&lastDraw&&!finished)base=host.now()-held
+    reset()
+    if(!paused&&lastDraw&&!finished)base=clock()-held
     run(true)
   }
   return {
     play,prepare,pulse,
-    get elapsedMs(){return elapsed(host.now())},
+    get hz(){return rate},
+    get elapsedMs(){return elapsed(clock())},
     setPaused(value){
       if(dead||paused===!!value)return
       paused=!!value
@@ -925,13 +1129,13 @@ function createPlayback({host=playbackHost(),hz=44,draw,metrics,onSubmit,onEnd,
     },
     hide(){if(visible&&!dead){pending++;visible=false;freeze()}},
     show(){if(!visible&&!dead){visible=true;restart()}},
-    invalidate(){if(visible&&!dead){cancel();run(true)}},
+    invalidate(){if(visible&&!dead){cancel();reset();run(true)}},
     dispose(){
       if(dead)return
       freeze()
       pending++
       dead=true
-      timeline=previous=draw=metrics=onSubmit=onEnd=lastDraw=null
+      timeline=previous=draw=metrics=onSubmit=onEnd=lastDraw=warm=onReset=null
     }
   }
 }
@@ -1375,12 +1579,12 @@ class AssetLoader {
 // One slot per visible actor. Publish only after asynchronous preparation
 // (e.g. Wasm instantiation) completes, retaining the last good frame on error.
 class AssetSlot {
-  constructor(builtin){this.current=this.builtin=builtin}
+  constructor(builtin){this.current=this.builtin=builtin;this.generation=0}
   cancel(){
     this.pending?.abort()
     this.pending=null
   }
-  reset(){this.cancel();this.current=this.builtin}
+  reset(){this.cancel();this.current=this.builtin;this.generation++}
   async select(loader,id,{prepare=bytes=>bytes,signal,...options}={}){
     check(signal)
     this.cancel()
@@ -1399,6 +1603,7 @@ class AssetSlot {
       const candidate=await prepare(bytes,request.signal)
       check(request.signal)
       this.current=candidate
+      this.generation++
       return candidate
     }catch(error){
       check(request.signal)
@@ -1551,8 +1756,8 @@ const wardrobe=[1,2,0,0]
 // A single timeline drives both hosts. Pose identity comes from world
 // matrices, never the view, a wall clock or the number of Canvas flushes.
 function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,
-  scene=studioLines(),onChange=()=>{},onSubmit,capacity=2,host,assets,hz=44,
-  blendMs=100,metrics=new PlaybackMetrics()}={}){
+  scene=studioLines(),onChange=()=>{},onSubmit,capacity=2,host,assets,adaptive=false,hz=adaptive?40:44,
+  phaseMs,blendMs=100,metrics=new PlaybackMetrics()}={}){
   if(meta.cast.length!==gymModels.length||meta.cast.some((d,i)=>d.id!==gymModels[i])||
     meta.tracks.length!==gymSports.length||meta.tracks.some((d,i)=>d.id!==gymSports[i]))
     throw Error('Gym catalog')
@@ -1594,7 +1799,7 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
     if(view.state!==viewState){viewState=view.state;notify()}
     return {poseKey:pose}
   }
-  const loop=schedule({host,hz,metrics,onSubmit,draw,continuous:()=>camera.mode==='head'})
+  const loop=schedule({host,hz,adaptive,phaseMs,metrics,onSubmit,draw,continuous:()=>camera.mode==='head'})
   async function select(sport,model=wardrobe[sport]){
     if(dead)return false
     if(!Number.isInteger(sport)||!gymSports[sport]||!Number.isInteger(model)||!gymModels[model])

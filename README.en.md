@@ -130,6 +130,8 @@ npm run bench
 
 Run `npm run test:rg-trace` to [replay RG page timings and test playback and caching](tools/rg-trace/README.en.md). You can also analyze your own trace offline without glasses or motion assets.
 
+`createEyePlayback(ctx, wasm, {adaptive:true, reuse:true})` enables load feedback, exact color and depth reuse across the last two segments, and optional preheating. Compare the costs with `npm run bench:reuse`. Storing new poses can make misses slower. See the [API and fallback notes](tools/rg-trace/README.en.md).
+
 After editing `lib/` or the examples used by the lab, run `npm run demo` and then `npm test`. Commit both regenerated files, `recording.html` and `recording.ink`. The build also syncs the embedded horse kernel in `demo.html`.
 
 ## Fixed-view playback and live 3D

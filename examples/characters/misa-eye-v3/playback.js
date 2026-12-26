@@ -1,4 +1,5 @@
 import {createPlayback} from '../../../lib/playback.js'
+import {RasterCache} from '../../../lib/raster-cache.js'
 import {blendRigidPose} from '../../../lib/rigid-blend.js'
 import {DirectMisa} from '../misa-360/direct.js'
 import {Misa360,duration360,motions360} from '../misa-360/misa.js'
@@ -36,11 +37,14 @@ function camera(yaw,pitch,zoom,turn){
 
 // Dedicated 480 x 352 Canvas. Pass r2.wasm exports as the control, or
 // explicitly pass b.wasm for the experimental renderer. No asset loading.
-export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendWasm,...options}={}){
+export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendWasm,reuse=false,...options}={}){
   camera(yaw,pitch,zoom,turn)
   if(blendWasm?.memory===wasm.memory)throw Error('Do not share mixer memory with the source')
   let actor=wasm.present?new DirectMisa(wasm):new Misa360(wasm)
   let mix=blendWasm?mixer(blendWasm):null,selected=null
+  const cache=reuse&&wasm.present?new RasterCache(reuse===true?{}:reuse):null
+  if(cache)actor.liveOnly=true // never maintain a second color-only cache
+  let picture=null,eligible=false,attempts=0,benefits=0
   const keyViews=[]
   function clip(value){
     const spec=typeof value==='number'?{id:value}:value
@@ -49,13 +53,52 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     if(spec.yaw!=null&&!Number.isFinite(spec.yaw))throw RangeError('Invalid segment yaw')
     return {...spec,count:duration360(id)*60,fps:60,poseKey(row){
       const k=id*150+row
-      return keyViews[k]??(keyViews[k]=new Int16Array(wasm.memory.buffer,wasm.pose(k),324))
+      if(keyViews[k]?.buffer!==wasm.memory.buffer)
+        keyViews[k]=new Int16Array(wasm.memory.buffer,wasm.pose(k),324)
+      return keyViews[k]
     }}
   }
   const angle=ms=>yaw+ms*turn/1000
-  const player=createPlayback({...options,continuous:f=>turn!==0&&f.clip.yaw==null,draw(frame){
+  const moving=f=>turn!==0&&f.clip.yaw==null
+  function raster(frame,warm){
+    const a=frame.clip.yaw??angle(frame.elapsedMs)
+    const mem=wasm.memory.buffer
+    const state={width:480,rgba:new Uint32Array(mem,960000,480*352),depth:new Uint32Array(mem,280000,480*352),
+      camera:[a,pitch,zoom],geometry:wasm,material:wasm,lighting:wasm,depthState:wasm,generation:ctx}
+    function render(){
+      const k=frame.clip.id*150+frame.row
+      const ptr=wasm.present(k,Math.cos(a),Math.sin(a),Math.cos(pitch),Math.sin(pitch),zoom,true)
+      if(ptr===74000){
+        const [x,y,w,h]=new Int32Array(mem,ptr,4)
+        return {x,y,w,h}
+      }
+      // Extreme projections can require both complete planes.
+    }
+    if(warm)return cache.warm(frame,state,render)
+    const result=cache.draw(frame,state,render)
+    picture??=ctx.createImageData(480,352)
+    picture.data.set(new Uint8ClampedArray(mem,960000,480*352*4))
+    ctx.putImageData(picture,0,0)
+    return result
+  }
+  function draw(frame){
     const a=frame.clip.yaw??angle(frame.elapsedMs)
     frame.yaw=a;frame.pitch=pitch;frame.zoom=zoom
+    if(eligible&&!cache.blocked&&!frame.from&&!moving(frame)){
+      const result=raster(frame,false)
+      attempts++
+      if(result.hit&&!result.warmed)benefits++
+      // Let at least two cuts pass before declining an unproductive
+      // playlist. A speculative raster doesn't count as work saved.
+      if(frame.serial>=2&&attempts>=96&&benefits*10<attempts){
+        eligible=false
+        cache.clear()
+        actor.invalidate()
+      }
+      ctx.flush?.()
+      return result
+    }
+    if(cache?.bytes){cache.clear();actor.invalidate()}
     let hit,poseKey
     if(mix&&frame.from&&(frame.weight>0||frame.from.mixed)){
       actor.invalidate()
@@ -68,15 +111,30 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     }
     ctx.flush?.()
     return {hit,poseKey}
-  }})
+  }
+  const player=createPlayback({...options,continuous:moving,draw,
+    onReset(){
+      cache?.clear()
+      attempts=benefits=0
+      if(cache)actor?.invalidate()
+      options.onReset?.()
+    },
+    warm:cache?frame=>eligible&&!moving(frame)&&raster(frame,true):options.warm
+  })
   function play(source,settings){
     if(!actor)return
     const clips=Array.isArray(source)?source.map(clip):clip(source)
-    const oldYaw=yaw,oldSelection=selected
+    const oldYaw=yaw,oldSelection=selected,oldEligible=eligible
+    // The bundled motions have disjoint pose sets across ids. If every
+    // segment is shorter than one cycle and no motion recurs within two
+    // cuts, preserve DirectMisa's cheaper miss path for the whole playlist.
+    eligible=!!cache&&(!Array.isArray(clips)||clips.some((c,i)=>
+      (c.durationMs??Infinity)>=duration360(c.id)*1000||
+      [1,2].some(d=>c.id===clips[(i+d)%clips.length].id)))
     yaw=angle(player.elapsedMs)
     selected=typeof source==='number'?source:null
     try{player.play(clips,settings)}
-    catch(error){yaw=oldYaw;selected=oldSelection;throw error}
+    catch(error){yaw=oldYaw;selected=oldSelection;eligible=oldEligible;throw error}
   }
   return {
     play,
@@ -95,7 +153,18 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
       player.invalidate()
     },
     get elapsedMs(){return player.elapsedMs},
-    get cacheBytes(){return actor?.used??0},
+    get hz(){return player.hz},
+    get cacheBytes(){return (cache?.bytes??0)+(actor?.used??0)},
+    get cacheStats(){
+      if(!cache)return null
+      const {bytes,peak,hits,misses,carried,warmed,warmHits,blocked}=cache
+      return {bytes,peak,hits,misses,carried,warmed,warmHits,blocked}
+    },
+    pressure(){
+      cache?.pressure()
+      picture=null
+      if(actor){actor.liveOnly=true;actor.invalidate()}
+    },
     get canBlend(){return !!mix},
     pulse:player.pulse,setPaused:player.setPaused,show:player.show,
     invalidate(){actor?.invalidate();player.invalidate()},
@@ -103,7 +172,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     dispose(){
       player.dispose()
       keyViews.length=0
-      actor=mix=ctx=wasm=blendWasm=null
+      actor=mix=picture=ctx=wasm=blendWasm=null
     }
   }
 }

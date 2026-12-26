@@ -14,7 +14,7 @@ const {version}=JSON.parse(read('../../../package.json'))
 const labels=JSON.parse(read('ui.json'))
 const license=text('../../../LICENSE')+'\n'+text('../misa-taichi/ASSETS.md')
 const modules=['../../../lib/orientation.js','../../../lib/camera.js','../../../lib/character.js',
-  '../../../lib/playback-metrics.js','../../../lib/playback.js','../../../lib/rigid-blend.js',
+  '../../../lib/pacing.js','../../../lib/playback-metrics.js','../../../lib/playback.js','../../../lib/rigid-blend.js',
   '../../../lib/asset-io.js','../../../lib/assets.js','studio.js','tracks.js','gym.js']
 // The self-contained pages never request INTERNET permission. Keep stores
 // and digests, but leave the opt-in HTTP adapters in the ESM library only.

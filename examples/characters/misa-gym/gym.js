@@ -13,8 +13,8 @@ const wardrobe=[1,2,0,0]
 // A single timeline drives both hosts. Pose identity comes from world
 // matrices, never the view, a wall clock or the number of Canvas flushes.
 export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,
-  scene=studioLines(),onChange=()=>{},onSubmit,capacity=2,host,assets,hz=44,
-  blendMs=100,metrics=new PlaybackMetrics()}={}){
+  scene=studioLines(),onChange=()=>{},onSubmit,capacity=2,host,assets,adaptive=false,hz=adaptive?40:44,
+  phaseMs,blendMs=100,metrics=new PlaybackMetrics()}={}){
   if(meta.cast.length!==gymModels.length||meta.cast.some((d,i)=>d.id!==gymModels[i])||
     meta.tracks.length!==gymSports.length||meta.tracks.some((d,i)=>d.id!==gymSports[i]))
     throw Error('Gym catalog')
@@ -56,7 +56,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
     if(view.state!==viewState){viewState=view.state;notify()}
     return {poseKey:pose}
   }
-  const loop=schedule({host,hz,metrics,onSubmit,draw,continuous:()=>camera.mode==='head'})
+  const loop=schedule({host,hz,adaptive,phaseMs,metrics,onSubmit,draw,continuous:()=>camera.mode==='head'})
   async function select(sport,model=wardrobe[sport]){
     if(dead)return false
     if(!Number.isInteger(sport)||!gymSports[sport]||!Number.isInteger(model)||!gymModels[model])

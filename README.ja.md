@@ -130,6 +130,8 @@ npm run bench
 
 `npm run test:rg-trace` で [RG の単独ページの記録を再集計し、再生とキャッシュを検証](tools/rg-trace/README.ja.md)できます。実機やモーション素材がなくても、自分の計測データをオフラインで解析できます。
 
+`createEyePlayback(ctx, wasm, {adaptive:true, reuse:true})` で負荷に応じた調速、直前 2 区間の色と深度の再利用、余裕のあるときの先読みを有効にできます。初回描画に保存の負荷が加わります。`npm run bench:reuse` で比較できます。[使い方と元に戻す方法](tools/rg-trace/README.ja.md)
+
 `lib/` や比較デモのサンプルを変更したら、`npm run demo` で再生成してから `npm test` を実行してください。生成した `recording.html` と `recording.ink` は両方コミットします。馬のデモ `demo.html` にも同じカーネルを埋め込みます。
 
 ## 固定視点の再生とリアルタイム 3D
