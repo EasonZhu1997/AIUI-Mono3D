@@ -50,7 +50,7 @@
     "./inspection/review": "./tools/inspect/review.mjs"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs tools/bundle.test.mjs tools/renderer.test.mjs tools/lifecycle.test.mjs tools/gym.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check && npm run test:playback && npm run test:assets && npm run test:inspect",
+    "test": "node check.mjs && node --test recording.test.mjs tools/bundle.test.mjs tools/renderer.test.mjs tools/lifecycle.test.mjs tools/gym.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check && npm run test:playback && npm run test:assets && npm run test:inspect && npm run test:rg-trace",
     "bake:glb": "node tools/glb/bake.mjs",
     "test:glb": "node --test tools/glb/bake.test.mjs examples/characters/misa-360/glb.test.mjs",
     "bench": "node bench.mjs",
@@ -85,6 +85,7 @@
     "demo:gym": "node tools/gym.mjs",
     "preview:gym": "node tools/gym.mjs --html",
     "test:gym": "node --test tools/gym.test.mjs",
+    "test:rg-trace": "node --test tools/rg-trace/analyze.test.mjs tools/rg-trace/playback.test.mjs tools/rg-trace/assets.test.mjs",
     "test:playback": "node --test tools/playback.test.mjs",
     "test:assets": "node --test tools/assets.test.mjs tools/assets-http.test.mjs",
     "test:inspect": "node --test tools/inspect/geometry.test.mjs tools/inspect/review.test.mjs",

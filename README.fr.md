@@ -139,6 +139,8 @@ npm test
 npm run bench
 ```
 
+Avec `npm run test:rg-trace`, [analysez les relevés RG et testez la lecture et le cache](tools/rg-trace/README.fr.md). Vous pouvez aussi utiliser vos propres mesures hors ligne, sans lunettes ni fichiers d’animation.
+
 Après une modification de `lib/` ou des exemples du laboratoire, exécutez `npm run demo` puis `npm test`. Incluez dans le commit les deux fichiers régénérés, `recording.html` et `recording.ink`. La compilation synchronise aussi le noyau de `demo.html`.
 
 ## Lecture à vue fixe et 3D en direct

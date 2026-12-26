@@ -1,0 +1,89 @@
+# Replay RG playback timings offline
+
+[简体中文](README.md) · English · [日本語](README.ja.md) · [Français](README.fr.md)
+
+Use Node.js 22 or 24 at the repository root. No install, network, motion files or glasses required. `npm test` includes the focused suite.
+
+```sh
+npm run test:rg-trace
+node tools/rg-trace/analyze.mjs --work tools/rg-trace/data/continuous.json.gz 690 735 1150 1260
+node tools/rg-trace/analyze.mjs tools/rg-trace/data/fixed30.json.gz 120 180
+node tools/rg-trace/analyze.mjs tools/rg-trace/data/fixed30-later.json.gz 120 180
+node tools/rg-trace/analyze.mjs tools/rg-trace/data/auto-later.json.gz 120 180
+```
+
+## What the trace measures
+
+A downstream application ran a matching offline page at normal speed on first-generation RG glasses. The page timed returns from submitting the character layer. Offline fixed front-view image comparisons supplied adjacent equality. Only that relationship survives, so the data cannot reconstruct or verify the artwork. **These historical measurements do not benchmark a Mono3D release.** Full application behavior, optical refresh and wearer experience remain unmeasured. Work time includes waits. It measures neither CPU utilization nor power.
+
+The continuous run ended naturally after 1,260.002 wall seconds. Rates use the 1,260-second playback clock starting at the first callback. In 74 steps and 2,573 blocks, 46,299 submissions (36.75/s) included 5,305 holds and nine new positions with unchanged images. Counting the initial image once gives 40,985 changes (32.53/s). Neither 40 nor 30 changes/s held throughout.
+
+| Source Hz | Seconds | Changes | Reference at target 40 |
+|---:|---:|---:|---:|
+| 60 | 360 | 14,329 | 14,400 |
+| 32 | 480 | 15,087 | 15,360 |
+| 30 | 420 | 11,569 | 12,600 |
+| Total | 1,260 | 40,985 | 42,360 |
+
+Sum duration × min(source, target) per span. The target already omits 7,200 of 49,560 native positions. Of 8,566 unseen positions, one is at the tail. Grouping by sample time, `[690,735)` yields 931/1,380 and `[1150,1260)` yields 2,598/3,300. They account for (449 + 702) / 1,375 = 83.71% of the deficit after rounding. Grouping by return time (`byReturn`) adds one change in the latter range.
+
+| Return gaps | P50 / P95 / P99 ms | Maximum ms | Strictly over 50 / 100 ms |
+|---|---|---:|---:|
+| Submissions | 25.821 / 44.331 / 66.538 | 269.881 | 1,472 / 1 |
+| Changes | 30.013 / 46.251 / 66.723 | 269.881 | 1,555 / 3 |
+
+By return time, 146 whole seconds fell below 30, with the longest run at `[1171,1203)`. The minimum aligned count was 14, first at second 722. Across all complete one-second windows on the microsecond grid the minimum was 13 at `[721.914288,722.914288)`. Moving the origin forward 40.816 ms leaves 1,259 complete seconds, 87 below 30, or 88 including the partial tail. The longest gap involved callbacks 251.768 ms apart and 22.221 ms of work on the latter callback. The cause remains unknown.
+
+### Independent short runs
+
+Each timed page targeted 195.5 seconds. `capture` retains every callback, `full` restricts sampling to `[0,195.5)` and `outside` counts the extra rows (2, 1 and 2). Fixed 30 exercised the scheduling mode with screen recording off.
+
+| Capture | All submissions / changes | Fixed-window changes | Changes / reference in [120,180) |
+|---|---:|---:|---:|
+| fixed30 | 5,867 / 5,567 | 5,565 | 1,500 / 1,800 |
+| fixed30-later | 5,866 / 5,866 | 5,865 | 1,800 / 1,800 |
+| auto-later | 7,575 / 7,572 | 7,570 | 2,400 / 2,400 |
+
+On the same 30 Hz source, repeated samples went from 300 to zero in that interval. The later fixed run still had 56 change gaps over 50 ms overall. The later automatic run used a 40 Hz source there and downshifted twice in the first minute. A separate diagnostic jumped from 360 to 630 seconds and skipped warm-up. None of these runs contributes to the continuous result.
+
+## Analyze your own recording
+
+[The CLI](analyze.mjs) accepts UTF-8 JSON or gzipped JSON. It prints JSON. Optionally append pairs of start and end times in seconds, rounded to microseconds. `shareOfDeficit` requires ordered, disjoint ranges and a positive overall deficit. Save this example as `trace.json`, then run `node tools/rg-trace/analyze.mjs trace.json 0 0.2`. Expect four submissions and two changes.
+
+```json
+{
+  "durationUs": 1000000,
+  "targetHz": 40,
+  "sources": [[1000000, 30]],
+  "rows": 4,
+  "blockSize": 2,
+  "blocks": [
+    [0, [[0,1000,1500,1,0,40,0,1], [25000,1000,1500,0,0,40,2,0]]],
+    [1, [[25000,1000,1500,1,1,40,1,0], [100000,1000,1500,3,1,40,1,0]]]
+  ]
+}
+```
+
+Use a contiguous, normal-speed interval. Split seeks and pauses into separate traces. `durationUs` is the analysis horizon and optional `wallUs` is elapsed wall time. Each `sources` entry is `[endUs,hz]`, covering an integral number of positions starting at the previous end or zero. `rows` is the recorded row count. Blocks are `[zeroBasedIndex,rowsArray]`. Only the last block can have fewer than `blockSize` rows.
+
+| Eight integers per row, in order | Meaning |
+|---|---|
+| Callback delta | Microseconds, zero initially, strictly increasing starts, no overlapping work |
+| Submission lag | Microseconds from callback start until the character submission returns |
+| Work | Total microseconds including the submission and any later UI work |
+| Source advance | Start at 1, unwrap loops, use 0 for a hold and >1 for a skip. Allow microsecond boundary rounding |
+| Adjacent image key | Compare actual images. Keep the key for equality or toggle 0/1 for a change |
+| Scheduling rate | Positive integer Hz up to the target, independent of source rate |
+| Cache path | 0 miss, 1 hit, 2 hold, 3 partial reuse. Only 0 and 1 count as full lookups |
+| Step start | 1 on the first row of each step, including the initial row, otherwise 0 |
+
+Equality carries across window boundaries. Nearest ranks use the sorted gap at one-based index `ceil(p × n)`. Missing gaps and unavailable complete sliding windows return `null`.
+
+Use `--work` only for the continuous automatic reference. The first callback seeds the clock. After 650 ms a mean work cost above 78% of the current period steps down. Normal windows close at 1,500 ms. Mean work strictly below 71% of the next faster period for at least 1,800 ms allows recovery. This work-only model agrees with all 839 closed windows, 17 downshifts and 15 recoveries here. It omits other factors such as late callbacks and warm-up. The measured times at 40, 30 and 15 Hz were 979.973, 205.895 and 74.133 seconds respectively, using the first sample at each new rate.
+
+## Scope of the tests
+
+- [Analysis](analyze.test.mjs) checks counts, corruption, boundaries, thresholds and gaps. The earlier run retains 244 aggregate windows as `[spanUs,count,meanWorkInTenthsOfUs]`. Synthetic uniform spacing preserves the averages. After two downshifts all 242 complete windows exceeded the recovery budget.
+- [Playback](playback.test.mjs) exercises [PlaybackMetrics](../../lib/playback-metrics.js), [createPlayback](../../lib/playback.js) and [FramePacer](../../lib/pacing.js). The library seeds its comparison with the first image, yielding one fewer change. In a separate cache trace, 55 of 56 slow draws followed hits. A 217.4 ms submission gap between hits and a 233.9 ms compositor gap came from independent clocks. Another 17 measured waits drive synthetic timer tests.
+- [Preparation and cache](assets.test.mjs) separates verification, the 350 ms guard and confirmation. The first two groups ended at the guard. Three later trials reached the gate in 6,553 / 6,564 / 6,564 ms and first submission in 35 / 30 / 33 ms after confirmation. A separate installed application timed readiness from key dispatch at 480.169 s (65 requests), 0.693 s on reopen and 0.983 s after an update and restart (both zero requests). It did not establish fully offline playback. Fresh Node processes exercise synthetic cold loading, offline reopen, missing and corrupted chunks and selective repair. Cancellation, retry limits and resume complement the [asset](../assets.test.mjs) and [loopback HTTP](../assets-http.test.mjs) suites. Simulated delays cannot measure download speed.
+- [Existing renderer tests](../rg-cpu.test.mjs) check the public R2 and B kernels against original color and depth, occlusion boundaries and rollback. For full coverage use `MONO3D_ALL=1 node --test tools/rg-cpu.test.mjs`. The unpublished C experiment, original programs, motion tracks and art are excluded. C was not retested.

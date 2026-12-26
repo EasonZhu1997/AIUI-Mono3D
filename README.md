@@ -224,6 +224,8 @@ npm test
 npm run bench
 ```
 
+用 `npm run test:rg-trace` [离线复算 RG 单页记录并测试播放与缓存](tools/rg-trace/README.md)。可换用自己的时间记录，无需眼镜或课程素材。
+
 改动 `lib/` 或 `examples/` 后，执行 `npm run demo` 重建离线实验室和 AIUI 单页，再跑测试。观马页保留原场景，构建时同步打包后的共享内存内核。每次提交会检查演示页是否和源代码一致。
 
 ## 固定镜头的动作回放
