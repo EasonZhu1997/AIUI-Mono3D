@@ -1,5 +1,51 @@
 # 按动作时钟播放 Misa eye-v3
 
+## 选择调度与精确复用
+
+```js
+import {createEyePlayback} from 'aiui-mono3d/misa-eye-v3/playback'
+
+const player = createEyePlayback(ctx, r2Exports, {
+  hz:40, adaptive:true, phaseMs:7,
+  reuse:{limit:16*1024*1024}, warmMs:4
+})
+player.play([{id:0,durationMs:400},{id:1,durationMs:400}])
+// player.hz、player.cacheBytes、player.cacheStats 可在播放中读取。
+```
+
+- `adaptive` 与 `reuse` 可独立开启。省略两项仍使用原来的 44 Hz 时钟和 R2 单片缓存。`npm run demo:misa-eye-v3 -- new-demo zh adaptive` 生成可独立运行的示例，把末尾配置改成 `timed` 即可在另一个新目录生成原调度示例。`createGym` 同样支持 `adaptive`、`hz` 和 `phaseMs`。
+- `createPlayback` 开启自动调速后按 40 → 30 → 15 或显式 30 → 15 → 10 Hz 反馈实际工作时间。常规判窗为 1.5 秒，满 650 毫秒即可因平均工作超过周期的 78% 降档，长停顿可更早触发。升档需达到高一档周期 71% 以下并持续至少 1.8 秒，还要满足迟到与停顿限制。用定时器的应用可单独调用 `FramePacer.sample`，同一实例只使用一种时钟入口。原有 `ready/submit` 的显示脉冲判据保持不变。
+- 有效源频率和调度频率分开。30 或 40 同频时将目标放到下一格内 7 毫秒，40 档读取 30 或 32 Hz 时每 3 或 4 格可插入一次半格显示机会。固定相机、有稳定姿态键的持帧无需重画。运动相机仍可更新。60 Hz 源按实际课钟选行。降低档位不会放慢动作。设 `phaseMs:0` 关闭偏移。
+- 只在可复用的静态视角保存最后两片及本片的精确色深矩形。命中后把记录移到当前片。公开 R2 轨道不同动作编号的姿态集合互不相交，若短片列表在两次切换内没有相同动作，直接走实时路径。已过两次切换且查询不少于 96 次时，若省下的光栅化不足一成，本列表停止缓存。这是主机开销保护，可用 `play` 重新开始。
+- 局部命中且前景耗时小于 10 毫秒、前一次未命中不超过预算、距目标还能预留 6 毫秒时，最多预热一个未来样本。跨片命中和预热命中不触发连锁预热。同步计算无法中途抢占，超过预算会关闭本轮预热。`warmMs:0` 仅关闭预热。调用 `pressure()` 释放并停止缓存，`invalidate()` 在修改资源和画布后强制重绘。不要在播放器之外改写同一个 Wasm 实例。
+- `cacheStats.bytes` 计入颜色、深度、姿态键和每项 256 字节的记账余量。默认上限 16 MiB。固定 Wasm 内存、画布上传缓冲、运行时对象开销及垃圾回收峰值另计。未命中会增加保存成本。`npm run bench:reuse` 在主机比较实际 R2 光栅化及画布复制，按合成时钟选姿。`npm run test:rg-trace` 另行复算[历史应用样本](../../../tools/rg-trace/README.md)。
+
+### 接入自己的模型
+
+```js
+import {createPlayback, RasterCache} from 'aiui-mono3d'
+
+const cache = new RasterCache()
+const render = frame => renderer.renderPose(cache, frame, renderState(), r => {
+  // 每次提交完整、可独立清屏的场景。draw 会投影并改写顶点。
+  drawFreshMeshes(r, frame)
+})
+const loop = createPlayback({
+  adaptive:true,
+  onReset:() => cache.clear(),
+  draw(frame){
+    const result = render(frame)
+    present(renderer.pixels)
+    return result
+  }
+})
+loop.play(clips)
+```
+
+`renderer` 是 `loadMono3D` 的结果。应用提供 `clips`、`drawFreshMeshes` 和 `present`。`clip.poseKey(row)` 返回完整不可变的有类型数组，最多 4096 字节，更大或缺失的键直接重绘。`renderState()` 必须返回 `{camera,geometry,material,lighting,depthState,generation}`。相机是完整的有限数值序列，包含投影参数。其余字段是不可变身份或版本号，分别涵盖几何与场景、材质、光照、深度条件和资源代次。原地修改后必须换版本并调用 `loop.invalidate()`。有外部深度输入、动态遮挡或副作用时走实时路径。1× 恢复完整 RGBA 和原深度位，混合与 2× 直接绘制。`renderPose` 完成一次完整提交准备，之后直接使用 `pixels`，无需再调用 `finish`。用 `warm:frame => renderer.renderPose(cache,frame,renderState(),r => drawFreshMeshes(r,frame),{warm:true})` 增加可选同步预热。回调只能写工作面，禁止提交画布或推进业务。
+
+资源可由 `AssetLoader` 做分片及整体校验，`AssetSlot.generation` 在发布和重置时递增。已有低频轨道时，可用 `await loop.prepare(loadVerifiedTracks,{preserveTime:true,timeoutMs:5000,signal})` 在原时刻切换到已验证的高频轨道。要求分段边界和循环模式不变。加载器应检查收到的 `stale()` 并响应同一个中止信号。超时按提交前检查，调用方负责停止后台工作。校验失败抛错，旧轨继续。显式 `play` 可切回原轨。引擎不会从相邻图像推算新姿态。
+
 [播放器](playback.js) · [通用调度](../../../lib/playback.js) · [测量](../../../lib/playback-metrics.js) · [姿态混合](../../../lib/rigid-blend.js) · [内核选项](../RENDERING.md) · [MIT](../../../LICENSE)
 
 ## 在运动馆切换动作

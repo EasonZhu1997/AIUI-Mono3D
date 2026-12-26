@@ -2,6 +2,33 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · Français
 
+## Comparaisons supplémentaires et réglages
+
+```sh
+node tools/rg-trace/analyze.mjs --work tools/rg-trace/data/continuous-91.json.gz
+node tools/rg-trace/analyze.mjs tools/rg-trace/data/seek30-92.json.gz
+npm run bench:reuse
+```
+
+`createEyePlayback(ctx, r2Exports, {hz:40, adaptive:true, reuse:true})` adapte la cadence entre 40, 30 et 15 Hz. Avec une cible initiale de 30 Hz, les paliers sont 30, 15 et 10 Hz. `phaseMs:7` vise l’intérieur de chaque intervalle quand la source et la cible sont à 30 ou 40 Hz. Une source à 30 ou 32 Hz ne fournit aucune pose supplémentaire à 40 Hz. `phaseMs:0` désactive ce décalage.
+
+`reuse` conserve les couleurs et la profondeur du segment courant et des deux précédents si la pose complète et les paramètres de rendu coïncident. Le plafond initial est de 16 Mio. `pressure()` libère le cache et `warmMs:0` coupe le précalcul. Pour revenir au comportement précédent, omettez les deux options ou générez le profil `timed` au lieu de `adaptive`. `prepare(load,{preserveTime:true})` conserve le temps courant lors du passage à des pistes vérifiées dont les bornes coïncident.
+
+Ces mesures historiques viennent d’une page autonome sur RG, à vitesse normale. L’origine est le premier rappel. La première image compte pour une et les images consécutives identiques sont dédupliquées avant le classement. `continuous` correspond à 87. `continuous-89/90/91` sont les ajouts. Les séries 89 et 91 utilisent des pistes à 40 Hz pour les sections auparavant à 30 ou 32 Hz.
+
+| Série | Envois | Changements à la sélection | Retours dans les 1 260 s | Hors délai | Secondes sous 30 à la sélection | Secondes sous 30 au retour |
+|---:|---:|---:|---:|---:|---:|---:|
+| 87 | 46 299 | 40 985 | 40 985 | 0 | 87 | 146 |
+| 89 | 39 362 | 39 309 | 39 308 | 1 | 290 | 337 |
+| 90 | 36 895 | 35 518 | 35 517 | 1 | 453 | 484 |
+| 91 | 42 415 | 42 355 | 42 354 | 1 | 152 | 157 |
+
+`returned` utilise le retour de l’envoi du personnage. La série 91 atteint 33,61 changements par seconde, avec un dernier retour 4 138 µs après la fin. `carried` donne le numéro de l’envoi et la distance en segments. On compte 1 120 reprises du segment précédent et 146 du deuxième précédent. Avec `FramePacer.sample(now,cost,position,sourceHz)`, les paliers concordent sur les quatre séries. Sans position source, 105 paliers diffèrent sur la série 89. Les répétitions attendues des sources lentes sont exclues.
+
+`seek30-91/92` contient quatre fenêtres aux mêmes positions avec une cible explicite de 30 Hz, soit 174 s par série. Le découpage conserve le retard initial `firstUs` et exclut les intervalles entre deux sauts. Les totaux sont 3 879 et 3 946 changements. Le dernier retour de 92 dépasse la fenêtre de 4 825 µs. Entre 720 et 735 s, on passe de 264 à 449 changements. Entre 1 149 et 1 204 s, les deux séries restent à 825 sur 1 650. Le précalcul diffère du parcours continu.
+
+La comparaison du nouveau moteur utilise séparément Node 24 arm64 et R2, 384 envois par passe et six paires alternées. Pour deux segments répétés, 352 accès au cache ont réussi et la médiane du temps total est passée de 99,82 à 68,17 ms. Avec des lignes distinctes, la variation médiane par paire atteint +13,11 %. Les 3 840 comparaisons de couleur et de profondeur concordent. Ces mesures ne donnent ni la cadence optique ni la vitesse du nouveau moteur sur les lunettes.
+
 Depuis la racine du dépôt, utilisez Node.js 22 ou 24. Aucun téléchargement, appareil ou fichier d’animation n’est requis. La commande `npm test` inclut ces tests.
 
 ```sh

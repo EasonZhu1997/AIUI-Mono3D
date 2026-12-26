@@ -14,14 +14,23 @@ function check(ok,message){
   if(!ok)throw RangeError(message)
 }
 
-export function readTrace(path){
+function readData(path){
   const bytes=readFileSync(path)
   const data=bytes[0]===31&&bytes[1]===139?gunzipSync(bytes,{maxOutputLength:32*1024*1024}):bytes
-  return decode(JSON.parse(data.toString('utf8')))
+  return JSON.parse(data.toString('utf8'))
 }
 
-export function decode({durationUs,wallUs,targetHz,sources,rows,blockSize,blocks}){
+export function readTrace(path){return decode(readData(path))}
+
+export function readWindows(path){
+  const data=readData(path)
+  check(Array.isArray(data)&&data.length,'missing windows')
+  return data.map(decode)
+}
+
+export function decode({durationUs,wallUs,targetHz,sources,rows,blockSize,blocks,firstUs=0,carried=[]}){
   check(integer(durationUs)&&durationUs>0&&durationUs<=86400*second&&rate(targetHz),'duration or target')
+  check(integer(firstUs)&&firstUs<durationUs,'start offset')
   check(wallUs===undefined||integer(wallUs)&&wallUs>0,'wall time')
   check(integer(rows)&&rows>0&&integer(blockSize)&&blockSize>0&&
     Array.isArray(blocks)&&blocks.length===Math.ceil(rows/blockSize),'incomplete capture')
@@ -49,7 +58,7 @@ export function decode({durationUs,wallUs,targetHz,sources,rows,blockSize,blocks
       check(tuple(row,8),label+' format')
       const [delta,lag,work,advance,key,band,kind,newStep]=row
       t+=delta
-      check((previous?delta>0&&delta>=previous.work:t===0)&&lag<=work&&
+      check((previous?delta>0&&delta>=previous.work:t===firstUs)&&lag<=work&&
         Number.isSafeInteger(t+work),label+' clock')
       check(rate(band)&&band<=targetHz&&kind<kinds.length&&newStep<=1&&
         (previous||newStep===1),label+' state')
@@ -65,6 +74,14 @@ export function decode({durationUs,wallUs,targetHz,sources,rows,blockSize,blocks
       previous={t,flush:t+lag,delta,work,advance,key,changed,band,cache:kinds[kind],step,hz}
       samples.push(previous)
     }
+  }
+  check(Array.isArray(carried),'carried hits')
+  let last=0
+  for(const entry of carried){
+    check(tuple(entry,2)&&entry[0]>last&&[1,2].includes(entry[1])&&
+      samples[entry[0]-1]?.cache==='hit','invalid carried hit')
+    last=entry[0]
+    samples[last-1].distance=entry[1]
   }
   check(!wallUs||wallUs>=samples.at(-1).flush,'wall time before last submission')
   return {durationUs,wallUs,targetHz,spans,samples,steps:step,blocks:blocks.length}
@@ -142,6 +159,14 @@ export function analyze(trace,ranges=[]){
   const changed=rows.filter(x=>x.changed).map(x=>x.flush)
   const submitted=rows.map(x=>x.flush)
   const full=range(trace,0,durationUs)
+  // Do not charge a late last return to the final second. Also keep the
+  // original sample-time fields and capture-wide intervals for comparison.
+  const inside=rows.filter(x=>x.flush<durationUs)
+  const times=changed.filter(t=>t<durationUs)
+  const returned={...counts(inside),changeHz:ratePerSecond(times.length,durationUs),
+    firstUs:submitted[0]??null,lateChanges:changed.length-times.length,
+    lastOverrunUs:Math.max(0,(submitted.at(-1)??0)-durationUs),
+    gaps:intervals(times),bySelection:seconds(rows.filter(x=>x.changed).map(x=>x.t),durationUs)}
   const sources={},bands={}
   let native=0,down=0,up=0
   for(const s of spans){
@@ -171,7 +196,7 @@ export function analyze(trace,ranges=[]){
   return {
     capture:{blocks,steps,wallUs,...counts(samples),outside:samples.length-rows.length,
       changeGaps:intervals(samples.filter(x=>x.changed).map(x=>x.flush))},
-    targetHz,full,submitHz:ratePerSecond(rows.length,durationUs),changeHz:ratePerSecond(changed.length,durationUs),
+    targetHz,full,returned,submitHz:ratePerSecond(rows.length,durationUs),changeHz:ratePerSecond(changed.length,durationUs),
     native,unseen,skipped,tail:unseen-skipped,sources,bands,down,up,
     submissionGaps:intervals(submitted),changeGaps:intervals(changed),
     alignedAndRolling:seconds(changed,durationUs),
@@ -212,13 +237,18 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const ranges=[]
   const micros=value=>Math.round(Number(value)*second)
   for(let i=0;i<args.length;i+=2)ranges.push([micros(args[i]),micros(args[i+1])])
-  const trace=readTrace(file)
-  const report=analyze(trace,ranges)
-  if(budget){
-    const windows=workWindows(trace.samples.filter(x=>x.t<trace.durationUs))
-    report.workOnly={windows:windows.length,
-      disagreements:windows.filter(x=>x.observedNext!=null&&x.after!==x.observedNext).length,
-      decisions:windows.filter(x=>x.before!==x.after)}
+  const data=readData(file)
+  function summarize(record){
+    const trace=decode(record)
+    const report=analyze(trace,ranges)
+    if(budget){
+      const windows=workWindows(trace.samples.filter(x=>x.t<trace.durationUs))
+      report.workOnly={windows:windows.length,
+        disagreements:windows.filter(x=>x.observedNext!=null&&x.after!==x.observedNext).length,
+        decisions:windows.filter(x=>x.before!==x.after)}
+    }
+    return report
   }
-  console.log(JSON.stringify(report,null,2))
+  if(Array.isArray(data))check(!ranges.length&&!budget,'analyze seek windows individually')
+  console.log(JSON.stringify(Array.isArray(data)?data.map(summarize):summarize(data),null,2))
 }

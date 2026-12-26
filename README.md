@@ -226,6 +226,8 @@ npm run bench
 
 用 `npm run test:rg-trace` [离线复算 RG 单页记录并测试播放与缓存](tools/rg-trace/README.md)。可换用自己的时间记录，无需眼镜或课程素材。
 
+`createEyePlayback(ctx, wasm, {adaptive:true, reuse:true})` 可开启按负载调速、前两片精确色深复用和余量预热。[接入与回退](examples/characters/misa-eye-v3/PLAYBACK.md) · `npm run bench:reuse` 对照主机开销。全新姿态的首次绘制可能更慢。
+
 改动 `lib/` 或 `examples/` 后，执行 `npm run demo` 重建离线实验室和 AIUI 单页，再跑测试。观马页保留原场景，构建时同步打包后的共享内存内核。每次提交会检查演示页是否和源代码一致。
 
 ## 固定镜头的动作回放

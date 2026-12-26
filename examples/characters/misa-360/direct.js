@@ -27,7 +27,7 @@ export class DirectMisa extends Misa360 {
     if(this.clip!==index||this.camera!==yaw||this.elevation!==pitch||this.scale!==zoom){
       this.clip=index;this.camera=yaw;this.elevation=pitch;this.scale=zoom
       this.runLength=0;this.saved=null;this.used=0
-    }else if(++this.runLength===4&&index!==7){
+    }else if(!this.liveOnly&&++this.runLength===4&&index!==7){
       // At most 150 exact camera + pose states. A 300-row clip uses the
       // live path to avoid a half-filled cache and irregular presentation.
       this.saved=new Array(150)

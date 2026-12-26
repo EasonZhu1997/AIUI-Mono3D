@@ -2,6 +2,49 @@
 
 [简体中文](README.md) · English · [日本語](README.ja.md) · [Français](README.fr.md)
 
+## Follow-up runs and opt-in playback
+
+```sh
+node tools/rg-trace/analyze.mjs --work tools/rg-trace/data/continuous-91.json.gz
+node tools/rg-trace/analyze.mjs tools/rg-trace/data/seek30-92.json.gz
+npm run bench:reuse
+```
+
+Call `createEyePlayback(ctx, r2Exports, {hz:40, adaptive:true, reuse:true})` on a dedicated 480 × 352 stage. `createPlayback` and `createGym` accept the same adaptive and phase options. The timer path adjusts between 40/30/15 Hz or, starting at 30, 30/15/10 Hz. It accounts for actual work including warm-up. The pulse-driven `FramePacer.ready/submit` retains its previous policy. A 7 ms phase offset targets the interior of native cells at matching 30 or 40 Hz. At 40 Hz a 30/32 Hz source has one extra display opportunity per 3/4 source cells. Holding the same pose does not create another change. `phaseMs:0` disables alignment.
+
+`reuse:{limit:16777216}` retains complete color and depth rectangles by exact pose bytes, same view and render state, looking back at most two segments. At most one next sample is prepared on a cheap local hit if the last miss fits the budget and at least 6 ms remain after the budget. Warming cannot preempt a synchronous draw. An overrun stops further warm-up for this run. `warmMs:0` disables preheating. `pressure()` discards the cache. For the previous behavior omit both options or generate the `timed` profile instead of `adaptive`.
+
+For custom meshes call `renderer.renderPose(cache,frame,state,draw)` with a `RasterCache` and a complete synchronous drawing pass. The renderer runs begin and finish internally. Use `onReset:()=>cache.clear()`, immutable typed pose rows (up to 4,096 bytes) and a fresh version token for any change to `geometry`, `material`, `lighting`, `depthState` or resource `generation`. Include projection in the numeric `camera` array. Invalidate after in-place changes. Use live drawing for shared depth or side effects. Blends and 2× rendering bypass reuse. `AssetSlot.generation` advances on commit and reset. `prepare(load,{preserveTime:true,timeoutMs:5000,signal})` can replace a verified track at the current time with matching segment boundaries. The loader owns cancellation and validation. No new motion is inferred from images.
+
+### Anonymous historical captures
+
+`continuous` is run 87. `continuous-89/90/91` are three further 1,260 s runs at original speed. 87 and 90 used 60/30/32 Hz sources. 89 and 91 substituted prepared 40 Hz tracks for the slower sources. All clocks start at the first callback. Count the initial image, deduplicate adjacent images before binning, and include only returns before the end in `returned`. `full.changes` and top-level `changeHz` keep the selection clock.
+
+| Run | Submits | Selected changes | Returned inside | Late | Seconds below 30 selected | Seconds below 30 returned |
+|---:|---:|---:|---:|---:|---:|---:|
+| 87 | 46,299 | 40,985 | 40,985 | 0 | 87 | 146 |
+| 89 | 39,362 | 39,309 | 39,308 | 1 | 290 | 337 |
+| 90 | 36,895 | 35,518 | 35,517 | 1 | 453 | 484 |
+| 91 | 42,415 | 42,355 | 42,354 | 1 | 152 | 157 |
+
+91 averaged 33.61 visible changes per course second at the application boundary. Its final return was 4,138 µs late. For 89 and 90 there were 6,574 and 8,748 gaps over 50 ms inside the course, one more each including the late tail. Optional `carried` entries are [one-based submission, segment distance]. Run 91 had 1,120 hits one segment back and 146 two back. `FramePacer.sample(now,cost,position,sourceHz)` reproduces every observed tier in these four captures. Omitting position feedback gives 105 disagreements on run 89. Two repeated source positions in the window ending at 29.531 s delay recovery. Expected holds on slower sources are excluded. Historical timings cannot predict the performance of this engine or optical refresh.
+
+`seek30-91/92` each contain four separately decoded windows, [442,466), [622,650), [704,744), [1130,1212) s, 174 s total per run. Original 216 and 220 blocks were reblocked at seeks. `firstUs` preserves the initial callback offset. There are no cross-seek gaps. Both use native tracks at an explicit 30 Hz target without screen recording. Changes inside the windows total 3,879 and 3,946. The final 92 return is 4,825 µs late. The four inner ranges [450,462), [631,643), [720,735), [1149,1204) yielded 358/358, 360/358, 264/449 and 825/825 respectively. Both missed half the 1,650 final targets. No continuous warm-up history was available. The experimental variant is only a comparison.
+
+### Host benchmark
+
+The [benchmark](../reuse-bench.mjs) uses virtual 40 Hz deadlines, a memory canvas and actual R2 calls. A separate pass checked 3,840 full color and depth outputs against the public stock kernel. Six alternating pairs per scenario, each with a fresh cache and 384 submissions on Node 24 arm64, gave the following wall medians. Percentages are medians of pairwise changes.
+
+| Scene | Off → on ms | Paired delta | Hits | Peak bytes on |
+|---|---:|---:|---:|---:|
+| Two alternating clips | 99.82 → 68.17 | −30.35% | 352 | 11,273,336 |
+| Three disjoint clips | 89.78 → 90.96 | +0.50% | 0 | 0 |
+| Different rows | 94.01 → 104.66 | +13.11% | 0 | 16,568,070 |
+| Occasional warm-up | 87.46 → 99.69 | +13.46% | 4 | 16,291,920 |
+| Orbit | 118.07 → 118.09 | +0.14% | 0 | 0 |
+
+One of six alternating-clip pairs got slower. Foreground P50/P95 in µs for this case was 238.62/396.21 off, 151.42/286.67 on hits, 368.94/581.33 on misses. Retained bytes include keys and a per-entry allowance, excluding fixed surfaces, Wasm and GC overhead. After two cuts and at least 96 attempts, below 10% useful hits the eye adapter drops this cache until the next play. Measure representative sequences before enabling it.
+
 Use Node.js 22 or 24 at the repository root. No install, network, motion files or glasses required. `npm test` includes the focused suite.
 
 ```sh
