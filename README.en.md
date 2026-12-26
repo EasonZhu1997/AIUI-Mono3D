@@ -128,6 +128,8 @@ npm test
 npm run bench
 ```
 
+Run `npm run test:rg-trace` to [replay RG page timings and test playback and caching](tools/rg-trace/README.en.md). You can also analyze your own trace offline without glasses or motion assets.
+
 After editing `lib/` or the examples used by the lab, run `npm run demo` and then `npm test`. Commit both regenerated files, `recording.html` and `recording.ink`. The build also syncs the embedded horse kernel in `demo.html`.
 
 ## Fixed-view playback and live 3D
