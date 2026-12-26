@@ -1,4 +1,5 @@
 // Only the opt-in display example includes Canvas Boost. The camera is scripted.
+import {bundleModules} from './bundle.mjs'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
@@ -17,8 +18,7 @@ const text=p=>read(p).toString('utf8').replaceAll('\r\n','\n')
 const files=['lib/matrix.js','lib/mono3d.js','examples/horse.js',
              'lib/tubes.js','examples/orbit.js','examples/tubes.js',
              'vendor/canvas-boost/canvas-boost.js','lib/showcase.js']
-const engine=files.map(text).join('\n').replace(/^import .*$/gm,'').replace(/^export /gm,'')
-if(/^(import|export) /m.test(engine))throw Error('check showcase imports')
+const engine=bundleModules(files)
 const license=text('LICENSE')+'\nAIUI Canvas Boost 0.4.0\n'+text('vendor/canvas-boost/LICENSE')
 const page=text('examples/showcase.ink.in').replace('// ENGINE',()=>'/*\n'+license+'*/\n'+engine)
 const scene=Buffer.from(text('demo.html').match(/const scene=.*?bytes\('([A-Za-z0-9+/=]+)'\)/)[1],'base64')

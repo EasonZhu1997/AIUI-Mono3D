@@ -1,4 +1,4 @@
-﻿AIUI 单绿 3D 引擎 v0.16.0 · MIT
+﻿AIUI 单绿 3D 引擎 v0.16.1 · MIT
 
 简体中文  README.md
 English   README.en.md
@@ -12,7 +12,7 @@ npm run demo:gym -- ../Misa-Gym-zh zh
 模型、原轨、授权边界和构建方法见 examples/characters/misa-taichi/README.md。
 npm run preview:taichi -- ../Misa-TaiChi.html zh
 npm run demo:taichi -- ../Misa-TaiChi-zh zh
-npm run dist:local -- ../dist-0160
+npm run dist:local -- ../dist-0161
 
 Misa 360 · 1,000 面全视角模型，见 examples/characters/misa-360/README.md
 npm run preview:misa-360 -- ../Misa-360.html

@@ -7,13 +7,13 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français**
 
-**v0.16.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.16.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 ## [Salle de sport Misa](index.html)
 
 Choisissez le tai-chi, la boxe, le footing ou la corde à sauter. Changez de tenue ou de point de vue. Le navigateur simule les rotations de tête. Les lunettes peuvent utiliser le capteur d’orientation.
 
-**[Salle hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-Gym.html)** · [Télécharger les 32 paquets AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/SHA256SUMS)
+**[Salle hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Télécharger les 32 paquets AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 
 La lecture suit le temps écoulé et compte séparément les envois à l’écran et les changements de posture. La salle fonctionne hors ligne et peut vérifier des segments de mouvement à la demande. Dans Autres démos, comparez les mêmes images et examinez les intersections. R2 reste la référence et B est expérimental. La cadence et le suivi de tête sur lunettes restent à vérifier.
 
@@ -285,6 +285,8 @@ Chargez ensemble [le noyau Wasm](assets/mono3d.wasm), [l’interface JavaScript]
 3. Appelez `draw(mesh, matrix, focal)` pour chaque objet. `vertices` et `indices` sont des décalages en octets. `count` compte les sommets, `length` les indices et `solid` les premiers indices pour lesquels les faces arrière peuvent être éliminées. Mettez `solid` à zéro pour une surface ouverte. Les matrices 3 × 4 sont rangées par lignes. La focale s’exprime en pixels de sortie. La projection écrase les sommets de travail. Rechargez-les avant chaque dessin.
 4. `finish()` renvoie le nombre de pixels éclairés. Copiez la vue RGBA partagée `pixels` dans ImageData et affichez-la. Le noir devient transparent. Les objets d’une même image partagent le tampon de profondeur.
 5. Pour une rotation autour d’un point fixe, mettez en cache une vue élargie avec `offAxis` et `reproject`. Redessinez si la position de l’œil, le modèle, la lumière ou la pose change. La démo équestre détaille la vue une fois la tête stabilisée.
+
+Réservez des plages distinctes. Alignez la zone de travail, la sortie et les sommets sur 4 octets, les indices sur 2. Les valeurs `length` et `solid` doivent être des multiples de 3 avec `0 ≤ solid ≤ length`. Pour la projection seule, utilisez `length: 0`. Le moteur vérifie les plages et les paramètres de projection. Au chargement, vérifiez que chaque indice est inférieur à `count`, que les coordonnées sont finies et que l’intensité est comprise entre 0 et 255. Vous évitez ainsi de parcourir la géométrie à chaque image.
 
 Un seul sommet à moins de 0,14 m suffit à écarter le triangle entier. Le moteur gère projection, intensité et occultations. L’application fournit textures et éclairage. Le tri des transparences, la physique, la stéréoscopie et le suivi en translation restent à sa charge.
 

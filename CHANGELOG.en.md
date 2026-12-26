@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
+## 0.16.1 · 2026-12-26
+
+- Validate shared memory ranges, triangle counts and projection inputs before rendering. GLB cutouts now combine material, vertex and texture alpha.
+- Fix backward motion on high refresh displays and sampling at loop boundaries. Discard callbacks from previous runs and recover from cache, sensor and canvas failures.
+- Reuse encoded frames when the automatic keyframe plan already meets the seek limit. Add a frame comparison tool and check demo imports and kernels before replacing pages.
+
 ## 0.16.0 · 2026-12-25
 
 - [Misa Gym](examples/characters/misa-gym/README.md) · Choose Tai Chi, boxing, jogging or jump rope. Switch outfits, orbit or pause. The offline viewer simulates head turns. The glasses project can use the orientation sensor.

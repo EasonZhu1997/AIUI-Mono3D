@@ -7,13 +7,13 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.16.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.16.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 ## [Misa Gym](index.html)
 
 Choose Tai Chi, boxing, jogging or jump rope. Switch outfits, orbit or pause. The offline viewer simulates head turns. The glasses project can use the orientation sensor.
 
-**[Offline gym](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-Gym.html)** · [Download 32 AIX packages](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/SHA256SUMS)
+**[Offline gym](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Download 32 AIX packages](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 
 Playback follows elapsed time and counts submissions and pose changes separately. The gym runs offline and can verify optional motion chunks on demand. Open Classic demos to compare matching frames and inspect intersections. R2 remains the control. B is experimental. Frame rate and head tracking on glasses are unverified.
 
@@ -274,6 +274,8 @@ Load a matched [Wasm kernel](assets/mono3d.wasm), [JS wrapper](lib/mono3d.js) an
 3. Call `draw(mesh, matrix, focal)` for each object. `vertices` and `indices` are byte offsets. `count` counts vertices, `length` counts indices and `solid` counts leading indices eligible for back-face culling. Set it to zero for open surfaces. Matrices are row-major 3 × 4. Focal length is in output pixels. Projection overwrites working vertices, so refill them before each draw.
 4. `finish()` returns the number of lit pixels. Copy the shared RGBA view `pixels` to ImageData and present it. Black maps to transparency. Objects drawn in the same frame share a depth buffer.
 5. For rotation around a fixed eye, use `offAxis` and `reproject` to cache a wider view. Redraw when the eye position, mesh, lighting or pose changes. The equestrian example renders a detailed view once head motion settles.
+
+Use disjoint byte ranges. Align scratch, output and vertices to four bytes and indices to two. Both `length` and `solid` must be multiples of three with `0 ≤ solid ≤ length`. Use `length: 0` for projection only. The renderer checks ranges and projection parameters. At load time, check each index is below `count`, coordinates are finite and intensity is between 0 and 255. This avoids rescanning geometry every frame.
 
 A triangle with a vertex closer than 0.14 m is discarded in full. The rasterizer handles projection, intensity and occlusion. The caller handles textures and lighting. Transparency sorting, physics, stereo and positional tracking are outside this core.
 

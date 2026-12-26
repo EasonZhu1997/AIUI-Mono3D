@@ -7,13 +7,13 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.16.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+**v0.16.1**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
 
 ## [Misa 运动馆](index.html)
 
 选择太极拳、拳击、慢跑或跳绳，随时换装、转动视角或暂停。网页可模拟头动，眼镜工程可选姿态传感器。
 
-**[离线运动馆](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-Gym.html)** · [下载 32 个 AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/SHA256SUMS)
+**[离线运动馆](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [下载 32 个 AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 
 按经过时间播放动作，分别记录画面提交与实际换姿。运动馆默认离线运行，支持按需读取并校验动作分片。经典演示菜单新增同帧对照与相交检查。 R2 仍是对照，B 为实验配置。实机帧率与头动效果待验证。
 
@@ -303,6 +303,8 @@ AIUI 页面通过相对路径导入 wasm 资源，用 `await asset.arrayBuffer()
 3. 调用 `draw(mesh, matrix, focal)` 可绘制多个物体。mesh 的 vertices 和 indices 是内存字节偏移，count 是顶点数，length 是索引数，solid 是可做背面剔除的连续前缀索引数。非闭合物体建议设为 0。矩阵是 3 行 4 列的行主序，焦距以输出像素为单位。投影会覆盖输入的顶点工作区，每次绘制前重填工作区。
 4. 调用 `finish()` 返回发光像素数。从 `pixels` 读取共享 RGBA 视图，复制到 ImageData 后提交画布。黑色区域使用透明背景。多次绘制可共用同一片深度缓冲。
 5. 固定眼点转头可选用 `offAxis` 和 `reproject` 做视野缓存。观察点、网格、光照或物体姿势改变时必须重新绘制。缓存只适用于 3DoF。视线停稳时，马术大师会再用精细网格计算一次。
+
+用字节偏移量指定互不重叠的缓冲区。工作区、输出和顶点按 4 字节对齐，索引按 2 字节对齐。`length` 和 `solid` 应为 3 的倍数，且 `0 ≤ solid ≤ length`。`length: 0` 只做投影。渲染器检查地址范围和投影参数。加载模型时还需检查每个索引小于 `count`、顶点坐标有限、亮度在 0 到 255 之间，避免每帧重复扫描。
 
 本版针对已知大小、固定观察范围的模型。深度小于 0.14 米的顶点会令相应三角形被舍弃，不做近裁剪面的三角形拆分。没有材质贴图、透明排序、物理碰撞、双目视差与空间定位。纹理和光照可由场景转换成顶点亮度，光栅化核心只负责单绿投影与遮挡。
 

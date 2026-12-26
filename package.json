@@ -1,6 +1,6 @@
 {
   "name": "aiui-mono3d",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "private": true,
   "type": "module",
   "description": "480x352 monochrome 3D rendering, native canvas tubes and frame pacing for AIUI",
@@ -50,10 +50,11 @@
     "./inspection/review": "./tools/inspect/review.mjs"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs tools/gym.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check && npm run test:playback && npm run test:assets && npm run test:inspect",
+    "test": "node check.mjs && node --test recording.test.mjs tools/bundle.test.mjs tools/renderer.test.mjs tools/lifecycle.test.mjs tools/gym.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check && npm run test:playback && npm run test:assets && npm run test:inspect",
     "bake:glb": "node tools/glb/bake.mjs",
     "test:glb": "node --test tools/glb/bake.test.mjs examples/characters/misa-360/glb.test.mjs",
     "bench": "node bench.mjs",
+    "bench:compare": "node tools/compare-runtime.mjs",
     "bench:sequence": "node tools/sequence-bench.mjs",
     "demo": "node tools/demo.mjs",
     "demo:fr": "node tools/demo-fr.mjs",

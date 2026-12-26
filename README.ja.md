@@ -7,13 +7,13 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
-**v0.16.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.16.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 ## [Misa スポーツジム](index.html)
 
 太極拳、ボクシング、ジョギング、縄跳びの 4 種目から選び、衣装と視点を切り替えられます。Web では頭の動きを再現し、眼鏡では姿勢センサーを選べます。
 
-**[オフライン版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/Misa-Gym.html)** · [AIX 全 32 本](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.0/SHA256SUMS)
+**[オフライン版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [AIX 全 32 本](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 
 経過時間で姿勢を選び、描画の送信と姿勢の変化を別々に記録します。ジムはオフラインで動作し、必要に応じて分割した動作データを読み込んで検証できます。従来のデモから同一フレームの比較と交差の検査を開けます。 比較基準は R2 で、B は実験用です。実機でのフレームレートと頭部追跡は未検証です。
 
@@ -274,6 +274,8 @@ async function initCube(ctx) {
 3. 物体ごとに `draw(mesh, matrix, focal)` を呼びます。`vertices` と `indices` はバイトオフセット、`count` は頂点数、`length` はインデックス数です。`solid` には先頭から背面カリングの対象にするインデックス数を指定します。閉じていない面の場合は 0 を推奨します。行列は行優先の 3 × 4、焦点距離は出力ピクセル単位です。投影時に作業用の頂点データが上書きされるため、描画前に毎回元のデータをコピーします。
 4. `finish()` は点灯ピクセル数を返します。共有 RGBA ビュー `pixels` を ImageData にコピーし、キャンバスに反映します。黒い部分は透明です。1 フレーム内の複数の物体で深度バッファを共有できます。
 5. 視点の位置が固定されている場合は、`offAxis` と `reproject` で広めの視野をキャッシュできます。視点の位置、メッシュ、照明、姿勢が変わったら再描画します。馬術アプリでは頭の動きが止まった時点で精細な表示に切り替えます。
+
+各バッファの範囲が重ならないようにします。作業領域、出力、頂点の開始位置は 4 バイト境界、インデックスは 2 バイト境界に揃えます。`length` と `solid` は 3 の倍数で、`0 ≤ solid ≤ length` を満たす必要があります。投影だけを行う場合は `length: 0` を指定します。描画時には範囲と投影パラメーターを検査します。毎フレームの走査を避けるため、各インデックスが `count` 未満、座標が有限、輝度が 0～255 であることを読み込み時に確認してください。
 
 距離 0.14 m より手前に頂点がある三角形は、全体を描画対象から外します。カーネルは投影、輝度、遮蔽を処理します。テクスチャと照明は呼び出し側で扱います。半透明面の並べ替え、物理演算、立体視、位置追跡は対象外です。
 

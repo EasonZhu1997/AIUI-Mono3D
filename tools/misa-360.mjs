@@ -2,6 +2,7 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
+import {bundleModules} from './bundle.mjs'
 const eye=process.argv[2]==='--eye-v3'
 const title=eye?'Misa eye-v3':'Misa 360'
 const [target,lang='zh',profile='stock',...extra]=process.argv.slice(eye?3:2)
@@ -20,8 +21,7 @@ const license=text('LICENSE')+'\nAIUI Canvas Boost\n'+text('vendor/canvas-boost/
 const modules=timed?['lib/playback-metrics.js','lib/playback.js','lib/rigid-blend.js',
   base+'misa.js',base+'direct.js','examples/characters/misa-eye-v3/playback.js']:direct?['lib/rg-direct.js',base+'misa.js',base+'direct.js']:
   ['vendor/canvas-boost/canvas-boost.js','lib/showcase.js',base+'misa.js']
-const src=modules.map(text).join('\n')
-  .replace(/^import .*$/gm,'').replace(/^export /gm,'')
+const src=bundleModules(modules)
 const page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
   .replace('/* LOCALE */null',JSON.stringify(translations[lang]))
   .replace('__ACTOR__',direct?'DirectMisa':'Misa360')

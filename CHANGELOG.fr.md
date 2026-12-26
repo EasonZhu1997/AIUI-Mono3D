@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.16.1 · 2026-12-26
+
+- Vérifier les plages de mémoire partagée, les triangles et les paramètres de projection avant le rendu. Le détourage GLB combine les valeurs alpha du matériau, des sommets et de la texture.
+- Corriger les retours en arrière sur les écrans à fréquence élevée et le choix des images aux limites des boucles. Ignorer les rappels des sessions précédentes et mieux gérer les défaillances du cache, des capteurs et du canevas.
+- Réutiliser les images encodées lorsque les images clés choisies respectent déjà la limite de recherche. Ajouter une comparaison image par image et vérifier les dépendances et le noyau avant de remplacer les pages de démonstration.
+
 ## 0.16.0 · 2026-12-25
 
 - [Salle de sport Misa](examples/characters/misa-gym/README.md) · Choisissez le tai-chi, la boxe, le footing ou la corde à sauter. Changez de tenue ou de point de vue. Le navigateur simule les rotations de tête. Les lunettes peuvent utiliser le capteur d’orientation.

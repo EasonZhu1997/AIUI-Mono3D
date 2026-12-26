@@ -92,3 +92,24 @@ test('offline RG example packages the same bytes that Ink reads',t=>{
   assert.notDeepEqual(first,player.seek(39));
   assert.deepEqual(first,player.seek(0));
 });
+
+test('an unaligned clip still protects its original bytes from overlapping output',()=>{
+  const bytes=bakeSequence({width:1,height:1,count:1,draw:()=>Uint8Array.of(1,2,3,4)});
+  const padded=new Uint8Array(4*Math.ceil((bytes.length+5)/4));
+  padded.set(bytes,1);
+  const source=padded.subarray(1,1+bytes.length);
+  assert.throws(()=>new SequencePlayer(source,padded.subarray(0,4)),/overlaps/);
+  const player=new SequencePlayer(source,padded.subarray(-4));
+  assert.deepEqual(player.seek(0),Uint8Array.of(1,2,3,4));
+  assert.deepEqual(source,bytes);
+});
+
+test('auto key selection reuses an optimal spool without a second decode',t=>{
+  const seek=t.mock.method(SequencePlayer.prototype,'seek');
+  const draw=i=>new Uint8Array(1024).fill(255,0,4*(10+i));
+  const params={count:8,width:256,height:1,draw};
+  const fixed=bakeSequence({...params,keyInterval:8});
+  const auto=bakeSequence({...params,keyInterval:'auto',maxKeyInterval:8,maxBytes:fixed.length});
+  assert.deepEqual(auto,fixed);
+  assert.equal(seek.mock.callCount(),0);
+});

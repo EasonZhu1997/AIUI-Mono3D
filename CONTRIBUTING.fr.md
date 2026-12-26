@@ -22,6 +22,7 @@ Le [ticket n° 1](https://github.com/EasonZhu1997/AIUI-Mono3D/issues/1) propose 
 
 - Limitez chaque commit à une modification cohérente et ajoutez un petit test de régression.
 - Après un changement JavaScript, lancez `npm run demo`, `npm test` et `npm run bench`. Modifiez les modèles dans `examples/` et incluez les deux fichiers d’enregistrement générés. L’intégration continue vérifie leur cohérence.
+- Pour comparer deux versions, lancez `npm run bench:compare -- ../baseline` avec une copie locale fiable du code de référence. Le test alterne les versions et compare les pixels RGBA, le nombre de pixels allumés et les octets des séquences à images clés adaptatives. Ajoutez `--glb` pour tester trois modèles si les dépendances de `tools/glb` sont présentes dans les deux copies. Les temps mesurés concernent uniquement le CPU local.
 - Pour MoonBit, suivez les [instructions de compilation](README.fr.md#compiler-le-noyau). Joignez les sources et `assets/mono3d.wasm`. Mesurez le noyau actuel en ligne de commande. Lancez `npm run demo` et ajoutez aussi `demo.html` au commit.
 - Testez les deux versions sur la même scène et le même appareil, puis inversez leur ordre. Distinguez le navigateur, l’enregistrement ordinaire et celui avec caméra. Précisez si vous avez testé uniquement sur ordinateur. Gardez le mouvement intégral. Répéter les images ou sauter des poses fausse la comparaison.
 
