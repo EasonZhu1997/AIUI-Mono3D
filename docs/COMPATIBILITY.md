@@ -1,10 +1,14 @@
 # Mono3D 兼容边界与迁移
 
-适用源码快照 **0.17.0**。以下记录本地实现和验证范围。项目版本、角色 ABI、动作清单、序列格式和宿主版本需要分别核对。已发布的同名版本可能没有这些本地增量，接入前请固定提交和文件摘要。
+适用源码快照 **0.18.0**。以下记录本地实现和验证范围。项目版本、角色 ABI、动作清单、序列格式和宿主版本需要分别核对。已发布的同名版本可能没有这些本地增量，接入前请固定提交和文件摘要。
+
+## 从 0.17.0 迁移
+
+按需导入 [深度通道](../examples/shading-lab/README.md) 与[网格舞台](../examples/stage-mesh/README.md)。使用 `aiui-mono3d/depth-pass`、`aiui-mono3d/stage/mesh` 或 `aiui-mono3d/stage/variants`。多角色合批需要原始网格、姿态和同一渲染器，ABI 1 像素层仍由原 Stage 合成。画布只有在声明独占且能保留内容时才可缩小上传范围，外部写入后先调用 `invalidate()`。移除这些选项即可恢复旧路径。
 
 ## 从 0.16.1 迁移
 
-原接口继续使用现有调度和采样。按需启用 [负载分档](PERFORMANCE.md) 或[资源预算](resource-budget.md)。`performance`、`adaptiveCache` 和 `reuse.adaptive` 均缺省关闭。默认运动馆页面拥有独占画布，连续画面完全一致时可省略上传。自定义宿主只有在画布独占且可保留内容时才传 `surface:{exclusive:true,retained:true}`，清屏或恢复后需调用 `gym.invalidate()`。省略 `surface` 可恢复逐次上传和复制。诊断信息中 `unchanged` 只计已确认画面，未增加提交或显示次数。
+原接口继续使用现有调度和采样。按需启用 [负载分档](PERFORMANCE.md) 或[资源预算](resource-budget.md)。`performance`、`adaptiveCache` 和 `reuse.adaptive` 均缺省关闭。运动馆默认整帧复制。显式选择 `#mono3d-surface`、`#mono3d-performance` 或 Ink 工程的 `--retained` 后，画面完全一致时可省略上传。自定义宿主只有在画布独占且可保留内容时才传 `surface:{exclusive:true,retained:true}`，清屏或恢复后需调用 `gym.invalidate()`。省略 `surface` 可恢复逐次上传和复制。诊断信息中 `unchanged` 只计已确认画面，未增加提交或显示次数。
 
 ## 现有接口
 

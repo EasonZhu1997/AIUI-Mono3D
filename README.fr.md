@@ -7,7 +7,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français**
 
-**v0.17.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.18.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 ## [Salle de sport Misa](index.html)
 
@@ -16,6 +16,8 @@ Choisissez le tai-chi, la boxe, le footing ou la corde à sauter. Changez de ten
 La [démo locale de régulation](index.html) ouverte avec le fragment `#mono3d-performance` ajuste par paliers la cadence de la salle selon la durée du rendu synchrone et des rappels. La vitesse des mouvements, les règles d’échantillonnage et la résolution restent inchangées. La page habituelle conserve son rythme. Lancez `npm run test:performance` pour tester la reprise et `npm run bench:performance` pour rejouer la charge avec une horloge virtuelle. La consommation des lunettes et l’affichage optique restent à mesurer.
 
 Passez `performance:true` à `createPlayback`. Dans un profil Eye, `adaptiveCache:true` limite les écritures quand le cache est peu réutilisé. `createResourceBudget` comptabilise les ressources détenues et les libère selon le budget. Consultez le [guide d’intégration et de retour arrière](docs/PERFORMANCE.md). Les téléchargements ci-dessous correspondent toujours à la version publiée v0.16.1.
+
+La [scène de maillages](examples/stage-mesh/README.md) regroupe les personnages dans Wasm et permet de préparer une variante individuelle. Dans la [démo d’éclairage](examples/shading-lab/README.md), les maillages, segments et tubes partagent le tampon de profondeur. Le cache des échantillons 2× est facultatif. La scène et l’éclairage par défaut restent inchangés.
 
 **[Salle hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Télécharger les 32 paquets AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 

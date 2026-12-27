@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline' 'wasm-unsafe-eval'">
+<title>Mono3D · 双人动作与遮挡</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101615;color:#f2fff8;font:16px/1.6 system-ui;color-scheme:dark}
+main{max-width:1100px;width:92%;margin:6vh auto}
+header,footer,label,.row{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+header,footer{padding:16px 0;border-block-end:1px solid #304039}
+header b{display:flex;align-items:center;gap:10px;font-size:22px}
+svg{width:34px;height:34px}
+article{display:grid;grid-template-columns:1.9fr 1fr;align-items:center;gap:4vw;margin:32px 0}
+canvas{display:block;width:100%;height:auto;background:#010503;border-radius:12px}
+small,p,footer{font-size:14px;color:#acbdb2}
+fieldset,section{min-width:0;margin:0;padding:0;border:none}
+h1{margin:0 0 16px;line-height:1.2;font-size:clamp(24px,3vw,36px)}
+select,button{font:inherit;color:#f2fff8;background:#192620;border:1px solid #435c51;border-radius:8px;padding:8px 14px}
+select{width:100%}button{cursor:pointer}button:hover,select:hover{border-color:#76ffc0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #76ffc0}
+#pause{color:#062711;background:#89efb6;font-weight:600;min-width:84px}
+input{width:20px;height:20px;accent-color:#89efb6}
+input[type=range]{width:100%;margin:0}
+label{padding:8px 0}output{font:14px/1.6 ui-monospace,monospace;color:#89efb6}
+#error{color:#ffa99b}footer{border-block-start:1px solid #304039;border-block-end:0;flex-wrap:wrap}
+@media(max-width:730px){main{margin:1vh auto;max-width:540px}article{grid-template-columns:1fr;margin:18px 0}}
+</style></head>
+<body><main>
+<header><b>__MARK__ Mono3D</b><small>480 × 352 · 离线实验</small></header>
+<article>
+<section><canvas id="plane" width="480" height="352" aria-label="Misa 动作和遮挡效果"></canvas>
+<output id="status">正在准备网格与动作…</output></section>
+<fieldset id="controls" disabled>
+<h1>双人动作与遮挡</h1>
+<select id="mode" aria-label="场景">
+<option value="pair">挥手与慢跑 · 双人</option>
+<option value="solo">挥手 · 单人</option>
+<option value="r2">慢跑 · R2 内核</option>
+<option value="b">慢跑 · B 实验内核</option>
+</select>
+<div id="pairOptions">
+<p>让两人靠近，再转动视角，观察手臂和身体前后关系。切换合批可对照绘制次数。</p>
+<label>视角 <output id="degrees">0°</output></label>
+<input type="range" min="-180" max="180" value="0" id="yaw" aria-label="左右转动">
+<label>靠近并交错<input type="checkbox" id="cross"></label>
+<label>合并兼容网格<input type="checkbox" id="batch"></label>
+<label>2× 采样<input type="checkbox" id="scale"></label>
+</div>
+<div id="eyeOptions" hidden>
+<p>独立角色使用内核自带的遮挡表。重新加载可对照冷启动和预热，重播可检查实例复用。</p>
+<label>加载前预热<input type="checkbox" id="warm"></label>
+<div class="row"><button id="reopen">重新加载</button><button id="replay">重播</button></div>
+</div>
+<p id="error" role="alert"></p><button id="pause">暂停</button>
+</fieldset>
+</article>
+<footer><span>Misa eye-v3 · 原始动作 60 Hz</span><span>目标提交 40 Hz</span></footer>
+</main>
+<!-- __LICENSE__ -->
+<script>
+__ENGINE__
+startStageMesh(__FILES__,__GROUPS__).catch(e=>{document.getElementById('error').textContent=e.message})
+</script></body></html>

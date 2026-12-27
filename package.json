@@ -1,6 +1,6 @@
 {
   "name": "aiui-mono3d",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "description": "480x352 monochrome 3D rendering, native canvas tubes and frame pacing for AIUI",
@@ -61,7 +61,10 @@
     "./lighting-cache": "./lib/lighting-cache.js",
     "./quality": "./lib/quality.js",
     "./quality/eye": "./lib/quality-eye.js",
-    "./quality/releases": "./tools/quality-profiles.mjs"
+    "./quality/releases": "./tools/quality-profiles.mjs",
+    "./depth-pass": "./lib/depth-pass.js",
+    "./stage/mesh": "./lib/stage-mesh.js",
+    "./stage/variants": "./lib/stage-variants.js"
   },
   "scripts": {
     "test": "node check.mjs && node --test recording.test.mjs tools/bundle.test.mjs tools/renderer.test.mjs tools/lifecycle.test.mjs tools/gym.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check && npm run test:playback && npm run test:assets && npm run test:inspect && npm run test:rg-trace && npm run test:authoring && npm run test:stage && npm run test:shading && npm run test:performance",
@@ -122,12 +125,13 @@
     "test:authoring": "node --test --test-concurrency=1 tools/authoring/bake.test.mjs tools/authoring/markers.test.mjs examples/scene-editor/editor.test.mjs",
     "preview:scene": "node examples/scene-editor/build.mjs",
     "soak:resources": "node --expose-gc tools/host-resource-soak.mjs",
-    "test:stage": "node --test --test-concurrency=1 tools/stage-core.test.mjs tools/stage-actors.test.mjs tools/stage-borrow.test.mjs tools/stage-batch.test.mjs tools/stage-handoff.test.mjs tools/stage-editor.test.mjs tools/stage-input.test.mjs tools/stage-lab.test.mjs tools/stage-plugins.test.mjs tools/stage-idle.test.mjs tools/stage-memory.test.mjs tools/interaction-lab.test.mjs examples/interaction-lab/compat.test.mjs",
+    "test:stage": "node --test --test-concurrency=1 tools/stage-core.test.mjs tools/stage-actors.test.mjs tools/stage-borrow.test.mjs tools/stage-batch.test.mjs tools/stage-handoff.test.mjs tools/stage-editor.test.mjs tools/stage-input.test.mjs tools/stage-lab.test.mjs tools/stage-plugins.test.mjs tools/stage-idle.test.mjs tools/stage-memory.test.mjs tools/interaction-lab.test.mjs examples/interaction-lab/compat.test.mjs tools/stage-mesh.test.mjs tools/stage-variants.test.mjs tools/stage-variants-band.test.mjs tools/stage-mesh-depth.mjs",
     "preview:stage": "node tools/stage-preview.mjs",
-    "test:shading": "node --test --test-concurrency=1 tools/shading/cache.test.mjs tools/shading/action.test.mjs tools/shading/exports.test.mjs tools/shading/horse.test.mjs tools/shading/lighting.test.mjs tools/shading/lines.test.mjs tools/shading/outline.test.mjs tools/shading/page.test.mjs",
+    "test:shading": "node --test --test-concurrency=1 tools/shading/cache.test.mjs tools/shading/action.test.mjs tools/shading/exports.test.mjs tools/shading/horse.test.mjs tools/shading/lighting.test.mjs tools/shading/lines.test.mjs tools/shading/outline.test.mjs tools/shading/page.test.mjs tools/shading/depth-cache.test.mjs tools/shading/depth-horse.test.mjs tools/shading/depth-light.test.mjs tools/shading/depth-pass.test.mjs tools/shading/depth-tubes.test.mjs",
     "preview:shading": "node examples/shading-lab/build.mjs",
     "test:quality": "node --test --test-concurrency=1 tools/quality-*.test.mjs tools/quality-authoring.mjs tools/quality-wiring.mjs",
-    "bench:quality": "node --expose-gc tools/quality-bench.mjs"
+    "bench:quality": "node --expose-gc tools/quality-bench.mjs",
+    "preview:stage-mesh": "node examples/stage-mesh/build.mjs"
   },
   "license": "MIT"
 }
