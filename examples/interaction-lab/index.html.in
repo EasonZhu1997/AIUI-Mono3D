@@ -35,7 +35,8 @@ aside{padding:25px;display:flex;flex-direction:column;gap:16px}h2{font-size:24px
 input{display:block;width:100%;margin:13px 0 2px;accent-color:#17583e;height:24px;cursor:pointer}
 .pair button{flex:1}.primary{background:#c5f49e;border-color:#abe185}.primary:enabled:hover{background:#d6f9be}
 #notice{font-size:14px;color:#275443;min-height:44px}#notice.error{color:#9d281e}
-#save{margin-top:auto;font-size:14px;background:transparent;padding:0;min-height:30px;border:0;align-self:flex-start;text-decoration:underline;text-underline-offset:4px}
+[hidden]{display:none!important}.files{margin-top:auto;border-top:1px solid #e1e8e1;padding-top:10px}
+#relay{font-size:14px;min-height:36px}#save,#load{font-size:14px;background:transparent;padding:0;min-height:30px;border:0;align-self:flex-start;text-decoration:underline;text-underline-offset:4px}
 footer{padding:18px 0;max-width:78ch}footer b{color:#18382d}
 @media(max-width:740px){main{padding:16px}section{grid-template-columns:1fr}.viewer{padding:12px}aside{gap:13px;padding:19px}h1{margin:17px 0}nav button{flex:1;font-size:14px;padding:8px 2px}nav small{display:none}header{padding-bottom:13px}header span{font-size:12px}.surface{margin:7px 0}h2{font-size:20px}#notice{min-height:22px}}
 </style>
@@ -70,11 +71,13 @@ footer{padding:18px 0;max-width:78ch}footer b{color:#18382d}
         </div>
       </fieldset>
       <div class="pair"><button id="pause" class="primary" disabled>暂停</button><button id="reset" disabled>回正</button></div>
+      <button id="relay" type="button" aria-pressed="false" hidden>试试半程自动换片</button>
       <p id="notice" role="status"></p>
-      <button id="save" disabled>下载场景 JSON ↓</button>
+      <div class="pair files"><button id="save" disabled>下载场景 JSON ↓</button><button id="load">读取场景 JSON ↑</button></div>
+      <input type="file" id="file" accept=".json,application/json" hidden>
     </aside>
   </section>
-  <footer><b>仅模拟原地旋转。</b>页面不读取传感器，也不申请权限。左右键调整朝向，数字键选择第几项。接入设备时需先获得授权并完成校准，无有效朝向时保留按键和指针操作。</footer>
+  <footer><b>仅模拟原地旋转。</b>页面不读取传感器，也不申请权限。左右键调整朝向，数字键选择对应项。选中画布后也可用上下键和回车键操作。接入设备时需先获得授权并完成校准，无有效朝向时保留按键和指针操作。</footer>
 </main>
 <!--
 /* LICENSE */

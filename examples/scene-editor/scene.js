@@ -7,7 +7,7 @@ import {markClip,eventsBetween} from '../../tools/authoring/markers.js'
 export function editorScene(data,meta){
   const scene=defineScene(data)
   const {asset,clip}=scene.layers[0]
-  if(scene.camera.mode!=='fixed'||scene.hotspots.length||
+  if(scene.camera.mode!=='fixed'||scene.hotspots.length||scene.triggers?.length||scene.markers||
      !meta.cast.some(d=>d.id===asset)||!meta.tracks.some(t=>t.id===clip))
     throw RangeError('Unsupported editor scene')
   return scene

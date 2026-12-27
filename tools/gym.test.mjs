@@ -11,6 +11,7 @@ import {packCharacter,packMotions,digest} from 'aiui-mono3d/character/build'
 import {createGym} from 'aiui-mono3d/misa-gym'
 import {gymAssets} from 'aiui-mono3d/misa-gym/build'
 import {gymProject} from '../examples/characters/misa-gym/generate.mjs'
+import {readGymPage} from './gym-entry.mjs'
 import {studioLines} from '../examples/characters/misa-gym/studio.js'
 
 const {files,meta}=gymAssets()
@@ -303,7 +304,7 @@ test('failed or delayed first pose cannot take over a newer selection',async()=>
 test('offline bundle, four localized AIUI projects, complete resources and default Backspace',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'gym-test-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+  const html=readGymPage()
   assert.doesNotMatch(html,/\bfetch\(|https?:\/\/cdn|__ENGINE__|__FILES__/)
   new Script(html.match(/<script>([\s\S]+)<\/script>/)[1])
   const ui=JSON.parse(readFileSync(new URL('../examples/characters/misa-gym/ui.json',import.meta.url)))
@@ -314,7 +315,7 @@ test('offline bundle, four localized AIUI projects, complete resources and defau
     const read=f=>readFileSync(join(app,f))
     const config=JSON.parse(read('app.json'))
     assert.deepEqual(config.pages,['pages/index/index'])
-    assert.equal(config.nativeVersion,'0.16.1')
+    assert.equal(config.nativeVersion,JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version)
     assert(!('workers' in config))
     const ink=String(read(config.pages[0]+'.ink'))
     assert(ink.includes(ui[lang].title))

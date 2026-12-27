@@ -1,10 +1,9 @@
-// Compare the *same* trusted local single-file gym, toggling only its fragment.
+// Compare the *same* trusted local Gym build, toggling only its fragment.
 // All browser communication uses an anonymous pipe and a throwaway profile.
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {createHash} from 'node:crypto'
-import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {existsSync,mkdtempSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir,loadavg} from 'node:os'
 import {pathToFileURL} from 'node:url'
@@ -12,6 +11,7 @@ import {parseArgs} from 'node:util'
 import {setTimeout as delay} from 'node:timers/promises'
 import {report,median} from './bench-report.mjs'
 import {install,measure} from './gym-stats-probe.mjs'
+import {pinGymInput} from './check-gym-offline.mjs'
 
 export async function withBrowser(run){
   const chrome=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium',
@@ -185,6 +185,7 @@ export function compare(pairs,get){
 }
 
 export function verifyPair({off,on},mode){
+  assert.equal(off.inputSha256,on.inputSha256,'Different Gym inputs in a pair')
   if(mode==='replay'){
     assert.deepEqual(on.run.events,off.run.events)
     assert.deepEqual(on.checks.controlEvents,off.checks.controlEvents)
@@ -193,7 +194,15 @@ export function verifyPair({off,on},mode){
   assert.deepEqual(on.run.listeners,off.run.listeners)
 }
 
+export function verifyInputs(pairs){
+  // Historical rows have neither digest. Never mix these with pinned rows.
+  const expected=pairs[0].off.inputSha256
+  for(const {off,on} of pairs)for(const row of [off,on])
+    assert.equal(row.inputSha256,expected,'Different Gym inputs across samples')
+}
+
 export function summarizePairs(pairs,mode,count){
+  verifyInputs(pairs)
   const stats=get=>compare(pairs,get)
   const summary={loadEndMs:stats(x=>x.startup.loadEndMs),firstUploadMs:stats(x=>x.startup.firstUploadMs),
     mainThreadMsPerSubmit:stats(x=>x.cpu.TaskDurationMs/count)}
@@ -219,8 +228,7 @@ if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve
      !Number.isInteger(count)||count<30||count>450)
     throw Error('node tools/gym-stats-bench.mjs <gym.html> [--mode live|replay] [--pairs 2,4,...100] [--frames 30..450] [--verify (replay)]')
   const path=positionals[0],url=pathToFileURL(path).href
-  const hash=()=>createHash('sha256').update(readFileSync(path)).digest('hex')
-  const sha256=hash()
+  const input=pinGymInput(path)
   const output=await withBrowser(async(product,load)=>{
     const pairs=[]
     for(let i=0;i<rounds;i++){
@@ -228,16 +236,19 @@ if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve
       const pair={first:order[0],load:loadavg()}
       for(const side of order){
         const enabled=side==='on'
+        input.check()
         pair[side]=await load(url+(enabled?'#mono3d-stats':''),mode,
           (call,evaluate)=>sample(call,evaluate,mode,count,enabled,values.verify))
+        input.check()
+        pair[side].inputSha256=input.report.inputSha256
       }
       verifyPair(pair,mode)
       pairs.push(pair)
       console.error(mode,i+1,order.join('→'),pair.off.cpu.TaskDurationMs,pair.on.cpu.TaskDurationMs)
     }
-    assert.equal(hash(),sha256)
+    input.verify()
     const summary=summarizePairs(pairs,mode,count)
-    return report('gym-stats',{sha256,product,offline:true,mode,count,rounds,verify:!!values.verify,summary,pairs})
+    return report('gym-stats',{...input.report,product,offline:true,mode,count,rounds,verify:!!values.verify,summary,pairs})
   })
   console.log(JSON.stringify(output,null,2))
 }

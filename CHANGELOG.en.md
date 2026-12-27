@@ -2,6 +2,23 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
+## 0.20.0 · 2026-12-27
+
+- Keep the development page beside its scripts and source map. Build a standalone file with `npm run preview:gym -- ../Misa-Gym.html`. The [timeline](tools/rg-trace/TIMELINE.md) shows costs per second. Run `npm run check:release` to check the build and API. Performance trends are reported separately.
+
+## 0.19.0 · 2026-12-27
+
+- [Interactive scenes](docs/INTERACTION.md) share 3DoF orientation, key and dwell handling. Use motion markers to change clips, then save and reload scene JSON in the offline demo. Gym retains fixed views and manual controls.
+
+## 0.18.0 · 2026-12-27
+
+- The [mesh stage](examples/stage-mesh/README.md) can batch actors in Wasm or prewarm a single actor variant. The [lighting example](examples/shading-lab/README.md) shares one depth buffer across meshes, lines and tubes. The 2× sample cache is opt-in. The existing stage and default lighting are unchanged.
+
+## 0.17.0 · 2026-12-27
+
+- Added opt-in foreground load limits and gradual recovery. `PlaybackMetrics` reports throttling separately from submissions and pose changes. Sampling and error accounting retain their existing definitions.
+- Unified resource accounting, pressure handling and disposal. Eye can suspend unproductive cache writes and Gym can skip redundant uploads. See [performance and rollback](docs/PERFORMANCE.md).
+
 ## 0.16.1 · 2026-12-26
 
 - Validate shared memory ranges, triangle counts and projection inputs before rendering. GLB cutouts now combine material, vertex and texture alpha.

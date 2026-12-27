@@ -1,4 +1,4 @@
-import {stagePage} from './quality-input.mjs'
+import {stagePage,browserInput} from './quality-input.mjs'
 // Node 22/24. With a language, build a single AIX source tree.
 // Without it, build all four. The fixed-view demo also includes an offline HTML.
 import {bundleModules} from './bundle.mjs'
@@ -54,7 +54,7 @@ else{
   mkdir(dest)
   for(const locale of langs)build(join(dest,locale),locale)
   if(!spatial){
-    const html=text('examples/dynamic/preview.html.in').replace('// ENGINE',()=>code)
+    const html=text('examples/dynamic/preview.html.in').replace('// ENGINE',()=>code+browserInput())
       .replace('__MODEL__',model.toString('base64')).replace('__KERNEL__',kernel.toString('base64'))
     write(join(dest,'Mono3D-Misa-Live.html'),html)
   }

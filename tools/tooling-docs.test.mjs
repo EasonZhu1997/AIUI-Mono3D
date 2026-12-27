@@ -66,12 +66,23 @@ for(const suffix of ['','.en','.ja','.fr'])test('documented version, entry point
   assert.equal(guide.match(/\*\*v([\d.]+)\*\*/)?.[1],pkg.version)
   assert.match(guide,/^## \[.+\]\(index\.html\)/m)
   assert.match(guide,/^## \[.+\]\(examples\/characters\/misa-360\/README\.md\)/m)
-  for(const key of ['FramePacer','createTubes','loadMono3D','createEyePlayback','3DoF'])
+  for(const key of ['FramePacer','createTubes','loadMono3D','createEyePlayback','3DoF',
+    '#mono3d-performance','docs/PERFORMANCE.md','createResourceBudget'])
     assert.ok(guide.includes(key),key)
   const history=releases(links('CHANGELOG'+suffix+'.md'))
   assert.equal(history[0].split(' ')[0],pkg.version)
   assert.deepEqual(history,headings)
   links('CONTRIBUTING'+suffix+'.md')
+})
+
+test('release metadata and the performance entry points agree',()=>{
+  const lock=JSON.parse(read('package-lock.json'))
+  assert.equal(lock.version,pkg.version)
+  assert.equal(lock.packages[''].version,pkg.version)
+  assert.equal(read('moon/moon.mod').match(/^version = "([^"]+)"$/m)?.[1],pkg.version)
+  assert(links('docs/COMPATIBILITY.md').includes('**'+pkg.version+'**'))
+  links('docs/PERFORMANCE.md')
+  links('docs/resource-budget.md')
 })
 
 test('the four gym stats guides link to working tools and the same replay checks',()=>{
@@ -85,7 +96,7 @@ test('the four gym stats guides link to working tools and the same replay checks
     const file='GYM-STATS'+suffix+'.md'
     assert.ok(entry.includes(']('+file+')'))
     const guide=links('tools/'+file)
-    for(const key of ['#mono3d-stats','CHROME_BIN','--mode replay','--mode live','--verify','npm run check:offline',
+    for(const key of ['#mono3d-stats','#mono3d-performance','`dynamic`','--development','CHROME_BIN','--mode replay','--mode live','--verify','npm run check:offline',
       'tools/check-gym-offline.mjs','tools/check-gym-panel.mjs','--split','--single',
       '`p95`','60','`cache`','`hit`','`errors`','gym-stats-trace.mjs','gym-stats-control.mjs',
       'mainThreadMsPerSubmit','observations.jsonl','--confirm','P05/P95',report])
@@ -130,7 +141,7 @@ test('the compatibility guide follows the actual public API, character ABI and a
   const {buildAssets}=await import('./assets.mjs')
   const {manifest}=buildAssets({version:'doc-test',assets:{a:new Uint8Array([1])}})
   for(const key of ['**'+pkg.version+'**','characterABI = '+api.characterABI,'format = '+manifest.format,
-    'M3S1','M3S2','misa28','提案（尚未批准）','check-gym-entry.mjs','--split'])
+    'M3S1','M3S2','misa28','0.x 版本和弃用约定','最早移除版','至少一个完整后续功能版','--development','--standalone','check-gym-entry.mjs','--split'])
     assert.ok(guide.includes(key),key)
   for(const key of ['defineScene','createMono3DPlayer','loadMono3D','AssetLoader']){
     assert.ok(guide.includes(key),key)

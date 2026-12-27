@@ -26,14 +26,28 @@ test('offline bundle runs, switches both cameras in sync, scrubs, plays and retu
   const original=images.slice()
   assert.equal(images[0].length,480*352*4)
   assert(!images[0].equals(images[1]))
+  assert.match(ids.cache.textContent,/实画/)
+  ids.repeat.onclick()
+  assert.match(ids.cache.textContent,/命中/)
+  assert(images.every((v,i)=>v.equals(original[i])))
+  assert.match(ids.sample.textContent,/G \d+ · \d+\.\d+ m/)
+  ids.direction.valueAsNumber=90
+  ids.direction.oninput()
+  assert.match(ids.cache.textContent,/实画/)
+  assert(images[0].equals(original[0])&&!images[1].equals(original[1]))
+  ids.reset.onclick()
   for(const v of groups['[data-view]'])for(const s of groups['[data-scale]']){
     v.onclick();s.onclick()
     ids.offset.valueAsNumber=-35;ids.offset.oninput()
     assert.equal(ids.blocked.textContent,'0.0%')
     ids.offset.valueAsNumber=35;ids.offset.oninput()
     assert(parseFloat(ids.blocked.textContent)>0)
+    const latest=images.slice()
+    ids.repeat.onclick()
+    assert.match(ids.cache.textContent,/命中/)
+    assert(images.every((v,i)=>v.equals(latest[i])))
   }
-  for(const name of ['line','key','outline','fill']){
+  for(const name of ['line','key','outline','fill','tube']){
     ids[name].checked=false
     ids[name].onchange()
   }

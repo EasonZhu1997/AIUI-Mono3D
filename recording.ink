@@ -87,7 +87,7 @@ class Mono3D{
   }
   // XYZ + intensity [0,255] Float32 vertices, rewritten to screen space.
   // Validated Uint16 triangles: closed front-facing shells before open sheets.
-  draw({vertices,count,indices,solid=0,length},matrix,focal){
+  draw({vertices,count,indices,solid=0,length},matrix,focal,lighting=undefined){
     if(!this.scale)throw new Error('call begin before draw');
     const vEnd=vertices+count*16,iEnd=indices+length*2;
     if(!Number.isSafeInteger(count)||count<0||!Number.isSafeInteger(length)||length<0||length%3||
@@ -97,14 +97,21 @@ class Mono3D{
       throw new RangeError('invalid mesh storage or triangle count');
     if(!finiteMatrix(matrix)||!Number.isFinite(focal)||!(Math.fround(focal)>0)||
        !Number.isFinite(Math.fround(focal*this.scale)))throw new RangeError('invalid projection');
+    // The optional CPU shader works on this pose, after all span checks
+    // and before projection overwrites XYZ. No extra default dependency.
+    if(lighting!=null&&length){
+      const buffer=this.storage(this.scale)
+      lighting.shader.apply(new Float32Array(buffer,vertices,count*4),
+        new Uint16Array(buffer,indices,length),lighting,matrix)
+    }
     this.wasm.draw(this.scratch,this.scale,vertices,count,length?indices:0,solid,length,focal,...matrix);
   }
   finish(){
     if(!this.scale)throw new Error('call begin before finish');
     return this.wasm.finish(this.scratch,this.scale,this.out);
   }
-  // A complete 1x pass with disposable input vertices, never a partial
-  // layer. 2x owns additional sample and intensity planes and stays live.
+  // Cache complete passes only. 2x stays live unless cacheSamples is
+  // explicitly requested. Warming still supports only 1x.
   renderPose(cache,frame,state,draw,options){
     const scale=options?.scale===undefined?1:options.scale,warm=options?.warm
     if(warm&&(!cache||scale!==1||frame?.from||this.poseDraw||typeof draw!=='function'))return false
@@ -114,15 +121,20 @@ class Mono3D{
     this.poseDraw=draw
     this.poseScale=scale
     try{
-      if(!cache||scale!==1||frame?.from){
+      const samples=scale===2&&options?.cacheSamples===true
+      if(!cache||(scale!==1&&!samples)||frame?.from){
         cache?.clear(scale===2?'scale2':'blend')
         this.posePass()
         return {hit:false}
       }
-      const buffer=this.storage(1)
-      if(!this.planes||this.planes.depth.byteOffset!==this.scratch)
-        this.planes={width:480,rgba:new Uint32Array(buffer,this.out,pixelBytes/4),
-          depth:new Uint32Array(buffer,this.scratch,pixelBytes/4)}
+      const buffer=this.storage(scale)
+      // 2x has f32 inverse depths followed by u8 intensities. A full
+      // RasterCache entry is two equal opaque word blocks. Split exactly
+      // in half, never crop, and re-run the native resolve on every hit.
+      const words=samples?workBytes(2)/8:pixelBytes/4
+      if(!this.planes||this.planes.depth.byteOffset!==this.scratch||this.planes.depth.length!==words)
+        this.planes={width:480,rgba:new Uint32Array(buffer,samples?this.scratch+4*words:this.out,words),
+          depth:new Uint32Array(buffer,this.scratch,words)}
       const p=this.planes
       p.camera=state?.camera
       p.geometry=state?.geometry
@@ -130,7 +142,10 @@ class Mono3D{
       p.lighting=state?.lighting
       p.depthState=state?.depthState
       p.generation=state?.generation
-      return warm?cache.warm(frame,p,this.posePass):cache.draw(frame,p,this.posePass)
+      if(warm)return cache.warm(frame,p,this.posePass)
+      const result=cache.draw(frame,p,this.posePass)
+      if(samples&&result.hit)this.wasm.finish(this.scratch,scale,this.out)
+      return result
     }finally{
       this.poseDraw=null
       const p=this.planes
@@ -325,9 +340,11 @@ class FramePacer {
 
 const ink=Array.from({length:256},(_,i)=>
   '#'+(0x1000000+(i>>3)*65536+i*256+(i>>2)).toString(16).slice(1));
-function createTubes(capacity=128,lens=focalFor()){
+function createTubes(capacity=128,lens=focalFor(),options){
   if(!Number.isInteger(capacity)||capacity<1||!Number.isFinite(lens)||lens<=0)
     throw new RangeError('invalid tube workspace');
+  // Depth mode is opt-in. Keep its geometry out of Canvas-only bundles.
+  if(options?.depth!==undefined)return options.depth.tubes(capacity,lens,options.vertices)
   const data=new Float32Array(7*capacity);
   const ids=new Uint32Array(capacity);
   let n=0;
@@ -486,8 +503,8 @@ function hostMethod(object,name){
   return typeof fn==='function'?fn.bind(object):null
 }
 
-function probeContext(ctx,scope=globalThis){
-  return bindContext(ctx,scope).capabilities
+function probeContext(ctx,scope=globalThis,mask){
+  return bindContext(ctx,scope,mask).capabilities
 }
 
 // Some display adapters can replace their submission hook while mounted.
@@ -500,44 +517,48 @@ function submitContext(ctx){
 
 // Old hosts may supply only a capability mask. It can disable an optional
 // method but cannot manufacture a submit operation on a browser context.
-function bindDisplay(ctx,host){
+function bindDisplay(ctx,host,requested){
   const bind=host?.bindContext
-  if(typeof bind==='function')return bind.call(host,ctx)
+  if(typeof bind==='function')return requested?bind.call(host,ctx,requested):bind.call(host,ctx)
   const mask=host?.probeContext?.(ctx)
-  const methods=displayMethods(ctx,globalThis,mask)
-  // The screen's current attributes need not describe a new spare. Only
-  // an explicit host veto should suppress the optional creation argument.
-  if(mask?.desynchronized===false)methods.allowDesynchronized=false
-  return methods
+  return displayMethods(ctx,globalThis,mask,requested)
 }
 
 // Keep the methods bound to the actual canvas, including on sealed native
 // contexts. An absent submit means the host presents automatically.
-function bindContext(ctx,scope=globalThis){
-  return displayMethods(ctx,scope)
+function bindContext(ctx,scope=globalThis,mask){
+  return displayMethods(ctx,scope,mask)
 }
 
 // On a native context even reading a disabled property can enter the host.
-function displayMethods(ctx,scope,mask){
+function displayMethods(ctx,scope,mask,requested){
+  const enabled=name=>requested?.[name]!==false&&mask?.[name]!==false
+  const method=name=>enabled(name)?hostMethod(ctx,name):null
   let desynchronized=false,imageDataView=false
-  try{desynchronized=ctx?.getContextAttributes?.()?.desynchronized===true}catch{}
-  const submit=mask?.flush===false?null:hostMethod(ctx,'flush')
-  const setTransform=hostMethod(ctx,'setTransform')
-  const putImageData=!!hostMethod(ctx,'putImageData')
+  if(enabled('desynchronized'))try{desynchronized=ctx?.getContextAttributes?.()?.desynchronized===true}catch{}
+  const submit=method('flush')
+  const setTransform=method('setTransform')
+  const putImageData=!!method('putImageData')
   // Test constructor aliasing with a scratch pixel. It does not guarantee
   // that a particular canvas accepts a view into WebAssembly memory.
-  if(putImageData)try{
+  if(putImageData&&enabled('imageDataView'))try{
     const pixel=new Uint8ClampedArray(8).subarray(4)
     const image=new scope.ImageData(pixel,1,1)
     imageDataView=image.data.buffer===pixel.buffer&&image.data.byteOffset===pixel.byteOffset
   }catch{}
   const capabilities={flush:!!submit,desynchronized,
-    createPattern:mask?.createPattern!==false&&!!hostMethod(ctx,'createPattern'),setTransform:!!setTransform,
+    createPattern:!!method('createPattern'),setTransform:!!setTransform,
     putImageData,imageDataView}
-  const fillRect=hostMethod(ctx,'fillRect')
-  return {capabilities,submit,setTransform,beginPath:hostMethod(ctx,'beginPath'),
-    fillRect,drawImage:hostMethod(ctx,'drawImage'),
+  const fillRect=method('fillRect')
+  const methods={capabilities,submit,setTransform,beginPath:method('beginPath'),
+    fillRect,drawImage:method('drawImage'),
     canSnapshot:!!(capabilities.createPattern&&setTransform&&fillRect)}
+  // A binder and a legacy mask must preserve the same explicit vetoes.
+  // Actual screen attributes alone cannot veto an option on a new spare.
+  if(mask?.desynchronized===false)methods.allowDesynchronized=false
+  if(mask?.imageDataView===false)methods.allowImageDataView=false
+  if(mask?.drawImage===false)methods.allowDrawImage=false
+  return methods
 }
 
 function openContext(canvas,{desynchronized=false,onMode}={}){
@@ -606,8 +627,8 @@ function probeTiming(scope=globalThis){
     setTimeout:clear&&later,clearTimeout:later&&clear,
     requestAnimationFrame:cancel&&request,cancelAnimationFrame:request&&cancel,
     createCanvas:hostMethod(scope,'createCanvas')||(typeof Surface==='function'?(w,h)=>new Surface(w,h):null),
-    probeContext:ctx=>probeContext(ctx,scope),
-    bindContext:ctx=>bindContext(ctx,scope)
+    probeContext:(ctx,mask)=>probeContext(ctx,scope,mask),
+    bindContext:(ctx,mask)=>bindContext(ctx,scope,mask)
   }
 }
 
@@ -616,6 +637,15 @@ function probeTiming(scope=globalThis){
 function hostListener(handler){
   const receive=value=>handler?.(value)
   return {receive,clear(){handler=null}}
+}
+
+// Detachment is best-effort. Disarm the forwarding listener first so even
+// a failed asynchronous unsubscribe cannot deliver to a released owner.
+function detachHost(off){
+  try{
+    const result=off()
+    if(result?.then)Promise.resolve(result).catch(()=>{})
+  }catch{}
 }
 
 // An optional application adapter supplies onX(listener) => unsubscribe
@@ -630,12 +660,12 @@ function bindHostEvents(source,handlers={}){
     const listen=hostMethod(source,key)
     if(listen){
       const {receive,clear}=hostListener(handler)
-      const off=hostMethod(source,'off'+name)
+      const off=()=>hostMethod(source,'off'+name)?.(receive)
       try{
         const unsubscribe=listen(receive)
-        detach.push({clear,off:typeof unsubscribe==='function'?unsubscribe:()=>off?.(receive)})
+        detach.push({clear,off:typeof unsubscribe==='function'?unsubscribe:off})
         continue
-      }catch{clear();try{off?.(receive)}catch{}}
+      }catch{clear();detachHost(off)}
     }
     if(name!=='VisibilityChange')continue
     const doc=hostProperty(source,'document')??hostProperty(globalThis,'document')
@@ -650,42 +680,74 @@ function bindHostEvents(source,handlers={}){
     try{
       add('visibilitychange',change)
       detach.push({clear,off})
-    }catch{clear();try{off()}catch{}}
+    }catch{clear();detachHost(off)}
   }
   return ()=>{
     const all=detach.splice(0)
     for(const entry of all)entry.clear()
-    for(const {off} of all)try{off()}catch{}
+    for(const {off} of all)detachHost(off)
   }
 }
 
 // Register owned resources only, in cancellation order (slot before loader,
 // loader before an owned store). Start every cleanup synchronously, even if
 // another resource fails. Waiting for one adapter must not block the others.
-function createResourceLifecycle(resources,{events,onError,onLowPower,onThermal}={}){
-  if(!Array.isArray(resources)||resources.some(r=>!r||typeof r!=='object'))
+function createResourceLifecycle(resources,{events,onError,onLowPower,onThermal,resumeCache=false}={}){
+  if(!Array.isArray(resources)||resources.some(r=>!r||typeof r!=='object'&&typeof r!=='function'))
     throw TypeError('expected resource list')
   for(const fn of [onError,onLowPower,onThermal])
     if(fn!=null&&typeof fn!=='function')throw TypeError('expected host callback')
   resources=[...new Set(resources)]
   let disposed=false,disposal,pending=0,lastError=null,off
-  async function invoke(action){
-    if(disposed&&action!=='dispose')return
+  // Publish a ticket before entering any host method, including unsubscribe.
+  // A synchronous abort handler may call the same action or return its ticket.
+  const dispatching=new Map()
+  // Opposite intent invalidates the old synchronous pass permanently. A
+  // hide following a nested show must start afresh, even inside the first
+  // hide. Visibility and memory remain independent.
+  const opposite={show:'hide',hide:'show',pressure:'resume',resume:'pressure'}
+  function invoke(action){
+    if(disposed)return action==='dispose'?disposal:Promise.resolve()
+    if(dispatching.has(action))return dispatching.get(action)
+    dispatching.delete(opposite[action])
+    let finish
+    const ticket=new Promise(resolve=>{finish=resolve})
+    dispatching.set(action,ticket)
+    if(action==='dispose'){
+      disposed=true
+      disposal=ticket
+      off?.()
+      off=null
+    }
+    finish(dispatch(action,ticket))
+    dispatching.delete(action)
+    if(disposed)resources=[]
+    return ticket
+  }
+  async function dispatch(action,ticket){
     pending++
+    const current=()=>dispatching.get(action)===ticket&&(!disposed||action==='dispose')
     let failure
     const waiting=[]
     function failed(error){
       failure??=error||Error('resource '+action+' failed')
-      lastError=String(failure.message??failure)
-      try{onError?.(error,action)}catch{}
+      try{lastError=String(failure.message??failure)}catch{lastError='resource '+action+' failed'}
+      try{
+        const notification=onError?.(error,action)
+        if(notification?.then)Promise.resolve(notification).catch(()=>{})
+      }catch{}
     }
     try{
       for(const resource of resources){
-        if(disposed&&action!=='dispose')break
+        if(!current())break
         try{
-          const fn=resource[action]??(action==='hide'?resource.pressure:null)
+          // An adapter getter can itself dispatch another host event.
+          let fn=resource[action]
+          if(fn==null&&action==='hide'&&current())fn=resource.pressure
+          if(fn==null&&action==='resume'&&resumeCache===true&&current())fn=resource.resumeCache
+          if(!current())break
           const result=fn?.call(resource)
-          if(result?.then)waiting.push(Promise.resolve(result).catch(failed))
+          if(result!==ticket&&result?.then)waiting.push(Promise.resolve(result).catch(failed))
         }catch(error){failed(error)}
       }
       if(waiting.length)await Promise.all(waiting)
@@ -700,21 +762,19 @@ function createResourceLifecycle(resources,{events,onError,onLowPower,onThermal}
         (typeof resource.stats==='function'?resource.stats():null))
       return {disposed,pending,lastError,resources:states}
     },
-    dispose(){
-      if(disposed)return disposal
-      disposed=true
-      off?.()
-      off=null
-      disposal=invoke('dispose')
-      resources=[]
-      return disposal
-    }
+    dispose:()=>invoke('dispose')
   }
   // DOM dispatch ignores returned promises. Errors remain observable through
   // onError/stats and direct method calls still reject.
+  function notify(action){
+    // A host can echo the same event and return this callback's result.
+    // Joining a catch() of our own ticket would create a promise cycle.
+    if(dispatching.has(action))return Promise.resolve()
+    return invoke(action).catch(()=>{})
+  }
   if(events)off=bindHostEvents(events,{
-    onVisibilityChange:visible=>invoke(visible?'show':'hide').catch(()=>{}),
-    onMemoryWarning:()=>invoke('pressure').catch(()=>{}),
+    onVisibilityChange:visible=>notify(visible?'show':'hide'),
+    onMemoryWarning:()=>notify('pressure'),
     onLowPower,onThermal
   })
   return api

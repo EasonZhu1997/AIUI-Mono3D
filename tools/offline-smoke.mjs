@@ -15,6 +15,7 @@ const chrome=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromiu
 if(!chrome)throw Error('Set CHROME_BIN to a local Chrome/Chromium executable')
 const profile=mkdtempSync(join(tmpdir(),'mono3d-chrome-'))
 const browser=spawn(chrome,['--headless','--disable-background-networking','--disable-sync',
+  '--disable-component-update','--disable-default-apps','--no-pings','--host-resolver-rules=MAP * ~NOTFOUND',
   '--no-first-run','--no-default-browser-check','--user-data-dir='+profile,
   '--remote-debugging-pipe','about:blank'],{stdio:['ignore','ignore','inherit','pipe','pipe']})
 const closed=once(browser,'close')
@@ -88,10 +89,29 @@ async function exercise(healthyMonitor){
   const held=probe.uploads
   for(let i=0;i<5;i++)await frame()
   if(held!==probe.uploads)throw Error('uploads while paused')
+  const dynamic=location.hash==='#mono3d-performance'
+  let repair
+  if(dynamic){
+    const canvas=get('#stage'),ctx=canvas.getContext('2d')
+    const read=()=>ctx.getImageData(0,0,canvas.width,canvas.height).data
+    const count=()=>Number(get('#stats').textContent.match(/(\d+) submits/)?.[1])
+    const original=read(),before=count()
+    // The center button combines rotate(0) and recenter(). Neither is a
+    // canvas repair. Only a real external write invalidates the front.
+    for(let i=0;i<55;i++)get('#center').click()
+    if(probe.uploads!==held||count()!==before)throw Error('held view resubmitted')
+    ctx.clearRect(0,0,canvas.width,canvas.height)
+    if(read().some(Boolean))throw Error('clear did not take effect')
+    canvas.dispatchEvent(new Event('contextrestored'))
+    if(probe.uploads!==held+1||count()!==before+1||
+       !read().every((v,i)=>original[i]===v))throw Error('paused repair / monitor mismatch')
+    repair={heldUpdates:110,submitsBefore:before,submitsAfter:count(),identical:true}
+  }
   paused.click()
   await wait(()=>probe.uploads>held+2,'resume stalled')
-  const debug=get('#simulate')&&location.hash==='#mono3d-stats'
+  const debug=get('#simulate')&&(dynamic||location.hash==='#mono3d-stats')
   if(debug)await wait(()=>healthyMonitor(get('#stats')?.textContent),'runtime stats')
+  if(dynamic&&!get('#stats')?.textContent.includes(' · dynamic · '))throw Error('Missing performance policy')
   async function checkClock(win){
     const p=win.probe,find=s=>win.document.querySelector(s)
     // The original 360, eye and Tai Chi viewers consume RAF timestamps
@@ -152,7 +172,40 @@ async function exercise(healthyMonitor){
     paused:true,resumed:true,clockRollbacks:probe.rollbacks,clockRecovered:true,viewerRows,embedded,
     rollbackAndLegacyViewer:!!get('#simulate'),
     split:!!get('script[src="engine.js"]')&&!!get('script[src="index.js"]'),
-    monitor}
+    monitor,...(repair&&{repair})}
+}
+
+// Exercise native focus traversal and button activation. Synthetic events
+// alone cannot prove that the browser's default action actually ran.
+async function checkGymKeyboard(call){
+  async function read(expression){
+    const {result,exceptionDetails}=await call('Runtime.evaluate',{expression,returnByValue:true})
+    assert.ok(!exceptionDetails,exceptionDetails?.exception?.description)
+    return result.value
+  }
+  async function press(code,number,key=code,text='',modifiers=0){
+    const event={code,key,windowsVirtualKeyCode:number,modifiers}
+    await call('Input.dispatchKeyEvent',{...event,type:text?'keyDown':'rawKeyDown',text})
+    await call('Input.dispatchKeyEvent',{...event,type:'keyUp'})
+    return read('[document.activeElement.id,gym.status().paused,probe.clicks]')
+  }
+  await read(`(()=>{
+    const button=document.getElementById('play')
+    button.focus()
+    probe.clicks=0
+    button.addEventListener('click',()=>probe.clicks++)
+  })()`)
+  const before=await read('gym.status().paused')
+  const forward=await press('Tab',9)
+  const backward=await press('Tab',9,'Tab','',8)
+  const enter=await press('Enter',13,'Enter','\r')
+  const space=await press('Space',32,' ',' ')
+  const observed={forward,backward,enter,space}
+  assert.deepEqual(observed,{
+    forward:['timeline',before,0],backward:['play',before,0],
+    enter:['play',!before,1],space:['play',before,1]
+  })
+  return observed
 }
 
 // A mouse click leaves the transport hovered when its text switches
@@ -205,9 +258,9 @@ try{
     await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0})
     await call('Page.addScriptToEvaluateOnNewDocument',{source:'('+instrument+')()'})
     const loaded=once(events,'Page.loadEventFired',{signal:AbortSignal.timeout(30000)})
-    const debug=path.endsWith('#mono3d-stats')
-    const url=pathToFileURL(resolve(debug?path.slice(0,path.lastIndexOf('#')):path))
-    if(debug)url.hash='mono3d-stats'
+    const fragment=path.match(/#mono3d-(?:stats|performance)$/)?.[0]??''
+    const url=pathToFileURL(resolve(path.slice(0,path.length-fragment.length)))
+    if(fragment)url.hash=fragment
     const nav=await call('Page.navigate',{url:url.href})
     assert.ok(!nav.errorText,nav.errorText)
     await loaded
@@ -215,7 +268,10 @@ try{
       expression:'('+exercise+')('+healthyMonitor+')',awaitPromise:true,returnByValue:true})
     if(exceptionDetails)failures.push(exceptionDetails.exception?.description??exceptionDetails.text)
     assert.deepEqual(failures,[],path+' '+failures.join('\n'))
-    if(result.value.rollbackAndLegacyViewer)result.value.controlContrast=await checkGymButtons(call)
+    if(result.value.rollbackAndLegacyViewer){
+      result.value.controlContrast=await checkGymButtons(call)
+      result.value.keyboard=await checkGymKeyboard(call)
+    }
     const {split,...measurements}=result.value
     pages.push({path:pageLabel(path,split,pages.length),...measurements})
     await send('Target.closeTarget',{targetId})

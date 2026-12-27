@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {createContext,runInContext} from 'node:vm'
+import {readGymPage} from './gym-entry.mjs'
 import {Clock} from './playback-fixtures.mjs'
 
-const raw=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+const raw=readGymPage()
 const source=raw.match(/<script>([\s\S]+)<\/script>/)[1]
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 function button(){
@@ -53,6 +54,12 @@ async function run(interrupted,trace=false){
     sandbox.window.onpageshow()
     host.advance(28)
     assert.equal(gym.status().sport,0)
+    // A false return from a document.onkeydown property cancels the native
+    // action even without a direct preventDefault() call.
+    for(const code of ['Tab','Enter','Escape','KeyX']){
+      const result=document.onkeydown({code,target:{tagName:'BUTTON'},preventDefault:assert.fail})
+      assert.notEqual(result,false,code+' belongs to the browser')
+    }
     rgba.length=frames.length=0
     armed=interrupted
     const selected=await element('sports').children[1].onclick()
@@ -84,5 +91,5 @@ test('inline Gym visibility handoff matches seven full 960x704 boxing frames and
   assert.deepEqual(restored,reference)
   assert.deepEqual(trace.rgba,reference.rgba)
   assert.equal(trace.panel,reference.panel)
-  t.diagnostic(JSON.stringify({page:digest(raw),...trace}))
+  t.diagnostic(JSON.stringify({page:digest(readFileSync(new URL('../index.html',import.meta.url))),...trace}))
 })

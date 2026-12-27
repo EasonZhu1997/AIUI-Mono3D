@@ -2,6 +2,23 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.20.0 · 2026-12-27
+
+- Gardez la page de développement avec ses scripts et sa carte de sources. Créez un fichier autonome avec `npm run preview:gym -- ../Misa-Gym.html`. La [chronologie](tools/rg-trace/TIMELINE.md) détaille le coût par seconde. Vérifiez la construction et les interfaces avec `npm run check:release`. Les tendances de performance font l’objet d’un rapport distinct.
+
+## 0.19.0 · 2026-12-27
+
+- Les [scènes interactives](docs/INTERACTION.md) partagent la gestion de l’orientation 3DoF, des touches et de la durée du regard. Changez de séquence avec des marqueurs et enregistrez puis rechargez la scène JSON dans la démo hors ligne. La vue fixe et les commandes manuelles restent disponibles.
+
+## 0.18.0 · 2026-12-27
+
+- La [scène de maillages](examples/stage-mesh/README.md) regroupe les personnages dans Wasm et permet de préparer une variante individuelle. Dans la [démo d’éclairage](examples/shading-lab/README.md), les maillages, segments et tubes partagent le tampon de profondeur. Le cache des échantillons 2× est facultatif. La scène et l’éclairage par défaut restent inchangés.
+
+## 0.17.0 · 2026-12-27
+
+- Ajout d’une limitation facultative de la cadence selon la charge au premier plan, avec reprise par paliers. `PlaybackMetrics` distingue les limitations, les envois et les changements de pose. Les règles d’échantillonnage et de comptage des erreurs restent les mêmes.
+- Uniformisation du suivi des ressources, de la récupération de mémoire et de la libération finale. Eye peut suspendre les écritures peu utiles dans le cache et la salle peut éviter les envois redondants. Voir [performances et retour arrière](docs/PERFORMANCE.md).
+
 ## 0.16.1 · 2026-12-26
 
 - Vérifier les plages de mémoire partagée, les triangles et les paramètres de projection avant le rendu. Le détourage GLB combine les valeurs alpha du matériau, des sommets et de la texture.

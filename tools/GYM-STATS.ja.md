@@ -4,6 +4,8 @@
 
 パネルは初期状態では非表示です。オフライン版の URL 末尾に `#mono3d-stats` を付けて再読み込みします。外して再読み込みすると閉じます。再生中はフレーム送信時に 500 ms 以上の間隔で更新し、一時停止と再開はすぐに反映します。目標 Hz、送信回数、直近の描画時間から実際の画面表示時刻は分かりません。
 
+通常の再生を測るには `#mono3d-stats` を使います。`#mono3d-performance` は描画面の保持と速度調整も有効にし、`dynamic` を表示します。両者の差ではパネル単独の負荷を測れません。`hit` はヒット情報のある要求が分母です。キャッシュの `queries` は実際の検索だけを数えます。検索がないときの検索ヒット率は欠測です。
+
 ## 表示の読み方
 
 `/s` は前回の更新からの毎秒の送信成功数です。`p95` は直近の送信成功分（最大 60 回）の描画時間の 95 パーセンタイルです。`fixed`、`adaptive`、`low power` はスケジューリング方式を表します。`hit` はラスタのヒット率、`cache` は素材選択後のモーション用ストアのキャッシュ量とピーク値（バイト）です。`—` は未取得または対象外です。`errors` は再生エラー数で、末尾には直近の失敗箇所が表示されます。`load` はキャラクターまたは動作の読み込み失敗を示します。
@@ -14,9 +16,9 @@
 out=$(mktemp -d)
 env -u MONO3D_LOCAL_GYM node tools/gym.mjs --html "$out/gym.html"
 node tools/demo.mjs --split "$out/dev" --manifest
-node tools/check-gym-offline.mjs --single "$out/gym.html" --split "$out/dev"
+node tools/check-gym-offline.mjs --single "$out/gym.html" --split "$out/dev" --development .
 node tools/offline-smoke.mjs "$out/gym.html" "$out/gym.html#mono3d-stats" "$out/dev/index.html#mono3d-stats"
-node tools/check-gym-panel.mjs "$out/gym.html" "$out/dev/index.html"
+node tools/check-gym-panel.mjs "$out/gym.html" "$out/dev/index.html" index.html
 node tools/gym-stats-bench.mjs "$out/gym.html" --mode live --pairs 12 --frames 90 > "$out/live.json"
 node tools/gym-stats-bench.mjs "$out/gym.html" --mode replay --pairs 12 --frames 240 --verify > "$out/replay.json"
 ```
@@ -41,3 +43,5 @@ node tools/gym-stats-control.mjs "$out/gym.html" "$out/pilot"
 ```
 
 試行は各群 8 組で、片側の提出回数は再生時計で 240 回、実時間で 90 回です。`active` は無効と有効を交互に測り、`noise` は両方とも無効で `on` は順番のラベルです。計測処理は共通です。生データと失敗は `observations.jsonl` に残ります。`summary.json` の `mainThreadMsPerSubmit` で対ごとの中央値、両側区間、両順序、P05/P95 を確認します。ノイズは差し引きません。ノイズ区間が基準をまたぐ場合や高負荷時は判定を保留します。低負荷時に `node tools/gym-stats-control.mjs "$out/gym.html" "$out/confirm" --confirm` で各群 40 組、再生 450 回、実時間 90 回を実行できます。1 分と 5 分の負荷がともに論理 CPU 数以下の時間帯を推奨します。
+
+開発版では `node tools/gym-stats-control.mjs index.html "$out/dev-pilot"` を実行します。比較、対照、追跡の各レポートで `sha256` は入口の値、`files` は入力一覧です。`inputSha256` は再生成した開発版 7 件または旧分割版 4 件の一覧を対象とし、単一ページでは従来の値を使います。各測定の前後にファイルの同一性を確認し、全体の開始時と終了時に内容を照合します。欠落や差し替えで停止します。別の入力の結果を混ぜないでください。

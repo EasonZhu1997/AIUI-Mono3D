@@ -274,10 +274,10 @@ test('eye R2 and B public paths restore color and depth after cuts, preheat, pau
   }
 })
 
-test('generated adaptive and timed projects use the public lifecycle and preserve the rollback option',async t=>{
+test('generated adaptive, performance and timed projects preserve the public lifecycle and rollback option',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'mono-play-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  for(const profile of ['adaptive','timed']){
+  for(const profile of ['adaptive','performance','timed']){
     const target=join(dir,profile)
     execFileSync(process.execPath,[fileURLToPath(new URL('misa-360.mjs',import.meta.url)),'--eye-v3',target,'en',profile])
     const script=readFileSync(join(target,'pages/index/index.ink'),'utf8').split('<script setup>')[1]
@@ -288,10 +288,17 @@ test('generated adaptive and timed projects use the public lifecycle and preserv
       h,...['requestAnimationFrame','cancelAnimationFrame','setTimeout','clearTimeout'].map(k=>h[k].bind(h)))
     app.setData=data=>Object.assign(app.data,data)
     app.onShow();await app.open()
-    assert.equal(app.loop.hz,profile==='adaptive'?40:44)
+    assert.equal(app.loop.hz,profile==='timed'?44:40)
     h.advance(6050)
     assert(ctx.flushes>200)
-    assert.equal(!!app.loop.cacheStats,profile==='adaptive')
+    assert.equal(!!app.loop.cacheStats,profile!=='timed')
+    const s=app.loop.stats()
+    assert.equal(!!s.performance,profile==='performance')
+    if(profile==='performance'){
+      assert.equal(s.cache.limit,8388608)
+      assert(s.performance.windows>=5&&s.load.windows>=5)
+      assert.equal(s.errors,0)
+    }
     app.onHide()
     assert(!h.timer&&!h.raf)
     app.onShow()

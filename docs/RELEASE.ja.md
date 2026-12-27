@@ -37,7 +37,9 @@ node tools/report-index.mjs --check
 npm run test:browser
 node tools/demo.mjs --split "$out/dev" --manifest
 node tools/gym.mjs --html "$out/single.html"
-node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev"
+node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
+node tools/check-gym-entry.mjs "$out/single.html" . --development
+npm run check:release
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
@@ -52,13 +54,16 @@ test -x "$AIX_CLI"
 export GITHUB_SHA=$(git rev-parse HEAD)
 AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/start/projects" --pack "$out/readback"
 (cd "$out/readback" && shasum -a 256 --check SHA256SUMS)
-AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all
+AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview
+AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview --check
 (cd "$out/dist/aix" && shasum -a 256 --check SHA256SUMS)
 node tools/inspect/assets.mjs "$out/dist/motions" "$(node -p 'require("./package.json").version')" --http
 node tools/check-gym-offline.mjs --single "$out/dist/web/Misa-Gym.html"
 ```
 
-8 構成 × 4 言語で 32 個の AIX、4 個の独立した HTML、プロジェクト、プレビュー、動作データの分割ファイル、`AIX.json` が生成されます。`checks/` の各 `aix check` の診断が空であること、読み戻し、`aix/SHA256SUMS`、素材の使用権を確認します。再作成時に UUID が変わる場合があります。失敗したら CLI、Reader、言語を確認して新しいディレクトリで再試行します。
+開発時はトップページ、5 個の gym-*.js と gym-engine.js.map を同じフォルダーに置きます。配布用の HTML は単独で動作します。--no-preview は SDK のプレビューとバージョン照会を省きます。--check を追加すると元データを変えずに一時領域でソース、公式 Reader の結果、HTML とマニフェストを検証できます。
+
+8 構成 × 4 言語で 32 個の AIX、4 個の独立した HTML、プロジェクト、動作データの分割ファイル、`AIX.json` が生成されます。`checks/` の各 `aix check` の診断が空であること、読み戻し、`aix/SHA256SUMS`、素材の使用権を確認します。再作成時に UUID が変わる場合があります。失敗したら CLI、Reader、言語を確認して新しいディレクトリで再試行します。
 
 ## ローカルレポートと再計算
 

@@ -1,13 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {copyFileSync,cpSync,mkdirSync,mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {copyFileSync,cpSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {SourceMap} from 'node:module'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {join,sep} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {runInNewContext} from 'node:vm'
 import {bundleModules} from './bundle.mjs'
+import {readGymPage} from './gym-entry.mjs'
 
 const build=(files,optional)=>bundleModules(Object.keys(files),optional,{load:name=>files[name]})
 
@@ -83,16 +85,19 @@ function demo(t){
   mkdirSync(path('tools'))
   symlinkSync(src('tools/vendor'),path('tools/vendor'),'junction')
   cpSync(src('lib'),path('lib'),{recursive:true})
-  for(const file of ['demo.html','package.json','tools/demo.mjs','tools/bundle.mjs','tools/gym-bundle.mjs',
-    'tools/horse-kernel.mjs','examples/replay.js','examples/replay.ink.in','examples/lab.html.in',
+  for(const file of ['demo.html','package.json','tools/demo.mjs','tools/bundle.mjs','tools/gym-bundle.mjs','tools/gym-entry.mjs',
+    'tools/horse-kernel.mjs','tools/profiles.mjs','tools/profiles.json','tools/quality-input.mjs','examples/replay.js','examples/replay.ink.in','examples/lab.html.in',
     'examples/orbit.js','examples/tubes.js'])copyFileSync(src(file),path(file))
+  const pkg=JSON.parse(readFileSync(path('package.json')))
+  const layout=demo=>writeFileSync(path('package.json'),JSON.stringify({...pkg,mono3d:{demo}}))
+  layout('standalone')
   const run=(...args)=>spawnSync(process.execPath,['tools/demo.mjs',...args],{cwd,encoding:'utf8'})
   const good=(...args)=>{
     const r=run('--manifest',...args)
     assert.equal(r.status,0,r.stderr)
     return JSON.parse(r.stdout)
   }
-  return {path,run,good}
+  return {path,run,good,layout}
 }
 
 test('rebuilds are byte-identical, drift is read-only, split sources map back to the module',t=>{
@@ -128,6 +133,7 @@ test('invalid templates, offline loaders, gym imports and non-file destinations 
   const outputs=['index.html','recording.html','recording.ink']
   for(const f of outputs)writeFileSync(path(f),'previous')
   for(const [file,key,replacement,pattern] of [
+    ['tools/profiles.json','misa-gym/gym.wasm','misa-eye-v3/r2.wasm',/Mismatched release profile/],
     ['examples/lab.html.in','// BUNDLE','const broken = ;',/expected exactly one/],
     ['examples/lab.html.in','// BUNDLE','// BUNDLE\nconst broken = ;',/recording.html/],
     ['examples/replay.ink.in','// BUNDLE','// BUNDLE\nimport("net");',/dynamic import/],
@@ -146,4 +152,63 @@ test('invalid templates, offline loaders, gym imports and non-file destinations 
   mkdirSync(path('recording.ink'))
   assert.match(run().stderr,/non-file output/)
   assert.equal(readFileSync(path('index.html'),'utf8'),'previous')
+})
+
+test('root policy, offline scripts, independent drift checks and standalone rollback',t=>{
+  const {path,run,good,layout}=demo(t)
+  const initial=good(),html=readFileSync(path('index.html'),'utf8')
+  layout('development')
+  assert.match(run('--check').stderr,/Stale index\.html/)
+  const dev=good(),root=pathToFileURL(path('.')+sep)
+  const shell=readFileSync(path('index.html'),'utf8')
+  assert.ok(Buffer.byteLength(shell)<initial.files[0].bytes/100)
+  assert.equal(readGymPage(root),html)
+  assert.equal(shell.split('</head>')[0],html.split('</head>')[0])
+  const names=['gym-engine.js','gym-data.js','gym-assets.js','gym-legacy.js','gym-viewer.js']
+  assert.deepEqual([...shell.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]),names)
+  assert.equal(shell.match(/<script\b/g).length,names.length)
+  const lines=readFileSync(path(names[0]),'utf8').split('\n')
+  const map=JSON.parse(readFileSync(path('gym-engine.js.map')))
+  const row=lines.findIndex(line=>line.includes('function createGym('))
+  const entry=new SourceMap(map).findEntry(row,0)
+  assert.equal(map.file,names[0])
+  const keyRow=lines.findIndex(line=>line.includes('function browserKey('))
+  if(process.env.MONO3D_STAGE_INPUT==='0')assert.equal(keyRow,-1)
+  else{
+    assert.ok(keyRow>row)
+    const key=new SourceMap(map).findEntry(keyRow,0)
+    assert.equal(key.originalSource,'lib/stage-keys.js')
+    assert.match(map.sourcesContent[map.sources.indexOf(key.originalSource)].split('\n')[key.originalLine],/function browserKey\(/)
+  }
+  assert.match(entry.originalSource,/misa-gym\/gym\.js$/)
+  assert.match(map.sourcesContent[map.sources.indexOf(entry.originalSource)].split('\n')[entry.originalLine],/function createGym\(/)
+  assert.deepEqual(good('--check'),dev)
+  const pin=file=>{
+    const {ino,mtimeNs}=lstatSync(path(file),{bigint:true})
+    return {ino,mtimeNs}
+  }
+  const before=pin('gym-assets.js')
+  writeFileSync(path('gym-viewer.js'),readFileSync(path('gym-data.js')))
+  rmSync(path('gym-engine.js.map'))
+  const stale=run('--check')
+  assert.notEqual(stale.status,0)
+  assert.match(stale.stderr,/Stale gym-viewer\.js/)
+  assert.match(stale.stderr,/Stale gym-engine\.js\.map \(got missing/)
+  assert.deepEqual(readFileSync(path('gym-viewer.js')),readFileSync(path('gym-data.js')))
+  if(process.platform!=='win32'){
+    symlinkSync(path('index.html'),path('gym-engine.js.map'))
+    for(const flags of [[],['--check']])assert.match(run(...flags).stderr,/non-file output/)
+    assert.deepEqual(readFileSync(path('gym-viewer.js')),readFileSync(path('gym-data.js')))
+    rmSync(path('gym-engine.js.map'))
+  }
+  assert.deepEqual(good('--development'),dev)
+  assert.deepEqual(pin('gym-assets.js'),before)
+  assert.equal(readGymPage(root),html)
+  const legacy=good('--split','legacy')
+  assert.deepEqual(legacy.files.map(e=>e.file),['index.html','engine.js','engine.js.map','index.js'])
+  assert.notEqual(run('--development','--standalone').status,0)
+  assert.deepEqual(good('--standalone'),initial)
+  assert.equal(readFileSync(path('index.html'),'utf8'),html)
+  layout('standalone')
+  assert.deepEqual(good('--check'),initial)
 })

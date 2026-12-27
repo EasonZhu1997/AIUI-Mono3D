@@ -7,11 +7,23 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.16.1**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+**v0.20.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
 
 ## [Misa 运动馆](index.html)
 
 选择太极拳、拳击、慢跑或跳绳，随时换装、转动视角或暂停。网页可模拟头动，眼镜工程可选姿态传感器。
+
+本地源码提供[动态限速演示](index.html#mono3d-performance)。打开它时，运动馆会按同步绘制和回调耗时逐档限速，保留动作原速、姿态采样规则和分辨率。普通入口沿用原节拍。`npm run test:performance` 验证限速与恢复，`npm run bench:performance` 用虚拟时钟重放负载。设备功耗和光学呈现尚未测量。
+
+应用可向 `createPlayback` 传 `performance:true`。Eye 的画质档可用 `adaptiveCache:true` 减少低命中写入，`createResourceBudget` 汇总私有资源并按预算释放。见[接入和回退](docs/PERFORMANCE.md)。下方下载仍指向已发布的 v0.16.1。
+
+开发首页保留同目录脚本和源码映射。分发时用 `npm run preview:gym -- ../Misa-Gym.html` 生成独立网页。[分段时间线](tools/rg-trace/TIMELINE.md)可查看逐秒开销。`npm run check:release` 检查构建和接口，性能趋势另作报告。
+
+[交互场景](docs/INTERACTION.md)统一处理 3DoF 朝向、按键和停留。可用动作标记切换片段，在离线示例中保存和重新载入场景 JSON。普通运动馆保留固定视角和手动控制。
+
+Gym 和 Dynamic 默认启用共用输入。重建时传入 `MONO3D_STAGE_INPUT=0` 可恢复旧按键映射。 仅在需要宿主传入已识别的点头等离散事件时，设置 `MONO3D_STAGE_INPUT=1` 生成 Ink 手势回调。
+
+用 [网格舞台](examples/stage-mesh/README.md) 将多个角色交给 Wasm 合批绘制，或预热单个角色变体。[深度与光照示例](examples/shading-lab/README.md)让网格、线段和圆管共用深度面。2× 采样缓存需显式开启。原舞台和默认光照保持不变。
 
 **[离线运动馆](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [下载 32 个 AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 

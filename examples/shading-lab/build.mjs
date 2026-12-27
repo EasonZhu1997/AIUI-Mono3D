@@ -11,7 +11,9 @@ export function shadingPage(){
   if(![horse,kernel].every(bytes=>WebAssembly.validate(bytes)))throw Error('Invalid lab Wasm')
   const code=bundleModules([
     'lib/mono3d.js','lib/matrix.js','lib/lighting.js','lib/lighting-lines.js','lib/outline.js',
-    'examples/horse.js','examples/shading-lab/scene.js','examples/shading-lab/page.js'
+    'lib/tubes.js','lib/depth-tubes.js','lib/depth-pass.js','lib/raster-cache.js',
+    'examples/horse.js','examples/shading-lab/scene.js','examples/shading-lab/depth-scene.js',
+    'examples/shading-lab/page.js'
   ])
   const script='"use strict";\n'+code+"\n;shadingLab('"+horse.toString('base64')+"','"+
     kernel.toString('base64')+"').catch(e=>document.querySelector('#status').textContent=e.message)"

@@ -4,6 +4,8 @@
 
 面板默认关闭。在离线运动馆地址末尾添加 `#mono3d-stats` 并重新加载。移除标记后重新加载即可关闭。运行时每隔至少 500 ms 随提交更新，暂停和恢复会即时反映。Hz 是目标频率，提交计数和最近一次绘制耗时无法测出屏幕呈现时间。
 
+仅看统计时用 `#mono3d-stats`。选择 `#mono3d-performance` 会同时启用保留画布和动态限速，面板显示 `dynamic`。这两种页面不能直接用于估算面板开销。播放报告的 `hit` 按带命中标记的请求计算。缓存的 `queries` 只计查表，未查表时查询命中率缺样本。
+
 ## 读数含义
 
 `/s` 表示相邻两次刷新之间每秒成功提交数，`p95` 是最近最多 60 次成功提交的绘制耗时第 95 百分位。`fixed`、`adaptive`、`low power` 指调度方式。`hit` 是栅格命中率，`cache` 只显示动作资源存储缓存的当前和峰值字节数，随资源选择完成更新。`—` 表示暂无样本或该指标不适用。`errors` 计播放错误，后缀标出最近的出错阶段，`load` 提醒动作或角色加载失败。
@@ -14,9 +16,9 @@
 out=$(mktemp -d)
 env -u MONO3D_LOCAL_GYM node tools/gym.mjs --html "$out/gym.html"
 node tools/demo.mjs --split "$out/dev" --manifest
-node tools/check-gym-offline.mjs --single "$out/gym.html" --split "$out/dev"
+node tools/check-gym-offline.mjs --single "$out/gym.html" --split "$out/dev" --development .
 node tools/offline-smoke.mjs "$out/gym.html" "$out/gym.html#mono3d-stats" "$out/dev/index.html#mono3d-stats"
-node tools/check-gym-panel.mjs "$out/gym.html" "$out/dev/index.html"
+node tools/check-gym-panel.mjs "$out/gym.html" "$out/dev/index.html" index.html
 node tools/gym-stats-bench.mjs "$out/gym.html" --mode live --pairs 12 --frames 90 > "$out/live.json"
 node tools/gym-stats-bench.mjs "$out/gym.html" --mode replay --pairs 12 --frames 240 --verify > "$out/replay.json"
 ```
@@ -41,3 +43,5 @@ node tools/gym-stats-control.mjs "$out/gym.html" "$out/pilot"
 ```
 
 试测按每组 8 对运行，回放每侧 240 次提交，实时每侧 90 次。`active` 交替关闭和开启，`noise` 的两侧都关闭，`on` 只用作配对标签，测量先后仍交替。每侧使用同一探针。原始行与失败保留在 `observations.jsonl`。按 `summary.json` 的 `mainThreadMsPerSubmit` 查看配对中位、双侧区间、两种顺序及 P05/P95，不扣除噪声。噪声区间跨越门槛或负载过高时，证据不足。安静窗口可用 `node tools/gym-stats-control.mjs "$out/gym.html" "$out/confirm" --confirm`，每组 40 对，回放 450 次，实时 90 次。建议 1 和 5 分钟负载均不超过逻辑核数再启动。
+
+开发版可直接执行 `node tools/gym-stats-control.mjs index.html "$out/dev-pilot"`。在配对、控制和追踪报告中，`sha256` 保留入口摘要，`files` 列出精确输入。开发版的 `inputSha256` 覆盖同源构建的七件清单，旧拆分版覆盖四件清单，单页沿用原摘要。每侧采样前后核验文件身份，整轮首尾重算摘要。缺件或中途换件会中止，不可混用不同输入的样本。

@@ -7,11 +7,23 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.16.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.20.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 ## [Misa Gym](index.html)
 
 Choose Tai Chi, boxing, jogging or jump rope. Switch outfits, orbit or pause. The offline viewer simulates head turns. The glasses project can use the orientation sensor.
+
+The [local load demo](index.html#mono3d-performance) adjusts Gym cadence in steps based on synchronous drawing and callback time. Motion speed, source sampling rules and resolution stay the same. The ordinary viewer keeps its original timing. Run `npm run test:performance` for recovery tests and `npm run bench:performance` for a virtual clock replay. Device power and optical presentation remain unmeasured.
+
+Pass `performance:true` to `createPlayback`. Eye quality profiles accept `adaptiveCache:true` to limit writes on repeated misses. `createResourceBudget` accounts for owned resources and releases them under pressure. See [integration and rollback](docs/PERFORMANCE.md). The downloads below still point to the published v0.16.1.
+
+Keep the development page beside its scripts and source map. Build a standalone file with `npm run preview:gym -- ../Misa-Gym.html`. The [timeline](tools/rg-trace/TIMELINE.md) shows costs per second. Run `npm run check:release` to check the build and API. Performance trends are reported separately.
+
+[Interactive scenes](docs/INTERACTION.md) share 3DoF orientation, key and dwell handling. Use motion markers to change clips, then save and reload scene JSON in the offline demo. Gym retains fixed views and manual controls.
+
+Gym and Dynamic now share input handling by default. Build with `MONO3D_STAGE_INPUT=0` for the previous key mapping. Build with `MONO3D_STAGE_INPUT=1` to add an Ink callback for discrete gestures already recognized by the host.
+
+The [mesh stage](examples/stage-mesh/README.md) can batch actors in Wasm or prewarm a single actor variant. The [lighting example](examples/shading-lab/README.md) shares one depth buffer across meshes, lines and tubes. The 2× sample cache is opt-in. The existing stage and default lighting are unchanged.
 
 **[Offline gym](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Download 32 AIX packages](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 

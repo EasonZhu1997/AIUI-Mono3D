@@ -2,7 +2,7 @@
 
 [打开离线页](../../../index.html) · [角色加载](../../../lib/character.js) · [摄像机](../../../lib/camera.js) · [动作和自制拳套](source.mjs) · [松风素材范围](../misa-taichi/ASSETS.md)
 
-双击根目录的 `index.html`。选择太极、拳击、慢跑或跳绳，再换装。拖动旋转，空格暂停，左右键转 45°，上下键切换项目。模拟头动用拖动控制偏航、俯仰，滑杆控制侧倾。经典演示保留松风 24 式的逐式跳转、Misa 360 和 eye-v3。旧演示关闭后，运动馆从原进度继续。
+保留同目录的五个 `gym-*.js` 及 `gym-engine.js.map`，双击根目录的 `index.html`。单独携带时用 `npm run preview:gym -- ../Misa-Gym.html`。选择太极、拳击、慢跑或跳绳，再换装。拖动旋转，空格暂停，左右键转 45°，上下键切换项目。模拟头动用拖动控制偏航、俯仰，滑杆控制侧倾。经典演示保留松风 24 式的逐式跳转、Misa 360 和 eye-v3。旧演示关闭后，运动馆从原进度继续。
 
 - English · Choose a sport, then an outfit. Drag to orbit, press Space to pause. The web head controls simulate rotation. Open Classic demos for the full 24-form viewer, Misa 360 and eye-v3.
 - 日本語 · 種目と衣装を選び、ドラッグで視点を回転します。スペースキーで一時停止します。ブラウザーでは頭の動きを手動で再現できます。従来のデモから松風の各型、Misa 360、eye-v3 を開けます。
@@ -16,13 +16,14 @@
 npm run demo
 npm run preview:gym -- ../Misa-Gym.html zh
 npm run demo:gym -- ../Misa-Gym-ja ja
-npm run dist:local -- ../gym-016 gym
+npm run dist:local -- ../gym-020 gym --no-preview
+npm run dist:local -- ../gym-020 gym --no-preview --check
 npm run test:gym
 npm ci --ignore-scripts --prefix examples/characters/misa-live
 npm run build:gym -- --check
 ```
 
-选择 zh、en、ja、fr。单页默认跟随浏览器语言。dist:local 会生成四个工程、AIX、同名解包目录、CLI 预览及 AIX.json。直接打开 web 下的 HTML 即可离线使用。CLI 预览页另需 Ink SDK。省略 gym 可同时生成全部八种配置共 32 个工程，并在 motions 写出可选的内容寻址分片。每个工程有独立身份，每次重新打包都会生成新的 VERSION。
+选择 zh、en、ja、fr。单页默认跟随浏览器语言。dist:local 会生成四个工程、AIX、同名解包目录及 AIX.json。直接打开 web 下的 HTML 即可离线使用。命令末尾加 `--check` 可只读复验。若需要 CLI 预览，生成与复验时均去掉 `--no-preview`，生成时会查询 SDK 版本。省略 gym 可同时生成全部八种配置共 32 个工程，并在 motions 写出可选的内容寻址分片。每个工程有独立身份，每次重新打包都会生成新的 VERSION。
 
 眼镜版使用 480 × 352 原生画布，上下移动焦点，确认键依次切换当前项。菜单包括项目、服装、视角、旋转和播放。左右键转向，模拟器可用 P 暂停、R 回正。返回操作留给宿主。默认固定视角不订阅传感器。头动模式只使用 AbsoluteOrientationSensor 的 [x,y,z,w]，静止校准后对教练和场馆应用同一个眼点旋转。缺失、授权失败、数据中断或校准超时均回退固定视角。暂停和隐藏会停止监听，恢复后重新校准。实机视场、方向和帧率仍需单独验证。
 

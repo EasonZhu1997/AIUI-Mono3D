@@ -16,6 +16,79 @@ const part=manifest.assets[0].chunks[0],read=p=>chunks.get(p.sha256)
 const abort={name:'AbortError'}
 const canvas=()=>({save(){},restore(){},clearRect(){},beginPath(){},setTransform(){}})
 
+for(const finalHide of [false,true]){
+  test('reentrant visibility stops the stale dispatch and ends '+(finalHide?'hidden':'visible'),async()=>{
+    const log=[],visible={A:true,B:true}
+    let notify,first=true
+    const resources=['A','B'].map(name=>({
+      show(){visible[name]=true;log.push('show '+name)},
+      hide(){
+        visible[name]=false
+        log.push('hide '+name)
+        if(first){
+          first=false
+          notify(true)
+          if(finalHide)notify(false)
+        }
+      }
+    }))
+    const life=runtime.createResourceLifecycle(resources,{events:{onVisibilityChange(fn){notify=fn}}})
+    await notify(false)
+    assert.deepEqual(visible,{A:!finalHide,B:!finalHide})
+    assert.deepEqual(log,['hide A','show A','show B',...finalHide?['hide A','hide B']:[]])
+    assert.equal(life.stats().pending,0)
+    await life.dispose()
+    notify(true)
+    assert.deepEqual(visible,{A:!finalHide,B:!finalHide})
+  })
+}
+
+test('a visibility change inside a method getter invalidates that call before the stale fallback',async()=>{
+  const log=[]
+  const life=runtime.createResourceLifecycle([{
+    get hide(){life.show();return undefined},
+    get pressure(){log.push('old getter');return assert.fail},
+    show(){log.push('show')}
+  }])
+  await life.hide()
+  assert.deepEqual(log,['show'])
+  await life.dispose()
+})
+
+test('only opposite intents interrupt a synchronous dispatch and earlier errors remain observable',async()=>{
+  const gate=Promise.withResolvers(),log=[]
+  let nested
+  const life=runtime.createResourceLifecycle([{
+    show(){log.push('show A');nested=life.show();life.pressure();return gate.promise},
+    pressure(){log.push('pressure A');life.resume()},
+    resume(){log.push('resume A')}
+  },{
+    show(){log.push('show B')},pressure(){log.push('pressure B')},resume(){log.push('resume B')}
+  }])
+  const showing=life.show()
+  assert.equal(nested,showing)
+  assert.deepEqual(log,['show A','pressure A','resume A','resume B','show B'])
+  assert.equal(life.stats().pending,1)
+  await life.hide()
+  gate.reject(Error('earlier show failed'))
+  await assert.rejects(showing,/earlier show failed/)
+  assert.equal(life.stats().pending,0)
+  assert.equal(life.stats().lastError,'earlier show failed')
+  await life.dispose()
+})
+
+test('returning a repeated host notification does not make a dispatch wait on itself',async()=>{
+  let notify,calls=0
+  const life=runtime.createResourceLifecycle([{hide(){calls++;return notify(false)}}],
+    {events:{onVisibilityChange(fn){notify=fn}}})
+  const hiding=notify(false)
+  await drain()
+  assert.equal(life.stats().pending,0)
+  await hiding
+  assert.equal(calls,1)
+  await life.dispose()
+})
+
 test('Ink Page lexical timers and Canvas work without leaking into a restricted scope',()=>{
   const source=bundleModules(['lib/host-capabilities.js'])
   const host=runInNewContext(source+'\n'+

@@ -33,6 +33,29 @@ for(const scale of [1,2])test('foreground edges, empty depth masks, clip and vie
   assert.equal(r.finish(),0)
 })
 
+test('2x full-pass outline matches the general mask at viewport edges, holes and exact depth ties',async()=>{
+  const r=await fixture()
+  r.begin(2)
+  rect(r,0,0,480,352,4,70)
+  rect(r,0,0,9.5,352,2,155)
+  rect(r,469,1,11,351,1,140)
+  rect(r,478.5,350,1,1.5,.5,0)
+  rect(r,230,0,4,.5,1,0)
+  rect(r,240.5,175,2,2,2,0)
+  rect(r,0,24,480,8,.25,0)
+  const {green,depth}=samples(r),base=green.slice(),z=depth.slice()
+  r.memory.grow(0)
+  for(const jump of [0,.025,1-2*Number.EPSILON,1,Number.MAX_VALUE]){
+    const plane=samples(r).green
+    plane.set(base)
+    const count=depthOutline(r,{jump}),expected=plane.slice()
+    plane.set(base)
+    assert.equal(depthOutline(r,{jump,rasterOnly:true}),count)
+    assert.equal(Buffer.compare(plane,expected),0)
+    assert.deepEqual(samples(r).depth,z)
+  }
+})
+
 test('invalid outline settings are rejected before writes',async()=>{
   const r=await fixture()
   assert.throws(()=>depthOutline(r),/begin/)

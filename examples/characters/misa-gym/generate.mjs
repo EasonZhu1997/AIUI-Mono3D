@@ -1,4 +1,4 @@
-import {stagePage} from '../../../tools/quality-input.mjs'
+import {stagePage,browserInput} from '../../../tools/quality-input.mjs'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
@@ -21,12 +21,13 @@ function bundle(local){
   return {engine,rights}
 }
 
-export function gymProject(target,lang='zh',local,packActor){
+export function gymProject(target,lang='zh',local,packActor,{retained=false}={}){
   if(!Object.hasOwn(labels,lang))throw Error('Gym locale')
   const {files,meta}=gymAssets(local,1,packActor)
   const {rights,engine}=bundle(local)
   const uuid=randomUUID(),name=labels[lang].title+' '+lang.toUpperCase()+(local?' LOCAL':'')
   const page=stagePage(text('index.ink.in'),'gym').replace('// ENGINE',()=>engine)
+    .replace('/* SURFACE */false',retained===true?'{exclusive:true,retained:true}':'false')
     .replace('/* META */null',()=>JSON.stringify(meta))
     .replace('/* LOCALE */null',()=>JSON.stringify(labels[lang]))
   mkdirSync(target)
@@ -54,7 +55,7 @@ export function gymOffline(lang='auto',local){
   comparison.clips=comparison.clips.slice(0,1)
   const legacy={inspect:b64(reviewHTML(comparison)),probe:b64(reviewHTML(sampleSession())),tai:offline(undefined,{classic:'@@CLASSIC@@',eye:'@@EYE@@'}),
     classic:b64(viewer(false)),eye:b64(viewer(true))}
-  const parts={VERSION:version,INITIAL:lang,ENGINE:engine,META:JSON.stringify(meta),LABELS:JSON.stringify(labels),
+  const parts={VERSION:version,INITIAL:lang,ENGINE:engine+browserInput(),META:JSON.stringify(meta),LABELS:JSON.stringify(labels),
     MARK:b64(read('../../../assets/brand/mark.svg')),WORD:text('../../../assets/brand/mono3d-dark.svg'),
     FILES:JSON.stringify(Object.fromEntries(Object.entries(files).map(([k,b])=>[k,b64(b)]))),
     LEGACY:JSON.stringify(legacy).replaceAll('<','\\u003c')}

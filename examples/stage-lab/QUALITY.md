@@ -4,7 +4,7 @@
 
 导入 `aiui-mono3d/stage` 或 `aiui-mono3d/quality` 选择分层舞台和画质档位。旧的单层场景仍使用 `aiui-mono3d/scene`，根入口、stock 和现有发布预设保持原样。画质档位的渲染尺度与传入资源必须匹配。2× 仅用于 Gym，切换时换用对应的 HD 素材，在 480 × 352 画布上一次性解析。eye-v3 和 360 限 1×。姿态输入只需要头部旋转。
 
-默认 AIX 沿用原按键。构建 Gym 或 Dynamic 时，设置 `MONO3D_STAGE_INPUT=1` 可开启舞台输入适配。取消该变量并重新生成项目即可恢复。回退到单层播放器时先销毁舞台，再交回旧版单层 JSON。多层描述不能传给单层入口。
+Gym 和 Dynamic 默认通过[统一语义输入](../../docs/INTERACTION.md)处理原有按键。构建时设置 `MONO3D_STAGE_INPUT=0` 可回退旧页面入口。回退到单层播放器时先销毁舞台，再交回旧版单层 JSON。多层描述不能传给单层入口。
 
 ## 编辑器、标记与页面输入
 
@@ -25,6 +25,8 @@ stage.setPaused(false)
 输入适配器在构建时把原页面处理器保留为 `applyKey`，真实 `onKeyUp` 经 `dispatch('key',code)` 调用，应用也能传 `dispatch('swipe',1)`、`dispatch('confirm')` 或已识别的 `dispatch('gesture','nod')`。保留 Gym 开机重试、菜单、方向和相机快捷键，以及 Dynamic 的左右键、空格和数字键盘确认。重复键、隐藏状态和无处理器的 Backspace 不被吞掉。这里没有新增宿主手势识别 API。
 
 ## 档位、准备和释放
+
+画质档可选 `performance:true`、`sustainedLoad:true` 和 `onDemand:true`，默认关闭。Eye 的 R2、B 还可在正缓存预算下选择 `adaptiveCache:true`。用 `resourceStats()` 读取所属内存，聚合时只登记外层控制器。见[负载判定与回退](../../docs/PERFORMANCE.md)。
 
 ```js
 import {createQualityStage} from 'aiui-mono3d/quality'
@@ -94,7 +96,7 @@ kernels.dispose()
 ```sh
 node --test --test-concurrency=1 tools/stage-core.test.mjs tools/stage-editor.test.mjs tools/host-scene-adapters.test.mjs
 npm run test:quality
-MONO3D_STAGE_INPUT=1 node --test --test-concurrency=1 tools/gym.test.mjs tools/dynamic.test.mjs
+MONO3D_STAGE_INPUT=0 node --test --test-concurrency=1 tools/gym.test.mjs tools/dynamic.test.mjs
 npm run test:stage
 node bench.mjs --json > horse-repeat.json
 node tools/reuse-bench.mjs --json > reuse-repeat.json

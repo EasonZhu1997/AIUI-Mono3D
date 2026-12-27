@@ -1,23 +1,33 @@
 // Local build only. Uses the installed official @yodaos-pkg/aix-cli 1.0.0.
-import {mkdirSync,readFileSync,writeFileSync,copyFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
+import {tmpdir} from 'node:os'
 import {resolve,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import {verifyAix} from './aix-readback.mjs'
 import {writeAssets} from './assets.mjs'
-import {readProfiles,projectArgs} from './profiles.mjs'
+import {readProfiles,projectArgs,languages} from './profiles.mjs'
+import {checkPlayer,compareFiles,inventory} from './dist-check.mjs'
+import {checkInlinePage} from './bundle.mjs'
 import {gymAssets} from '../examples/characters/misa-gym/source.mjs'
 import {report} from './bench-report.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const read=f=>readFileSync(join(root,f))
 const {version}=JSON.parse(read('package.json'))
-const [dest,filter='all',...rest]=process.argv.slice(2)
-const usage='npm run dist:local -- <new directory> [all|legacy|taichi|gym]'
+const args=process.argv.slice(2)
+const verify=args.at(-1)==='--check'
+if(verify)args.pop()
+const skipPreview=args.at(-1)==='--no-preview'
+if(skipPreview)args.pop()
+const [dest,filter='all',...rest]=args
+const usage='npm run dist:local -- <directory> [all|legacy|taichi|gym] [--no-preview] [--check]'
 if(dest==='--help'&&process.argv.length===3){
-  console.log(usage+'\nRequires local aix and Reader 1.0.0 (AIX_CLI or PATH). Checks, packs and reads back local files only. Default group is all.')
+  console.log(usage+'\nRequires local aix and Reader 1.0.0 (AIX_CLI or PATH). Default group is all.\n'+
+    'Build in a new directory. Use --no-preview to skip the SDK registry lookup.\n'+
+    'Append --check with the same options to verify an existing build offline without replacing it.')
   process.exit(0)
 }
 if(!dest?.trim()||dest.startsWith('-')||rest.length||!['all','legacy','taichi','gym'].includes(filter))
@@ -27,72 +37,112 @@ const local=process.env.MONO3D_LOCAL_GYM
 if(local&&filter!=='gym')throw Error('Local inputs require the isolated gym build')
 const out=resolve(dest)
 const include=key=>filter==='all'||filter===key
-mkdirSync(out)
-for(const dir of ['projects','aix','previews','checks','web'])mkdirSync(join(out,dir))
 const node=(...args)=>execFileSync(process.execPath,args,{cwd:root})
 const cli=(...args)=>execFileSync(process.env.AIX_CLI||'aix',args,{cwd:root,encoding:'utf8'})
 const sha=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 const records=[]
-for(const [stem,[profile,kernel]] of Object.entries(profiles)){
+
+function release(work,stem,profile,kernel,lang,assets){
   const tai=profile==='taichi',gym=profile==='gym'
-  if(!include(gym?'gym':tai?'taichi':'legacy'))continue
-  const assets=gym?gymAssets(local):null
-  if(gym)writeAssets(join(out,'motions'),assets.pack,{http:true})
-  for(const lang of ['zh','en','ja','fr']){
-    const name=stem+(local?'-LOCAL-':'-')+lang,app=join(out,'projects',name)
-    const pkg=join(out,'aix',name+'.aix'),preview=join(out,'previews',name+'.html')
-    node(...projectArgs(stem,profile,app,lang))
-    const check=cli('check',app,'--format','json')
-    writeFileSync(join(out,'checks',name+'.json'),check)
-    assert.deepEqual(JSON.parse(check).diagnostics,[])
-    cli('pack',app,'-o',pkg)
-    cli('preview',pkg,'--html-out',preview)
-    const agent=JSON.parse(readFileSync(join(app,'agent.json')))
+  const name=stem+(local?'-LOCAL-':'-')+lang,app=join(out,'projects',name)
+  const pkg=join(out,'aix',name+'.aix'),preview=join(out,'previews',name+'.html')
+  const generated=join(work,'projects',name),check=join(out,'checks',name+'.json')
+  node(...projectArgs(stem,profile,generated,lang))
+  if(verify)compareFiles(generated,app,true)
+  const page=readFileSync(join(app,'pages/index/index.ink'),'utf8')
+  checkPlayer(page,profile,lang,gym?Object.keys(assets.files):[tai?'taichi':'misa360'])
+  if(!verify)writeFileSync(check,cli('check',app,'--format','json'),{flag:'wx'})
+  assert.deepEqual(JSON.parse(readFileSync(check)).diagnostics,[])
+  if(!verify)cli('pack',app,'-o',pkg)
+  // The official Reader checks every entry against the project and the
+  // manifest in both modes, even with no SDK preview available.
+  const unpacked=join(work,'aix',name)
+  const readback=verifyAix(pkg,app,unpacked)
+  if(verify)compareFiles(unpacked,join(out,'aix',name))
+  const files=Object.fromEntries(readback.files.map(file=>[file,readFileSync(join(unpacked,file))]))
+  const manifest=JSON.parse(files['META-INF/aix/manifest.json'])
+  if(!skipPreview){
+    if(!verify)cli('preview',pkg,'--html-out',preview)
     const config=JSON.parse(readFileSync(preview,'utf8').match(/id="aix-preview-config" type="application\/json">(.*?)<\/script>/s)[1])
     const state=config.initialState
     assert.equal(state.sourceKind,'aix-file')
-    assert.equal(agent.version,version)
-    assert.equal(agent.id,'develop.rokid.agent.'+readFileSync(join(app,'.aix/agent-id'),'utf8').trim())
-    const files=Object.fromEntries(state.files.map(f=>[f.path,Buffer.from(f.base64,'base64')]))
-    const manifest=JSON.parse(files['META-INF/aix/manifest.json'])
     assert.equal(state.version,manifest.version)
-    assert.equal(agent.id,'develop.rokid.agent.'+manifest.agent_id)
-    assert.equal(files.VERSION.toString(),state.version)
-    for(const e of manifest.entries){
-      if(e.path!=='VERSION')assert.deepEqual(files[e.path],readFileSync(join(app,e.path)))
-      assert.equal(createHash('sha256').update(files[e.path]).digest('hex'),e.sha256)
-    }
-    if(gym){
-      for(const [id,b] of Object.entries(assets.files))assert.deepEqual(files['assets/'+id+'.wasm'],b)
-      assert.deepEqual(files['assets/word.png'],read('assets/brand/mono3d-dark.png'))
-      const page=files['pages/index/index.ink'].toString()
-      const ui=JSON.parse(read('examples/characters/misa-gym/ui.json'))
-      assert(page.includes('const ui='+JSON.stringify(ui[lang])))
-      assert(page.includes('const catalog='+JSON.stringify(assets.meta)))
-    }else assert.deepEqual(files['assets/'+(tai?'taichi':'misa360')+'.wasm'],read('examples/characters/'+kernel))
-    assert.deepEqual(files['assets/icon.png'],read('assets/brand/mark-128.png'))
-    const readback=verifyAix(pkg,app,join(out,'aix',name))
-    records.push({name:name+'.aix',lang,version,profile,kernel,agent:agent.id,uuid:state.version,
-      readback,...gym?{gym:assets.meta}:{},
-      package_id:manifest.package_id,bytes:readFileSync(pkg).length,sha256:sha(pkg),preview_sha256:sha(preview)})
-    console.log(name,version,state.version,records.at(-1).bytes)
+    assert.deepEqual(state.files.map(f=>f.path).sort(),readback.files)
+    for(const f of state.files)assert(Buffer.from(f.base64,'base64').equals(files[f.path]),'Preview mismatch: '+f.path)
   }
+  const agent=JSON.parse(files['agent.json'])
+  assert.equal(agent.version,version)
+  assert.equal(agent.id,'develop.rokid.agent.'+readFileSync(join(app,'.aix/agent-id'),'utf8').trim())
+  assert.equal(agent.id,'develop.rokid.agent.'+manifest.agent_id)
+  if(gym){
+    for(const [id,b] of Object.entries(assets.files))assert(files['assets/'+id+'.wasm'].equals(b),id)
+    assert.deepEqual(files['assets/word.png'],read('assets/brand/mono3d-dark.png'))
+    assert(page.includes('const catalog='+JSON.stringify(assets.meta)))
+  }else assert(files['assets/'+(tai?'taichi':'misa360')+'.wasm'].equals(read('examples/characters/'+kernel)),kernel)
+  assert.deepEqual(files['assets/icon.png'],read('assets/brand/mark-128.png'))
+  records.push({name:name+'.aix',lang,version,profile,kernel,agent:agent.id,uuid:manifest.version,
+    readback,...gym?{gym:assets.meta}:{},
+    package_id:manifest.package_id,bytes:readFileSync(pkg).length,sha256:sha(pkg),preview_sha256:skipPreview?null:sha(preview)})
+  console.log(name,version,manifest.version,records.at(-1).bytes)
+  return name
 }
-for(const key of ['name','agent','uuid','package_id','sha256'])
-  assert.equal(new Set(records.map(r=>r[key])).size,records.length)
-writeFileSync(join(out,'AIX.json'),JSON.stringify(records,null,2)+'\n')
-writeFileSync(join(out,'aix','SHA256SUMS'),records.map(r=>r.sha256+'  '+r.name+'\n').join(''))
-if(!process.env.AIX_ONLY&&include('legacy')){
-  node('examples/characters/misa-360/preview.mjs',join(out,'web','Misa-360.html'))
-  node('examples/characters/misa-360/preview.mjs','--eye-v3',join(out,'web','Misa-eye-v3.html'))
+
+function output(file,content){
+  const path=join(out,file)
+  if(verify)assert(readFileSync(path).equals(Buffer.from(content)),'Stale '+file)
+  else writeFileSync(path,content,{flag:'wx'})
 }
-if(!process.env.AIX_ONLY&&include('taichi'))node('tools/taichi.mjs','--html',join(out,'web','Misa-TaiChi.html'))
-if(!process.env.AIX_ONLY&&include('gym'))node('tools/gym.mjs','--html',join(out,'web',local?'Misa-Gym-LOCAL.html':'Misa-Gym.html'))
-copyFileSync(join(root,'LICENSE'),join(out,'LICENSE'))
-copyFileSync(join(root,'examples/characters/misa-taichi/ASSETS.md'),join(out,'ASSETS.md'))
-if(local)writeFileSync(join(out,'LOCAL-ONLY.txt'),'Imported assets for local review only. Do not redistribute.\n')
-// Keep AIX.json's existing array contract. Publish the build summary last.
-writeFileSync(join(out,'build.json'),JSON.stringify(report('dist-local',{
-  filter,local:!!local,packages:records.length,aixOnly:!!process.env.AIX_ONLY,
-  manifestSha256:sha(join(out,'AIX.json'))
-}),null,2)+'\n',{flag:'wx'})
+
+function distribute(work){
+  for(const dir of ['projects','aix','previews','checks','web'])mkdirSync(join(work,dir))
+  const names=[]
+  for(const [stem,[profile,kernel]] of Object.entries(profiles)){
+    if(!include(profile==='gym'?'gym':profile==='taichi'?'taichi':'legacy'))continue
+    const assets=profile==='gym'?gymAssets(local):null
+    if(assets)writeAssets(join(work,'motions'),assets.pack,{http:true})
+    for(const lang of languages)names.push(release(work,stem,profile,kernel,lang,assets))
+  }
+  for(const key of ['name','agent','uuid','package_id','sha256'])
+    assert.equal(new Set(records.map(r=>r[key])).size,records.length)
+  for(const [dir,expected] of Object.entries({
+    projects:names,checks:names.map(n=>n+'.json'),previews:skipPreview?[]:names.map(n=>n+'.html'),
+    aix:[...names,...names.map(n=>n+'.aix'),...(verify?['SHA256SUMS']:[])]
+  }))assert.deepEqual(readdirSync(join(out,dir)).sort(),expected.sort(),dir+' profile set')
+  output('AIX.json',JSON.stringify(records,null,2)+'\n')
+  output('aix/SHA256SUMS',records.map(r=>r.sha256+'  '+r.name+'\n').join(''))
+  if(!process.env.AIX_ONLY&&include('legacy')){
+    node('examples/characters/misa-360/preview.mjs',join(work,'web','Misa-360.html'))
+    node('examples/characters/misa-360/preview.mjs','--eye-v3',join(work,'web','Misa-eye-v3.html'))
+  }
+  if(!process.env.AIX_ONLY&&include('taichi'))node('tools/taichi.mjs','--html',join(work,'web','Misa-TaiChi.html'))
+  if(!process.env.AIX_ONLY&&include('gym'))node('tools/gym.mjs','--html',join(work,'web',local?'Misa-Gym-LOCAL.html':'Misa-Gym.html'))
+  const web=readdirSync(join(work,'web'))
+  for(const name of web)checkInlinePage(name,readFileSync(join(work,'web',name),'utf8'))
+  if(verify){
+    compareFiles(join(work,'web'),join(out,'web'))
+    if(include('gym'))compareFiles(join(work,'motions'),join(out,'motions'))
+  }
+  output('LICENSE',read('LICENSE'))
+  output('ASSETS.md',read('examples/characters/misa-taichi/ASSETS.md'))
+  if(local)output('LOCAL-ONLY.txt','Imported assets for local review only. Do not redistribute.\n')
+  // Keep AIX.json's array contract. Host and timestamp describe the original
+  // build, so only compare its reproducible fields during a read-only check.
+  const summary={filter,local:!!local,packages:records.length,aixOnly:!!process.env.AIX_ONLY,
+    previews:!skipPreview,manifestSha256:sha(join(out,'AIX.json'))}
+  if(verify){
+    // Older builds always included previews and omitted this field.
+    const saved={previews:true,...JSON.parse(readFileSync(join(out,'build.json')))}
+    for(const [key,value] of Object.entries({format:1,benchmark:'dist-local',version,...summary}))
+      assert.equal(saved[key],value,'build.json '+key)
+    console.log('Verified',records.length,'local packages and',web.length,'standalone page'+(web.length===1?'':'s'))
+  }else output('build.json',JSON.stringify(report('dist-local',summary),null,2)+'\n')
+}
+
+if(verify){
+  inventory(out)
+  const scratch=mkdtempSync(join(tmpdir(),'mono3d-dist-check-'))
+  try{distribute(scratch)}finally{rmSync(scratch,{recursive:true,force:true})}
+}else{
+  mkdirSync(out)
+  distribute(out)
+}

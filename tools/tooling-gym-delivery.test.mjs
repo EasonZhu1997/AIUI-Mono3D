@@ -5,7 +5,7 @@ import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rm
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {fileURLToPath} from 'node:url'
-import {verifyFiles,verifySingle} from './check-gym-offline.mjs'
+import {pinGymInput,verifyFiles,verifySingle} from './check-gym-offline.mjs'
 import {checkInlinePage} from './bundle.mjs'
 
 const env={...process.env}
@@ -55,6 +55,10 @@ test('copied gym builds verify against the current sources without repairing sta
   run('gym.mjs','--html',page,'ja')
   const report=JSON.parse(run('check-gym-offline.mjs','--split',dir,'--single',page,'--lang','ja'))
   assert.deepEqual(report.split,generated.files)
+  assert.deepEqual(pinGymInput(join(dir,'index.html')).report.files,report.split)
+  const single=pinGymInput(page).report
+  assert.equal(single.inputSha256,single.sha256)
+  assert.deepEqual(single.files,report.single)
   assert.equal(report.single[0].file,'gym.html')
   assert.equal(report.single[0].bytes,readFileSync(page).length)
   assert.throws(()=>run('check-gym-offline.mjs','--single',page,'--lang','fr'),/Wrong (SHA-256|byte length)/)
@@ -74,4 +78,69 @@ test('copied gym builds verify against the current sources without repairing sta
     symlinkSync(copy,entry)
     assert.throws(()=>verifyFiles(dir,report.split),/Expected regular file/)
   }
+})
+
+test('Gym panel measurements pin scripts and map even if entry bytes never change',t=>{
+  const root=mkdtempSync(join(tmpdir(),'mono3d panel # '))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const dir=join(root,'dev'),entry=join(dir,'index.html')
+  const {files}=JSON.parse(run('demo.mjs','--development','--split',dir,'--manifest'))
+  const input=pinGymInput(entry)
+  assert.deepEqual(input.report.files,files)
+  assert.equal(files.length,7)
+  assert.equal(input.report.sha256,files[0].sha256)
+  assert.notEqual(input.report.inputSha256,input.report.sha256)
+  input.check()
+  input.verify()
+  const html=readFileSync(entry)
+  const viewer=join(dir,'gym-viewer.js'),bytes=readFileSync(viewer)
+  const changed=Buffer.from(bytes)
+  changed[0]^=1
+  writeFileSync(viewer,changed)
+  assert.throws(()=>input.verify(),/Wrong SHA-256/)
+  assert.throws(()=>pinGymInput(entry),/Wrong SHA-256/)
+  renameSync(viewer,join(root,'replaced.js'))
+  writeFileSync(viewer,bytes)
+  assert.throws(()=>input.check(),/changed during measurement/)
+  const restored=pinGymInput(entry)
+  assert.deepEqual(restored.report,input.report)
+  rmSync(join(dir,'gym-engine.js.map'))
+  assert.throws(()=>restored.check(),/Expected regular file/)
+  assert.throws(()=>pinGymInput(entry),/Expected regular file/)
+  assert.deepEqual(readFileSync(entry),html)
+})
+
+test('portable development files must all match a fresh source build, including the map',t=>{
+  const root=mkdtempSync(join(tmpdir(),'mono3d offline # '))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const dir=join(root,'运动馆 copy')
+  const build=()=>run('demo.mjs','--development','--split',dir,'--manifest')
+  const generated=JSON.parse(build())
+  const check=()=>JSON.parse(run('check-gym-offline.mjs','--development',dir)).development
+  assert.deepEqual(check(),generated.files)
+  assert.throws(build,/EEXIST/)
+  for(const {file} of generated.files){
+    const path=join(dir,file),saved=readFileSync(path),bad=Buffer.from(saved)
+    bad[bad.length-1]^=1
+    writeFileSync(path,bad)
+    assert.throws(()=>verifyFiles(dir,generated.files),/Wrong SHA-256/)
+    assert.deepEqual(readFileSync(path),bad)
+    writeFileSync(path,saved)
+  }
+  const viewer=join(dir,'gym-viewer.js'),original=join(root,'original.js')
+  renameSync(viewer,original)
+  assert.throws(check,/Expected regular file/)
+  if(process.platform!=='win32'){
+    symlinkSync(original,viewer)
+    assert.throws(check,/Expected regular file/)
+    rmSync(viewer)
+    const link=join(root,'link')
+    symlinkSync(dir,link,'dir')
+    assert.throws(()=>verifyFiles(link+'/',generated.files),/Expected split directory/)
+  }
+  // A local manifest supplied with a mixed build is never a trust anchor.
+  copyFileSync(join(dir,'gym-data.js'),viewer)
+  writeFileSync(join(dir,'manifest.json'),JSON.stringify({files:[]}))
+  assert.throws(check,/Wrong byte length/)
+  assert.deepEqual(readFileSync(viewer),readFileSync(join(dir,'gym-data.js')))
 })

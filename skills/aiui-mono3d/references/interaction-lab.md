@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `coach` | `defineStage` → `createStage` | Gym 的 `original` 和 `motion` |
 | `tour` | `defineScene` → `openCube` | `assets/mono3d.wasm` |
-| `menu` | `defineStage` → `createStageInput` 或 `createStage` | 离线入口使用两段固定视角 Gym 序列 |
+| `menu` | `defineStage` → `openMenu` → `createMono3DPlayer` | 离线入口使用两段固定视角 Gym 序列 |
 
 ## 角色教练
 
@@ -81,6 +81,8 @@ export async function mountTemplates(ctx,meta,read,onEvent){
   }catch(error){await deck.dispose();throw error}
 }
 ```
+
+用 `await deck.load(json)` 回读上述配置。要验证半程自动换片，可导入 [relayMenu](../../../examples/interaction-lab/menu.js) 并调用 `await deck.load(JSON.stringify(relayMenu))`。12 fps 的慢跑预览在第 15 行切到拳击，拳击在第 9 行切回慢跑。完整 Gym 使用各自的源行，详见[标记时间与回退](../../../docs/INTERACTION.md)。
 
 用 `await deck.select("tour")` 或 `await deck.select("menu")` 换场景。切换后重新取 `deck.player`。页面隐藏时 `deck.hide()`，再次显示用 `await deck.show()`，卸载用 `await deck.dispose()`。暂停和回正分别调用当前播放器的 `setPaused(true)` 和 `recenter()`。
 

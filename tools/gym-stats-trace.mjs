@@ -1,8 +1,7 @@
 // Renderer attribution only. Tracing and the DOM observer are deliberately
 // absent from both arms of the paired performance benchmark.
 import assert from 'node:assert/strict'
-import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
+import {pinGymInput} from './check-gym-offline.mjs'
 import {loadavg} from 'node:os'
 import {pathToFileURL} from 'node:url'
 import {parseArgs} from 'node:util'
@@ -82,20 +81,21 @@ if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve
   if(!file||rest.length||!Number.isInteger(frames)||frames<60||frames>450||
      !Number.isInteger(pairs)||pairs<1||pairs>8)
     throw Error('node tools/gym-stats-trace.mjs <gym.html> [--frames 60..450] [--pairs 1..8]')
-  const hash=()=>createHash('sha256').update(readFileSync(file)).digest('hex')
-  const sha256=hash(),url=pathToFileURL(file).href
+  const input=pinGymInput(file),url=pathToFileURL(file).href
   const output=await withBrowser(async(product,load)=>{
     const rows=[]
     for(let round=0;round<pairs;round++){
       for(const enabled of round%2?[true,false]:[false,true]){
         const loadBefore=loadavg()
+        input.check()
         const result=await load(url+(enabled?'#mono3d-stats':''),'live',
           (...params)=>diagnose(...params,enabled,frames))
-        rows.push({round,loadBefore,...result})
+        input.check()
+        rows.push({round,loadBefore,...result,inputSha256:input.report.inputSha256})
       }
     }
-    assert.equal(hash(),sha256)
-    return report('gym-stats-trace',{product,sha256,offline:true,mode:'live',frames,pairs,rows})
+    input.verify()
+    return report('gym-stats-trace',{product,...input.report,offline:true,mode:'live',frames,pairs,rows})
   })
   console.log(JSON.stringify(output,null,2))
 }
