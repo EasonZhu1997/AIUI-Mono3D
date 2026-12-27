@@ -37,7 +37,9 @@ node tools/report-index.mjs --check
 npm run test:browser
 node tools/demo.mjs --split "$out/dev" --manifest
 node tools/gym.mjs --html "$out/single.html"
-node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev"
+node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
+node tools/check-gym-entry.mjs "$out/single.html" . --development
+npm run check:release
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
@@ -52,13 +54,16 @@ test -x "$AIX_CLI"
 export GITHUB_SHA=$(git rev-parse HEAD)
 AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/start/projects" --pack "$out/readback"
 (cd "$out/readback" && shasum -a 256 --check SHA256SUMS)
-AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all
+AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview
+AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview --check
 (cd "$out/dist/aix" && shasum -a 256 --check SHA256SUMS)
 node tools/inspect/assets.mjs "$out/dist/motions" "$(node -p 'require("./package.json").version')" --http
 node tools/check-gym-offline.mjs --single "$out/dist/web/Misa-Gym.html"
 ```
 
-Expect 8 profiles × 4 languages, 32 AIX packages, 4 standalone web pages, projects, previews, motion chunks and `AIX.json`. Verify empty `aix check` diagnostics in `checks/`, package readback, `aix/SHA256SUMS` and asset permissions. Repackaging may change UUIDs. On failure verify the CLI, Reader and language, then retry in a new directory.
+Keep the source entry beside five gym-*.js files and gym-engine.js.map. Release HTML is self-contained. Use --no-preview to skip SDK previews and the registry lookup. Append --check to verify sources, official Reader output, HTML and manifests in a temporary directory without changing the package.
+
+Expect 8 profiles × 4 languages, 32 AIX packages, 4 standalone web pages, projects, motion chunks and `AIX.json`. Verify empty `aix check` diagnostics in `checks/`, package readback, `aix/SHA256SUMS` and asset permissions. Repackaging may change UUIDs. On failure verify the CLI, Reader and language, then retry in a new directory.
 
 ## Local reports and replay
 

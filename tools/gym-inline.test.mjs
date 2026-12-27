@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {createContext,runInContext} from 'node:vm'
+import {readGymPage} from './gym-entry.mjs'
 import {Clock} from './playback-fixtures.mjs'
 
-const raw=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+const raw=readGymPage()
 const source=raw.match(/<script>([\s\S]+)<\/script>/)[1]
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 function button(){
@@ -90,5 +91,5 @@ test('inline Gym visibility handoff matches seven full 960x704 boxing frames and
   assert.deepEqual(restored,reference)
   assert.deepEqual(trace.rgba,reference.rgba)
   assert.equal(trace.panel,reference.panel)
-  t.diagnostic(JSON.stringify({page:digest(raw),...trace}))
+  t.diagnostic(JSON.stringify({page:digest(readFileSync(new URL('../index.html',import.meta.url))),...trace}))
 })

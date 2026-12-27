@@ -8,10 +8,12 @@ import {join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {withBrowser} from './gym-stats-bench.mjs'
 
-const [single,split,...extra]=process.argv.slice(2)
-if(!single||!split||extra.length)throw Error('node tools/check-gym-entry.mjs <single.html> <split directory>')
+const [single,split,mode,...extra]=process.argv.slice(2)
+if(!single||!split||extra.length||mode!==undefined&&mode!=='--development')
+  throw Error('node tools/check-gym-entry.mjs <single.html> <split directory> [--development]')
 const check=fileURLToPath(new URL('./check-gym-offline.mjs',import.meta.url))
-const manifest=JSON.parse(execFileSync(process.execPath,[check,'--single',single,'--split',split]))
+const manifest=JSON.parse(execFileSync(process.execPath,[check,'--single',single,mode??'--split',split]))
+const files=manifest.development??manifest.split
 const copy=mkdtempSync(join(tmpdir(),'mono3d-one-'))
 try{
   const alone=join(copy,'index.html')
@@ -33,8 +35,8 @@ try{
     const release=await run(alone),dev=await run(join(split,'index.html'))
     assert.deepEqual(dev,release)
     return {product,offline:true,version:manifest.version,clock:'replay',matched:release,
-      singleBytes:manifest.single[0].bytes,shellBytes:manifest.split.find(f=>f.file==='index.html').bytes,
-      devBytes:manifest.split.reduce((n,f)=>n+f.bytes,0)}
+      singleBytes:manifest.single[0].bytes,shellBytes:files.find(f=>f.file==='index.html').bytes,
+      devBytes:files.reduce((n,f)=>n+f.bytes,0)}
   })
   console.log(JSON.stringify(report,null,2))
 }finally{rmSync(copy,{recursive:true,force:true})}

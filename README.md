@@ -7,7 +7,7 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.19.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+**v0.20.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
 
 ## [Misa 运动馆](index.html)
 
@@ -16,6 +16,8 @@
 本地源码提供[动态限速演示](index.html#mono3d-performance)。打开它时，运动馆会按同步绘制和回调耗时逐档限速，保留动作原速、姿态采样规则和分辨率。普通入口沿用原节拍。`npm run test:performance` 验证限速与恢复，`npm run bench:performance` 用虚拟时钟重放负载。设备功耗和光学呈现尚未测量。
 
 应用可向 `createPlayback` 传 `performance:true`。Eye 的画质档可用 `adaptiveCache:true` 减少低命中写入，`createResourceBudget` 汇总私有资源并按预算释放。见[接入和回退](docs/PERFORMANCE.md)。下方下载仍指向已发布的 v0.16.1。
+
+开发首页保留同目录脚本和源码映射。分发时用 `npm run preview:gym -- ../Misa-Gym.html` 生成独立网页。[分段时间线](tools/rg-trace/TIMELINE.md)可查看逐秒开销。`npm run check:release` 检查构建和接口，性能趋势另作报告。
 
 [交互场景](docs/INTERACTION.md)统一处理 3DoF 朝向、按键和停留。可用动作标记切换片段，在离线示例中保存和重新载入场景 JSON。普通运动馆保留固定视角和手动控制。
 

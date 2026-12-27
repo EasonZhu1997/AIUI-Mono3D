@@ -40,7 +40,9 @@ npm run build:gym -- --check
 ```sh
 out=$(mktemp -d)
 node tools/demo.mjs --split "$out/dev" --manifest
-node tools/check-gym-offline.mjs --single index.html --split "$out/dev"
+node tools/gym.mjs --html "$out/single.html"
+node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
+node tools/check-gym-entry.mjs "$out/single.html" . --development
 node tools/offline-smoke.mjs index.html recording.html demo.html "$out/dev/index.html#mono3d-stats"
 ```
 
@@ -48,9 +50,9 @@ node tools/offline-smoke.mjs index.html recording.html demo.html "$out/dev/index
 
 面板开销复测与故障排查见 [中文](GYM-STATS.md) · [English](GYM-STATS.en.md) · [日本語](GYM-STATS.ja.md) · [Français](GYM-STATS.fr.md)。
 
-拆分版只写新目录，包括 `index.html`、经典脚本 `engine.js`、按行映射的 `engine.js.map` 和含离线素材的 `index.js`。四个文件保持同目录即可双击打开。映射保留行号，列位置可能有偏移，`asset-io` 使用离线替身。拆分用于审阅代码和定位行号，素材总量没有减少。默认首页继续单文件内联。
+拆分版只写新目录，包括 `index.html`、经典脚本 `engine.js`、按行映射的 `engine.js.map` 和含离线素材的 `index.js`。四个文件保持同目录即可双击打开。映射保留行号，列位置可能有偏移，`asset-io` 使用离线替身。拆分用于审阅代码和定位行号，素材总量没有减少。旧式 `--split` 格式保持不变。默认源码首页使用下文的开发布局。
 
-`check-gym-offline.mjs` 可单独检查 `--single` 或 `--split`，也可以同时检查。它从当前源码重算公开运动馆的字节数和 SHA-256，拆分版在独立临时目录重建。缺件、符号链接、非普通文件、同长度篡改或混用旧版本都会失败，原件保持不变。带语言参数生成的单页需传入同一 `--lang zh|en|ja|fr`，拆分版始终自动选语言。
+`check-gym-offline.mjs` 可单独检查 `--single`、`--split` 或 `--development`，也可以同时检查。它从当前源码重算公开运动馆的字节数和 SHA-256，拆分版在独立临时目录重建。缺件、符号链接、非普通文件、同长度篡改或混用旧版本都会失败，原件保持不变。带语言参数生成的单页需传入同一 `--lang zh|en|ja|fr`，拆分版始终自动选语言。
 
 冒烟脚本使用本机 Chrome 或 Chromium，可指定 `CHROME_BIN`。它用独立临时用户目录和管道启动无头浏览器，禁用网络并检查页面异常、外部请求、暂停与恢复、实际画布提交、非均匀像素。三个页面均将 `performance.now()` 和动画回调时间戳回拨 750 ms，核验页面确实读到两种回退，回退期间和还原后各至少上传两帧。这里只证明继续出帧，动画相位是否单调需另验。运动馆额外验证固定和模拟视角切换、旧版 Misa 360 返回。覆盖浏览器中没有原生 `flush` 的 Canvas 2D，运动馆自带的包装层仍保留其空方法。Ink、镜片出光和真实传感器需单独验收。
 
@@ -113,10 +115,30 @@ node tools/inspect/assets.mjs "$out/pack" "$(node -p 'require("./spec.json").ver
 ```sh
 out=$(mktemp -d)
 unset MONO3D_LOCAL_GYM AIX_ONLY
-AIX_CLI=/absolute/path/to/aix npm run dist:local -- "$out/dist" all
+AIX_CLI=/absolute/path/to/aix npm run dist:local -- "$out/dist" all --no-preview
+AIX_CLI=/absolute/path/to/aix npm run dist:local -- "$out/dist" all --no-preview --check
 (cd "$out/dist/aix" && shasum -a 256 --check SHA256SUMS)
 node tools/inspect/assets.mjs "$out/dist/motions" "$(node -p 'require("./package.json").version')" --http
 node tools/check-gym-offline.mjs --single "$out/dist/web/Misa-Gym.html"
 ```
 
-基线含 8 个配置和 4 种语言。检查 `AIX.json`、`checks/`、`aix/SHA256SUMS`、`aix/` 下的 32 个包和同名回读工程、`projects/`、`previews/`、`motions/`、`web/` 中的 4 份网页及许可文件。每次重新封装会生成新 UUID，包字节和预览哈希应按当次清单验证。跨构建比较公开网页、分片和除 `.aix/agent-id`、`agent.json` 以外的工程文件，另行核对应用元数据。
+基线含 8 个配置和 4 种语言。检查 `AIX.json`、`checks/`、`aix/SHA256SUMS`、`aix/` 下的 32 个包和同名回读工程、`projects/`、`motions/`、`web/` 中的 4 份网页及许可文件。`--no-preview` 保留空的 `previews/` 目录，不查询 SDK 版本。省略它时预览依赖 SDK 与版本查询。每次重新封装会生成新 UUID，请核对当次清单中的包摘要。跨构建比较公开网页、分片和除 `.aix/agent-id`、`agent.json` 以外的工程文件，另行核对应用元数据。
+
+## 开发首页、正式单页和趋势
+
+`npm run demo` 从模板和源码写出开发首页，旧的 `demo.html` 仍提供观马场景。首页通过同目录的普通脚本依次加载 `gym-engine.js`、`gym-data.js`、`gym-assets.js`、`gym-legacy.js`、`gym-viewer.js`。调试时保留 `gym-engine.js.map`。用 `npm run preview:gym -- ../Misa-Gym.html` 可直接生成所有依赖已内联的正式网页。使用 `npm run demo:standalone` 重新生成旧式源码首页，验证时显式传入 `node tools/demo.mjs --standalone --check`。再运行 `npm run demo` 恢复开发首页。
+
+`npm run check:release` 检查 0.16.1 包路径和素材、已跟踪的页面和源映射、动态原生姿态、八档工程及趋势分级。它不调用发布服务。每次保留之前可运行的可信源码和当前提交。以下命令在两个本地版本间交替测量。所指的上一个版本须带有完整提交历史，若使用导出目录则把 `BASELINE_SHA` 设为导出的实际源提交。
+
+```sh
+out=$(mktemp -d)
+export GITHUB_SHA=$(git rev-parse HEAD)
+export BASELINE_SHA=$(git -C ../previous rev-parse HEAD)
+node bench.mjs --json > "$out/horse.json"
+node tools/reuse-bench.mjs --json > "$out/reuse.json"
+node tools/playback-bench.mjs "$out/playback"
+node tools/compare-runtime.mjs ../previous --json > "$out/paired.json"
+node tools/perf-trend.mjs --report "$out" > "$out/trend.json"
+```
+
+单次录制和复用数字只供参考。可另传 `--base` 和同环境的原始报告目录。默认只报告趋势，超过 10% 时警告。只有显式加 `--enforce` 且重复稳定的马匹或配对指标严格退化超过 20% 时返回 1。来源错误或不可比时返回 2。样本不足、部分缺失和噪声需结合 `partial`、`status` 与原始样本解释。CI 的性能作业保留原始 JSON、趋势与[分段时间线](rg-trace/TIMELINE.md)，不以共享主机的偶发耗时阻止功能检查。

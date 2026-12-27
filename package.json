@@ -1,6 +1,6 @@
 {
   "name": "aiui-mono3d",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "private": true,
   "type": "module",
   "description": "480x352 monochrome 3D rendering, native canvas tubes and frame pacing for AIUI",
@@ -67,7 +67,7 @@
     "./stage/variants": "./lib/stage-variants.js"
   },
   "scripts": {
-    "test": "node check.mjs && node --test recording.test.mjs tools/bundle.test.mjs tools/renderer.test.mjs tools/lifecycle.test.mjs tools/gym.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check && npm run test:playback && npm run test:assets && npm run test:inspect && npm run test:rg-trace && npm run test:authoring && npm run test:stage && npm run test:shading && npm run test:performance",
+    "test": "node check.mjs && node --test recording.test.mjs tools/bundle.test.mjs tools/renderer.test.mjs tools/lifecycle.test.mjs tools/gym.test.mjs tools/locales.test.mjs tools/sequence.test.mjs tools/hybrid.test.mjs tools/skill.test.mjs tools/characters.test.mjs tools/transition.test.mjs tools/motion.test.mjs tools/dynamic.test.mjs tools/spatial.test.mjs tools/showcase.test.mjs tools/rg.test.mjs tools/live-mesh.test.mjs examples/characters/misa-live/live.test.mjs tools/misa-360.test.mjs tools/render.test.mjs tools/p40.test.mjs tools/rg-cpu.test.mjs && node tools/check-dynamic.mjs && node tools/demo.mjs --check && npm run test:playback && npm run test:assets && npm run test:inspect && npm run test:rg-trace && npm run test:authoring && npm run test:stage && npm run test:shading && npm run test:performance && npm run test:compatibility",
     "bake:glb": "node tools/glb/bake.mjs",
     "test:glb": "node --test tools/glb/bake.test.mjs examples/characters/misa-360/glb.test.mjs",
     "bench": "node bench.mjs",
@@ -103,7 +103,7 @@
     "demo:gym": "node tools/gym.mjs",
     "preview:gym": "node tools/gym.mjs --html",
     "test:gym": "node --test tools/gym.test.mjs",
-    "test:rg-trace": "node --test tools/rg-trace/analyze.test.mjs tools/rg-trace/followup.test.mjs tools/rg-trace/playback.test.mjs tools/rg-trace/assets.test.mjs",
+    "test:rg-trace": "node --test tools/rg-trace/analyze.test.mjs tools/rg-trace/followup.test.mjs tools/rg-trace/playback.test.mjs tools/rg-trace/assets.test.mjs tools/rg-trace/timeline.test.mjs",
     "test:playback": "node --test tools/playback.test.mjs tools/reuse.test.mjs tools/playback-lifecycle.test.mjs tools/jobs-handoff.test.mjs tools/playback-budget.test.mjs tools/playback-power.test.mjs tools/gaze.test.mjs tools/scene-dwell.test.mjs tools/raster-eye.test.mjs tools/raster-adaptive.test.mjs tools/raster-geometry.test.mjs tools/raster-recovery.test.mjs tools/raster-packed.test.mjs tools/raster-turn.test.mjs tools/raster-transfer.test.mjs tools/raster-lod.test.mjs tools/character-lod.test.mjs tools/eye-playback.test.mjs tools/eye-blend.test.mjs tools/quality-owner.test.mjs tools/quality-handoff.test.mjs tools/quality-prepare-handoff.test.mjs tools/scene.test.mjs",
     "test:assets": "node --test tools/assets.test.mjs tools/assets-http.test.mjs tools/resource-boundaries.test.mjs tools/host-capabilities.test.mjs tools/resource-promises.test.mjs tools/resource-detachment.test.mjs tools/resource-dispose.test.mjs tools/character-input.test.mjs tools/aix-layers/action-pressure.test.mjs tools/aix-layers/action-sharing.test.mjs tools/aix-layers/action-dispose.test.mjs tools/aix-layers/offline.test.mjs tools/gym-resource-cycle.test.mjs tools/gym-whole-read.test.mjs tools/gym-whole-motion.test.mjs tools/gym-handoff.test.mjs tools/gym-inline.test.mjs tools/host-resource-lifecycle.test.mjs tools/host-scene-adapters.test.mjs tools/resource-budget.test.mjs tools/resource-budget-io.test.mjs",
     "test:inspect": "node --test tools/inspect/geometry.test.mjs tools/inspect/review.test.mjs",
@@ -132,7 +132,16 @@
     "test:quality": "node --test --test-concurrency=1 tools/quality-*.test.mjs tools/quality-authoring.mjs tools/quality-wiring.mjs",
     "bench:quality": "node --expose-gc tools/quality-bench.mjs",
     "preview:stage-mesh": "node examples/stage-mesh/build.mjs",
-    "preview:interaction": "node examples/interaction-lab/build.mjs"
+    "preview:interaction": "node examples/interaction-lab/build.mjs",
+    "test:compatibility": "node --test tools/compatibility.test.mjs",
+    "bench:trend": "node tools/perf-trend.mjs",
+    "demo:standalone": "node tools/demo.mjs --standalone",
+    "demo:development": "node tools/demo.mjs --development",
+    "demo:diagnostics": "node tools/rg-trace/gym-capture.mjs",
+    "check:release": "node tools/check-compatibility.mjs && node tools/report-index.mjs --check && node tools/demo.mjs --check --manifest && node tools/check-dynamic.mjs && node --test --test-concurrency=1 tools/compatibility.test.mjs tools/tooling-docs.test.mjs tools/tooling-profiles.test.mjs tools/tooling-build.test.mjs tools/tooling-perf-trend.test.mjs"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "mono3d": {
+    "demo": "development"
+  }
 }

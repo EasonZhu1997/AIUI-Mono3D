@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.20.0 · 2026-12-27
+
+- Gardez la page de développement avec ses scripts et sa carte de sources. Créez un fichier autonome avec `npm run preview:gym -- ../Misa-Gym.html`. La [chronologie](tools/rg-trace/TIMELINE.md) détaille le coût par seconde. Vérifiez la construction et les interfaces avec `npm run check:release`. Les tendances de performance font l’objet d’un rapport distinct.
+
 ## 0.19.0 · 2026-12-27
 
 - Les [scènes interactives](docs/INTERACTION.md) partagent la gestion de l’orientation 3DoF, des touches et de la durée du regard. Changez de séquence avec des marqueurs et enregistrez puis rechargez la scène JSON dans la démo hors ligne. La vue fixe et les commandes manuelles restent disponibles.

@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · **日本語** · [Français](CHANGELOG.fr.md) · [プロジェクト概要](README.ja.md)
 
+## 0.20.0 · 2026-12-27
+
+- 開発ページはスクリプトとソースマップを同じフォルダーに置いてください。配布用の単一ファイルは `npm run preview:gym -- ../Misa-Gym.html` で生成します。[タイムライン](tools/rg-trace/TIMELINE.md)で秒ごとの処理時間を確認できます。`npm run check:release` はビルドと API を検証します。性能の傾向は別に報告します。
+
 ## 0.19.0 · 2026-12-27
 
 - [インタラクティブなシーン](docs/INTERACTION.md)では 3DoF の向き、キー入力、注視を共通の手順で扱います。動作マーカーでクリップを切り替え、オフラインの例でシーンを JSON として保存し、読み込めます。ジムの固定視点と手動操作は引き続き使えます。

@@ -1,6 +1,20 @@
 # Mono3D 兼容边界与迁移
 
-适用源码快照 **0.19.0**。以下记录本地实现和验证范围。项目版本、角色 ABI、动作清单、序列格式和宿主版本需要分别核对。已发布的同名版本可能没有这些本地增量，接入前请固定提交和文件摘要。
+适用源码快照 **0.20.0**。以下记录本地实现和验证范围。项目版本、角色 ABI、动作清单、序列格式和宿主版本需要分别核对。已发布的同名版本可能没有这些本地增量，接入前请固定提交和文件摘要。
+
+## 0.x 版本和弃用约定
+
+以下约定适用于本地源码系列。每版保留上一版本的完整可执行源码，供回退和同机比较。
+
+修订版保留已记录的调用、默认时序、错误类别和文件读法。功能版可以增加显式选项。计划移除或改变现有用法时，先在更新记录列出替代入口、迁移示例和最早移除版，保留至少一个完整后续功能版的兼容路径。例如在 0.20 宣布弃用，0.21 仍接受原用法，最早可在 0.22 移除。当前没有安排移除 0.16.1 的公开导出。若继续接受输入会损坏数据或违反宿主权限限制，可立即拒绝此类输入，同时记录原因、影响和恢复办法。
+
+项目版本、宿主最低版本、`characterABI` 与资产清单 `format` 各自独立。更改角色导出、内存布局、槽位语义或必需字段且无法按旧规则解读时，提升 ABI 并重建配套角色与动作。改变清单必需结构、偏移、哈希或编码语义且旧读取器无法解释时，提升 `format` 并更新读取器与迁移工具。只替换内容需更新资产版本与摘要。未知 ABI 或格式应在发布新实例前明确拒绝。保留旧文件和旧加载器直至新版本通过回读，回退时整套切换。
+
+`npm run test:compatibility` 以 [0.16.1 对照表](../tools/compatibility-016.json) 检查公开路径、导出、原型成员及内置资产字节。它还校验 ABI 与清单格式。接口行为、时钟、错误恢复、完整构建和宿主渲染另行测试。
+
+## 从 0.19.0 迁移
+
+源码首页默认读取同目录的普通脚本。双击根目录 `index.html` 即可离线使用。单独复制网页时用 `npm run preview:gym -- ../Misa-Gym.html`，或选取本地发行目录下的同名网页。运行 `npm run demo:standalone` 可在工作副本内生成旧式单页，配合 `node tools/demo.mjs --standalone --check` 验证。运行 `npm run demo` 可恢复开发布局。旧版 `--split` 的生成方式不变。
 
 ## 从 0.18.0 迁移
 
@@ -40,7 +54,7 @@
 [构建器](../tools/assets.mjs)默认 64 KiB 分片，可设 1–524,288 B。每段来源重新分片，短块也可能出现在中间。加载器默认最大分片 512 KiB，组装预算 8 MiB，业务可以另设预算。HTTP 旁件解压后必须还原对应原始块。没有可信摘要能力时，只使用已打包的可信内置回退。素材使用范围见 [ASSETS.md](../examples/characters/misa-taichi/ASSETS.md)。
 
 1. 保存上一套可用的源码、JS、Wasm、清单、分片、许可证和离线文件。更新时在新目录整套生成，校验成功后再切换引用。发生版本、摘要、容量或 ABI 错误时保留上一套，避免只改版本字段或重命名旧块。
-2. 根目录 [index.html](../index.html) 与 `npm run preview:gym` 是可独立复制的内联网页。[下载页](../DOWNLOADS.md)的单页名为 `Misa-Gym.html`。开发时显式 `--split`，整目录带走 `index.html`、`engine.js`、`engine.js.map`、`index.js`。只复制开发版壳会缺少代码和素材。保留原来的 `file://` 用法，加载失败不得自动访问 CDN。
+2. 保持源码入口与其五份 gym-*.js 及 gym-engine.js.map 在同一目录。发行副本 [Misa-Gym.html](../DOWNLOADS.md) 内联全部依赖。旧版开发副本需带上原有两个脚本及配套映射。
 3. 现有发行工程的 `engine` 声明为 `>=0.20.0`，Reader 对 0.19.0 返回不支持，对 0.20.0、0.21.1、0.22.0 返回支持。该结果仅验证声明与解包，仍须按宿主分别测试启动、传感器、暂停、恢复及内存压力。AIX 的 `agent.version` 应与 `app.nativeVersion` 一致，重打包后标识及包摘要可能改变。
 
 ```sh
@@ -49,13 +63,10 @@ unset MONO3D_LOCAL_GYM
 node tools/gym.mjs --html "$out/Misa-Gym.html"
 node tools/demo.mjs --split "$out/dev" --manifest
 node tools/check-gym-entry.mjs "$out/Misa-Gym.html" "$out/dev"
+node tools/check-gym-entry.mjs "$out/Misa-Gym.html" . --development
 node tools/offline-smoke.mjs "$out/Misa-Gym.html" "$out/dev/index.html"
 npm run test:assets
 npm run test:tooling
 ```
 
 [检查工具](../tools/check-gym-entry.mjs)先按当前源码复核两种产物，再仅复制单文件到空目录，在断网 Chrome 内比较固定视角、暂停、横滚、还原和重新显示的像素与事件。分片检查和完整封装见[本地指南](RELEASE.md)。
-
-## 0.x 维护提案（尚未批准）
-
-建议将兼容修复放在补丁版本，公开接口的破坏性调整放在次版本并附迁移用例。拟弃用接口先在变更记录中给出替代用法，至少保留一个完整次版本再评估移除。角色内存布局、槽位映射或入口约定不兼容时建议升级 `characterABI`，资产字段或字节语义不兼容时建议升级清单 `format`。先提供新旧读端测试与离线回退，再切写端。当前读端会拒绝未知版本，项目尚未承诺弃用期限或跨版本自动迁移。

@@ -37,7 +37,9 @@ node tools/report-index.mjs --check
 npm run test:browser
 node tools/demo.mjs --split "$out/dev" --manifest
 node tools/gym.mjs --html "$out/single.html"
-node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev"
+node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
+node tools/check-gym-entry.mjs "$out/single.html" . --development
+npm run check:release
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
@@ -52,13 +54,16 @@ test -x "$AIX_CLI"
 export GITHUB_SHA=$(git rev-parse HEAD)
 AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/start/projects" --pack "$out/readback"
 (cd "$out/readback" && shasum -a 256 --check SHA256SUMS)
-AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all
+AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview
+AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview --check
 (cd "$out/dist/aix" && shasum -a 256 --check SHA256SUMS)
 node tools/inspect/assets.mjs "$out/dist/motions" "$(node -p 'require("./package.json").version')" --http
 node tools/check-gym-offline.mjs --single "$out/dist/web/Misa-Gym.html"
 ```
 
-应有 8 个配置 × 4 种语言，共 32 个 AIX、4 个独立网页、工程、预览、动作分片和 `AIX.json`。逐份检查 `checks/` 中的 `aix check` 诊断为空，核对回读、`aix/SHA256SUMS` 和素材权限。重打包后 UUID 可能变化。失败时检查 CLI、Reader 和语言，换新目录复跑。
+源码首页与五个 gym-*.js 和 gym-engine.js.map 放在同一目录。发行网页可独立携带。打包使用 --no-preview，跳过 SDK 预览和版本查询。追加 --check 在临时目录复验源码、官方 Reader 回读、网页和清单，保留原件。
+
+应有 8 个配置 × 4 种语言，共 32 个 AIX、4 个独立网页、工程、动作分片和 `AIX.json`。逐份检查 `checks/` 中的 `aix check` 诊断为空，核对回读、`aix/SHA256SUMS` 和素材权限。重打包后 UUID 可能变化。失败时检查 CLI、Reader 和语言，换新目录复跑。
 
 ## 本地报告与复算
 

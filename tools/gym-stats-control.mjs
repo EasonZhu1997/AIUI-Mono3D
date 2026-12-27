@@ -1,14 +1,14 @@
 // Fixed-size validation runs. Every side uses sample() from the original
 // benchmark. In the noise arm "on" is only an order label and stays disabled.
 import assert from 'node:assert/strict'
-import {createHash} from 'node:crypto'
-import {appendFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {appendFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {cpus,loadavg} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {parseArgs} from 'node:util'
 import {median,report} from './bench-report.mjs'
-import {medianInterval,sample,summarizePairs,verifyPair,withBrowser} from './gym-stats-bench.mjs'
+import {medianInterval,sample,summarizePairs,verifyInputs,verifyPair,withBrowser} from './gym-stats-bench.mjs'
+import {pinGymInput} from './check-gym-offline.mjs'
 
 export function schedule(confirm=false){
   const rounds=confirm?40:8
@@ -51,6 +51,7 @@ export function summarizeArm(pairs,mode,frames){
 
 export function summarizeMode({active,noise},mode,frames){
   assert.equal(active.length,noise.length)
+  verifyInputs([...active,...noise])
   const a=summarizeArm(active,mode,frames),n=summarizeArm(noise,mode,frames)
   const control=n.metrics.mainThreadMsPerSubmit
   return {active:a,noise:n,primaryBelowOnePct:a.metrics.mainThreadMsPerSubmit.belowOnePct,
@@ -60,14 +61,13 @@ export function summarizeMode({active,noise},mode,frames){
 
 async function run(file,dir,confirm){
   const plan=schedule(confirm)
-  const hash=()=>createHash('sha256').update(readFileSync(file)).digest('hex')
-  const sha256=hash(),url=pathToFileURL(file).href
+  const input=pinGymInput(file),url=pathToFileURL(file).href
   const loadStart=loadavg(),logicalCPUs=cpus().length
   const quiet=load=>load[0]<=logicalCPUs&&load[1]<=logicalCPUs
   mkdirSync(dir)
   const save=(name,value)=>writeFileSync(join(dir,name),JSON.stringify(value,null,2)+'\n',{flag:'wx'})
   const record=value=>appendFileSync(join(dir,'observations.jsonl'),JSON.stringify(value)+'\n')
-  save('plan.json',report('gym-stats-plan',{sha256,loadStart,logicalCPUs,...plan}))
+  save('plan.json',report('gym-stats-plan',{...input.report,loadStart,logicalCPUs,...plan}))
   if(!quiet(loadStart))console.error('High host load. Preserve all observations and flag contention.')
   let current
   try{
@@ -80,10 +80,13 @@ async function run(file,dir,confirm){
         const pair={first:sides[0],round,load:loadavg()}
         for(const side of sides){
           const enabled=arm==='active'&&side==='on'
-          current={mode,arm,round,side,enabled}
+          current={mode,arm,round,side,enabled,inputSha256:input.report.inputSha256}
           record({event:'begin',...current,at:new Date().toISOString(),load:loadavg()})
+          input.check()
           const row=await load(url+(enabled?'#mono3d-stats':''),mode,
             (call,evaluate)=>sample(call,evaluate,mode,frames,enabled,mode==='replay'))
+          input.check()
+          row.inputSha256=input.report.inputSha256
           record({event:'sample',...current,row})
           assert.equal(row.startup.warmupUploads,24)
           pair[side]=row
@@ -94,14 +97,14 @@ async function run(file,dir,confirm){
         groups[mode][arm].push(pair)
         console.error(mode,arm,round,sides.join('→'),pair.off.cpu.TaskDurationMs,pair.on.cpu.TaskDurationMs)
         if(groups[mode][arm].length===plan.rounds){
-          save(mode+'-'+arm+'.json',report('gym-stats',{product,sha256,mode,arm,offline:true,
+          save(mode+'-'+arm+'.json',report('gym-stats',{product,...input.report,mode,arm,offline:true,
             count:frames,rounds:plan.rounds,pairs:groups[mode][arm]}))
           if(groups[mode].active.length===plan.rounds&&groups[mode].noise.length===plan.rounds)
             summary[mode]=summarizeMode(groups[mode],mode,frames)
         }
       }
-      assert.equal(hash(),sha256)
-      return report('gym-stats-control',{product,sha256,offline:true,stage:plan.stage,
+      input.verify()
+      return report('gym-stats-control',{product,...input.report,offline:true,stage:plan.stage,
         rounds:plan.rounds,frames:plan.frames,loadStart,loadEnd:loadavg(),logicalCPUs,contended,summary})
     })
     save('summary.json',results)

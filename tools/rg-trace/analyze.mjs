@@ -16,7 +16,7 @@ function check(ok,message){
   if(!ok)throw RangeError(message)
 }
 
-function readData(path,bytes=readFileSync(path)){
+export function readData(path,bytes=readFileSync(path)){
   const data=bytes[0]===31&&bytes[1]===139?gunzipSync(bytes,{maxOutputLength:32*1024*1024}):bytes
   return JSON.parse(data.toString('utf8'))
 }

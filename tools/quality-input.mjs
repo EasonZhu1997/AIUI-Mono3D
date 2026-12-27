@@ -2,8 +2,8 @@ import {bundleModules} from './bundle.mjs'
 
 // Build both hosts with the shared adapter by default. A single build-time
 // switch restores the complete legacy page, including its native defaults.
-export function browserInput(){
-  return process.env.MONO3D_STAGE_INPUT==='0'?'':'\n'+bundleModules(['lib/stage-keys.js'])
+export function browserInput(onModule){
+  return process.env.MONO3D_STAGE_INPUT==='0'?'':'\n'+bundleModules(['lib/stage-keys.js'],[],{onModule})
 }
 
 // No second camera, clock or UI. Keep the original handler

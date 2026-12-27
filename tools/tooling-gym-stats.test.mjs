@@ -26,7 +26,7 @@ test('paired median interval keeps order effects, low sample counts and missing 
 
 // Exercise the actual viewer callbacks without needing a browser for
 // ordinary unit tests. The offline benchmark also runs the whole page.
-function viewer(hash){
+function viewer(hash,screen){
   const template=readFileSync(new URL('../examples/characters/misa-gym/viewer.html.in',import.meta.url),'utf8')
   const source=template.slice(template.indexOf('const monitor='),template.indexOf('function locale('))
   const writes={hidden:0,stats:0,timeline:0,time:0}
@@ -35,6 +35,7 @@ function viewer(hash){
     Object.defineProperty(target,key,{get:()=>value,set:x=>{writes[name]++;value=x}})
   }
   const nodes={stats:{hidden:true},timeline:{value:'0'},time:{}}
+  if(screen)nodes.stats.attachShadow=()=>screen.root
   const attributes=[]
   for(const id of ['fixed','simulate']){
     let pressed
@@ -51,7 +52,7 @@ function viewer(hash){
   let reads=0,reports=0,sorts=0,snapshots=0,queries=0
   class Scratch extends Float64Array{sort(){sorts++;return super.sort()}}
   const status={sport:0,model:1,time:0,loading:false,error:false}
-  const context={Float64Array:Scratch,location:{hash},$:id=>{
+  const context={Float64Array:Scratch,location:{hash},document:screen,window:screen,$:id=>{
       if(id==='timeline'||id==='time')queries++
       return nodes[id]??{children:[],setAttribute(){}}
     },
@@ -61,7 +62,7 @@ function viewer(hash){
   // No standalone wall clock or scheduling API is present.
   runInNewContext(source,context)
   return {nodes,writes,attributes,reads:()=>reads,reports:()=>reports,sorts:()=>sorts,state,status,display:context.showStats,
-    snapshots:()=>snapshots,queries:()=>queries,tracks:context.catalog.tracks,
+    snapshots:()=>snapshots,queries:()=>queries,tracks:context.catalog.tracks,handler:context.progress,
     change:()=>context.render(status),submit:(at,costMs,frame={})=>context.progress(frame,{at,costMs})}
 }
 
@@ -155,6 +156,7 @@ test('one bounded edit retains the full text through digit growth, fallback, err
 test('stock viewer performs no panel reads or writes, and only changes the slider when needed',()=>{
   for(const hash of ['','#other']){
     const v=viewer(hash)
+    assert.equal(v.handler.name,'frameProgress')
     v.submit(0)
     v.status.time=.03
     v.submit(30)
@@ -163,6 +165,44 @@ test('stock viewer performs no panel reads or writes, and only changes the slide
     assert.equal(v.nodes.timeline.value,'1')
     assert.deepEqual(v.writes,{hidden:0,stats:0,timeline:1,time:1})
     assert.equal(v.reads(),0)
+  }
+})
+
+test('wide panel mirrors one reading without a geometry read and retains selectable text on fallback',()=>{
+  const painted=[]
+  const pen={scale(){},measureText:()=>({width:7}),clearRect(){},fillText:t=>painted.push(t)}
+  const line={getContext:()=>pen,setAttribute:(name,value)=>{line[name]=value}}
+  const screen={devicePixelRatio:2,root:{append(...children){this.children=children}},
+    createElement:tag=>tag==='canvas'?line:{append(){}}}
+  const v=viewer('#mono3d-stats',screen)
+  assert.equal(v.handler.name,'monitorProgress')
+  assert.equal(screen.root.children[1],line)
+  assert.equal(line.width,2060)
+  for(let i=0;i<31;i++){
+    v.state.submissions++
+    v.submit(i*34,i)
+    assert.equal(painted.at(-1),v.nodes.stats.textContent)
+    assert.equal(line['aria-label'],v.nodes.stats.textContent)
+  }
+  assert.equal(painted.length,3)
+  v.state.state='paused'
+  v.display()
+  assert.match(painted.at(-1),/^paused /)
+  pen.isContextLost=()=>true
+  v.state.errors++
+  v.state.lastErrorPhase='draw'
+  v.display()
+  assert.equal(line.hidden,true)
+  assert.match(v.nodes.stats.textContent,/1 error · draw$/)
+  assert.equal(painted.length,4)
+  for(const mode of ['blocked','narrow','off']){
+    const screen={root:{},matchMedia:()=>({matches:mode==='narrow'}),
+      createElement(){this.tried=true;throw Error('unavailable')}}
+    const fallback=viewer(mode==='off'?'':'#mono3d-stats',screen)
+    fallback.submit(0,15)
+    assert.equal(!!screen.tried,mode==='blocked')
+    if(mode!=='off')assert.match(fallback.nodes.stats.textContent,/p95 15\.00/)
+    else assert.equal(fallback.reads(),0)
   }
 })
 
@@ -186,6 +226,24 @@ test('the panel uses submission timestamps and reflects pause and resume between
   v.state.submissions++
   v.submit(0)
   assert.match(v.nodes.stats.textContent,/3 submits/)
+})
+
+test('paused restoration publishes without a status notification and held requests do not create a submission',()=>{
+  const v=viewer('#mono3d-stats')
+  v.submit(0,1)
+  v.state.state='paused'
+  v.display()
+  const writes=v.writes.stats
+  v.state.unchanged=3
+  v.change()
+  assert.equal(v.writes.stats,writes)
+  // Gym.invalidate() can restore a lost canvas without an onChange event.
+  v.state.submissions++
+  v.submit(1,2)
+  assert.equal(v.writes.stats,writes+1)
+  assert.match(v.nodes.stats.textContent,/^paused .* 2 submits /)
+  v.change()
+  assert.equal(v.writes.stats,writes+1)
 })
 
 test('the rate excludes idle time and the nearest-rank p95 stays bounded after 4096 draws',()=>{

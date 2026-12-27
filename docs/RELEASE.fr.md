@@ -37,7 +37,9 @@ node tools/report-index.mjs --check
 npm run test:browser
 node tools/demo.mjs --split "$out/dev" --manifest
 node tools/gym.mjs --html "$out/single.html"
-node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev"
+node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
+node tools/check-gym-entry.mjs "$out/single.html" . --development
+npm run check:release
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
@@ -52,13 +54,16 @@ test -x "$AIX_CLI"
 export GITHUB_SHA=$(git rev-parse HEAD)
 AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/start/projects" --pack "$out/readback"
 (cd "$out/readback" && shasum -a 256 --check SHA256SUMS)
-AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all
+AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview
+AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview --check
 (cd "$out/dist/aix" && shasum -a 256 --check SHA256SUMS)
 node tools/inspect/assets.mjs "$out/dist/motions" "$(node -p 'require("./package.json").version')" --http
 node tools/check-gym-offline.mjs --single "$out/dist/web/Misa-Gym.html"
 ```
 
-Les 8 profils × 4 langues produisent 32 AIX, 4 pages autonomes, les projets, les aperçus, les fragments de mouvement et `AIX.json`. Vérifiez que chaque diagnostic `aix check` de `checks/` est vide. Contrôlez la relecture, `aix/SHA256SUMS` et les droits des ressources. Les UUID peuvent changer à chaque création. En cas d’échec, vérifiez CLI, Reader et langue, puis réessayez dans un nouveau répertoire.
+Gardez la page source avec les cinq fichiers gym-*.js et gym-engine.js.map. Le HTML de distribution est autonome. --no-preview évite les aperçus du SDK et la requête au registre. Ajoutez --check pour vérifier les sources, la relecture par le Reader officiel, les pages et les manifestes dans un dossier temporaire sans modifier les originaux.
+
+Les 8 profils × 4 langues produisent 32 AIX, 4 pages autonomes, les projets, les fragments de mouvement et `AIX.json`. Vérifiez que chaque diagnostic `aix check` de `checks/` est vide. Contrôlez la relecture, `aix/SHA256SUMS` et les droits des ressources. Les UUID peuvent changer à chaque création. En cas d’échec, vérifiez CLI, Reader et langue, puis réessayez dans un nouveau répertoire.
 
 ## Rapports et calculs locaux
 

@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {cpSync,mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {projectArgs,readProfiles} from './profiles.mjs'
+import {languages,projectArgs,readProfiles} from './profiles.mjs'
+import {checkPlayer,compareFiles,inventory} from './dist-check.mjs'
 import {parseJS} from './bundle.mjs'
 import {gymEngine} from './gym-bundle.mjs'
 import {gymAssets} from '../examples/characters/misa-gym/source.mjs'
@@ -43,20 +44,55 @@ test('release profiles include legacy variants and reject duplicate or escaping 
   assert.throws(()=>readProfiles({'../bad':profiles['Misa-360']}),/Invalid profile/)
   assert.throws(()=>readProfiles({...profiles,other:profiles['Misa-360']}),/Duplicate/)
   assert.throws(()=>readProfiles({x:['stock','../kernel.wasm']}),/invalid kernel/)
+  assert.deepEqual(languages,['zh','en','ja','fr'])
+  assert.equal(Object.keys(profiles).length*languages.length,32)
+  assert.throws(()=>readProfiles({'Misa-360':profiles['Misa-360']}),/Missing/)
+  assert.throws(()=>readProfiles({...profiles,'Misa-Gym':['gym','misa-eye-v3/r2.wasm']}),/Mismatched/)
+  const r2='Misa-eye-v3-R2',zoom=r2+'-zoom'
+  assert.throws(()=>readProfiles({...profiles,[r2]:profiles[zoom],[zoom]:profiles[r2]}),/Mismatched/)
+  assert.throws(()=>projectArgs(r2,'r2-zoom','out','zh'),/Invalid release target/)
+  assert.throws(()=>projectArgs(zoom,'r2-zoom','out','de'),/Invalid release target/)
 })
 
-for(const [name,[profile,kernel]] of Object.entries(profiles))test('offline release source '+name,t=>{
-  const {config,ink,read}=build(t,name,app=>projectArgs(name,profile,app,'zh'))
+for(const [name,[profile,kernel]] of Object.entries(profiles))
+for(const lang of languages)test('offline release source '+name+' '+lang,t=>{
+  const {config,ink,read}=build(t,name,app=>projectArgs(name,profile,app,lang))
   assert.equal(config.nativeVersion,version)
   assert.equal(JSON.parse(read('agent.json')).id,'develop.rokid.agent.'+read('.aix/agent-id').toString().trim())
   if(profile==='gym'){
     assert.ok(ink.includes(gymEngine()))
     assert.equal(kernel,'misa-gym/gym.wasm')
-    for(const [key,data] of Object.entries(gymAssets().files))assert.ok(read('assets/'+key+'.wasm').equals(data))
+    const {files}=gymAssets()
+    checkPlayer(ink,profile,lang,Object.keys(files))
+    for(const [key,data] of Object.entries(files))assert.ok(read('assets/'+key+'.wasm').equals(data))
   }else{
-    const path=profile==='taichi'?'assets/taichi.wasm':'assets/misa360.wasm'
+    const id=profile==='taichi'?'taichi':'misa360',path='assets/'+id+'.wasm'
+    checkPlayer(ink,profile,lang,[id])
+    if(profile==='r2'&&lang==='zh'){
+      assert.throws(()=>checkPlayer(ink,'r2-zoom',lang,[id]),/Wrong view/)
+      assert.throws(()=>checkPlayer(ink,profile,'fr',[id]),/Wrong locale/)
+    }
     assert.ok(read(path).equals(readFileSync(join(root,'examples/characters',kernel))))
   }
+})
+
+test('release readback rejects changed scripts, missing files and symlinked inputs without repair',t=>{
+  const parent=mkdtempSync(join(tmpdir(),'mono3d dist-'))
+  t.after(()=>rmSync(parent,{recursive:true,force:true}))
+  const original=join(parent,'source'),copy=join(parent,'copy')
+  execFileSync(process.execPath,projectArgs('Misa-360','stock',original,'zh'),{cwd:root})
+  cpSync(original,copy,{recursive:true})
+  compareFiles(original,copy,true)
+  const page=join(copy,'pages/index/index.ink')
+  writeFileSync(page,'changed')
+  assert.throws(()=>compareFiles(original,copy,true),/Stale/)
+  assert.equal(readFileSync(page,'utf8'),'changed')
+  rmSync(page)
+  assert.throws(()=>compareFiles(original,copy),/Unexpected files/)
+  symlinkSync(original,join(copy,'linked'),'junction')
+  assert.throws(()=>inventory(copy),/regular file/)
+  assert.throws(()=>execFileSync(process.execPath,['tools/distribute.mjs',copy,'legacy','--no-preview','--check'],
+    {cwd:root,stdio:'pipe',env:{...process.env,MONO3D_LOCAL_GYM:'',AIX_CLI:join(parent,'missing')}}),/regular file/)
 })
 
 test('stock stays the default profile and fixed, 3DoF and trajectory entries still build',t=>{

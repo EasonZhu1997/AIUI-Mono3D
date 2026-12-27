@@ -39,6 +39,12 @@ test('noisy controls neither mask nor subtract a failing active contrast',()=>{
   assert.deepEqual(result.noise.metrics.mainThreadMsPerSubmit.median95Pct.map(Math.round),[-9,20])
   assert.deepEqual(tails([0,2,9,5]),{p05:0,p95:9,worst:9})
   verifyPair(active[0],'replay')
+  active[0].on.inputSha256='a'.repeat(64)
+  assert.throws(()=>verifyPair(active[0],'replay'),/Different Gym inputs/)
+  for(const [pairs,digest] of [[active,'a'],[noise,'b']])
+    for(const {off,on} of pairs)off.inputSha256=on.inputSha256=digest.repeat(64)
+  assert.throws(()=>summarizeMode({active,noise},'live',90),/Different Gym inputs/)
+  verifyPair(active[0],'replay')
   active[0].on.checks.pixels.fixed='b'
   assert.throws(()=>verifyPair(active[0],'replay'))
 })

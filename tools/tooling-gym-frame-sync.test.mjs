@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {setImmediate as drain} from 'node:timers/promises'
 import {Clock} from './playback-fixtures.mjs'
+import {readGymPage} from './gym-entry.mjs'
 import {createGym} from '../examples/characters/misa-gym/gym.js'
 import {SceneCamera} from '../lib/camera.js'
 
@@ -12,7 +13,7 @@ import {SceneCamera} from '../lib/camera.js'
 // DOM and host clock are stand-ins. No page build, network or wall-time gates.
 function viewer(){
   const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
-  const page=read('index.html'),template=read('examples/characters/misa-gym/viewer.html.in')
+  const page=readGymPage(),template=read('examples/characters/misa-gym/viewer.html.in')
   const start=page.lastIndexOf('\nconst catalog='),end=page.indexOf(',legacy=',start)
   const controls=template.indexOf('const $=id=>')
   assert(start>0&&end>start&&controls>0)

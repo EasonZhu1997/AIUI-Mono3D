@@ -2,6 +2,10 @@
 
 # 版本记录
 
+## 0.20.0 · 2026-12-27
+
+- 开发首页保留同目录脚本和源码映射。分发时用 `npm run preview:gym -- ../Misa-Gym.html` 生成独立网页。[分段时间线](tools/rg-trace/TIMELINE.md)可查看逐秒开销。`npm run check:release` 检查构建和接口，性能趋势另作报告。
+
 ## 0.19.0 · 2026-12-27
 
 - [交互场景](docs/INTERACTION.md)统一处理 3DoF 朝向、按键和停留。可用动作标记切换片段，在离线示例中保存和重新载入场景 JSON。普通运动馆保留固定视角和手动控制。

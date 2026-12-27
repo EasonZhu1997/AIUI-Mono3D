@@ -4,6 +4,8 @@
 
 Le panneau est masqué par défaut. Ajoutez `#mono3d-stats` à la fin de l’URL locale de la salle de sport et rechargez la page. Retirez le fragment et rechargez pour le masquer. Pendant la lecture, le panneau se met à jour à l’envoi d’une image, au plus une fois toutes les 500 ms. Il signale immédiatement la pause et la reprise. La fréquence cible, le nombre d’envois et la durée du dernier rendu ne donnent pas l’instant d’affichage à l’écran.
 
+Utilisez `#mono3d-stats` pour la lecture habituelle. Avec `#mono3d-performance`, la surface est conservée et la cadence ajustée, avec la mention `dynamic`. La différence entre ces modes ne mesure donc pas le seul coût du panneau. Le taux `hit` porte sur les requêtes avec un indicateur de succès. Le compteur `queries` dénombre les recherches effectives. Sans recherche, le taux correspondant reste indéterminé.
+
 ## Lire les mesures
 
 `/s` indique le nombre d’envois réussis par seconde depuis le relevé précédent. `p95` est le 95ᵉ centile du temps de rendu des 60 derniers envois réussis, ou moins au démarrage. `fixed`, `adaptive` et `low power` décrivent la cadence. `hit` indique le taux de succès du cache de rastérisation. `cache` donne le volume actuel et maximal en octets du cache de stockage des mouvements après sélection. `—` indique une mesure indisponible ou sans objet. `errors` compte les erreurs de lecture. Le suffixe indique la dernière phase en échec ou affiche `load` si le chargement du personnage ou du mouvement échoue.
@@ -14,9 +16,9 @@ Depuis la racine du dépôt, utilisez Node 22 ou 24 et une copie locale de Chrom
 out=$(mktemp -d)
 env -u MONO3D_LOCAL_GYM node tools/gym.mjs --html "$out/gym.html"
 node tools/demo.mjs --split "$out/dev" --manifest
-node tools/check-gym-offline.mjs --single "$out/gym.html" --split "$out/dev"
+node tools/check-gym-offline.mjs --single "$out/gym.html" --split "$out/dev" --development .
 node tools/offline-smoke.mjs "$out/gym.html" "$out/gym.html#mono3d-stats" "$out/dev/index.html#mono3d-stats"
-node tools/check-gym-panel.mjs "$out/gym.html" "$out/dev/index.html"
+node tools/check-gym-panel.mjs "$out/gym.html" "$out/dev/index.html" index.html
 node tools/gym-stats-bench.mjs "$out/gym.html" --mode live --pairs 12 --frames 90 > "$out/live.json"
 node tools/gym-stats-bench.mjs "$out/gym.html" --mode replay --pairs 12 --frames 240 --verify > "$out/replay.json"
 ```
@@ -41,3 +43,5 @@ node tools/gym-stats-control.mjs "$out/gym.html" "$out/pilot"
 ```
 
 L’essai comprend 8 paires par groupe, avec 240 soumissions par côté en relecture et 90 en temps réel. Le groupe `active` alterne panneau désactivé et activé. Dans `noise`, les deux côtés restent désactivés et `on` sert de repère d’ordre. Les sondes sont identiques. Conservez les mesures brutes et les échecs de `observations.jsonl`. Dans `summary.json`, consultez la médiane appariée, l’intervalle bilatéral, les deux ordres et P05/P95 de `mainThreadMsPerSubmit`. Ne soustrayez pas le bruit. Un intervalle de bruit qui franchit le seuil ou une forte charge ne permet pas de conclure. Au calme, lancez `node tools/gym-stats-control.mjs "$out/gym.html" "$out/confirm" --confirm` pour 40 paires par groupe, 450 soumissions en relecture et 90 en temps réel. Préférez des charges à 1 et 5 minutes inférieures ou égales au nombre de processeurs logiques.
+
+Pour la page de développement, lancez `node tools/gym-stats-control.mjs index.html "$out/dev-pilot"`. Les rapports de comparaison, de contrôle et de trace conservent le condensat de la page dans `sha256` et listent les fichiers dans `files`. Le champ `inputSha256` couvre le manifeste régénéré des sept fichiers de développement ou des quatre anciens fichiers séparés. Il garde la valeur initiale pour un fichier unique. L’identité des fichiers est vérifiée avant et après chaque mesure et leur contenu au début et à la fin de la série. Tout fichier manquant ou remplacé interrompt le test. Ne regroupez pas des entrées différentes.

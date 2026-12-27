@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Mono3D · Playback timeline</title>
+<style>
+:root{color-scheme:dark;--paper:#0a1917;--line:#31504a;--text:#e4f4f0;--soft:#afcac5;--mint:#68edb6;--gold:#ffbb7b;--sky:#8bcbff}
+*{box-sizing:border-box}
+body{margin:36px auto;padding:0 4vw;max-width:1300px;background:var(--paper);color:var(--text);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.controls,footer,.key{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{border-block:1px solid var(--line);padding:12px 0;color:var(--soft)}
+h1,h2{letter-spacing:-.03em;font-weight:570;line-height:1.15;margin:22px 0 10px}
+h1{font-size:clamp(27px,4vw,42px)}h2{font-size:23px}
+b,#label{color:var(--mint)}#label{font-weight:680;letter-spacing:.1em}
+p,small,caption,label,dt{color:var(--soft)}p{margin:10px 0 18px}code{overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin:16px 0}
+dl>div{border-top:1px solid var(--line);padding:8px 0 0}
+dd{margin:0;font-size:20px;font-weight:540}dt{font-size:13px}
+#summary dd{font-size:24px}
+.controls{justify-content:flex-start}
+button,select{color:var(--text);background:#17312c;padding:7px 12px;border-radius:6px;border:1px solid #54776f;font:inherit;cursor:pointer;max-width:100%}
+button:hover,button:focus-visible,select:focus-visible{border-color:var(--mint)}
+button:disabled{opacity:.6;cursor:default}
+#worst{color:var(--paper);background:var(--mint)}
+.key{margin:14px 0 8px;justify-content:flex-start;font-size:13px;color:var(--mint)}
+.key span:nth-child(2){color:var(--gold)}.key span:nth-child(3){color:var(--sky)}
+svg{width:100%;height:clamp(130px,18vw,212px);display:block;cursor:crosshair;background:#112b27;border-radius:8px}
+input{accent-color:var(--mint);width:100%;margin:10px 0}
+section{margin:24px 0}
+.table{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+caption{text-align:left;padding:8px 0 12px}
+td,th{text-align:right;padding:7px 10px;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-weight:540}thead{background:#142e29}th:first-child{text-align:left;position:sticky;left:0;background:#142e29}
+tbody tr:hover{background:#112925}
+td.none{color:var(--soft)}#sections th button{padding:2px 8px}
+summary{cursor:pointer;color:var(--mint);padding:14px 0}
+@media(max-width:540px){dl{grid-template-columns:1fr 1fr}#summary dd{font-size:20px}body{margin:14px auto}label{width:100%}}
+</style>
+<header><span id="label">MONO3D / PERFORMANCE</span><span id="context"></span>
+<label id="windows" hidden>Independent capture <select id="window"></select></label></header>
+<h1>Playback timeline</h1>
+<p id="scope"></p>
+<dl id="summary"></dl>
+<main>
+<section>
+<div class="controls"><button id="worst">Jump to worst window</button><label>Cost per second <select id="stage"></select></label></div>
+<div class="key"><span id="mint"></span><span id="gold"></span><span id="blue"></span></div>
+<svg viewBox="0 0 1080 220" preserveAspectRatio="none" role="img" aria-label="Pose changes, longest return gaps and measured stage costs by second"></svg>
+<input type="range" value="0" min="0" aria-label="Inspect second">
+<div class="controls"><button id="all">Full capture</button><label>Inspect section <select id="section"></select></label><output id="range"></output></div>
+<p id="note"></p>
+</section>
+<section>
+<h2 id="detail">Full capture</h2>
+<dl id="metrics"></dl>
+<p id="cache"></p>
+<div class="table"><table>
+<caption>Inclusive wall times in ms. A failed call remains in the sample. Nested costs overlap. Zero is measured at clock resolution, and unknown means no evidence.</caption>
+<thead><tr><th>Operation</th><th>Calls</th><th>Failed</th><th>Total</th><th>Mean</th><th>p95</th><th>Max</th></tr></thead>
+<tbody id="costs"></tbody>
+</table></div>
+</section>
+<section><h2>All sections</h2>
+<div class="table"><table>
+<caption id="sectionNote"></caption>
+<thead><tr><th>Section</th><th>Time (s)</th><th>Requests</th><th>Writes</th><th>Returns</th><th>Changes</th><th>Layer</th><th>Worst 1 s</th><th>Gap p95</th><th>Raster hits</th><th>Late</th><th>Load</th><th>Schedule</th><th>Draw</th><th>Copy</th><th>Canvas</th><th>Hook</th><th>Work</th></tr></thead>
+<tbody id="sections"></tbody>
+</table></div>
+</section>
+<details open><summary>Reading the clocks</summary>
+<p id="clocks"></p><p id="player"></p>
+<p>Intervals include the start and exclude the end. Sliding seconds use every whole microsecond start, including quiet tails. A shorter span has no complete window. Change gaps carry across sections and belong to the second where they end. Percentiles use nearest rank. A canvas write, a submission return and a changed pose each have a separate meaning. Only an independent present signal can populate the layer count. Physical light output was not measured.</p>
+</details>
+</main>
+<footer>Local source SHA-256 <code id="digest"></code></footer>
+<script>
+const data=__TIMELINE__
+const get=id=>document.getElementById(id),chart=document.querySelector('svg'),slider=document.querySelector('input')
+const show=(id,text)=>get(id).textContent=text
+const missing='Unknown',value=x=>x??missing
+const ms=us=>us==null?missing:(us/1000).toFixed(3)
+const gap=us=>us==null?missing:ms(us)+' ms'
+const seconds=us=>(us/1e6).toFixed(6).replace(/\.?0+$/,'')
+const range=b=>'['+seconds(b.fromUs)+', '+seconds(b.toUs)+') s'
+const ratio=(x,n)=>x==null||!n?missing:x+' / '+n
+const windowLabel=w=>w?w.count+' at '+seconds(w.fromUs)+' s':'Unavailable'
+const stages={load:'Selection to activation',read:'Bundled read / decode',prepare:'Preparation raster',
+  schedule:'Scheduler registration',sample:'Timeline sample',late:'Wake delay vs due time',
+  draw:'Draw call',raster:'Character raster',copy:'Pixel copy',write:'Canvas write',hook:'Submit hook',
+  callback:'Submission callback',lag:'Sample to return',work:'Work'}
+function add(parent,tag,text){
+  const child=document.createElement(tag)
+  if(text!=null)child.textContent=text
+  parent.append(child)
+  return child
+}
+function option(id,key,text){
+  const el=add(get(id),'option',text)
+  el.value=key
+}
+function cards(id,fields){
+  const list=get(id)
+  list.replaceChildren()
+  for(const [key,v] of fields){
+    const item=add(list,'div')
+    add(item,'dt',key)
+    add(item,'dd',value(v))
+  }
+}
+function cells(tr,values){
+  for(const v of values){
+    const td=add(tr,'td',value(v))
+    if(td.textContent===missing)td.className='none'
+  }
+}
+function plot(color,d,width){
+  const line=document.createElementNS('http://www.w3.org/2000/svg','path')
+  line.setAttribute('stroke',color)
+  line.setAttribute('stroke-width',width)
+  line.setAttribute('d',d)
+  chart.append(line)
+  return line
+}
+function render(t){
+  const {bins,totals,segments,archive,worst1s,playback}=t
+  const gym=t.source==='gym',step=1080/bins.length
+  let cursor,chosen=totals,track='work'
+  show('context',(gym?'Instrumented Gym':'Historical RG')+' · '+seconds(t.durationUs)+' s · target '+t.targetHz+' Hz')
+  show('scope',gym?'Local diagnostic recording. Timings include recorder overhead and browser clock rounding.':
+    'Historical application callbacks. The first image counts as one change. These data do not measure current hardware.')
+  cards('summary',[['Pose changes',t.changes],['Worst rolling 1 s',worst1s?.count??'Unavailable'],
+    ['Change gap p95',gap(t.p95GapUs)],['Submission returns',totals.returns],
+    [gym?'Late wakes / due':'Late changes',gym?ratio(totals.missed,totals.deadlines):t.late],
+    ['Layer presents',totals.layer]])
+  show('clocks',gym?'Sections start at selection requests and may include the previous clip while loading. The first includes startup. Loads run to activation and include preparation. A request means an actual timeline sample. Lateness is positive sample-clock delay against a supplied deadline. Stage times use the start of each call. Work measures sample to successful return and is grouped at return. The browser submit hook is a no-op. A reused preparation raster can still require a write. An unchanged draw has no submission. The first pose seeds comparison.':
+    'Sections start at recorded step changes. Submission, work and cache counts use sample time. Work includes sample-to-return latency and may also include UI. No individual draw or copy duration can be recovered. The return clock excludes late final returns.')
+  show('player',playback?'PlaybackMetrics uses the original millisecond clock from first input, with the left endpoint excluded and the right included. Its worst second has '+
+    value(playback.pose?.worst1s)+' changes. Its change gap p95 is '+gap(playback.pose?.p95GapMs==null?null:playback.pose.p95GapMs*1000)+
+    (playback.overflow?'. Its bounded buffer overflowed.':'.'):'')
+  show('note',gym?'Player skips over the full capture: '+value(t.skipped)+'. The chart reports a final partial bucket without scaling it to one second.':
+    'Sample clock: '+t.submitted+' submissions, '+archive.selectedChanges+' changes. Return clock: '+t.changes+' changes, '+archive.below30.total+
+    ' full seconds below 30, last overrun '+gap(archive.lateUs)+'. Out-of-range samples: '+archive.outside+'.')
+  show('sectionNote',(gym?'Selection intervals. Late counts positive wake delays.':'Recorded steps. Late counts changes returned outside the capture.')+
+    ' Costs are p95 in ms. Select a section for timing coverage and the exact sliding window.')
+  function inspect(b,label,index){
+    chosen=b
+    get('section').value=index??''
+    slider.value=b.second??Math.floor(b.fromUs/1e6)
+    show('range',range(b))
+    show('detail',label)
+    if(cursor)cursor.setAttribute('d',b===totals?'':'M'+(b.fromUs/1e6*step)+' 0v220')
+    cards('metrics',[['Frame requests',b.requests],['Draw calls',b.draws],['Canvas writes',b.writes],
+      ['Submissions',b.submitted],['In-window returns',b.returns],['Changed poses',b.changes],
+      ['Layer presents',b.layer],['Change gap p95',gap(b.p95GapUs)],['Longest gap',gap(b.maxGapUs)],
+      ['Worst rolling 1 s',windowLabel(b.worst1s)],['Late changes',b.late],['Late wakes / due',ratio(b.missed,b.deadlines)],
+      ['Unchanged draws',b.unchanged],['Retained raster uses',b.reused],['Playback errors',b.errors],['Selections',b.selections],['Inputs activated',b.inputs]])
+    show('cache','Raster hits / lookups: '+ratio(b.hits,b.hits+b.misses)+(b.hitRate==null?'':' ('+(100*b.hitRate).toFixed(2)+'%)')+
+      ' · carried hits: '+value(b.carried)+' · held: '+value(b.held)+' · partial reuse: '+value(b.partial)+
+      ' · character hits / lookups: '+ratio(b.characterHits,b.characterLookups)+' · samples by tier: '+
+      (Object.entries(b.bands).map(([rate,n])=>rate+' Hz × '+n).join(', ')||missing))
+    get('costs').replaceChildren()
+    for(const [key,name] of Object.entries(stages)){
+      const row=add(get('costs'),'tr'),c=b.costs[key]
+      add(row,'th',name)
+      if(c)cells(row,[c.n,c.failed??'—',ms(c.totalUs),ms(c.meanUs),ms(c.p95Us),ms(c.maxUs)])
+      else{
+        const cell=add(row,'td',missing)
+        cell.colSpan=6
+        cell.className='none'
+      }
+    }
+  }
+  function draw(){
+    chart.replaceChildren()
+    function bars(id,name,color,at,height,read,format){
+      const peak=bins.reduce((n,b)=>read(b)==null?n:Math.max(n??0,read(b)),null)
+      show(id,name+' · peak '+(peak==null?missing:format(peak)))
+      if(peak==null)return
+      const d=bins.map((b,i)=>read(b)==null?'':'M'+((i+.5)*step)+' '+at+'v-'+Math.max(1,height*read(b)/(peak||1))).join('')
+      plot(color,d,step*.88)
+    }
+    bars('mint','Changes','#68edb6',92,86,b=>b.changes,String)
+    bars('gold','Max gap','#ffbb7b',153,52,b=>b.maxGapUs,gap)
+    bars('blue',stages[track]+' p95','#8bcbff',215,52,b=>b.costs[track]?.p95Us,gap)
+    cursor=plot('#fff','',2)
+    if(chosen!==totals)cursor.setAttribute('d','M'+(chosen.fromUs/1e6*step)+' 0v220')
+  }
+  get('stage').replaceChildren()
+  for(const [key,name] of Object.entries(stages))if(totals.costs[key])option('stage',key,name+' p95')
+  get('stage').value=track
+  get('stage').onchange=()=>{track=get('stage').value;draw()}
+  get('sections').replaceChildren()
+  get('section').replaceChildren()
+  option('section','','Choose section')
+  const selectSection=i=>inspect(segments[i],'Section '+(i+1),i)
+  for(const [i,b] of segments.entries()){
+    option('section',i,'#'+(i+1)+' · '+seconds(b.fromUs)+' s')
+    const tr=add(get('sections'),'tr')
+    add(add(tr,'th'),'button','#'+(i+1)).onclick=()=>{selectSection(i);get('detail').scrollIntoView()}
+    cells(tr,[range(b),b.requests,b.writes,b.returns,b.changes,b.layer,b.worst1s?.count??'Unavailable',
+      ms(b.p95GapUs),ratio(b.hits,b.hits+b.misses),gym?b.missed:b.late,
+      ...['load','schedule','draw','copy','write','hook','work'].map(k=>ms(b.costs[k]?.p95Us))])
+  }
+  const all=()=>inspect(totals,'Full capture')
+  get('section').onchange=()=>get('section').value===''?all():selectSection(+get('section').value)
+  get('all').onclick=all
+  slider.max=bins.length-1
+  function second(i){inspect(bins[i],'Second '+i)}
+  slider.oninput=()=>second(+slider.value)
+  chart.onpointerdown=e=>second(Math.max(0,Math.min(bins.length-1,Math.floor((e.clientX-chart.getBoundingClientRect().left)/chart.clientWidth*bins.length))))
+  get('worst').disabled=!worst1s
+  show('worst',worst1s?'Worst window · '+worst1s.count+' changes · '+range({...worst1s,toUs:worst1s.fromUs+1e6}):'No complete rolling measurement')
+  get('worst').onclick=()=>inspect(t.worstWindow,'Worst rolling second')
+  draw()
+  all()
+}
+show('digest',data.sha256??missing)
+if(data.windows){
+  get('windows').hidden=false
+  data.windows.forEach((_,i)=>option('window',i,'#'+(i+1)))
+  get('window').onchange=()=>render(data.windows[+get('window').value])
+  render(data.windows[0])
+}else render(data)
+</script>
+</html>

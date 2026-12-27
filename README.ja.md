@@ -7,7 +7,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
-**v0.19.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.20.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 ## [Misa スポーツジム](index.html)
 
@@ -16,6 +16,8 @@
 ローカルの[負荷制御デモ](index.html#mono3d-performance)では、ジムの同期描画とコールバックにかかる時間に応じて描画頻度を段階的に調整します。動作の速さ、姿勢のサンプリング規則、解像度は変わりません。通常の入口では従来のタイミングを維持します。`npm run test:performance` で復帰を検証し、`npm run bench:performance` で仮想時計による負荷を再現できます。実機の消費電力とレンズ上の表示は未測定です。
 
 `createPlayback` に `performance:true` を渡すと有効になります。Eye の画質設定で `adaptiveCache:true` を使うと、ヒット率が低いときの書き込みを抑えられます。`createResourceBudget` は所有するリソースを集計し、予算に応じて解放します。[導入と切り戻し](docs/PERFORMANCE.md)も参照してください。以下のダウンロード先は公開済みの v0.16.1 です。
+
+開発ページはスクリプトとソースマップを同じフォルダーに置いてください。配布用の単一ファイルは `npm run preview:gym -- ../Misa-Gym.html` で生成します。[タイムライン](tools/rg-trace/TIMELINE.md)で秒ごとの処理時間を確認できます。`npm run check:release` はビルドと API を検証します。性能の傾向は別に報告します。
 
 [インタラクティブなシーン](docs/INTERACTION.md)では 3DoF の向き、キー入力、注視を共通の手順で扱います。動作マーカーでクリップを切り替え、オフラインの例でシーンを JSON として保存し、読み込めます。ジムの固定視点と手動操作は引き続き使えます。
 

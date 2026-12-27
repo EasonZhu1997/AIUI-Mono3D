@@ -33,8 +33,8 @@ test('the demo builder rejects unsupported or missing imports before replacing a
   for(const name of ['assets','assets/brand','tools','examples'])mkdirSync(join(cwd,name))
   for(const name of ['lib','examples/characters','tools/vendor'])
     symlinkSync(new URL('../'+name,import.meta.url),join(cwd,name),'junction')
-  for(const file of ['tools/demo.mjs','tools/bundle.mjs','tools/gym-bundle.mjs','assets/mono3d.wasm','tools/horse-kernel.mjs',
-    'package.json','assets/brand/mark.svg','assets/brand/mono3d-dark.svg','demo.html',
+  for(const file of ['tools/demo.mjs','tools/bundle.mjs','tools/gym-bundle.mjs','tools/gym-entry.mjs','assets/mono3d.wasm','tools/horse-kernel.mjs',
+    'package.json','tools/profiles.mjs','tools/profiles.json','tools/quality-input.mjs','assets/brand/mark.svg','assets/brand/mono3d-dark.svg','demo.html',
     'examples/replay.js','examples/replay.ink.in','examples/lab.html.in','examples/orbit.js',
     'examples/tubes.js']){
     const src=new URL('../'+file,import.meta.url)
@@ -45,7 +45,9 @@ test('the demo builder rejects unsupported or missing imports before replacing a
   assert.equal(initial.status,0,initial.stderr)
   const replay=join(cwd,'examples/replay.js')
   const source=readFileSync(replay,'utf8')
-  const outputs=['index.html','recording.html','recording.ink'].map(f=>join(cwd,f))
+  const outputs=['index.html','recording.html','recording.ink','gym-engine.js','gym-engine.js.map',
+    'gym-data.js','gym-assets.js','gym-legacy.js','gym-viewer.js'].map(f=>join(cwd,f))
+  for(const file of outputs)assert.ok(existsSync(file),file)
   for(const file of outputs)writeFileSync(file,'previous')
   for(const statement of ["import T from '../lib/matrix.js'",
     "import {transform} from './missing.js'","import {renamed} from '../lib/matrix.js'"]){

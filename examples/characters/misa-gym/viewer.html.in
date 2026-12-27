@@ -74,7 +74,7 @@ iframe{border:0;width:100%;flex:1}
 <select id="lang"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="fr">Français</option></select>
 </header>
 <div id="local" hidden></div>
-<output id="stats" hidden></output>
+<div id="stats" role="status" tabindex="0" hidden></div>
 <div class="hero">
 <section>
 <div class="stage">
@@ -117,25 +117,55 @@ const $=id=>document.getElementById(id), initial='__INITIAL__', system=navigator
 const canvas=$('stage'),ctx=canvas.getContext('2d'),camera=new SceneCamera({simulation:true})
 const decode=raw=>Uint8Array.from(atob(raw),c=>c.charCodeAt(0))
 const surface={createImageData:(w,h)=>ctx.createImageData(w,h),putImageData:(p,x,y)=>ctx.putImageData(p,x,y),flush(){}}
-const gym=createGym(surface,{meta:catalog,read:id=>decode(files[id]),camera,onChange:render,onSubmit:progress,
-  surface:(location.hash==='#mono3d-surface'||location.hash==='#mono3d-performance')&&
-    {exclusive:true,retained:true,synchronous:true,ImageData:globalThis.ImageData},
-  performance:location.hash==='#mono3d-performance',
-  onError:()=>{if(monitor)showStats()}})
-function restoreGym(){
-  gym.invalidate()
-  // While paused, a restored surface may be the last submission.
-  if(monitor)showStats()
-}
-canvas.addEventListener?.('contextrestored',restoreGym)
 let ui,drag,pan=0,tilt=0,roll=0
 const monitor=location.hash==='#mono3d-stats'||location.hash==='#mono3d-performance'?$('stats'):null
+// Keep the selectable text as the source of truth. On a wide, idle panel
+// paint one fixed line without reflow. Focus, selection, a small window or
+// high contrast exposes the native text instead. Never touch the stage.
+function monitorLine(el){
+  if(!el.attachShadow||catalog.local||window.matchMedia?.('(max-width:1099px), (max-height:820px), (forced-colors:active)').matches)return
+  const line=document.createElement('canvas'),density=Math.min(2,window.devicePixelRatio||1)
+  line.width=Math.ceil(1030*density)
+  line.height=Math.ceil(18*density)
+  const pen=line.getContext('2d')
+  if(!pen)return
+  pen.scale(density,density)
+  pen.font='12px ui-monospace,SFMono-Regular,Consolas,monospace'
+  pen.fillStyle='#aec9b9'
+  const width=pen.measureText('0').width
+  const style=document.createElement('style'),native=document.createElement('span')
+  native.append(document.createElement('slot'))
+  style.textContent='canvas{display:none;width:1030px;height:18px}'+
+    '@media(min-width:1100px) and (min-height:821px) and (forced-colors:none){'+
+    ':host(:not(:hover,:focus)) canvas:not([hidden]){display:block}'+
+    ':host(:not(:hover,:focus)) canvas:not([hidden])+span{display:none}}'
+  el.attachShadow({mode:'open'}).append(style,line,native)
+  return text=>{
+    // Fall back permanently if the line outgrows the strip or loses its context.
+    if(text.length*width>1028||pen.isContextLost?.()){
+      line.hidden=true
+      return false
+    }
+    try{
+      pen.clearRect(0,0,1030,18)
+      pen.fillText(text,0,13)
+      line.setAttribute('aria-label',text)
+    }catch{
+      line.hidden=true
+      return false
+    }
+    return true
+  }
+}
+let paintReading
+if(monitor)try{paintReading=monitorLine(monitor)}catch{} // Keep native text on restricted hosts.
 // Keep the last 60 successful draws even after the capture buffer fills.
 // Sort a scratch copy only when publishing a reading.
 const costs=monitor&&new Float64Array(60).fill(Infinity),ordered=monitor&&new Float64Array(60)
 let measured=0,lastMonitor=-Infinity,rateStart,lastCount=0,monitorState,monitorErrors
 let ranked=0,monitorP95='—',lastPrefix,lastSuffix,lastReading
 let assetLabel='—',loadingAssets=false,assetError=false
+let lastProfile,lastHit,lastError,lastAsset,lastHz
 function monitorChange(status){
   if(status.loading)loadingAssets=true
   const previousLabel=assetLabel
@@ -157,15 +187,16 @@ function showStats(at,changed=false){
   const s=gym.stats()
   // A manual camera edit can submit a final frame while paused. It cannot
   // wait for a future tick. Ignore changes that did not submit anything.
-  if(at===undefined&&!changed&&s.state===monitorState&&s.errors===monitorErrors&&
+  if((at===undefined||s.state==='paused')&&!changed&&s.state===monitorState&&s.errors===monitorErrors&&
      (s.state!=='paused'||s.submissions===lastCount))return
   const running=s.state==='running'
   const rate=running&&at>rateStart?(1000*(s.submissions-lastCount)/(at-rateStart)).toFixed(1):'—'
-  if(at!==undefined)lastMonitor=at
+  // A paused surface restore can submit without a status notification.
+  // Keep the next successful commit eligible until playback resumes.
+  if(!running)lastMonitor=-Infinity
+  else if(at!==undefined)lastMonitor=at
   rateStart=running?at:undefined
   lastCount=s.submissions
-  monitorState=s.state
-  monitorErrors=s.errors
   if(measured!==ranked){
     ordered.set(costs)
     ordered.sort()
@@ -173,22 +204,35 @@ function showStats(at,changed=false){
     ranked=measured
   }
   const profile=s.lowPower?'low power':s.performance?'dynamic':s.profile?.adaptive?'adaptive':'fixed'
-  const hit=s.hitRate==null?'—':(s.hitRate*100).toFixed(1)+'%'
   const error=assetError?'load':s.lastErrorPhase
-  const prefix=s.state+' · '+s.hz+' Hz · '
+  const prefix=lastHz===s.hz&&monitorState===s.state?lastPrefix:s.state+' · '+s.hz+' Hz · '
+  monitorState=s.state
+  lastHz=s.hz
   const values=s.submissions+' submits · '+
     (s.lastDrawMs==null?'—':s.lastDrawMs.toFixed(2))+' ms · '+rate+'/s · p95 '+monitorP95
-  const suffix=' ms · '+profile+
-    ' · hit '+hit+' · cache '+assetLabel+' · '+s.errors+(s.errors===1?' error':' errors')+(error?' · '+error:'')
+  let suffix=lastSuffix
+  if(profile!==lastProfile||s.hitRate!==lastHit||error!==lastError||lastAsset!==assetLabel||
+     s.errors!==monitorErrors){
+    const hit=s.hitRate==null?'—':(s.hitRate*100).toFixed(1)+'%'
+    suffix=' ms · '+profile+
+      ' · hit '+hit+' · cache '+assetLabel+' · '+s.errors+(s.errors===1?' error':' errors')+(error?' · '+error:'')
+    lastProfile=profile
+    lastHit=s.hitRate
+    lastError=error
+    lastAsset=assetLabel
+    monitorErrors=s.errors
+  }
   if(monitor.hidden)monitor.hidden=false
   // A single Text mutation keeps unchanged labels available for layout
   // reuse. Publish the complete reading on state, error or asset changes.
   const node=monitor.firstChild,text=prefix+values+suffix
+  if(node&&text===lastReading&&node.data===text)return
   if(node&&node.data===lastReading&&lastPrefix===prefix&&lastSuffix===suffix&&
      typeof node.replaceData==='function'){
     node.replaceData(prefix.length,lastReading.length-prefix.length-suffix.length,values)
   }else if(node)node.data=text
   else monitor.textContent=text
+  if(paintReading&&!paintReading(text))paintReading=null
   lastReading=text
   lastPrefix=prefix
   lastSuffix=suffix
@@ -230,12 +274,14 @@ function render(s){
 function stamp(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 const timelineInput=$('timeline'),timelineLabel=$('time')
 let shownStep,shownPosition,shownDuration,shownTick,shownTime
-function progress(frame,submission){
-  if(monitor){
-    const {at,costMs}=submission
-    if(Number.isFinite(costMs))costs[measured++%costs.length]=costMs
-    if(at<lastMonitor||at-lastMonitor>=500)showStats(at)
-  }
+// Resolve the callback once. The regular path takes only the committed frame.
+var progress=monitor?monitorProgress:frameProgress
+function monitorProgress(frame,{at,costMs}){
+  if(Number.isFinite(costMs))costs[measured++%costs.length]=costMs
+  if(at<lastMonitor||at-lastMonitor>=500)showStats(at)
+  frameProgress(frame)
+}
+function frameProgress(frame){
   // The committed clip is the active track, including during a cut. Use
   // the same time expression as createGym.draw without cloning status.target.
   if(frame?.clip?.sport!=null&&Number.isFinite(frame.phase))updateTimeline(frame.clip,frame.phase)
@@ -284,6 +330,17 @@ function locale(){
   })
   render(gym.status())
 }
+const gym=createGym(surface,{meta:catalog,read:id=>decode(files[id]),camera,onChange:render,onSubmit:progress,
+  surface:(location.hash==='#mono3d-surface'||location.hash==='#mono3d-performance')&&
+    {exclusive:true,retained:true,synchronous:true,ImageData:globalThis.ImageData},
+  performance:location.hash==='#mono3d-performance',
+  onError:()=>{if(monitor)showStats()}})
+function restoreGym(){
+  gym.invalidate()
+  // While paused, a restored surface may be the last submission.
+  if(monitor)showStats()
+}
+canvas.addEventListener?.('contextrestored',restoreGym)
 $('lang').value=labels[initial]?initial:labels[system]?system:'en'
 $('lang').onchange=locale
 buttons('sports',(el,i)=>{el.onclick=()=>gym.select(i)})
@@ -301,7 +358,6 @@ function look(){
   const {cos,sin}=Math
   gym.simulate([cos(a)*sin(b)*cos(c)+sin(a)*cos(b)*sin(c),sin(a)*cos(b)*cos(c)-cos(a)*sin(b)*sin(c),
     cos(a)*cos(b)*sin(c)-sin(a)*sin(b)*cos(c),cos(a)*cos(b)*cos(c)+sin(a)*sin(b)*sin(c)])
-  if(monitor&&monitorState==='paused')showStats()
 }
 $('roll').oninput=()=>{roll=Number($('roll').value)*Math.PI/180;look()}
 $('timeline').oninput=()=>{
