@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {execFileSync,spawnSync} from 'node:child_process'
+import {mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
 import {Script} from 'node:vm'
 import {inspectionCSV} from '../../lib/inspection.js'
 import {analyzeReview,reviewHTML} from './review.mjs'
@@ -105,4 +105,31 @@ test('both Misa rigs cover all 1,350 actual Wasm poses with independent thumb sl
     assert.deepEqual(events.filter(e=>e.level!=='info').map(e=>[e.kind,e.frame]),[['repeat',113]])
     t.diagnostic(rows[0].variant+' • '+at+' pose bytes, '+events.length+' records')
   }
+})
+
+test('a linked checkout runs the Misa inspection and validates measurement arguments',t=>{
+  const cwd=mkdtempSync(join(tmpdir(),'measurement # '))
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+  const link=join(cwd,'source')
+  symlinkSync(fileURLToPath(new URL('../../',import.meta.url)),link,'junction')
+  // No child tools or real inputs are needed for argument validation.
+  const run=(...args)=>spawnSync(process.execPath,args,{cwd,encoding:'utf8',env:{...process.env,PATH:''}})
+  const files=['examples/characters/misa-360/inspect.mjs','tools/rg.mjs','tools/video.mjs']
+  const [model,...measurements]=files.map(file=>join(link,file))
+  const inspection=run(model)
+  assert.equal(inspection.status,0,inspection.stderr)
+  assert.match(inspection.stdout,/frames: 21600,/)
+  assert.match(inspection.stdout,/clipped: 0,/)
+  assert.match(inspection.stdout,/gaps: 0,/)
+  for(const [i,file] of measurements.entries()){
+    const invalid=run(file)
+    assert.equal(invalid.status,1,invalid.stderr)
+    assert.ok(invalid.stderr.includes('node '+files[i+1]+' '),invalid.stderr)
+    assert.equal(invalid.stdout,'')
+  }
+  const urls=files.map(file=>pathToFileURL(join(link,file)).href)
+  const load=run('--input-type=module','-e','for(const url of '+JSON.stringify(urls)+')await import(url)')
+  assert.equal(load.status,0,load.stderr)
+  assert.equal(load.stdout,'')
+  assert.equal(load.stderr,'')
 })

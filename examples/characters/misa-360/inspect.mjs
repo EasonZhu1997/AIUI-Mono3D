@@ -2,8 +2,7 @@ import {readFileSync} from 'node:fs'
 import {Misa360,motions360} from './misa.js'
 import {groups,idx,vertices} from './model.mjs'
 import assert from 'node:assert/strict'
-import {fileURLToPath} from 'node:url'
-import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
 
 // Closed solids may have material seams or rigid overlaps. Test positions, not split normals.
 // Surface details (lettering and expressions) are deliberately not solids.
@@ -72,7 +71,9 @@ export function inspect(full=false,wasm=readFileSync(new URL('./misa360.wasm',im
   }
   return {frames,views:angles.length,clips:motions360.length,clipped,gaps,first}
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+// Early Node 22 resolves the module URL but may keep a symlink in argv.
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   console.log(topology())
   const state=inspect(true)
   console.log(state)
