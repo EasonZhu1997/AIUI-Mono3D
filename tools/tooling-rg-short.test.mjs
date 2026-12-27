@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {seconds,timeBuckets} from './rg-trace/analyze.mjs'
-import {analyzeShort,application,decodeRows,eventSeries,processCPU,quantiles,verifyApplication} from './rg-trace/short.mjs'
-import {shortHTML} from './rg-trace/short-report.mjs'
+import {analyzeShort,application,decodeRows,eventSeries,layerSeries,processCPU,quantiles,verifyApplication} from './rg-trace/short.mjs'
+import {shortHTML,shortSummary} from './rg-trace/short-report.mjs'
 import {shortArchive} from './rg-trace/short-archive.mjs'
 import {checkOfflineScript} from './bundle.mjs'
 
@@ -95,7 +95,48 @@ test('local report embeds data as inert JSON and four guides share offline comma
   assert.doesNotMatch(text,/<script src|<link |<img |fetch\(|WebSocket|XMLHttpRequest/i)
   for(const lang of ['','.en','.fr','.ja']){
     const readme=readFileSync(new URL('rg-trace/README'+lang+'.md',import.meta.url),'utf8')
+    for(const field of ['layerHz','intervalHz','layerFps'])assert.ok(readme.includes(field),lang+' '+field)
     for(const cmd of ['short-report.mjs "$RG_SHORT_ZIP" "$out/rg.html"',
       'check-short-report.mjs "$out/rg.html"'])assert.ok(readme.includes(cmd),lang+' '+cmd)
   }
+})
+
+test('fixed layer rates exclude the right edge and preserve the interval sidecar rate',()=>{
+  const start=71e9
+  for(const duration of [30,60]){
+    const times=[0,1,2,29,duration].map(t=>start+t*1e9)
+    const sf=layerSeries(times,duration)
+    assert.equal(sf.count,4)
+    assert.equal(sf.per.reduce((a,b)=>a+b),4)
+    assert.equal(sf.hz,4/duration)
+    assert.equal(sf.intervalHz,3/29)
+    assert.equal(sf.fps,.103)
+    const [row]=shortSummary({windows:[{sf,cpu:{}}]}).windows
+    assert.deepEqual([row.layerHz,row.intervalHz,row.layerFps],[4/duration,3/29,.103])
+    assert.throws(()=>layerSeries(times.slice(0,-1),duration),/layer extent/)
+    assert.throws(()=>layerSeries([start,...times],duration),/timestamp order/)
+  }
+})
+
+test('rolling minima and earliest ties agree with all 4096 event masks',()=>{
+  for(let mask=0;mask<4096;mask++){
+    const times=Array.from({length:12},(_,i)=>11+i).filter((_,i)=>mask>>i&1)
+    const counts=Array.from({length:9},(_,i)=>times.filter(t=>t>=11+i&&t<15+i).length)
+    const count=Math.min(...counts)
+    assert.deepEqual(timeBuckets(times,23,11,4).rolling,{count,from:11+counts.indexOf(count)})
+  }
+})
+
+test('a Gym pose change in the last byte counts once across the left edge',()=>{
+  const a=new Uint8Array(1344),b=a.slice()
+  b[1343]=1
+  const row=(at,index)=>[at,1,index,0,0,0,0,0,0,0,0]
+  const body=[row(9999999,0),row(1e7,1),row(10001234,2),row(4e7,2)]
+  const raw=[['ready',40,'test','boxing'],[0,body.flat()],['finish',4]]
+  const rows=decodeRows(raw,{mode:'gym',embedded:'test',boxing:'boxing'},
+    {loadMs:40,records:4},i=>[a,a.slice(),b][i])
+  assert.deepEqual(rows.map(r=>r.changed),[true,false,true,false])
+  const app=application(rows,10,'boxing')
+  assert.equal(app.submit.count,2)
+  assert.equal(app.effective.count,1)
 })

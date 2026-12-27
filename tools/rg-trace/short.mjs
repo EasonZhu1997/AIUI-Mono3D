@@ -180,6 +180,18 @@ export function processCPU(samples,scale){
     p95:quantiles(intervals.map(r=>r.pct)).p95,intervals}
 }
 
+// The layer clock starts at its first new presentation. Require a sample
+// at or past the right edge, but never include it in either rate.
+export function layerSeries(stamps,duration){
+  check(stamps.every((t,i)=>integer(t)&&t>(stamps[i-1]??0)),'layer timestamp order')
+  const times=stamps.map(t=>t-stamps[0]).filter(t=>t<duration*ns)
+  check(times.length>=2&&stamps.at(-1)-stamps[0]>=duration*ns,'layer extent')
+  const sf=eventSeries(times,duration,ns)
+  sf.intervalHz=(times.length-1)*ns/times.at(-1)
+  sf.fps=Number(sf.intervalHz.toFixed(3)) // historical sidecar field
+  return sf
+}
+
 function layer(read,label,duration,saved){
   const recorded=read(label+'.json'),[header,...samples]=read(label+'.jsonl')
   check(header.label===label&&recorded.label===label&&header.seconds===duration&&
@@ -189,16 +201,9 @@ function layer(read,label,duration,saved){
   const stamps=[]
   for(const sample of samples){
     check(Array.isArray(sample.add),'layer rows')
-    for(const t of sample.add){
-      check(integer(t)&&t>(stamps.at(-1)??0),'layer timestamp order')
-      stamps.push(t)
-    }
+    for(const t of sample.add)stamps.push(t)
   }
-  // SurfaceFlinger has its own origin, not the start of either other clock.
-  const times=stamps.map(t=>t-stamps[0]).filter(t=>t<duration*ns)
-  check(times.length>=2&&stamps.at(-1)-stamps[0]>=duration*ns,'layer extent')
-  const sf=eventSeries(times,duration,ns)
-  sf.fps=Number(((times.length-1)*ns/times.at(-1)).toFixed(3))
+  const sf=layerSeries(stamps,duration)
   compare({seconds:duration,frames:sf.count,per:sf.per,min1:sf.minimum,fps:sf.fps,
     p95Ms:sf.gap.p95,p99Ms:sf.gap.p99,maxMs:sf.gap.max,over25Ms:sf.over25,
     over50:sf.over50,over100:sf.over100,cpu:cpu.mean,cpuSeconds:cpu.duration,

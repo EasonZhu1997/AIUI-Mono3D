@@ -114,7 +114,7 @@ summary{cursor:pointer;font-weight:600}
  <summary>读数与复算方法</summary>
  <p>应用按内容提交返回时刻划入左闭右开窗口。回调入口和取姿换姿按入口时钟另计。换姿先按相邻姿态完整字节去重，再分桶，跨窗保留上一姿态。相机旋转不计换姿。Jog 使用 648 B，运动馆使用 1,344 B。拳击固定视角，跳绳接入头部方向传感器，设备保持静止。</p>
  <p>工作时间覆盖入口到返回，运动馆使用记录中的工作时长。其余 Eye 分层分别取 Wasm 起止、Wasm 结束至绘制结束、绘制结束至返回。上传段含 JS、复制和绘制收尾，无法拆出纯上传。运动馆未分层计时，也没有回调入口时间或命中记录。</p>
- <p>短测分位数将样本升序排列，取从零起的 floor((N−1) × p) 项。间隔仅用同一阶段内的相邻事件，按后一个事件归入整秒。滚动最差一秒在完整阶段内按原时间精度滑动，取最早的最低计数。图层按首个新增 present 归零，速率为 (帧数−1) / 首尾秒数。CPU 为进程时钟增量除以实际观测时长，单核为 100%，可能超过 100%。</p>
+ <p>短测分位数将样本升序排列，取从零起的 floor((N−1) × p) 项。间隔仅用同一阶段内的相邻事件，按后一个事件归入整秒。滚动最差一秒在完整阶段内按原时间精度滑动，取最早的最低计数。图层从首个新增 present 起计。固定窗呈现率为窗口内帧数除以 30 或 60 秒，右端点不计。首末法另列，用窗口内帧数减一除以首末帧的间隔秒数。CPU 为进程时钟增量除以实际观测时长，单核为 100%，可能超过 100%。</p>
  <p>A、H 使用 4f6fe35，I、R、Z、B、G 使用 1121170。依据原短测记录，仅保留 A1 原始材料，排除受干扰的 I1 两段。共核对 14 次应用记录的 28 段及 4 段完整 stock 轮播。轮播未记录应用回调。暂停单独统计。</p>
  <p id="pause"></p>
 </details>
@@ -123,7 +123,7 @@ summary{cursor:pointer;font-weight:600}
  <p>点记录名查看时间线。门槛按阶段均值核对。双门槛只覆盖该段，不代表稳定 40 Hz、整机功耗或长时佩戴结果。</p>
  <div class="summary" tabindex="0" role="region" aria-label="所有阶段数据">
  <table>
- <thead><tr><th>记录 / 阶段</th><th>提交 /s</th><th>换姿 /s</th><th>最差 1 s</th><th>间隔 P95 ms</th><th>工作 P95 ms</th><th>图层 /s</th><th>CPU %</th><th>双门槛</th></tr></thead>
+ <thead><tr><th>记录 / 阶段</th><th>提交 /s</th><th>换姿 /s</th><th>最差 1 s</th><th>间隔 P95 ms</th><th>工作 P95 ms</th><th>图层固定窗 /s</th><th>图层首末法 /s</th><th>CPU %</th><th>双门槛</th></tr></thead>
  <tbody></tbody>
  </table>
  </div>
@@ -244,7 +244,7 @@ function show(w){
     ['提交 /s',fmt(a?.submit.hz),a?a.submit.count+' 次返回':'未记录','blue'],
     ['有效换姿 /s',fmt(a?.effective.hz),a?a.effective.count+' 次换姿':'未记录','green'],
     ['滚动最差 1 s',a?.effective.worst1??'—','换姿次数','green'],
-    ['图层呈现 /s',fmt(s.fps,3),s.count+' 个时间戳','blue'],
+    ['图层固定窗 /s',fmt(s.hz,3),s.count+' 次 / '+n+' s','blue'],
     ['主进程 CPU',pct(c.mean),'实际窗长 '+fmt(c.duration,2,' s'),'orange']]){
     const box=add(cards,'article')
     add(box,'span',key);add(box,'strong',value,cls);add(box,'span',info)
@@ -280,7 +280,7 @@ function show(w){
     ['呈现次数',s.per,blue],['间隔 P95 ms',s.gap95,blue,3]])
   series('#process','CPU · 采样区间','首个进程采样起计 · 条宽对应实际时长，各区间不可等权平均。',[
     ['单核等效 %',c.intervals.map(r=>r.pct),orange,2]],c.intervals)
-  summary('#system',[['图层最差滚动 1 s',s.worst1+' 次'],['图层间隔 P95',ms(s.gap.p95)],
+  summary('#system',[['图层首末法 /s',fmt(s.intervalHz,3)],['图层最差滚动 1 s',s.worst1+' 次'],['图层间隔 P95',ms(s.gap.p95)],
     ['CPU 区间 P95',pct(c.p95)],['CPU 采样区间',c.intervals.length]])
   for(const [i,row] of [...$('tbody').rows].entries())row.classList.toggle('active',windows[i]===w)
 }
@@ -291,7 +291,7 @@ for(const w of windows){
   const btn=add(add(tr,'td'),'button',w.tag+' · '+name(w))
   btn.onclick=()=>{show(w);$('#scope').scrollIntoView();$('select').focus({preventScroll:true})}
   for(const v of [fmt(w.app?.submit.hz),fmt(w.app?.effective.hz),w.app?.effective.worst1??'—',
-      fmt(w.app?.effective.gap?.p95,3),fmt(w.app?.work.p95,3),fmt(w.sf.fps,3),fmt(w.cpu.mean)])add(tr,'td',v)
+      fmt(w.app?.effective.gap?.p95,3),fmt(w.app?.work.p95,3),fmt(w.sf.hz,3),fmt(w.sf.intervalHz,3),fmt(w.cpu.mean)])add(tr,'td',v)
   add(tr,'td',!w.app?'未知':pass(w)?'达到':'未达',pass(w)?'green':'')
 }
 $('select').onchange=e=>show(windows.find(w=>w.tag===e.target.value))

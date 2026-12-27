@@ -14,12 +14,17 @@ export function runShort(input,output){
   if(!input||!output?.endsWith('.html'))throw Error('Expected local ZIP and new .html path')
   const data=analyzeShort(shortArchive(input))
   writeFileSync(output,shortHTML(data),{flag:'wx',mode:0o600})
+  return shortSummary(data)
+}
+
+export function shortSummary(data){
   const summary=data.windows.map(({tag,phase,app,sf,cpu})=>({
     tag,phase,callbacks:app?.callbacks?.count??null,submitted:app?.submit.count??null,
     effectiveHz:app?.effective.hz??null,worst1s:app?.effective.worst1??null,
     gap95Ms:app?.effective.gap.p95??null,work95Ms:app?.work.p95??null,
     raster95Ms:app?.raster?.p95??null,upload95Ms:app?.upload?.p95??null,
-    layerFps:sf.fps,cpuPct:cpu.mean,cpuSeconds:cpu.duration
+    layerHz:sf.hz,intervalHz:sf.intervalHz,layerFps:sf.fps,
+    cpuPct:cpu.mean,cpuSeconds:cpu.duration
   }))
   return {windows:summary,pause:data.pause}
 }

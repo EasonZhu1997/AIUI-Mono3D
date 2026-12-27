@@ -19,7 +19,11 @@ function verify(){
     const w=data.windows[i],a=w.app
     check($('#title').textContent.startsWith(w.tag+' · '),'wrong tag')
     check(document.documentElement.scrollWidth===innerWidth,'page overflow')
-    check(all('#cards strong')[3].textContent===w.sf.fps.toFixed(3),'layer rate')
+    const rate=(w.sf.count/w.duration).toFixed(3),interval=w.sf.intervalHz.toFixed(3)
+    const cells=button.closest('tr').cells
+    check(all('#cards strong')[3].textContent===rate&&cells[6].textContent===rate,'fixed window')
+    check(interval===w.sf.fps.toFixed(3)&&cells[7].textContent===interval,'first-to-last interval')
+    check($('#system').textContent.includes(interval),'first-to-last detail')
     check($('#app').hidden===!a,'missing application')
     const cpu=$('#process-index')
     cpu.value=cpu.max
