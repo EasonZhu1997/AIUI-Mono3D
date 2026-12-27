@@ -76,6 +76,8 @@ test('linked tools validate options and importing them never runs a command',t=>
 })
 
 const entryChecks=[
+  ['tools/assets.mjs','node tools/assets.mjs <spec.json>'],
+  ['tools/rg-trace/analyze.mjs','RangeError: npm run trace:analyze -- [--report <new JSON file> <capture label>] [--work] <local capture.json[.gz]> [fromSec toSec] ...'],
   ['examples/cube-lab/build.mjs','Expected an HTML output file','invalid.txt'],
   ['examples/interaction-lab/build.mjs','Supply a new .html path'],
   ['examples/scene-editor/build.mjs','Usage: node examples/scene-editor/build.mjs NEW.html'],

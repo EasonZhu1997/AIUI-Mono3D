@@ -236,7 +236,9 @@ export function workWindows(samples,rates=[40,30,15]){
   return windows
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+// Early Node 22 resolves the module URL but may keep a symlink in argv.
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const usage='npm run trace:analyze -- [--report <new JSON file> <capture label>] [--work] <local capture.json[.gz]> [fromSec toSec] ...'
   if(process.argv[2]==='--help'&&process.argv.length===3){
     console.log(usage+'\nPrints local results. --report adds the input digest, supplied source label and analysis host. --work models one continuous capture.')
