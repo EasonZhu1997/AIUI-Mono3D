@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync,mkdtempSync,rmSync} from 'node:fs'
+import {readFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {Script} from 'node:vm'
@@ -504,4 +506,64 @@ test('pausing between callbacks presents the held pose before a camera cut or an
   assert.equal(digest(canvas.image),a)
   assert(!host.raf&&!host.timer)
   gym.dispose()
+})
+
+function countExport(...args){
+  return spawnSync(process.execPath,['tools/gym-present/actors/work.mjs',...args],
+    {cwd:fileURLToPath(new URL('../',import.meta.url)),encoding:'utf8'})
+}
+
+test('Gym work counters preserve both output planes across the 44 stock controls',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'gym-work # '))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const app=join(dir,'project')
+  gymProject(app,'zh')
+  const run=countExport('.',app)
+  assert.equal(run.status,0,run.stderr)
+  assert.equal(run.stderr,'')
+  assert(!run.stdout.includes(dir))
+  const rows=run.stdout.trim().split('\n').map(line=>JSON.parse(line))
+  assert.equal(rows.length,44)
+  assert.equal(new Set(rows.map(r=>r.name)).size,44)
+  assert.equal(rows[0].name,'fixed')
+  assert.equal(rows[0].total[0],4376311)
+  assert.equal(rows[0].actor[0],3392106)
+  for(const row of rows){
+    assert.equal(row.project,1)
+    assert.equal(row.variant,'stock')
+    for(const pair of [row.total,row.actor,row.scene,row.div,row.stores]){
+      assert.equal(pair.length,2)
+      assert.equal(pair[0],pair[1])
+    }
+    assert.equal(row.actor[0]+row.scene[0],row.total[0])
+    assert.equal(row.savedPct,0)
+  }
+  for(const key of ['boxing','motion'])
+    assert.deepEqual(readFileSync(join(app,'assets',key+'.wasm')),Buffer.from(files[key]))
+})
+
+test('Gym work counters reject missing arguments, changed code and mismatched motions before output',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'gym-work # '))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const app=join(dir,'project')
+  gymProject(app,'zh')
+  function reject(args,pattern){
+    const result=countExport(...args)
+    assert.equal(result.status,1)
+    assert.equal(result.stdout,'')
+    assert.match(result.stderr,pattern)
+    assert(!result.stderr.includes(dir))
+  }
+  reject([],/node tools\/gym-present\/actors\/work.mjs/)
+  reject([dir,app],/node tools\/gym-present\/actors\/work.mjs/)
+  reject(['.',app,join(dir,'missing')],/Cannot verify local Gym projects/)
+  for(const key of ['boxing','motion']){
+    const file=join(app,'assets',key+'.wasm'),data=Buffer.from(files[key])
+    data[data.length-1]^=1
+    writeFileSync(file,data)
+    reject(['.',app],key==='boxing'?/Unsupported Gym actor/:/Unexpected Gym motion/)
+    writeFileSync(file,files[key])
+  }
+  writeFileSync(join(app,'assets/boxing.wasm'),Buffer.alloc(8))
+  reject(['.',app],/Unexpected Gym asset/)
 })
