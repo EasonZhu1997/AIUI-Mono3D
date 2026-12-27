@@ -189,11 +189,10 @@ function submitContext(ctx){
 // Old hosts may supply only a capability mask. It can disable an optional
 // method but cannot manufacture a submit operation on a browser context.
 function bindDisplay(ctx,host){
-  if(typeof host?.bindContext==='function')return host.bindContext(ctx)
-  const methods=bindContext(ctx)
+  const bind=host?.bindContext
+  if(typeof bind==='function')return bind.call(host,ctx)
   const mask=host?.probeContext?.(ctx)
-  if(mask?.flush===false)methods.submit=null
-  if(mask?.createPattern===false)methods.canSnapshot=false
+  const methods=displayMethods(ctx,globalThis,mask)
   // The screen's current attributes need not describe a new spare. Only
   // an explicit host veto should suppress the optional creation argument.
   if(mask?.desynchronized===false)methods.allowDesynchronized=false
@@ -203,9 +202,15 @@ function bindDisplay(ctx,host){
 // Keep the methods bound to the actual canvas, including on sealed native
 // contexts. An absent submit means the host presents automatically.
 function bindContext(ctx,scope=globalThis){
+  return displayMethods(ctx,scope)
+}
+
+// On a native context even reading a disabled property can enter the host.
+function displayMethods(ctx,scope,mask){
   let desynchronized=false,imageDataView=false
   try{desynchronized=ctx?.getContextAttributes?.()?.desynchronized===true}catch{}
-  const submit=hostMethod(ctx,'flush'),setTransform=hostMethod(ctx,'setTransform')
+  const submit=mask?.flush===false?null:hostMethod(ctx,'flush')
+  const setTransform=hostMethod(ctx,'setTransform')
   const putImageData=!!hostMethod(ctx,'putImageData')
   // Test constructor aliasing with a scratch pixel. It does not guarantee
   // that a particular canvas accepts a view into WebAssembly memory.
@@ -215,7 +220,7 @@ function bindContext(ctx,scope=globalThis){
     imageDataView=image.data.buffer===pixel.buffer&&image.data.byteOffset===pixel.byteOffset
   }catch{}
   const capabilities={flush:!!submit,desynchronized,
-    createPattern:!!hostMethod(ctx,'createPattern'),setTransform:!!setTransform,
+    createPattern:mask?.createPattern!==false&&!!hostMethod(ctx,'createPattern'),setTransform:!!setTransform,
     putImageData,imageDataView}
   const fillRect=hostMethod(ctx,'fillRect')
   return {capabilities,submit,setTransform,beginPath:hostMethod(ctx,'beginPath'),

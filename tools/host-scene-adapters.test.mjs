@@ -368,3 +368,39 @@ test('a mixed binding cannot alias slots or mask a page error on fallback',t=>{
   assert.equal(shared.submits,0)
   assert(!clock.raf&&!clock.timer)
 })
+
+for(const target of ['page','spare'])test('a legacy veto shields native getters on the '+target,t=>{
+  const clock=new Clock(),screen=plane(),reads=[],calls=[]
+  const deny=(ctx,key)=>Object.defineProperty(ctx,key,{get(){reads.push(key);throw Error('disabled')}})
+  deny(screen,'createPattern')
+  if(target==='page')deny(screen,'flush')
+  clock.probeContext=ctx=>({flush:ctx===screen&&target!=='page',createPattern:false,desynchronized:false})
+  clock.createCanvas=()=>{
+    const off=plane()
+    deny(off,'flush')
+    deny(off,'createPattern')
+    return {getContext(...args){calls.push(args);return off}}
+  }
+  const player=createShowcase(Object.seal(screen),ctx=>assert.equal(ctx,screen),{host:clock})
+  t.after(()=>player.dispose())
+  player.show()
+  clock.pulse(0)
+  assert.deepEqual(reads,[])
+  assert.deepEqual(calls,target==='page'?[]:[['2d']])
+  assert.equal(screen.submits,target==='page'?0:1)
+  assert.equal(player.stats().detail.fallback,target==='page'?null:'no-offscreen')
+})
+
+test('display binding reads a custom binder once and gives it precedence over the legacy mask',()=>{
+  const screen=plane(),methods={submit:null}
+  let reads=0
+  const owner={
+    get bindContext(){
+      reads++
+      return function(ctx){assert.equal(this,owner);assert.equal(ctx,screen);return methods}
+    },
+    probeContext:assert.fail
+  }
+  assert.equal(host.bindDisplay(screen,owner),methods)
+  assert.equal(reads,1)
+})
