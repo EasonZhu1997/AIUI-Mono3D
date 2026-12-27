@@ -2,6 +2,11 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.17.0 · 2026-12-27
+
+- Ajout d’une limitation facultative de la cadence selon la charge au premier plan, avec reprise par paliers. `PlaybackMetrics` distingue les limitations, les envois et les changements de pose. Les règles d’échantillonnage et de comptage des erreurs restent les mêmes.
+- Uniformisation du suivi des ressources, de la récupération de mémoire et de la libération finale. Eye peut suspendre les écritures peu utiles dans le cache et la salle peut éviter les envois redondants. Voir [performances et retour arrière](docs/PERFORMANCE.md).
+
 ## 0.16.1 · 2026-12-26
 
 - Vérifier les plages de mémoire partagée, les triangles et les paramètres de projection avant le rendu. Le détourage GLB combine les valeurs alpha du matériau, des sommets et de la texture.

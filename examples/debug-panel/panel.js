@@ -2,13 +2,15 @@ import {PlaybackMetrics} from '../../lib/playback-metrics.js'
 
 const panelFields={
   rate:'宿主提交 · 次/秒',p95:'绘制 P95 · ms',state:'播放状态',hz:'当前 / 目标 · Hz',
-  tier:'调度档位',hit:'窗口命中率',raster:'光栅缓存 · 当前 / 峰值',
+  tier:'调度档位',hit:'窗口命中率',requests:'累计缓存请求命中率',queries:'累计查表命中率',
+  raster:'光栅缓存 · 当前 / 峰值',
   assets:'资源缓存 · 当前 / 峰值',assembly:'资源组装 · 当前 / 峰值',
   count:'累计提交',window:'采样窗口',error:'最近错误'
 }
 const panelStates={running:'播放中',paused:'已暂停',hidden:'已隐藏',error:'发生错误',
   idle:'就绪',ended:'已结束',disposed:'已释放'}
 const missing='—'
+const percent=value=>Number.isFinite(value)?(100*value).toFixed(1)+'%':missing
 const decimal=(value,digits=0)=>Number.isFinite(value)?value.toFixed(digits):missing
 const frequency=hz=>decimal(hz,2).replace(/\.00$/,'')
 const budgets=(used,peak)=>Number.isFinite(used)||Number.isFinite(peak)?
@@ -46,7 +48,8 @@ export function createDebugPanel(root,read,{enabled=true}={}){
       state:panelStates[s?.state]??s?.state??missing,
       hz:Number.isFinite(s?.hz)||Number.isFinite(target)?frequency(s?.hz)+' / '+frequency(target):missing,
       tier:s?.lowPower?'低功耗':s?.profile?.adaptive===true?'自适应':s?.profile?.adaptive===false?'固定':missing,
-      hit:window?.hitRate==null?missing:decimal(100*window.hitRate,1)+'%',
+      hit:percent(window?.hitRate),
+      requests:percent(cache?.requestHitRate),queries:percent(cache?.queryHitRate),
       raster:budgets(cache?.bytes,cache?.peak),
       assets:budgets(assets?.cacheBytes,assets?.cachePeak),
       assembly:budgets(assets?.bytes,assets?.peak),

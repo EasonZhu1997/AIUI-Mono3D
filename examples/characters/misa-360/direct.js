@@ -7,6 +7,7 @@ export const eyeLayout=Object.freeze({width:480,height:352,rgba:960000,depth:280
   box:74000,packed:2540000,bandX:144,bandWidth:192})
 const eyeBand=Object.freeze({x:eyeLayout.bandX,y:0,w:eyeLayout.bandWidth,h:eyeLayout.height})
 const stripLimit=4*1024*1024
+const directLimit=32*1024*1024
 
 function eyeBounds(ptr,box,save,rect){
   if(ptr===0)return
@@ -48,6 +49,12 @@ export class EyeRaster {
         return
       }
       if(token!==this.epoch)return
+      // grow(0) renews the Wasm buffer even on a fixed-size heap. The
+      // rendered bytes survived but the borrowed key and planes did not.
+      if(!this.pixels.byteLength){
+        this.cache.evict()
+        return
+      }
       const data=picture?.data
       // Reject padded, copied, detached or pooled storage. A partial view
       // could pin a larger allocation than the budget accounts for.
@@ -67,8 +74,9 @@ export class EyeRaster {
       return picture
     }
     this.render=()=>{
-      const camera=this.camera,a=camera[0],p=camera[1]
+      const camera=this.camera,a=camera[0],p=camera[1],token=this.epoch
       const ptr=this.wasm.present(this.row,Math.cos(a),Math.sin(a),Math.cos(p),Math.sin(p),camera[2],true)
+      if(token!==this.epoch)return
       const bounds=eyeBounds(ptr,this.box,true,this.rect)
       return bounds===eyeBand?Object.assign(this.rect,eyeBand):bounds
     }
@@ -93,9 +101,9 @@ export class EyeRaster {
     this.row=id*150+row
     return true
   }
-  warm(frame,yaw,pitch,zoom){
+  warm(frame,yaw,pitch,zoom,ownsPlanes=null){
     if(!this.wasm||!this.set(frame,yaw,pitch,zoom))return false
-    return this.cache.warm(frame,this.state,this.render)
+    return this.cache.warm(frame,this.state,this.render,ownsPlanes)
   }
   draw(frame,yaw,pitch,zoom){
     if(!this.wasm)throw Error('Disposed eye raster')
@@ -191,6 +199,10 @@ export class EyeRaster {
       partial=false
     }
     const data=this.picture.data
+    if(!src.byteLength){
+      src=new Uint8ClampedArray(this.wasm.memory.buffer,eyeLayout.rgba,width*height*4)
+      partial=false
+    }
     if(partial&&data===this.fullData&&ArrayBuffer.isView(data)&&data.BYTES_PER_ELEMENT===1&&
        data.byteLength===src.byteLength&&typeof src.subarray==='function'){
       offset=Math.min(begin,this.fullBegin)
@@ -216,9 +228,10 @@ export class EyeRaster {
     if(token!==this.epoch)return
     this.fullBegin=begin;this.fullEnd=end
   }
-  invalidate(){
+  invalidate(keepTrial=false){
     this.epoch++
-    this.cache.clear()
+    if(keepTrial)this.cache.evict()
+    else this.cache.clear()
     this.picture=this.state=this.pixels=this.box=this.owners=this.uploadView=this.fullData=null
     this.cropped=false
     this.valid=false
@@ -243,6 +256,13 @@ export class DirectMisa extends Misa360 {
   stats(){
     return {bytes:this.used,peak:this.peak??0,stripBytes:this.stripBytes,stripPeak:this.stripPeak??0,
       turnStrips:this.turnStrips===true,blocked:!!this.blocked,lastError:this.lastError??null}
+  }
+  resourceStats(){
+    // A moving strip replaces all stills. The fixed upload images and the
+    // kernel's own planes are outside the optional cache budget.
+    return {bytes:this.used+this.stripBytes,peak:Math.max(this.peak??0,this.stripPeak??0),
+      limit:this.liveOnly?(this.turnStrips?stripLimit:0):directLimit,
+      blocked:!!this.blocked,disposed:!this.wasm,lastError:this.lastError??null}
   }
   pressure(){
     this.invalidate()
@@ -318,11 +338,14 @@ export class DirectMisa extends Misa360 {
       this.stripBytes+=bytes
       this.stripPeak=Math.max(this.stripPeak??0,this.stripBytes)
     }
-    const {pic}=strip,start=y*w*4,end=start+w*h*4
-    if(strip.start<start&&strip.end>strip.start)pic.data.fill(0,strip.start,Math.min(start,strip.end))
-    if(strip.end>end)pic.data.fill(0,Math.max(end,strip.start),strip.end)
-    if(strip.view?.length!==end-start)strip.view=new Uint8ClampedArray(mem,packed,end-start)
-    pic.data.set(strip.view,start)
+    const {pic}=strip,data=pic.data,start=y*w*4,end=start+w*h*4
+    if(strip.start<start&&strip.end>strip.start)data.fill(0,strip.start,Math.min(start,strip.end))
+    if(token!==this.epoch)return false
+    if(strip.end>end)data.fill(0,Math.max(end,strip.start),strip.end)
+    if(token!==this.epoch)return false
+    if(strip.view?.length!==end-start||strip.view.buffer!==mem)
+      strip.view=new Uint8ClampedArray(mem,packed,end-start)
+    data.set(strip.view,start)
     if(token!==this.epoch)return false
     strip.start=start;strip.end=end
     // Only the previous footprint can leave pixels outside the new strip.
@@ -331,7 +354,7 @@ export class DirectMisa extends Misa360 {
     this.stripRight=0
     this.prev=null
     this.narrow=false
-    if(!right)ctx.clearRect(0,0,width,height)
+    if(!right||(this.liveCrop&&!this.retained))ctx.clearRect(0,0,width,height)
     else{
       if(left<x)ctx.clearRect(left,0,Math.min(x,right)-left,height)
       if(token!==this.epoch)return false
@@ -346,6 +369,11 @@ export class DirectMisa extends Misa360 {
       throw error
     }
     if(token!==this.epoch)return false
+    if(!data.byteLength||pic.data!==data){
+      this.resetStrips()
+      this.noStrips=true
+      return true
+    }
     this.pic=pic
     this.stripLeft=x
     this.stripRight=x+w
@@ -365,6 +393,9 @@ export class DirectMisa extends Misa360 {
     const token=++this.epoch,k=this.sample(index,seconds,yaw,pitch,zoom),wasm=this.wasm
     const canClear=typeof ctx.clearRect==='function'
     const turning=canClear&&this.turnStrips===true&&this.clip===index&&this.scale===zoom&&this.camera!==yaw&&!this.blocked&&!this.noStrips
+    // Live crops are upload scratch only. Never reuse a picture as evidence
+    // of a pose or skip a render, including on repeated and turning rows.
+    const live=canClear&&this.liveCrop&&!this.blocked&&!turning
     if(this.clip!==index||this.camera!==yaw||this.elevation!==pitch||this.scale!==zoom){
       this.clip=index;this.camera=yaw;this.elevation=pitch;this.scale=zoom
       this.runLength=0;this.saved=null;this.used=0
@@ -378,7 +409,7 @@ export class DirectMisa extends Misa360 {
     let rect=canClear&&this.saved&&this.saved[row],offset=0
     this.recalled=!!rect
     if(!rect){
-      const crop=turning||(canClear&&!!this.saved)
+      const crop=turning||live||(canClear&&!!this.saved)
       offset=wasm.present(k,Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch),zoom,crop)
       const mem=wasm.memory.buffer
       if(!this.pixels||this.pixels.buffer!==mem||this.pixels.byteOffset!==eyeLayout.rgba){
@@ -396,8 +427,9 @@ export class DirectMisa extends Misa360 {
         offset=0
       }else if(offset===eyeLayout.box){
         const {x:left,y:top,w,h}=bounds,bytes=w*h*4
-        let pic
-        try{pic=ctx.createImageData(w,h)}
+        const prior=live&&this.prev
+        let pic=prior?.w===w&&prior.h===h&&prior.pic.data?.byteLength===bytes?prior.pic:null
+        try{pic??=ctx.createImageData(w,h)}
         catch(error){
           if(token!==this.epoch)throw error
           if(!(error instanceof RangeError||error?.code==='ENOMEM'||error?.name==='OutOfMemoryError'))throw error
@@ -410,10 +442,12 @@ export class DirectMisa extends Misa360 {
         }
         if(token!==this.epoch)return false
         if(!this.blocked){
-          pic.data.set(new Uint8ClampedArray(wasm.memory.buffer,eyeLayout.packed,bytes))
+          if(!this.region||this.region.buffer!==wasm.memory.buffer||this.region.length!==bytes)
+            this.region=new Uint8ClampedArray(wasm.memory.buffer,eyeLayout.packed,bytes)
+          pic.data.set(this.region)
           if(token!==this.epoch)return false
           rect={left,top,w,h,pic}
-          if(this.used+bytes<=32*1024*1024){
+          if(this.saved&&this.used+bytes<=directLimit){
             this.saved[row]=rect
             this.used+=bytes
             this.peak=Math.max(this.peak??0,this.used)
@@ -425,7 +459,7 @@ export class DirectMisa extends Misa360 {
     this.stripRight=0
     if(rect){
       const old=this.prev
-      if(!old||old.left<rect.left||old.top<rect.top||old.left+old.w>rect.left+rect.w||old.top+old.h>rect.top+rect.h)
+      if((live&&!this.retained)||!old||old.left<rect.left||old.top<rect.top||old.left+old.w>rect.left+rect.w||old.top+old.h>rect.top+rect.h)
         ctx.clearRect(0,0,480,352)
       if(token!==this.epoch)return false
       ctx.putImageData(rect.pic,rect.left,rect.top)
@@ -436,7 +470,7 @@ export class DirectMisa extends Misa360 {
       return true
     }
     this.prev=null
-    if(offset&&!this.narrow){
+    if(offset&&(!this.narrow||(this.liveCrop&&!this.retained))){
       ctx.clearRect(0,0,480,352)
       if(token!==this.epoch)return false
     }
@@ -446,7 +480,7 @@ export class DirectMisa extends Misa360 {
     const mem=wasm.memory.buffer
     if(offset){
       this.bandPic=pic
-      if(!this.region||this.region.buffer!==mem)
+      if(!this.region||this.region.buffer!==mem||this.region.length!==eyeBand.w*eyeBand.h*4)
         this.region=new Uint8ClampedArray(mem,offset,eyeBand.w*eyeBand.h*4)
       pic.data.set(this.region)
     }else{
@@ -457,7 +491,11 @@ export class DirectMisa extends Misa360 {
     if(token!==this.epoch)return false
     ctx.putImageData(pic,offset?eyeBand.x:0,0)
     if(token!==this.epoch)return false
-    this.pic=pic
+    if(pic.data.byteLength===0){
+      if(offset)this.bandPic=null
+      else this.fullPic=null
+      this.pic=null
+    }else this.pic=pic
     this.narrow=!!offset
     return true
   }

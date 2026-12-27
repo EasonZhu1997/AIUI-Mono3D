@@ -86,6 +86,31 @@ function camera(yaw,pitch,zoom,turn){
     throw RangeError('Invalid camera')
 }
 
+// A row interval is a cheap admission hint only. Compare circular intervals
+// on the source track, allowing one row at either endpoint for rounding.
+// Manual phase/offset selection can move the first interval at commit time.
+function recurs(clips,adaptive,shifted,repeat){
+  if(!Array.isArray(clips)){
+    if(!adaptive)return true
+    clips=[clips]
+  }
+  return clips.some((clip,i)=>{
+    const period=duration360(clip.id)*1000,span=clip.durationMs??period
+    if(span>=period)return true
+    for(let d=1;d<=2;d++){
+      if(adaptive&&!repeat&&i+d>=clips.length)break
+      const j=(i+d)%clips.length,next=clips[j]
+      if(clip.id!==next.id)continue
+      if(!adaptive)return true
+      if(clip.yaw!=null&&next.yaw!=null&&!Object.is(clip.yaw,next.yaw))continue
+      if((!i||!j)&&shifted)return true
+      const start=clip.offsetMs??0,delta=(((next.offsetMs??0)-start)%period+period)%period
+      if(delta<span+1000/60||period-delta<(next.durationMs??period)+1000/60)return true
+    }
+    return false
+  })
+}
+
 // Dedicated 480 x 352 Canvas. Pass r2.wasm exports as the control, or
 // explicitly pass b.wasm for the experimental renderer. No asset loading.
 export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendWasm,
@@ -100,13 +125,26 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
   // The application must guarantee exclusive ownership of both planes and
   // the canvas. Never infer persistence or synchronous reads from a global.
   const exclusive=surface?.exclusive===true
+  // A host veto also applies to the scratch probe. Without a bound host
+  // submission, continue resolving a replaceable flush hook per upload.
+  const bound=options.host?.bindContext?.(ctx)
+  const mask=bound?bound.capabilities:options.host?.probeContext?.(ctx)
+  let submit=bound?bound.submit:mask?.flush===false?null:()=>submitContext(ctx)
   const eye=cache?new EyeRaster(ctx,wasm,cache,{
     retained:exclusive&&surface.retained===true,
-    ImageData:exclusive&&surface.synchronous===true&&probeContext(ctx,surface).imageDataView
+    ImageData:exclusive&&surface.synchronous===true&&mask?.imageDataView!==false&&
+      probeContext(ctx,surface,{putImageData:mask?.putImageData,flush:false,createPattern:false,
+        setTransform:false,fillRect:false,drawImage:false,beginPath:false,desynchronized:false}).imageDataView
       ?surface.ImageData:null
   }):null
-  if(wasm.present)actor.liveOnly=!!cache||liveOnly===true
+  if(wasm.present){
+    actor.liveOnly=!!cache||liveOnly===true
+    actor.liveCrop=!!cache?.adaptive&&cache.limit>0
+    actor.retained=!!eye?.retained
+  }
   let eligible=false,attempts=0,benefits=0,writer=null,generation=0,disposed=false
+  let released=null,settle=0
+  let lastCut=-1,lastRow=-1,olderRow=-1,lastAngle,olderAngle
   const keyViews=[]
   function clip(value){
     const spec=typeof value==='number'?{id:value}:value
@@ -124,24 +162,45 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
   const moving=f=>turn!==0&&f.clip.yaw==null
   function invalidate(){
     generation++
+    lastCut=lastRow=olderRow=-1
     eye?.invalidate()
     actor?.invalidate()
     writer=null
   }
+  // A fixed timeout can cover the entire useful tail of a mixed playlist.
+  // During backoff remember just two cut starts. A matching start permits
+  // an early trial, never a hit without the full key and domain comparison.
+  function recurringCut(frame,a){
+    if(lastCut===frame.serial)return false
+    const row=frame.clip.id*150+frame.row,adjacent=lastCut+1===frame.serial
+    const repeat=adjacent&&((row===lastRow&&Object.is(a,lastAngle))||
+      (row===olderRow&&Object.is(a,olderAngle)))
+    olderRow=adjacent?lastRow:-1;olderAngle=lastAngle
+    lastRow=row;lastAngle=a;lastCut=frame.serial
+    return repeat
+  }
   function paint(frame,a,token){
-    const raster=eligible&&!cache.blocked&&!frame.from&&!moving(frame)
+    // A native crop allocation may synchronously replace playback. The new
+    // owner must not enter a cache still unwinding its earlier draw.
+    if(cache?.blocked&&!actor.blocked)actor.pressure()
+    let raster=eligible&&!cache.blocked&&!cache.busy&&!frame.from&&!moving(frame)
+    if(cache?.adaptive){
+      if(raster&&settle){settle--;raster=false}
+      if(!raster||cache.cooldown)raster=!cache.bypass(raster,raster&&recurringCut(frame,a))
+    }
     const blending=mix&&frame.from&&(frame.weight>0||frame.from.mixed)
     const next=raster?'raster':blending?'blend':'actor'
     if(writer!==next){
       // Both the packed direct path and the retained path track what the
       // previous writer left on the surface, even with an empty cache.
-      if(writer==='raster')eye.invalidate()
+      if(writer==='raster')eye.invalidate(cache.adaptive)
       if(writer==='actor')actor.invalidate()
       writer=next
     }
     if(raster){
       const result=eye.draw(frame,a,pitch,zoom)
       if(token!==generation)return false
+      if(cache.adaptive)return result
       attempts++
       if(result.hit&&!result.warmed)benefits++
       // Let at least two cuts pass before declining an unproductive
@@ -155,8 +214,10 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     }
     if(blending)return {poseKey:mix.paint(ctx,frame,a,pitch,zoom,token)}
     const target=mix&&frame.from?frame.from:frame
-    if(wasm.present)actor.paint(ctx,target.clip.id,target.row/60,a,pitch,zoom)
-    else{
+    if(wasm.present){
+      actor.paint(ctx,target.clip.id,target.row/60,a,pitch,zoom)
+      if(token===generation&&actor.blocked&&cache&&!cache.blocked)cache.pressure('allocation')
+    }else{
       // Stock owns one full upload image, released by actor.invalidate().
       // A host callback can replace playback even before rasterization.
       if(!actor.pic){
@@ -169,6 +230,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
       actor.pic.data.set(pixels)
       if(token!==generation)return false
       ctx.putImageData(actor.pic,0,0)
+      if(token===generation&&actor.pic.data.byteLength===0)actor.pic=null
     }
     if(token!==generation)return false
     const poseKey=target.poseKey?.length?target.poseKey:target.clip.poseKey(target.row)
@@ -181,7 +243,17 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     try{
       const result=paint(frame,a,token)
       if(token!==generation)return false
-      if(!result.unchanged)submitContext(ctx)
+      if(!result.unchanged)submit?.()
+      // A native operation, including flush, may renew the fixed heap.
+      // Keep the same selected row and rebind only a detached raw key.
+      if(token===generation&&!frame.poseKey.byteLength){
+        frame.poseKey=frame.clip.poseKey(frame.row)
+        if(result.poseKey&&!result.poseKey.byteLength){
+          const target=mix&&frame.from?frame.from:frame
+          result.poseKey=target.clip.poseKey(target.row)
+          if(target!==frame)mix.remember?.(result.poseKey,target)
+        }
+      }
       return result
     }catch(error){
       // Even a successful putImageData is uncommitted after a failed flush.
@@ -191,8 +263,10 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
   }
   function warm(frame){
     if(writer!=='raster'||!eligible||cache.blocked||cache.warmBlocked||moving(frame))return false
-    const before=cache.warmFailures
-    const ok=eye.warm(frame,frame.clip.yaw??angle(frame.elapsedMs),pitch,zoom)
+    const before=cache.warmFailures,token=generation
+    const ok=eye.warm(frame,frame.clip.yaw??angle(frame.elapsedMs),pitch,zoom,
+      ()=>token===generation||writer!=='actor')
+    if(token!==generation)return false
     // Cache.warm returns false for both an ordinary skip and a failed job.
     // Forward only the latter through the scheduler's speculative error path.
     if(cache.warmFailures!==before)throw Error(cache.lastError)
@@ -214,13 +288,14 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     // tools/eye-blend.test.mjs guards the disjoint pose sets across ids.
     // For sub-cycle segments, look for recurrence only within RasterCache's
     // two-cut history. Duplicates within one clip can still be skipped here.
-    const nextEligible=!!cache&&cache.limit>0&&(!Array.isArray(clips)||clips.some((c,i)=>
-      (c.durationMs??Infinity)>=duration360(c.id)*1000||
-      c.id===clips[(i+1)%clips.length].id||c.id===clips[(i+2)%clips.length].id))
+    const shifted=cache?.adaptive&&(settings?.offsetMs||settings?.matchPhase)
     const nextYaw=settings?.preserveTime?yaw:angle(player.elapsedMs)
     if(token!==generation)return
     player.play(clips,settings,()=>{
-      eligible=nextEligible
+      // The committed timeline resolves loop:false and preserveTime as
+      // well as an explicit repeat option. Never wrap a one-shot cut.
+      eligible=!!cache&&cache.limit>0&&recurs(clips,cache.adaptive,shifted,player.repeat)
+      settle=0
       yaw=nextYaw
       selected=typeof source==='number'?source:null
     })
@@ -240,6 +315,11 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
       const elapsed=player.elapsedMs
       const {yaw:a=angle(elapsed),pitch:b=pitch,zoom:z=zoom,turn:s=turn}=view
       camera(a,b,z,s)
+      // A host can rotate by sending new view commands on each tick instead
+      // of setting an angular velocity. Let the view settle before admitting
+      // snapshots. Both the command and subsequent ticks still paint.
+      if(cache?.adaptive&&(!Object.is(a,angle(elapsed))||!Object.is(b,pitch)||z!==zoom||s!==turn))
+        settle=2
       yaw=a-elapsed*s/1000
       turn=s;pitch=b;zoom=z
       player.invalidate()
@@ -248,6 +328,16 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     get hz(){return player.hz},
     get cacheBytes(){return (cache?.bytes??0)+(actor?.used??0)},
     get cacheStats(){return cache?.stats()??null},
+    resourceStats(){
+      if(released)return {...released}
+      // Register just this owner. Changing writers evicts the previous
+      // writer's cache before the next one can allocate.
+      const direct=actor?.resourceStats?.()
+      return {bytes:(cache?.bytes??0)+(direct?.bytes??0),
+        peak:Math.max(cache?.peak??0,direct?.peak??0),limit:Math.max(cache?.limit??0,direct?.limit??0),
+        blocked:disposed||!!(cache?.blocked||direct?.blocked),disposed,
+        lastError:cache?.lastError??direct?.lastError??null}
+    },
     stats(){
       return {...player.stats(),...(events&&{powerHints:power.stats()}),writer,eligible,cache:cache?.stats()??actor?.stats?.()??null,
         raster:eye?{submits:eye.submits,skips:eye.skips,uploadBytes:eye.uploadBytes,
@@ -262,7 +352,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     resume(){
       if(disposed)return false
       if(cache){
-        if(!cache.blocked&&!cache.warmBlocked)return false
+        if(!cache.blocked&&!cache.warmBlocked&&!actor.blocked)return false
         if(!cache.resume())return false
       }else if(!actor.blocked)return false
       actor.resume?.()
@@ -279,8 +369,9 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
       player.dispose()
       eye?.dispose()
       actor.dispose?.()
+      released=controller.resourceStats()
       keyViews.length=0
-      actor=mix=ctx=wasm=blendWasm=surface=options=null
+      actor=mix=ctx=wasm=blendWasm=surface=events=unbind=options=submit=null
     }
   }
   if(events)unbind=bindHostEvents(events,{

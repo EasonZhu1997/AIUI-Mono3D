@@ -33,6 +33,7 @@ output{display:block;min-height:2em;color:#a2f3c6}
   <button id="reopen">重开缓存</button>
   <button id="cancel">取消读取</button>
   <button id="reset">回到内置动作</button>
+  <button id="pressure">释放临时缓存</button>
 </menu>
 <output aria-live="polite">正在准备内置动作</output>
 <footer>先选踏步和慢跑，再勾选仅离线读取，重开缓存后播放组合。首次缺片时可取消离线模式，再点动作补齐。</footer>
@@ -41,25 +42,43 @@ output{display:block;min-height:2em;color:#a2f3c6}
 const data=/* DATA */null
 const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
 const kernel=from64(data.kernel),builtin=from64(data.builtin)
-const slot=new AssetSlot(await actor(kernel,builtin))
+const initial=await actor(kernel,builtin)
 const find=q=>document.querySelector(q)
 const ctx=find('canvas').getContext('2d')
 const metrics=find('#metrics'),message=find('output')
 const names=['挥手','踏步','点地','提膝','后勾腿','开合步','慢跑','放松','踏步＋慢跑']
-let loader,started=performance.now(),current='Hello'
-function reopen(){
-  slot.reset()
+let session,started=performance.now(),current='Hello',opening=false,closed=false
+async function reopen(){
+  if(opening||closed)return
+  opening=true
+  const previous=session
+  session=null
   current='Hello'
-  const encodings=['br','gzip','identity']
-  loader=new AssetLoader(data.manifest,{version:data.version,builtin:{Hello:builtin},
-    store:opfsStore(navigator.storage),read:webReader(location.origin+'/chunks'),
-    encodings:encodings.slice(encodings.indexOf(find('select').value))})
-  status('挥手 · 内置动作')
+  message.textContent='正在打开动作缓存'
+  metrics.textContent=''
+  find('select').disabled=true
+  try{
+    await previous?.budget.dispose()
+    if(closed)return
+    const encodings=['br','gzip','identity']
+    let storage
+    try{storage=navigator.storage}catch{}
+    const next=await openAssetSession({manifest:data.manifest,version:data.version,
+      builtin:{Hello:builtin},initial,storage,base:location.origin+'/chunks',events:{document},
+      encodings:encodings.slice(encodings.indexOf(find('select').value))})
+    if(closed){await next.budget.dispose();return}
+    session=next
+    status('挥手 · 内置动作')
+  }catch{message.textContent='无法打开缓存，保留内置动作。可重开缓存再试。'}
+  finally{opening=false;find('select').disabled=false}
 }
 function status(text){
-  const s=loader.stats
+  if(!session)return
+  const s=session.loader.stats,b=session.budget.stats()
   message.textContent=text
   metrics.textContent='请求 '+s.requests+' 次 · 收到原始数据 '+s.receivedBytes+' B · 内置复用 '+s.builtin+' 片 · 缓存命中 '+s.hits+' 片'+
+    ' · 受管内存 '+b.bytes+' / '+b.limitBytes+' B · 采样峰值 '+b.peak+' B'+
+    (session.mode==='memory'?' · 仅内存缓存':b.persistentKnown?' · 离线文件 '+b.persistentBytes+' B':' · 离线文件未统计')+
     (s.skipped||s.storageErrors?' · 缓存未完整保存':'')
   for(const b of document.querySelectorAll('.actions button'))b.setAttribute('aria-pressed',String(b.id===current))
 }
@@ -68,29 +87,49 @@ data.manifest.assets.forEach(({id},index)=>{
   button.id=id
   button.textContent=names[index]
   button.onclick=async()=>{
+    const owner=session
+    if(!owner)return
     const start=performance.now()
     try{
-      await slot.select(loader,id,{offline:find('input').checked,prepare:bytes=>actor(kernel,bytes),
+      await owner.slot.select(owner.loader,id,{offline:find('input').checked,prepare:bytes=>actor(kernel,bytes),
         onProgress:({loaded,total})=>status('正在读取 '+names[index]+' · '+loaded+' / '+total+' B')})
+      if(owner!==session)return
       current=id
       started=performance.now()
       status(names[index]+' · 就绪用时 '+Math.round(started-start)+' ms')
     }catch(error){
-      if(error.name!=='AbortError')status('读取失败，保留当前动作。可联网后重试。')
+      if(owner===session&&error.name!=='AbortError')status('读取失败，保留当前动作。可联网后重试。')
+      return
     }
+    try{await owner.budget.enforce()}
+    catch{if(owner===session)status('缓存回收失败，保留当前动作。')}
   }
   find('.actions').append(button)
 })
-find('#cancel').onclick=()=>{slot.cancel();status('已取消读取，保留当前动作')}
-find('#reset').onclick=()=>{slot.reset();current='Hello';status('挥手 · 内置动作')}
+find('#cancel').onclick=()=>{session?.slot.cancel();status('已取消读取，保留当前动作')}
+find('#reset').onclick=()=>{session?.slot.reset();current='Hello';status('挥手 · 内置动作')}
+find('#pressure').onclick=async()=>{
+  const owner=session
+  if(!owner)return
+  try{
+    await owner.budget.pressure()
+    if(owner===session)status('临时缓存已释放，保留当前动作和离线文件')
+  }catch{if(owner===session)status('缓存回收失败，保留当前动作。')}
+}
 find('#reopen').onclick=find('select').onchange=reopen
-find('input').onchange=()=>{slot.cancel();status(find('input').checked?'仅使用已有缓存':'允许读取本机资源')}
+find('input').onchange=()=>{session?.slot.cancel();status(find('input').checked?'仅使用已有缓存':'允许读取本机资源')}
 reopen()
 function draw(now){
-  slot.current.paint(ctx,Math.max(0,now-started)/1000)
+  if(closed)return
+  ;(session?.slot.current??initial).paint(ctx,Math.max(0,now-started)/1000)
   requestAnimationFrame(draw)
 }
 requestAnimationFrame(draw)
-addEventListener('pagehide',()=>slot.cancel())
+addEventListener('pagehide',event=>{
+  if(event.persisted){session?.budget.hide().catch(()=>{});return}
+  closed=true
+  session?.budget.dispose().catch(()=>{})
+  session=null
+})
 </script>
 </html>

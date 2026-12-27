@@ -11,11 +11,17 @@ export const gymSports=Object.freeze(['taichi','boxing','jog','rope'])
 export const gymModels=Object.freeze(['original','songfeng','boxing'])
 const wardrobe=[1,2,0,0]
 
+function matchesGymInput(saved,values){
+  if(saved.length!==values?.length)return false
+  for(let i=0;i<saved.length;i++)if(!Object.is(saved[i],values[i]))return false
+  return true
+}
+
 // A single timeline drives both hosts. Pose identity comes from world
 // matrices, never the view, a wall clock or the number of Canvas flushes.
 export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,
-  scene=studioLines(),onChange=()=>{},onSubmit,onError,onView,layer,capacity=2,host,assets,adaptive=false,hz=adaptive?40:44,
-  phaseMs,lowPowerHz,sustainedLoad,blendMs=100,metrics=new PlaybackMetrics()}={}){
+  scene=studioLines(),onChange=()=>{},onSubmit,onError,onView,onHold,layer,capacity=2,host,assets,adaptive=false,hz=adaptive?40:44,
+  phaseMs,lowPowerHz,sustainedLoad,performance:policy,surface,blendMs=100,metrics=new PlaybackMetrics()}={}){
   if(meta.cast.length!==gymModels.length||meta.cast.some((d,i)=>d.id!==gymModels[i])||
     meta.tracks.length!==gymSports.length||meta.tracks.some((d,i)=>d.id!==gymSports[i]))
     throw Error('Gym catalog')
@@ -26,9 +32,19 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
   const scale=meta.scale
   if((scale!==1&&scale!==2)||meta.cast.some(d=>d.scale!==scale))throw Error('Gym scale')
   if(!Number.isFinite(blendMs)||blendMs<0)throw RangeError('Transition')
-  let image=ctx.createImageData(480*scale,352*scale)
-  if(image.data.length!==480*352*4*scale*scale)throw Error('Canvas size')
-  let submit=bindDisplay(ctx,host).submit
+  const width=480*scale,height=352*scale,bytes=width*height*4
+  let image=ctx.createImageData(width,height)
+  if(image.data.length!==bytes)throw Error('Canvas size')
+  const display=bindDisplay(ctx,host)
+  let submit=display.submit
+  // Only the owner can promise that the canvas survives a draw. A separate
+  // promise is required to lend the private Wasm output until put returns.
+  const exclusive=surface?.exclusive===true
+  const retain=exclusive&&surface.retained===true&&schedule===createPlayback
+  const lend=display.allowImageDataView!==false&&(!host?.bindContext||display.capabilities?.imageDataView!==false)
+  let View=exclusive&&lend&&surface.synchronous===true?surface.ImageData:null
+  let borrowed=null,front=null,joints=null,matrix=null
+  function dirty(){front=borrowed=joints=matrix=null}
   let active=null,target=initial,request=0,visible=false,dead=false
   let session=0,paint=0
   let retryOnShow=false,release,disposal
@@ -40,7 +56,48 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
   const notify=()=>{if(!dead)onChange(status())}
   function raster(actor,clip,pose,row,view){
     const rope=clip.sport===3?row*2*Math.PI/clip.count:-1
-    return actor.frame(pose,view,{scene,rope})
+    // One immutable room per Gym. Every other render input, including the
+    // cord angle and all components of a borrowed camera, must match. Any
+    // change goes through the full depth-tested scene, even a tiny turn.
+    if(front&&front.actor===actor&&front.sport===clip.sport&&front.lines===scene?.length&&
+      front.pixels.byteLength===bytes&&Object.is(front.rope,rope)&&Object.is(front.yaw,view?.yaw)&&
+      matchesGymInput(matrix,view.matrix)&&matchesGymInput(joints,pose))return front.pixels
+    front=null
+    const pixels=actor.frame(pose,view,{scene,rope})
+    if(retain){
+      joints??=new Float32Array(336)
+      matrix??=new Float64Array(12)
+      joints.set(pose)
+      matrix.set(view.matrix)
+      front={actor,pixels,sport:clip.sport,lines:scene?.length,rope,yaw:view.yaw}
+    }
+    return pixels
+  }
+  function picture(pixels,token){
+    if(View){
+      // A constructor accepting a scratch pixel might still reject or copy
+      // this heap. Recheck the actual view after a switch or a memory rebind.
+      try{
+        const next=borrowed?.data===pixels?borrowed:new View(pixels,width,height)
+        if(next.data===pixels&&next.width===width&&next.height===height&&pixels.byteLength===bytes){
+          if(token===paint)borrowed=next
+          return next
+        }
+      }catch{}
+      if(token!==paint)return
+      View=borrowed=null
+    }
+    image.data.set(pixels)
+    return image
+  }
+  function submitted(frame,info){
+    // A trial raster, a failed flush or an interrupted callback cannot
+    // authorize a skip. Playback owns the successful submission boundary.
+    if(front?.pending===frame){
+      front.pending=null
+      front.committed=true
+    }
+    onSubmit?.(frame,info)
   }
   function draw(frame){
     if(!active||dead||!visible)return false
@@ -54,21 +111,42 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
         if(!(e instanceof RangeError))throw e
       }
     }
-    const target=active
-    image.data.set(raster(rack.current,target,pose,frame.row,view))
-    if(token!==paint)return false
-    ctx.putImageData(image,0,0)
-    if(token!==paint)return false
-    submit?.()
-    if(token!==paint)return false
+    const pixels=raster(rack.current,active,pose,frame.row,view)
+    const unchanged=front?.committed===true
+    if(!unchanged){
+      try{
+        const data=picture(pixels,token)
+        if(token!==paint)return false
+        ctx.putImageData(data,0,0)
+        if(token!==paint)return false
+        submit?.()
+        if(token!==paint)return false
+        if(front)front.pending=frame
+      }catch(err){
+        // Preserve the original draw error. Retry through the copying path
+        // on the next opportunity, never issue a second upload in this one.
+        if(token===paint){dirty();View=null}
+        throw err
+      }
+    }
+    const previousTime=time
     active.frame=frame.row
     time=frame.phase*active.count/active.fps
-    if(view.state!==viewState){viewState=view.state;notify()}
+    // A held simulation sample can still advance the web timeline without
+    // an upload. The Ink HUD has no time control to refresh on head polls.
+    if(view.state!==viewState||unchanged&&previousTime!==time&&camera.mode==='simulate'){
+      viewState=view.state
+      notify()
+    }
     if(onView&&token===paint)onView(view,frame)
-    return {poseKey:pose}
+    return unchanged?{poseKey:pose,unchanged:true}:{poseKey:pose}
   }
-  const loop=schedule({host,hz,adaptive,phaseMs,lowPowerHz,sustainedLoad,
-    metrics,onSubmit,onError,draw,continuous:()=>camera.mode==='head'})
+  const loop=schedule({host,hz,adaptive,phaseMs,lowPowerHz,sustainedLoad,performance:policy,
+    onHold:onHold?frame=>{
+      if(!dead&&visible&&active===frame.clip)return onHold(camera.view(),frame)
+    }:undefined,
+    metrics,onSubmit:retain&&(onSubmit==null||typeof onSubmit==='function')?submitted:onSubmit,
+    onError,draw,continuous:()=>camera.mode==='head'})
   const now=()=>loop.now?.()??(host?host.now():performance.now())
   async function select(sport,model=wardrobe[sport]){
     if(dead)return false
@@ -95,6 +173,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
         const row=keep?active.frame??0:0,view=camera.view()
         if(valid())raster(actor,next,poseKey(row),row,view)
       },()=>{
+        borrowed=null
         active=next
         loading=false
       },publish=>{
@@ -120,6 +199,9 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       error=true;loading=false
       notify()
       return false
+    }finally{
+      // A cancelled trial can belong to an evicted or unpublished actor.
+      if(front&&front.actor!==rack.current)front=null
     }
   }
   return {
@@ -132,6 +214,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
     setLowPower:value=>loop.setLowPower?.(value),
     pressure(){
       if(dead)return
+      dirty()
       const token=++request
       rack.pressure()
       const done=poses.pressure()
@@ -168,6 +251,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       if(!visible)return release
       const owner=++session
       ++request;++paint;visible=false
+      dirty()
       retryOnShow=loading
       loading=false
       loop.hide()
@@ -186,10 +270,16 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       loop.setPaused(paused)
       notify()
     },
-    rotate(yaw){camera.rotate(yaw);if(active)loop.invalidate();notify()},
-    view(mode){camera.setMode(mode);if(active)loop.invalidate();notify()},
-    recenter(){camera.recenter();if(active)loop.invalidate();notify()},
-    simulate(q){if(camera.simulate(q)&&active)loop.invalidate()},
+    // Call after an external write, clear, resize or context restoration.
+    invalidate(){
+      if(dead)return
+      dirty()
+      if(active)loop.invalidate({surfaceLost:true})
+    },
+    rotate(yaw){if(dead)return;camera.rotate(yaw);if(active)loop.invalidate();notify()},
+    view(mode){if(dead)return;camera.setMode(mode);if(active)loop.invalidate();notify()},
+    recenter(){if(dead)return;camera.recenter();if(active)loop.invalidate();notify()},
+    simulate(q){if(!dead&&camera.simulate(q)&&active)loop.invalidate()},
     seek(seconds){
       if(!active||!Number.isFinite(seconds)||seconds<0)return
       loop.play(active,{offsetMs:seconds*1000})
@@ -199,8 +289,9 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       if(dead)return disposal
       ++request;++session;++paint;dead=true;visible=false
       loading=retryOnShow=false
+      dirty()
       loop.dispose();camera.dispose();rack.dispose()
-      active=image=ctx=scene=onChange=onView=submit=null
+      active=image=ctx=scene=onChange=onView=onHold=onSubmit=submit=View=surface=null
       disposal=poses.dispose()
       poses=null
       return disposal

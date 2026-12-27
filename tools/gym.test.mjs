@@ -314,7 +314,7 @@ test('offline bundle, four localized AIUI projects, complete resources and defau
     const read=f=>readFileSync(join(app,f))
     const config=JSON.parse(read('app.json'))
     assert.deepEqual(config.pages,['pages/index/index'])
-    assert.equal(config.nativeVersion,'0.16.1')
+    assert.equal(config.nativeVersion,JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version)
     assert(!('workers' in config))
     const ink=String(read(config.pages[0]+'.ink'))
     assert(ink.includes(ui[lang].title))

@@ -14,6 +14,7 @@ test('the CI report round-trips logical labels without host paths, including ren
   checkBrowserReport(JSON.parse(text))
   assert.equal(pageLabel('/tmp/scratch/private.html',false,6),'page-7.html')
   assert.equal(pageLabel('index.html#mono3d-stats',true,1),'split/index.html#mono3d-stats')
+  assert.equal(pageLabel('/tmp/scratch/index.html#mono3d-performance',false,2),'index.html#mono3d-performance')
 })
 
 test('absolute paths and failed checks cannot pass report validation',()=>{

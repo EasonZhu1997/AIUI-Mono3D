@@ -7,13 +7,13 @@ const eye=process.argv[2]==='--eye-v3'
 const title=eye?'Misa eye-v3':'Misa 360'
 const [target,lang='zh',profile='stock',...extra]=process.argv.slice(eye?3:2)
 const buffered=profile==='buffered'
-const timed=eye&&['timed','adaptive'].includes(profile)
+const timed=eye&&['timed','adaptive','performance'].includes(profile)
 const direct=timed||eye&&['r2','r2-zoom','b'].includes(profile)
 const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
 if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
@@ -22,8 +22,10 @@ const modules=timed?['lib/host-capabilities.js','lib/pacing.js','lib/raster-cach
   base+'misa.js',base+'direct.js','examples/characters/misa-eye-v3/playback.js']:direct?['lib/host-capabilities.js','lib/rg-direct.js',base+'misa.js',base+'direct.js']:
   ['lib/host-capabilities.js','lib/canvas-boost-host.js','vendor/canvas-boost/canvas-boost.js','lib/showcase.js',base+'misa.js']
 const src=bundleModules(modules)
+const cadence=profile==='performance'?'hz:40,performance:true,sustainedLoad:true,reuse:{limit:8388608,adaptive:true}':
+  profile==='adaptive'?'hz:40,adaptive:true,reuse:true':'hz:44'
 const page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
-  .replace('/* CADENCE */hz:44',profile==='adaptive'?'hz:40,adaptive:true,reuse:true':'hz:44')
+  .replace('/* CADENCE */hz:44',cadence)
   .replace('/* LOCALE */null',JSON.stringify(translations[lang]))
   .replace('__ACTOR__',direct?'DirectMisa':'Misa360')
   .replace('/* OPTIONS */{}',JSON.stringify({reuse:profile==='reuse',sharedUpload:buffered}))

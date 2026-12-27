@@ -2,6 +2,11 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
+## 0.17.0 · 2026-12-27
+
+- Added opt-in foreground load limits and gradual recovery. `PlaybackMetrics` reports throttling separately from submissions and pose changes. Sampling and error accounting retain their existing definitions.
+- Unified resource accounting, pressure handling and disposal. Eye can suspend unproductive cache writes and Gym can skip redundant uploads. See [performance and rollback](docs/PERFORMANCE.md).
+
 ## 0.16.1 · 2026-12-26
 
 - Validate shared memory ranges, triangle counts and projection inputs before rendering. GLB cutouts now combine material, vertex and texture alpha.

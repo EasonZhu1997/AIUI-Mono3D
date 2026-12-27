@@ -7,11 +7,15 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.16.1** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.17.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 ## [Misa Gym](index.html)
 
 Choose Tai Chi, boxing, jogging or jump rope. Switch outfits, orbit or pause. The offline viewer simulates head turns. The glasses project can use the orientation sensor.
+
+The [local load demo](index.html#mono3d-performance) adjusts Gym cadence in steps based on synchronous drawing and callback time. Motion speed, source sampling rules and resolution stay the same. The ordinary viewer keeps its original timing. Run `npm run test:performance` for recovery tests and `npm run bench:performance` for a virtual clock replay. Device power and optical presentation remain unmeasured.
+
+Pass `performance:true` to `createPlayback`. Eye quality profiles accept `adaptiveCache:true` to limit writes on repeated misses. `createResourceBudget` accounts for owned resources and releases them under pressure. See [integration and rollback](docs/PERFORMANCE.md). The downloads below still point to the published v0.16.1.
 
 **[Offline gym](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Download 32 AIX packages](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 

@@ -66,12 +66,23 @@ for(const suffix of ['','.en','.ja','.fr'])test('documented version, entry point
   assert.equal(guide.match(/\*\*v([\d.]+)\*\*/)?.[1],pkg.version)
   assert.match(guide,/^## \[.+\]\(index\.html\)/m)
   assert.match(guide,/^## \[.+\]\(examples\/characters\/misa-360\/README\.md\)/m)
-  for(const key of ['FramePacer','createTubes','loadMono3D','createEyePlayback','3DoF'])
+  for(const key of ['FramePacer','createTubes','loadMono3D','createEyePlayback','3DoF',
+    '#mono3d-performance','docs/PERFORMANCE.md','createResourceBudget'])
     assert.ok(guide.includes(key),key)
   const history=releases(links('CHANGELOG'+suffix+'.md'))
   assert.equal(history[0].split(' ')[0],pkg.version)
   assert.deepEqual(history,headings)
   links('CONTRIBUTING'+suffix+'.md')
+})
+
+test('release metadata and the performance entry points agree',()=>{
+  const lock=JSON.parse(read('package-lock.json'))
+  assert.equal(lock.version,pkg.version)
+  assert.equal(lock.packages[''].version,pkg.version)
+  assert.equal(read('moon/moon.mod').match(/^version = "([^"]+)"$/m)?.[1],pkg.version)
+  assert(links('docs/COMPATIBILITY.md').includes('**'+pkg.version+'**'))
+  links('docs/PERFORMANCE.md')
+  links('docs/resource-budget.md')
 })
 
 test('the four gym stats guides link to working tools and the same replay checks',()=>{

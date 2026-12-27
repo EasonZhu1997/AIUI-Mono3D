@@ -7,11 +7,15 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.16.1**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+**v0.17.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
 
 ## [Misa 运动馆](index.html)
 
 选择太极拳、拳击、慢跑或跳绳，随时换装、转动视角或暂停。网页可模拟头动，眼镜工程可选姿态传感器。
+
+本地源码提供[动态限速演示](index.html#mono3d-performance)。打开它时，运动馆会按同步绘制和回调耗时逐档限速，保留动作原速、姿态采样规则和分辨率。普通入口沿用原节拍。`npm run test:performance` 验证限速与恢复，`npm run bench:performance` 用虚拟时钟重放负载。设备功耗和光学呈现尚未测量。
+
+应用可向 `createPlayback` 传 `performance:true`。Eye 的画质档可用 `adaptiveCache:true` 减少低命中写入，`createResourceBudget` 汇总私有资源并按预算释放。见[接入和回退](docs/PERFORMANCE.md)。下方下载仍指向已发布的 v0.16.1。
 
 **[离线运动馆](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [下载 32 个 AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 

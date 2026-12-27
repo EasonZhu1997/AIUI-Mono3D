@@ -26,6 +26,9 @@ aix preview ../eye-r2-zh.aix
 | `buffered` | 两款模型 | Canvas Boost 双缓冲。Misa 360 选用 P40 内核，eye-v3 保持原始双面内核。离屏画布或复制失败时回到直接绘制。双缓冲可能增加等待和内存占用。 |
 | `r2` | eye-v3 原画优化的常规入口 | 480 × 352，0.95 倍，保留自转。固定机位重复动作时缓存原画矩形。转动时沿用原角度实时绘制。省略选项可退回原版。 |
 | `r2-zoom`、`b` | 仅 eye-v3，成对比较 | 都从正面挥手开始，1.025 倍，初始机位固定。B 默认关闭，只有明确选择 `b` 才加载 B 表。退回 `r2-zoom` 后机位与调度不变。 |
+| `timed`、`adaptive`、`performance` | 仅 eye-v3，R2 调度示例 | `timed` 沿用 44 Hz，`adaptive` 启用 40 Hz 自适应和原复用规则，`performance` 按同步工作量分档并启用长期保护、8 MiB 缓存和低命中处理。 |
+
+低端宿主建议从 `hz:30, warmMs:0` 开始，转向时保持实时绘制。具体频率、同步占用估算与预热策略见[每档同步工作预算](misa-eye-v3/PLAYBACK.md#每档同步工作预算)。用[负载重放](../../docs/PERFORMANCE.md)比较降档前后的提交数和换姿数。
 
 模拟器支持对应按键时，P 暂停或恢复，方向键转动，Enter 切换自转。使用独立 Wasm 实例和独占画布。`Misa360.paint()` 的调用参数保持不变。直接使用 JS 时可通过 `actor.configure({reuse:true})` 开启复用，`actor.invalidate()` 清空状态，`actor.configure()` 恢复默认。`frame()` 返回可变视图。外部改写模型、光照或共享内存后应换回原版并重建实例。裁剪后的提交只适合渲染器独占的画布。
 

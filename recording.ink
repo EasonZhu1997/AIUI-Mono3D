@@ -486,8 +486,8 @@ function hostMethod(object,name){
   return typeof fn==='function'?fn.bind(object):null
 }
 
-function probeContext(ctx,scope=globalThis){
-  return bindContext(ctx,scope).capabilities
+function probeContext(ctx,scope=globalThis,mask){
+  return bindContext(ctx,scope,mask).capabilities
 }
 
 // Some display adapters can replace their submission hook while mounted.
@@ -500,44 +500,48 @@ function submitContext(ctx){
 
 // Old hosts may supply only a capability mask. It can disable an optional
 // method but cannot manufacture a submit operation on a browser context.
-function bindDisplay(ctx,host){
+function bindDisplay(ctx,host,requested){
   const bind=host?.bindContext
-  if(typeof bind==='function')return bind.call(host,ctx)
+  if(typeof bind==='function')return requested?bind.call(host,ctx,requested):bind.call(host,ctx)
   const mask=host?.probeContext?.(ctx)
-  const methods=displayMethods(ctx,globalThis,mask)
-  // The screen's current attributes need not describe a new spare. Only
-  // an explicit host veto should suppress the optional creation argument.
-  if(mask?.desynchronized===false)methods.allowDesynchronized=false
-  return methods
+  return displayMethods(ctx,globalThis,mask,requested)
 }
 
 // Keep the methods bound to the actual canvas, including on sealed native
 // contexts. An absent submit means the host presents automatically.
-function bindContext(ctx,scope=globalThis){
-  return displayMethods(ctx,scope)
+function bindContext(ctx,scope=globalThis,mask){
+  return displayMethods(ctx,scope,mask)
 }
 
 // On a native context even reading a disabled property can enter the host.
-function displayMethods(ctx,scope,mask){
+function displayMethods(ctx,scope,mask,requested){
+  const enabled=name=>requested?.[name]!==false&&mask?.[name]!==false
+  const method=name=>enabled(name)?hostMethod(ctx,name):null
   let desynchronized=false,imageDataView=false
-  try{desynchronized=ctx?.getContextAttributes?.()?.desynchronized===true}catch{}
-  const submit=mask?.flush===false?null:hostMethod(ctx,'flush')
-  const setTransform=hostMethod(ctx,'setTransform')
-  const putImageData=!!hostMethod(ctx,'putImageData')
+  if(enabled('desynchronized'))try{desynchronized=ctx?.getContextAttributes?.()?.desynchronized===true}catch{}
+  const submit=method('flush')
+  const setTransform=method('setTransform')
+  const putImageData=!!method('putImageData')
   // Test constructor aliasing with a scratch pixel. It does not guarantee
   // that a particular canvas accepts a view into WebAssembly memory.
-  if(putImageData)try{
+  if(putImageData&&enabled('imageDataView'))try{
     const pixel=new Uint8ClampedArray(8).subarray(4)
     const image=new scope.ImageData(pixel,1,1)
     imageDataView=image.data.buffer===pixel.buffer&&image.data.byteOffset===pixel.byteOffset
   }catch{}
   const capabilities={flush:!!submit,desynchronized,
-    createPattern:mask?.createPattern!==false&&!!hostMethod(ctx,'createPattern'),setTransform:!!setTransform,
+    createPattern:!!method('createPattern'),setTransform:!!setTransform,
     putImageData,imageDataView}
-  const fillRect=hostMethod(ctx,'fillRect')
-  return {capabilities,submit,setTransform,beginPath:hostMethod(ctx,'beginPath'),
-    fillRect,drawImage:hostMethod(ctx,'drawImage'),
+  const fillRect=method('fillRect')
+  const methods={capabilities,submit,setTransform,beginPath:method('beginPath'),
+    fillRect,drawImage:method('drawImage'),
     canSnapshot:!!(capabilities.createPattern&&setTransform&&fillRect)}
+  // A binder and a legacy mask must preserve the same explicit vetoes.
+  // Actual screen attributes alone cannot veto an option on a new spare.
+  if(mask?.desynchronized===false)methods.allowDesynchronized=false
+  if(mask?.imageDataView===false)methods.allowImageDataView=false
+  if(mask?.drawImage===false)methods.allowDrawImage=false
+  return methods
 }
 
 function openContext(canvas,{desynchronized=false,onMode}={}){
@@ -606,8 +610,8 @@ function probeTiming(scope=globalThis){
     setTimeout:clear&&later,clearTimeout:later&&clear,
     requestAnimationFrame:cancel&&request,cancelAnimationFrame:request&&cancel,
     createCanvas:hostMethod(scope,'createCanvas')||(typeof Surface==='function'?(w,h)=>new Surface(w,h):null),
-    probeContext:ctx=>probeContext(ctx,scope),
-    bindContext:ctx=>bindContext(ctx,scope)
+    probeContext:(ctx,mask)=>probeContext(ctx,scope,mask),
+    bindContext:(ctx,mask)=>bindContext(ctx,scope,mask)
   }
 }
 
@@ -616,6 +620,15 @@ function probeTiming(scope=globalThis){
 function hostListener(handler){
   const receive=value=>handler?.(value)
   return {receive,clear(){handler=null}}
+}
+
+// Detachment is best-effort. Disarm the forwarding listener first so even
+// a failed asynchronous unsubscribe cannot deliver to a released owner.
+function detachHost(off){
+  try{
+    const result=off()
+    if(result?.then)Promise.resolve(result).catch(()=>{})
+  }catch{}
 }
 
 // An optional application adapter supplies onX(listener) => unsubscribe
@@ -630,12 +643,12 @@ function bindHostEvents(source,handlers={}){
     const listen=hostMethod(source,key)
     if(listen){
       const {receive,clear}=hostListener(handler)
-      const off=hostMethod(source,'off'+name)
+      const off=()=>hostMethod(source,'off'+name)?.(receive)
       try{
         const unsubscribe=listen(receive)
-        detach.push({clear,off:typeof unsubscribe==='function'?unsubscribe:()=>off?.(receive)})
+        detach.push({clear,off:typeof unsubscribe==='function'?unsubscribe:off})
         continue
-      }catch{clear();try{off?.(receive)}catch{}}
+      }catch{clear();detachHost(off)}
     }
     if(name!=='VisibilityChange')continue
     const doc=hostProperty(source,'document')??hostProperty(globalThis,'document')
@@ -650,42 +663,74 @@ function bindHostEvents(source,handlers={}){
     try{
       add('visibilitychange',change)
       detach.push({clear,off})
-    }catch{clear();try{off()}catch{}}
+    }catch{clear();detachHost(off)}
   }
   return ()=>{
     const all=detach.splice(0)
     for(const entry of all)entry.clear()
-    for(const {off} of all)try{off()}catch{}
+    for(const {off} of all)detachHost(off)
   }
 }
 
 // Register owned resources only, in cancellation order (slot before loader,
 // loader before an owned store). Start every cleanup synchronously, even if
 // another resource fails. Waiting for one adapter must not block the others.
-function createResourceLifecycle(resources,{events,onError,onLowPower,onThermal}={}){
-  if(!Array.isArray(resources)||resources.some(r=>!r||typeof r!=='object'))
+function createResourceLifecycle(resources,{events,onError,onLowPower,onThermal,resumeCache=false}={}){
+  if(!Array.isArray(resources)||resources.some(r=>!r||typeof r!=='object'&&typeof r!=='function'))
     throw TypeError('expected resource list')
   for(const fn of [onError,onLowPower,onThermal])
     if(fn!=null&&typeof fn!=='function')throw TypeError('expected host callback')
   resources=[...new Set(resources)]
   let disposed=false,disposal,pending=0,lastError=null,off
-  async function invoke(action){
-    if(disposed&&action!=='dispose')return
+  // Publish a ticket before entering any host method, including unsubscribe.
+  // A synchronous abort handler may call the same action or return its ticket.
+  const dispatching=new Map()
+  // Opposite intent invalidates the old synchronous pass permanently. A
+  // hide following a nested show must start afresh, even inside the first
+  // hide. Visibility and memory remain independent.
+  const opposite={show:'hide',hide:'show',pressure:'resume',resume:'pressure'}
+  function invoke(action){
+    if(disposed)return action==='dispose'?disposal:Promise.resolve()
+    if(dispatching.has(action))return dispatching.get(action)
+    dispatching.delete(opposite[action])
+    let finish
+    const ticket=new Promise(resolve=>{finish=resolve})
+    dispatching.set(action,ticket)
+    if(action==='dispose'){
+      disposed=true
+      disposal=ticket
+      off?.()
+      off=null
+    }
+    finish(dispatch(action,ticket))
+    dispatching.delete(action)
+    if(disposed)resources=[]
+    return ticket
+  }
+  async function dispatch(action,ticket){
     pending++
+    const current=()=>dispatching.get(action)===ticket&&(!disposed||action==='dispose')
     let failure
     const waiting=[]
     function failed(error){
       failure??=error||Error('resource '+action+' failed')
-      lastError=String(failure.message??failure)
-      try{onError?.(error,action)}catch{}
+      try{lastError=String(failure.message??failure)}catch{lastError='resource '+action+' failed'}
+      try{
+        const notification=onError?.(error,action)
+        if(notification?.then)Promise.resolve(notification).catch(()=>{})
+      }catch{}
     }
     try{
       for(const resource of resources){
-        if(disposed&&action!=='dispose')break
+        if(!current())break
         try{
-          const fn=resource[action]??(action==='hide'?resource.pressure:null)
+          // An adapter getter can itself dispatch another host event.
+          let fn=resource[action]
+          if(fn==null&&action==='hide'&&current())fn=resource.pressure
+          if(fn==null&&action==='resume'&&resumeCache===true&&current())fn=resource.resumeCache
+          if(!current())break
           const result=fn?.call(resource)
-          if(result?.then)waiting.push(Promise.resolve(result).catch(failed))
+          if(result!==ticket&&result?.then)waiting.push(Promise.resolve(result).catch(failed))
         }catch(error){failed(error)}
       }
       if(waiting.length)await Promise.all(waiting)
@@ -700,21 +745,19 @@ function createResourceLifecycle(resources,{events,onError,onLowPower,onThermal}
         (typeof resource.stats==='function'?resource.stats():null))
       return {disposed,pending,lastError,resources:states}
     },
-    dispose(){
-      if(disposed)return disposal
-      disposed=true
-      off?.()
-      off=null
-      disposal=invoke('dispose')
-      resources=[]
-      return disposal
-    }
+    dispose:()=>invoke('dispose')
   }
   // DOM dispatch ignores returned promises. Errors remain observable through
   // onError/stats and direct method calls still reject.
+  function notify(action){
+    // A host can echo the same event and return this callback's result.
+    // Joining a catch() of our own ticket would create a promise cycle.
+    if(dispatching.has(action))return Promise.resolve()
+    return invoke(action).catch(()=>{})
+  }
   if(events)off=bindHostEvents(events,{
-    onVisibilityChange:visible=>invoke(visible?'show':'hide').catch(()=>{}),
-    onMemoryWarning:()=>invoke('pressure').catch(()=>{}),
+    onVisibilityChange:visible=>notify(visible?'show':'hide'),
+    onMemoryWarning:()=>notify('pressure'),
     onLowPower,onThermal
   })
   return api

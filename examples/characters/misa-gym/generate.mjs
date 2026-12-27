@@ -21,12 +21,13 @@ function bundle(local){
   return {engine,rights}
 }
 
-export function gymProject(target,lang='zh',local,packActor){
+export function gymProject(target,lang='zh',local,packActor,{retained=false}={}){
   if(!Object.hasOwn(labels,lang))throw Error('Gym locale')
   const {files,meta}=gymAssets(local,1,packActor)
   const {rights,engine}=bundle(local)
   const uuid=randomUUID(),name=labels[lang].title+' '+lang.toUpperCase()+(local?' LOCAL':'')
   const page=stagePage(text('index.ink.in'),'gym').replace('// ENGINE',()=>engine)
+    .replace('/* SURFACE */false',retained===true?'{exclusive:true,retained:true}':'false')
     .replace('/* META */null',()=>JSON.stringify(meta))
     .replace('/* LOCALE */null',()=>JSON.stringify(labels[lang]))
   mkdirSync(target)

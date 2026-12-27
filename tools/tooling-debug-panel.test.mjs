@@ -33,6 +33,17 @@ function fixture(){
   return {doc,root,value,writes:()=>writes}
 }
 
+test('panel: uncacheable requests do not invent a table lookup',()=>{
+  const {root,value}=fixture(),cache={requestHitRate:0,queryHitRate:null}
+  const panel=createDebugPanel(root,()=>({cache}))
+  assert.equal(value('requests'),'0.0%')
+  assert.equal(value('queries'),'—')
+  cache.queryHitRate=0.5
+  panel.refresh()
+  assert.equal(value('queries'),'50.0%')
+  panel.dispose()
+})
+
 test('panel: closed windows use submission time, exact draw p95 and genuine missing signals',()=>{
   const {root,value,writes}=fixture()
   let reads=0

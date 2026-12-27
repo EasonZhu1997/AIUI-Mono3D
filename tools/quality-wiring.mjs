@@ -1,4 +1,4 @@
-// Run in the temporary integration export with quality-wiring.patch applied.
+// Exercise package self-references in a checkout or a source archive.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createStage} from 'aiui-mono3d/stage'

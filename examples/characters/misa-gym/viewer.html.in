@@ -118,9 +118,18 @@ const canvas=$('stage'),ctx=canvas.getContext('2d'),camera=new SceneCamera({simu
 const decode=raw=>Uint8Array.from(atob(raw),c=>c.charCodeAt(0))
 const surface={createImageData:(w,h)=>ctx.createImageData(w,h),putImageData:(p,x,y)=>ctx.putImageData(p,x,y),flush(){}}
 const gym=createGym(surface,{meta:catalog,read:id=>decode(files[id]),camera,onChange:render,onSubmit:progress,
+  surface:(location.hash==='#mono3d-surface'||location.hash==='#mono3d-performance')&&
+    {exclusive:true,retained:true,synchronous:true,ImageData:globalThis.ImageData},
+  performance:location.hash==='#mono3d-performance',
   onError:()=>{if(monitor)showStats()}})
+function restoreGym(){
+  gym.invalidate()
+  // While paused, a restored surface may be the last submission.
+  if(monitor)showStats()
+}
+canvas.addEventListener?.('contextrestored',restoreGym)
 let ui,drag,pan=0,tilt=0,roll=0
-const monitor=location.hash==='#mono3d-stats'?$('stats'):null
+const monitor=location.hash==='#mono3d-stats'||location.hash==='#mono3d-performance'?$('stats'):null
 // Keep the last 60 successful draws even after the capture buffer fills.
 // Sort a scratch copy only when publishing a reading.
 const costs=monitor&&new Float64Array(60).fill(Infinity),ordered=monitor&&new Float64Array(60)
@@ -163,7 +172,7 @@ function showStats(at,changed=false){
     monitorP95=ordered[Math.ceil(.95*Math.min(measured,costs.length))-1].toFixed(2)
     ranked=measured
   }
-  const profile=s.lowPower?'low power':s.profile?.adaptive?'adaptive':'fixed'
+  const profile=s.lowPower?'low power':s.performance?'dynamic':s.profile?.adaptive?'adaptive':'fixed'
   const hit=s.hitRate==null?'—':(s.hitRate*100).toFixed(1)+'%'
   const error=assetError?'load':s.lastErrorPhase
   const prefix=s.state+' · '+s.hz+' Hz · '
@@ -334,7 +343,10 @@ $('demo').onchange=()=>{
 $('close').onclick=()=>$('other').close()
 $('other').onclose=()=>{frame.removeAttribute('srcdoc');if(!document.hidden)gym.show()}
 document.onvisibilitychange=()=>{if(document.hidden)hideGym();else if(!$('other').open)return gym.show()}
-window.onpagehide=e=>{if(e.persisted)hideGym();else gym.dispose()}
+window.onpagehide=e=>{
+  if(e.persisted)hideGym()
+  else{canvas.removeEventListener?.('contextrestored',restoreGym);gym.dispose()}
+}
 window.onpageshow=()=>{if(!$('other').open&&!document.hidden)gym.show()}
 locale()
 if(!document.hidden)gym.show()

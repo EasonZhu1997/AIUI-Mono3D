@@ -3,11 +3,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 
-const stats='#mono3d-stats'
 const known=new Set(['index.html','recording.html','demo.html','Misa-Gym.html',
   'Misa-360.html','Misa-eye-v3.html','Misa-TaiChi.html','stage.html','cube.html'])
 export function pageLabel(input,split,index){
-  const suffix=input.endsWith(stats)?stats:''
+  const suffix=input.match(/#mono3d-(?:stats|performance)$/)?.[0]??''
   const name=input.slice(0,input.length-suffix.length).split(/[\\/]/).at(-1)
   // The scripts in the document identify the developer build, regardless
   // of where it was unpacked or whether the filename has been changed.

@@ -26,6 +26,8 @@ stage.setPaused(false)
 
 ## 档位、准备和释放
 
+画质档可选 `performance:true`、`sustainedLoad:true` 和 `onDemand:true`，默认关闭。Eye 的 R2、B 还可在正缓存预算下选择 `adaptiveCache:true`。用 `resourceStats()` 读取所属内存，聚合时只登记外层控制器。见[负载判定与回退](../../docs/PERFORMANCE.md)。
+
 ```js
 import {createQualityStage} from 'aiui-mono3d/quality'
 import {createQualityEye,qualityKernels} from 'aiui-mono3d/quality/eye'
