@@ -1,0 +1,197 @@
+{
+  "date": "2026-12-27",
+  "host": "Darwin 27.3.0 arm64, Node 24.14.0",
+  "baseline": "4f6fe35379a42fa48f1a4736a5bb41790f4efb28",
+  "sample": "d2068e3",
+  "sha256": {
+    "demo.html": "9a392d1a14b6197de22a3a27812b6af3760af079e21ce8f99dd4f2d12370b613",
+    "index.html": "ad277c106592f140af3e190d10fd725a25c8367585ee0286318058486355c2e8",
+    "assets/mono3d.wasm": "d6ab6add121d1cb64c7f7fb9ba6f68b0c990182c2d3bf224b53863935303fd17",
+    "lib/mono3d.js": "ff0f26321d4dd7f1c81bdf641226a2b0515085fa56511ccb63d89cd8c774740a",
+    "lib/matrix.js": "247520bf6a3326bb24df7b5361c5bb0da9e4d6ddef262cd4447dfc63189ab2e1",
+    "lib/sequence.js": "12b828ce989af5caf610f61855540f702d8b09945f8bca9fee3d1a540013223b",
+    "examples/horse.js": "c57735b876c2a99a9119c800a52bf37cdf541d2511df82c77d55714c85bc21d0",
+    "tools/glb/scene.mjs": "da92c292f13c45546cc7e155f15c21471d6901a06532033d8b60ed7c8dad12b5",
+    "tools/glb/package-lock.json": "24c701a4cfffb28ad218dd6b0134c5db730659f3168523ab09ad0018e762d3df",
+    "tools/compare-runtime.mjs": "6bc83ae0812a1b9e9cabba8360b2353bc73c588dfa3cdad90b273d1f67f3cd6d",
+    "lib/asset-io.js": "191ecc91d621842c4edeb662423bbd39c180249c8316266612374f53328e9a37",
+    "lib/assets.js": "cfa429878bf15d4349ed75697806885563cfabb051eccb361bce8d4be9a770fe",
+    "lib/dynamic.js": "25001b0dccab516a014d0bae6bb4089706f3f39f659ba037f7aa079daf7bd1a1",
+    "lib/rg-direct.js": "6ddae807bbc2665a8af9f31ffdfe2c2e8709b47013d1576015b70a33d31459a9",
+    "examples/characters/misa-gym/viewer.html.in": "fe857bc595468a28d0ff34c7ed005d402d11a5138ec48d57b40cd26e1dfa9f48",
+    "tools/resource-promises.mjs": "21631e740bb28096cf7bdcecca4ccd46f603c456faaf42a65a1bf0f4ef95d0fd",
+    "examples/characters/monkey-v3/Honey.glb": "d4dc9a435d99a5cb91169043539bf9abc56c1fd7fba9cad4a142ef7bb8c050f2",
+    "examples/characters/misa-360/Misa.glb": "896479c6c2099bcd999fb64dafe03b1f359ac5a1f5577503c31747fa36281e1b",
+    "examples/characters/misa-eye-v3/Misa-eye-v3.glb": "8f1725ec37076c0f61321a51b8729bb3c104ec9dae6e71c4fabbefbb7d7fe6db",
+    "tools/raster-bench.mjs": "eace339baa26fd86c925f3b2fbee6031cec8bcbcde1cdde72a3d87171bbed257",
+    "lib/raster-cache.js": "0af6be6e2b3169b177a38f4c71c8a2c2c9a0a9b5323db9a895a3a173290d7a61"
+  },
+  "rasterHits": {
+    "keys": 4, "keyBytes": 648, "pixels": [4, 3], "drawsPerRound": 100000, "warmupHits": 5000,
+    "columns": ["arm", "rounds", "p50Ms", "p95Ms", "approxV8HeapAllocatedBytes"],
+    "rows": [
+      ["baseline", 6, 337.812, 379.363, 752767040],
+      ["current", 6, 197.387, 201.871, 5014288]
+    ]
+  },
+  "wallMs": {
+    "columns": ["scene", "rounds", "warmupPerRound", "samplesPerRound", "p50Base", "p50Sample", "p95Base", "p95Sample", "meanMsPerRoundBaseSample"],
+    "rows": [
+      ["body 1x", 5, 12, 72, 2.137, 2.135, 2.6297, 2.64, [[2.1835, 2.2365], [2.2059, 2.1778], [2.197, 2.1975], [2.1948, 2.2168], [2.2161, 2.2005]]],
+      ["body 2x", 5, 12, 72, 4.5026, 4.5717, 6.7522, 6.3479, [[4.2528, 4.2884], [5.2742, 6.0946], [5.1763, 5.0893], [4.8875, 4.8999], [4.8467, 5.0713]]],
+      ["shoulder 1x", 5, 12, 72, 2.7195, 2.7015, 4.1642, 4.313, [[2.8732, 2.9396], [2.9409, 3.0373], [3.2303, 3.2471], [2.7799, 2.7711], [2.7448, 2.6683]]],
+      ["shoulder 2x", 5, 12, 72, 5.5821, 5.5101, 6.958, 6.9711, [[5.747, 5.754], [5.7571, 5.5946], [5.5179, 5.539], [5.6268, 5.4889], [5.9021, 5.9875]]],
+      ["head 1x", 5, 12, 72, 2.465, 2.4284, 3.2641, 3.3811, [[2.7251, 2.6266], [2.5113, 2.4994], [2.4529, 2.4799], [2.5246, 2.4999], [2.5709, 2.5473]]],
+      ["head 2x", 5, 12, 72, 5.0253, 5.0472, 6.5443, 6.6049, [[5.3209, 5.3281], [5.2464, 5.2154], [5.0467, 5.1711], [5.0662, 5.125], [5.1639, 5.1106]]],
+      ["hoof 1x", 5, 12, 72, 1.1974, 1.1986, 1.9127, 2.02, [[1.1949, 1.2219], [1.2286, 1.2367], [1.2169, 1.2276], [1.2193, 1.2396], [1.543, 1.5744]]],
+      ["hoof 2x", 5, 12, 72, 2.0188, 1.9961, 2.8634, 2.9469, [[2.1197, 2.0701], [2.1441, 2.2622], [2.0771, 2.0366], [2.0701, 1.9883], [1.9849, 2.0156]]],
+      ["body auto bake", 10, 0, 1, 35.604, 36.1342, 44.353, 41.2145, [[44.353, 41.2145], [35.9471, 39.6164], [38.3162, 36.3236], [32.9153, 34.3876], [33.0535, 32.7822], [35.604, 33.7366], [40.1853, 36.1342], [36.7728, 36.9222], [34.841, 37.1065], [32.3643, 34.3426]]],
+      ["shoulder auto bake", 10, 0, 1, 41.229, 41.7413, 46.9336, 45.102, [[46.9336, 45.102], [42.2775, 43.8534], [39.4592, 40.1007], [40.8427, 40.9899], [41.229, 43.9655], [43.5095, 40.3148], [39.3684, 39.7905], [44.7325, 42.565], [44.818, 41.7413], [40.2813, 42.1606]]],
+      ["head auto bake", 10, 0, 1, 45.5242, 47.2773, 48.647, 50.3707, [[45.5327, 45.6911], [48.647, 47.2773], [45.5242, 50.3707], [48.0963, 48.0071], [46.8644, 47.756], [45.0895, 46.3644], [45.5749, 48.0496], [44.3271, 46.8612], [45.1581, 48.3413], [45.429, 45.2895]]],
+      ["monkey-v3/Honey.glb 1x", 5, 8, 40, 3.1343, 3.1079, 4.0724, 3.913, [[3.2597, 3.2763], [3.4968, 3.3612], [3.0957, 3.1412], [3.1952, 3.0825], [3.1302, 3.1193]]],
+      ["monkey-v3/Honey.glb 2x", 5, 8, 40, 8.3995, 8.4322, 11.1319, 11.4965, [[8.8022, 8.6221], [8.581, 8.6065], [8.9588, 9.1831], [8.6089, 8.749], [9.0965, 9.0773]]],
+      ["misa-360/Misa.glb 1x", 5, 8, 100, 0.8467, 0.847, 1.3355, 1.4572, [[0.8695, 0.8824], [0.9454, 0.9154], [0.9841, 1.0401], [0.9008, 0.9647], [0.8346, 0.8515]]],
+      ["misa-360/Misa.glb 2x", 5, 8, 100, 1.8206, 1.837, 2.2641, 2.4224, [[1.8466, 1.9172], [1.8861, 1.8745], [1.8966, 1.9216], [1.9004, 1.9215], [1.8697, 1.9349]]],
+      ["misa-eye-v3/Misa-eye-v3.glb 1x", 5, 8, 100, 0.8064, 0.7983, 1.2309, 1.1583, [[0.8608, 0.8629], [0.853, 0.8375], [0.8907, 0.8627], [0.8912, 0.858], [0.858, 0.8278]]],
+      ["misa-eye-v3/Misa-eye-v3.glb 2x", 5, 8, 100, 1.9623, 1.9413, 2.5842, 2.432, [[2.1204, 1.9764], [2.0258, 2.002], [2.0202, 2.021], [1.988, 2.0018], [2.0432, 2.0312]]]
+    ],
+    "unequalFrames": 0,
+    "unequalEncodings": 0
+  },
+  "separateTrend1121170": {
+    "columns": ["case", "firstDeltaPct", "recheckDeltaPct"],
+    "rows": [
+      ["body 1x1 median_ms", 0.0932, [-0.04675, 1.58953, -1.70037, 1.25874]],
+      ["body 1x1 p95_ms", 6.42447, [-9.94975, -2.12001, -11.76471, -5.15196]],
+      ["body 2x2 median_ms", 0.12095, [-0.84337, -2.08134, -4.03075, 1.431]],
+      ["body 2x2 p95_ms", 6.57652, [1.7354, 3.04122, -5.04314, 1.93452]],
+      ["shoulder 1x1 median_ms", -0.22901, [-0.19417, -0.61045, 0.75988, 1.2067]],
+      ["shoulder 1x1 p95_ms", 11.07492, [3.14654, 0.03034, -11.47051, 3.00217]],
+      ["shoulder 2x2 median_ms", 0.38175, [-0.68182, -5.01367, -2.27816, 0.64516]],
+      ["shoulder 2x2 p95_ms", 1.40079, [-3.10775, -7.52186, -11.17528, 3.61799]],
+      ["head 1x1 median_ms", -0.08421, [2.23158, -1.00083, 3.63864, 0.12443]],
+      ["head 1x1 p95_ms", 2.71331, [0.29206, -7.46634, 12.84861, -13.8011]],
+      ["head 2x2 median_ms", -1.86348, [-3.43176, -0.61501, 4.12201, -1.91764]],
+      ["head 2x2 p95_ms", -2.68331, [0.45334, -6.26624, 4.57965, -11.5803]],
+      ["hoof 1x1 median_ms", -0.16667, [-0.08375, 2.20901, 0.24814, -0.50125]],
+      ["hoof 1x1 p95_ms", -15.69738, [-2.69699, 7.10692, -7.69669, -6.08147]],
+      ["hoof 2x2 median_ms", -4.13965, [-0.51387, 0.62794, -3.03337, 1.04548]],
+      ["hoof 2x2 p95_ms", 0.51718, [-6.26283, -5.64891, 13.25879, -1.93182]]
+    ]
+  },
+  "resources": {
+    "columns": ["case", "promises4255309", "promises9aee932", "promisesSample", "pairs", "medianDeltaPctVs9aee932", "madPctPoints", "threeRunMediansPct"],
+    "rows": [
+      ["reopen", 330, 293, 305, 48, 0.33819, 2.83824, [2.00898, -0.03011, -1.8128]],
+      ["hit", 132, 115, 113, 48, -1.02594, 5.03364, [1.2146, -1.66577, -1.43897]],
+      ["cold", 250, 215, 213, 48, 0.00426, 4.37162, [0.09165, -0.51934, 0.11134]],
+      ["web", 345, 310, 308, 48, 0.30609, 2.97483, [0.68099, 0.37755, 0.19094]],
+      ["switch", 337, 278, 276, 48, 0.57826, 3.49754, [3.13857, -0.16884, -1.12023]],
+      ["shared", 356, 301, 297, 48, -0.58746, 4.14814, [-0.22293, -1.34807, -1.33946]],
+      ["pressure", 311, 262, 260, 48, 1.47577, 3.95143, [2.08179, -1.26858, 2.01714]]
+    ],
+    "stalls": [
+      {
+        "label": "baseline",
+        "held": 0,
+        "tracked": 0,
+        "live": [],
+        "arrayBuffers": 835695
+      },
+      {
+        "label": "cancelled with host still pending",
+        "held": 12,
+        "tracked": 44,
+        "live": [],
+        "arrayBuffers": 835695
+      },
+      {
+        "label": "late results drained",
+        "held": 0,
+        "tracked": 44,
+        "live": [],
+        "arrayBuffers": 835695
+      }
+    ]
+  },
+  "jobsVsD3497a3": {
+    "columns": ["nodeMajor", "mode", "approxV8BytesBeforeAfter", "medianDeltaNs", "madNs", "medianProcessCpuDeltaNs", "framesAtDuplicateBeforeAfter"],
+    "rows": [
+      ["22", "dynamic", [16.19696, 168.2104], 21.90639, 2.92514, 19.05333, [[2, 3], [2, 2]]],
+      ["22", "direct", [240.60757, 352.50357], 14.38861, 2.27181, 13.10333, [[1, 2], [1, 1]]],
+      ["24", "dynamic", [19.58048, 172.06901], 16.02875, 1.54223, 15.79333, [[2, 3], [2, 2]]],
+      ["24", "direct", [240.32283, 352.53131], 12.88, 2.56833, 12.22667, [[1, 2], [1, 1]]]
+    ]
+  },
+  "controlsVs563de37": {
+    "sourceHTML": "76bca1fd09a40261f576b86a52d0fa3b505aa6dbc6c2f4d2bc1c170bdb45c4a1",
+    "sourceMatchesTemplate": true,
+    "candidateTemplate": "fe857bc595468a28d0ff34c7ed005d402d11a5138ec48d57b40cd26e1dfa9f48",
+    "runs": [
+      {
+        "fragment": "",
+        "observations": 445,
+        "events": 10,
+        "matched": "6acbd740804685781c7c500cfde0027513d1c40eb8363dd8cef683492df92975",
+        "before": {
+          "submits": 360,
+          "status": 370,
+          "stats": 0,
+          "report": 0,
+          "queries": 1125,
+          "labels": 362,
+          "display": 0,
+          "timeWrites": 237,
+          "sliderWrites": 244,
+          "controlWrites": 1366,
+          "handlerBindings": 35
+        },
+        "after": {
+          "submits": 360,
+          "status": 10,
+          "stats": 0,
+          "report": 0,
+          "queries": 7,
+          "labels": 28,
+          "display": 0,
+          "timeWrites": 237,
+          "sliderWrites": 244,
+          "controlWrites": 229,
+          "handlerBindings": 7
+        }
+      },
+      {
+        "fragment": "#mono3d-stats",
+        "observations": 450,
+        "events": 10,
+        "matched": "3ec2339b171dd61f83e441066458857ce00f4b8b17f30d4b0534ab46b9e6698e",
+        "before": {
+          "submits": 360,
+          "status": 370,
+          "stats": 108,
+          "report": 4,
+          "queries": 1125,
+          "labels": 362,
+          "display": 35,
+          "timeWrites": 237,
+          "sliderWrites": 244,
+          "controlWrites": 1367,
+          "handlerBindings": 35
+        },
+        "after": {
+          "submits": 360,
+          "status": 10,
+          "stats": 108,
+          "report": 4,
+          "queries": 7,
+          "labels": 28,
+          "display": 35,
+          "timeWrites": 237,
+          "sliderWrites": 244,
+          "controlWrites": 230,
+          "handlerBindings": 7
+        }
+      }
+    ]
+  }
+}

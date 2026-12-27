@@ -1,0 +1,403 @@
+// Optional content-addressed byte loader. Keep manifests local and trusted.
+// No entry point in the renderer imports this module.
+import {memoryStore,sha256} from './asset-io.js'
+
+function aborted(){
+  const error=Error('asset load cancelled')
+  error.name='AbortError'
+  return error
+}
+function check(signal){
+  if(signal?.aborted)throw aborted()
+}
+// Keep observing late rejections, but release our waiter even when the host
+// ignores abort. A stale operation must not hold a slot or a queue permit.
+async function untilAssetAbort(task,signal){
+  let stop
+  try{
+    return await new Promise((resolve,reject)=>{
+      stop=()=>reject(aborted())
+      signal.addEventListener('abort',stop)
+      Promise.resolve(task).then(resolve,reject)
+      if(signal.aborted)stop()
+    })
+  }finally{signal.removeEventListener('abort',stop)}
+}
+function size(n){
+  return Number.isSafeInteger(n)&&n>0
+}
+function pin(item){
+  if(!size(item?.bytes)||typeof item.sha256!=='string'||!/^[a-f0-9]{64}$/.test(item.sha256))
+    throw RangeError('invalid asset pin')
+  return {bytes:item.bytes,sha256:item.sha256}
+}
+
+// Copy the descriptors. A host mutating the JSON after construction must
+// never change a request that has already passed validation.
+function assetCatalog(manifest,version,maxChunkBytes){
+  if(typeof version!=='string'||!version.trim()||manifest?.version!==version||manifest.format!==1)
+    throw Error('asset manifest version mismatch')
+  if(!Array.isArray(manifest.assets)||!manifest.assets.length)throw RangeError('empty manifest')
+  const assets=new Map(),sizes=new Map()
+  for(const item of manifest.assets){
+    const asset=pin(item),{id,chunks}=item
+    if(typeof id!=='string'||!id.trim()||assets.has(id)||!Array.isArray(chunks)||!chunks.length)
+      throw RangeError('invalid or duplicate asset')
+    let sum=0
+    asset.chunks=chunks.map(chunk=>{
+      const part=pin(chunk),old=sizes.get(part.sha256)
+      if(part.bytes>maxChunkBytes||(old&&old!==part.bytes))throw RangeError('invalid chunk size')
+      sizes.set(part.sha256,part.bytes)
+      sum+=part.bytes
+      return part
+    })
+    if(sum!==asset.bytes)throw RangeError('invalid asset length')
+    assets.set(id,asset)
+  }
+  return assets
+}
+
+// Subscribe independently. The last subscriber cancels queued or active I/O.
+function subscribe(job,signal){
+  job.users++
+  return new Promise((resolve,reject)=>{
+    let finished=false
+    function finish(fn,value){
+      if(finished)return
+      finished=true
+      signal?.removeEventListener('abort',stop)
+      job.users--
+      if(!job.users&&!job.settled)job.cancel()
+      fn(value)
+    }
+    const stop=()=>finish(reject,aborted())
+    signal?.addEventListener('abort',stop)
+    job.promise.then(value=>finish(resolve,value),error=>finish(reject,error))
+    if(signal?.aborted)stop()
+  })
+}
+
+export class AssetLoader {
+  constructor(manifest,{version,read,digest=sha256,store,builtin={},concurrency=2,
+    maxBytes=8*1024*1024,maxChunkBytes=512*1024,retries=1,encodings=['identity']}={}){
+    if(!size(concurrency)||concurrency>32||!size(maxBytes)||!size(maxChunkBytes)||
+       !Number.isInteger(retries)||retries<0||retries>8)throw RangeError('invalid asset budget')
+    if(!Array.isArray(encodings)||encodings[encodings.length-1]!=='identity'||
+       encodings.some(e=>!['br','gzip','identity'].includes(e))||new Set(encodings).size!==encodings.length)
+      throw RangeError('expected unique encodings ending in identity')
+    if(typeof digest!=='function'||(read!=null&&typeof read!=='function')||
+       (store!=null&&(typeof store.get!=='function'||typeof store.put!=='function')))
+      throw TypeError('invalid asset adapter')
+    this.assets=assetCatalog(manifest,version,maxChunkBytes)
+    // Borrow existing packaged bytes. Recheck each slice before use just
+    // like a cache hit, without copying the built-in model into storage.
+    this.builtin=new Map()
+    for(const [id,data] of Object.entries(builtin)){
+      const asset=this.assets.get(id)
+      if(!asset||!(data instanceof Uint8Array)||data.byteLength!==asset.bytes)
+        throw RangeError('invalid built-in asset '+id)
+      let at=0
+      for(const part of asset.chunks){
+        this.builtin.set(part.sha256,data.subarray(at,at+part.bytes))
+        at+=part.bytes
+      }
+    }
+    Object.defineProperty(this,'version',{value:version,enumerable:true})
+    this.read=read
+    this.digest=digest
+    this.ownsStore=store===undefined
+    this.store=this.ownsStore?memoryStore():store
+    this.encodings=encodings.slice()
+    this.retries=retries
+    this.concurrency=concurrency
+    this.maxBytes=maxBytes
+    this.jobs=new Map()
+    this.loads=new Set()
+    this.disposed=false
+    this.queue=[]
+    this.active=0
+    this.reserved=0
+    this.stats={requests:0,receivedBytes:0,builtin:0,hits:0,shared:0,invalid:0,writes:0,
+      skipped:0,storageErrors:0,peakActive:0,peakBytes:0,lastError:null}
+  }
+
+  // Preserve the existing stats object. RAM cache and assembly are separate
+  // budgets; neither includes returned arrays, native buffers or Wasm.
+  resourceStats(){
+    const cache=typeof this.store?.stats==='function'?this.store.stats():null
+    return {bytes:this.reserved,peak:this.stats.peakBytes,cacheBytes:cache?.bytes??0,
+      cachePeak:cache?.peak??0,active:this.active,queued:this.queue.length,
+      blocked:this.disposed||this.reserved>=this.maxBytes,lastError:this.stats.lastError}
+  }
+  async pressure(){
+    for(const controller of [...this.loads])controller.abort()
+    // Wait only for our cancelled jobs, never for a native task that
+    // ignored its signal or for a new selection started by the host.
+    const pending=[]
+    for(const job of this.jobs.values())
+      if(job.controller.signal.aborted)pending.push(job.promise.catch(()=>{}))
+    // A caller-provided store may be shared by several loaders.
+    if(this.ownsStore)pending.push(this.store?.pressure())
+    await Promise.all(pending)
+  }
+  dispose(){
+    if(this.disposed)return this.disposal
+    this.disposed=true
+    this.disposal=this.pressure()
+    this.builtin.clear()
+    this.assets.clear()
+    this.read=this.store=this.digest=null
+    return this.disposal
+  }
+
+  async matches(data,part){
+    return data instanceof Uint8Array&&data.byteLength===part.bytes&&await this.digest(data)===part.sha256
+  }
+
+  async resolve(part,offline,signal){
+    check(signal)
+    const {store,stats}=this,hash=part.sha256
+    const local=this.builtin.get(hash)
+    if(local){
+      if(await this.matches(local,part)){stats.builtin++;return local}
+      this.builtin.delete(hash)
+      stats.invalid++
+      check(signal)
+    }
+    if(store){
+      let data
+      try{data=await store.get(hash,part.bytes)}
+      catch(error){
+        if(error?.code==='ASSET_DIGEST')stats.invalid++
+        else stats.storageErrors++
+      }
+      check(signal)
+      if(data!=null){
+        if(await this.matches(data,part)){stats.hits++;return data}
+        stats.invalid++
+      }
+    }
+    check(signal)
+    if(offline||!this.read)throw Error('offline cache miss '+hash)
+    let error
+    for(let round=0;round<=this.retries;round++)for(const encoding of this.encodings){
+      check(signal)
+      let data
+      try{
+        stats.requests++
+        const request={...part,encoding,signal}
+        data=await (this.digest===sha256?this.read(request):this.read(request,this.digest))
+        check(signal)
+        if(data instanceof ArrayBuffer)data=new Uint8Array(data)
+        if(data instanceof Uint8Array)stats.receivedBytes+=data.byteLength
+      }catch(e){
+        if(e?.code==='ASSET_DIGEST')stats.invalid++
+        error=e
+        continue
+      }
+      check(signal)
+      if(!await this.matches(data,part)){
+        stats.invalid++
+        error=Error('chunk length or SHA-256 mismatch '+hash)
+        continue
+      }
+      check(signal)
+      // A full, unavailable or failing cache does not invalidate verified RAM.
+      if(store){
+        try{
+          const written=await store.put(hash,data)
+          check(signal)
+          if(written===false)stats.skipped++
+          else{
+            const verified=await this.matches(await store.get(hash,part.bytes),part)
+            // An old readback must never delete a replacement from a retry.
+            check(signal)
+            if(verified)stats.writes++
+            else{
+              stats.storageErrors++
+              await store.remove?.(hash)
+            }
+          }
+        }catch{check(signal);stats.storageErrors++}
+      }
+      return data
+    }
+    check(signal)
+    throw error
+  }
+
+  pump(){
+    while(this.queue.length&&this.active<this.concurrency){
+      const job=this.queue.shift()
+      const finish=(fn,value)=>{
+        job.settled=true
+        if(this.jobs.get(job.key)===job)this.jobs.delete(job.key)
+        this.active--
+        fn(value)
+        this.pump()
+      }
+      this.active++
+      this.stats.peakActive=Math.max(this.stats.peakActive,this.active)
+      const signal=job.controller.signal
+      untilAssetAbort(this.resolve(job.part,job.offline,signal),signal)
+        .then(bytes=>finish(job.resolve,bytes),error=>finish(job.reject,error))
+    }
+  }
+
+  chunk(part,offline,signal){
+    check(signal)
+    // An offline reader must never depend on an in-flight network request.
+    const key=(offline?'local/':'')+part.sha256
+    let job=this.jobs.get(key)
+    if(job&&!job.controller.signal.aborted){
+      this.stats.shared++
+      return subscribe(job,signal)
+    }
+    job={key,part,offline,controller:new AbortController(),users:0,cancel:()=>{
+      const index=this.queue.indexOf(job)
+      if(index>=0){
+        this.queue.splice(index,1)
+        this.jobs.delete(key)
+        job.reject(aborted())
+      }
+      job.controller.abort()
+    }}
+    job.promise=new Promise((resolve,reject)=>{job.resolve=resolve;job.reject=reject})
+    this.jobs.set(key,job)
+    this.queue.push(job)
+    const result=subscribe(job,signal)
+    this.pump()
+    return result
+  }
+
+  // Range requests fetch and verify only intersecting whole chunks. A full
+  // request also authenticates the ordering against the asset's own digest.
+  async load(id,{offset=0,length,version=this.version,offline=false,signal:external,onProgress}={}){
+    check(external)
+    if(this.disposed)throw Error('asset loader disposed')
+    if(version!==this.version)throw Error('asset version mismatch')
+    const asset=this.assets.get(id)
+    if(!asset)throw RangeError('unknown asset '+id)
+    if(length===undefined)length=asset.bytes-offset
+    if(!Number.isSafeInteger(offset)||offset<0||!size(length)||length>asset.bytes-offset)
+      throw RangeError('invalid asset range')
+    if(length>this.maxBytes-this.reserved)throw RangeError('asset byte budget exceeded')
+    const controller=new AbortController(),signal=controller.signal
+    let out
+    const cancel=()=>controller.abort()
+    const release=()=>{
+      out=null
+      if(this.loads.delete(controller))this.reserved-=length
+    }
+    // Release synchronously on cancellation, before the next selection
+    // tests a single-asset budget. The old assembly can no longer publish.
+    this.loads.add(controller)
+    this.reserved+=length
+    this.stats.peakBytes=Math.max(this.stats.peakBytes,this.reserved)
+    try{
+      signal.addEventListener('abort',release)
+      external?.addEventListener('abort',cancel)
+      out=new Uint8Array(length)
+      const unique=new Map()
+      let start=0
+      for(const part of asset.chunks){
+        const end=start+part.bytes
+        if(end>offset&&start<offset+length){
+          if(!unique.has(part.sha256))unique.set(part.sha256,{part,starts:[]})
+          unique.get(part.sha256).starts.push(start-offset)
+        }
+        if(end>=offset+length)break
+        start=end
+      }
+      let copied=0,failure
+      const pending=unique.values()
+      const next=async()=>{
+        for(const {part,starts} of pending){
+          check(signal)
+          try{
+            const chunk=await this.chunk(part,offline,signal)
+            check(signal)
+            for(const at of starts){
+              const view=chunk.subarray(Math.max(0,-at),Math.min(part.bytes,length-at))
+              out.set(view,Math.max(0,at))
+              copied+=view.byteLength
+            }
+            onProgress?.({id,loaded:copied,total:length})
+          }catch(error){
+            check(signal)
+            // Finish independent chunks so retry needs only the missing ones.
+            if(!failure)failure=error||Error('chunk failed')
+          }
+        }
+      }
+      await Promise.all(Array.from({length:Math.min(unique.size,this.concurrency)},next))
+      check(signal)
+      if(failure)throw failure
+      if(copied!==length||(length===asset.bytes&&!await untilAssetAbort(this.matches(out,asset),signal)))
+        throw Error('asset length or SHA-256 mismatch')
+      check(signal)
+      return out
+    }catch(error){
+      if(!signal.aborted)this.stats.lastError=String(error?.message??error)
+      throw error
+    }finally{
+      release()
+      signal.removeEventListener('abort',release)
+      external?.removeEventListener('abort',cancel)
+    }
+  }
+}
+
+// One slot per visible actor. Publish only after asynchronous preparation
+// (e.g. Wasm instantiation) completes, retaining the last good frame on error.
+export class AssetSlot {
+  constructor(builtin){this.current=this.builtin=builtin;this.generation=0;this.disposed=false}
+  cancel(){
+    const request=this.pending
+    // We initiate the rejection. Its caller can still await the original
+    // promise after the replacement has finished without an unhandled event.
+    this.selection?.catch(()=>{})
+    this.pending=this.loading=this.selection=null
+    request?.abort()
+  }
+  pressure(){this.cancel()}
+  reset(){this.cancel();this.current=this.builtin;this.generation++}
+  dispose(){
+    if(this.disposed)return
+    this.disposed=true
+    this.cancel()
+    this.current=this.builtin=null
+  }
+  select(loader,id,options={}){
+    if(options.signal?.aborted)return Promise.reject(aborted())
+    if(this.disposed)return Promise.reject(Error('asset slot disposed'))
+    this.cancel()
+    const request=this.pending=new AbortController()
+    const result=this.prepareAsset(request,loader,id,options)
+    if(this.pending===request)this.selection=result
+    return result
+  }
+  async prepareAsset(request,loader,id,{prepare=bytes=>bytes,signal,...options}){
+    const stop=()=>{if(this.pending===request)this.cancel()}
+    signal?.addEventListener('abort',stop)
+    try{
+      const task=loader.load(id,{...options,signal:request.signal})
+      const loading=untilAssetAbort(task,request.signal)
+      if(this.pending===request)this.loading=loading
+      const bytes=await loading
+      check(request.signal)
+      this.loading=null
+      const candidate=await untilAssetAbort(prepare(bytes,request.signal),request.signal)
+      check(request.signal)
+      this.current=candidate
+      this.generation++
+      return candidate
+    }catch(error){
+      check(request.signal)
+      throw error
+    }finally{
+      signal?.removeEventListener('abort',stop)
+      if(this.pending===request)this.pending=this.loading=this.selection=null
+    }
+  }
+}

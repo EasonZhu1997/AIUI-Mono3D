@@ -17,7 +17,7 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url))
 const text=p=>read(p).toString('utf8').replaceAll('\r\n','\n')
 const files=['lib/matrix.js','lib/mono3d.js','examples/horse.js',
              'lib/tubes.js','examples/orbit.js','examples/tubes.js',
-             'vendor/canvas-boost/canvas-boost.js','lib/showcase.js']
+             'lib/host-capabilities.js','lib/canvas-boost-host.js','vendor/canvas-boost/canvas-boost.js','lib/showcase.js']
 const engine=bundleModules(files)
 const license=text('LICENSE')+'\nAIUI Canvas Boost 0.4.0\n'+text('vendor/canvas-boost/LICENSE')
 const page=text('examples/showcase.ink.in').replace('// ENGINE',()=>'/*\n'+license+'*/\n'+engine)

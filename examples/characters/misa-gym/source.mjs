@@ -100,11 +100,11 @@ function localBoxing(dir){
   return {groups:JSON.parse(mesh),clip:{id:'boxing',fps:info.fps,bytes}}
 }
 
-export function gymAssets(dir,scale=1){
+export function gymAssets(dir,scale=1,packActor=packCharacter){
   const local=dir?localBoxing(dir):null
   const data=clips(),start=compact(data,150)
-  const cast=[packCharacter('original',stock,{scale}),packCharacter('songfeng',silk,{scale}),
-    packCharacter('boxing',local?.groups??gloves(),{scale})]
+  const cast=[packActor('original',stock,{scale}),packActor('songfeng',silk,{scale}),
+    packActor('boxing',local?.groups??gloves(),{scale})]
   const exercises=[
     local?.clip??clip('boxing',48,72,i=>exercise(start,i/72,true)),
     clip('jog',60,150,i=>compact(data,900+i)),

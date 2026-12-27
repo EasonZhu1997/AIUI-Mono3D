@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"未记录","version":"基线 7533421 / Canvas Boost 0.4.0","revision":"7533421","device":"Rokid RG","host":"Android 12","clock":"SurfaceFlinger 去重呈现","conditions":"静置，合成转头，未录屏","summary":"跟练优先更新视角，真人转头待验证","reproduced":"未复测","files":[]} -->
+
 # RG results and device test plan
 
 [简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · [Français](rg-comparison.fr.md) · [JSON](rg-comparison.json) · [Real-time 3D without frame reuse](rg-realtime.en.md) · [PR #10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
@@ -69,7 +71,7 @@ Provide a synchronous `paintModel` that paints a complete frame on the supplied 
 <a id="protocol"></a>
 ## Device test plan
 
-Use Node.js 22 or 24, AIX CLI and ADB at the repository root with one idle development device connected. Choose fresh directories. These commands install the English replay project. Substitute `misa-spatial` or `mono-showcase` for the other projects and `zh`, `ja` or `fr` for other languages.
+Use Node.js 22 or 24, AIX CLI and ADB at the repository root with one idle development device connected. Choose fresh directories. These commands build the English replay package. Substitute `misa-spatial` or `mono-showcase` for the other projects and `zh`, `ja` or `fr` for other languages.
 
 ```sh
 npm run demo:spatial -- ../misa-spatial
@@ -77,14 +79,20 @@ npm run demo:trajectory -- ../misa-replay
 npm run demo:showcase -- ../mono-showcase
 aix check ../misa-replay/en
 aix pack ../misa-replay/en -o ../misa-replay-en.aix
-aix install ../misa-replay-en.aix
-aix launch-page ../misa-replay-en.aix pages/index/index
+```
+
+**For a local build, stop after packing.** AIX CLI 1.0.0 reported `Phone upload: dispatched` on `install`. Cloud indexing was unverified. Uninstalling may also dispatch a remote removal. Obtain separate permission for each operation. For the launch below, set `ANDROID_SERIAL` to an authorized, idle pair of test glasses and match the installed test package’s ID, version and SHA-256 against the local archive first. `launch-page` opens the installed page without updating its code.
+
+```sh
+: "${ANDROID_SERIAL:?ANDROID_SERIAL}"
+export ANDROID_SERIAL
+aix launch-page ../misa-replay-en.aix pages/index/index -s "$ANDROID_SERIAL"
 ```
 
 Confirm the foreground layer. Start sampling when “Replay” appears and use a new file for each run.
 
 ```sh
-adb shell dumpsys SurfaceFlinger --list
+adb -s "${ANDROID_SERIAL:?ANDROID_SERIAL}" shell dumpsys SurfaceFlinger --list
 node tools/rg.mjs 60 "#0" > jog-1.json
 ```
 

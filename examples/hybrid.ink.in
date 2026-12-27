@@ -3,6 +3,7 @@
 import wx from 'wx';
 import {transform} from '../../lib/matrix.js';
 import {FramePacer} from '../../lib/pacing.js';
+import {submitContext} from '../../lib/host-capabilities.js';
 import {Headset} from '../../lib/orientation.js';
 import {SequencePlayer} from '../../lib/sequence.js';
 import {HybridPlayer} from '../../lib/hybrid.js';
@@ -47,7 +48,7 @@ export default {
           }
           dst.set(this.hybrid.frame(this.elapsed,camera));
           ctx.putImageData(image,0,0);
-          if(ctx.flush)ctx.flush();
+          submitContext(ctx);
           this.pacer.submit(now()-start);
         }
         try{

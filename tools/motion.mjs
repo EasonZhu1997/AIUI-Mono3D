@@ -13,11 +13,9 @@ const source=async path=>(await read(path)).toString('utf8').replaceAll('\r\n','
 const {values,positionals}=parseArgs({options:{space:{type:'boolean'}},allowPositionals:true})
 if(positionals.length!==1||!positionals[0].trim())throw Error('node tools/motion.mjs <new-directory> [--space]')
 const dest=resolve(positionals[0])
-await mkdir(dest)
 const license=await source('LICENSE')
-await writeFile(join(dest,'LICENSE'),license)
 const example='examples/motion/'
-const modules=['lib/transition.js','lib/rows.js',example+'labels.js',example+'player.js']
+const modules=['lib/host-capabilities.js','lib/transition.js','lib/rows.js',example+'labels.js',example+'player.js']
 const bundle=bundleModules(modules)
 const code='/*\n'+license.trim()+'\n*/\n'+bundle
 const kernel=await read('assets/rows.wasm')
@@ -65,11 +63,13 @@ for(const {id,count,x,y,width:w,height:h,draw} of model.clips){
 }
 const html=(await source(example+'preview.html.in')).replace('// ENGINE',()=>code)
   .replace('/* DATA */',()=>JSON.stringify({...scene,wasm:kernel.toString('base64'),data:assets.map(a=>a.toString('base64'))}))
-await writeFile(join(dest,'Mono3D-'+scene.name+'.html'),html)
 const imports=scene.clips.map(({id},i)=>"import clip"+i+" from '../../assets/"+id+".wasm'").join('\n')
 const names=scene.clips.map((c,i)=>'clip'+i).join(',')
 const setup="import kernel from '../../assets/rows.wasm'\n"+imports+'\nconst clips=['+names+']\nconst scene='+JSON.stringify(scene)
 const ink=(await source(example+'page.ink.in')).replace('// ASSETS',()=>setup).replace('// ENGINE',()=>code)
+await mkdir(dest)
+await writeFile(join(dest,'LICENSE'),license)
+await writeFile(join(dest,'Mono3D-'+scene.name+'.html'),html)
 for(const lang of ['zh','en','ja','fr']){
   const folder=join(dest,lang)
   await mkdir(join(folder,'pages','index'),{recursive:true})

@@ -18,9 +18,9 @@ const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
 const license=text('LICENSE')+'\nAIUI Canvas Boost\n'+text('vendor/canvas-boost/LICENSE')
-const modules=timed?['lib/pacing.js','lib/raster-cache.js','lib/playback-metrics.js','lib/playback.js','lib/rigid-blend.js',
-  base+'misa.js',base+'direct.js','examples/characters/misa-eye-v3/playback.js']:direct?['lib/rg-direct.js',base+'misa.js',base+'direct.js']:
-  ['vendor/canvas-boost/canvas-boost.js','lib/showcase.js',base+'misa.js']
+const modules=timed?['lib/host-capabilities.js','lib/pacing.js','lib/raster-cache.js','lib/playback-metrics.js','lib/playback-power.js','lib/playback.js','lib/rigid-blend.js',
+  base+'misa.js',base+'direct.js','examples/characters/misa-eye-v3/playback.js']:direct?['lib/host-capabilities.js','lib/rg-direct.js',base+'misa.js',base+'direct.js']:
+  ['lib/host-capabilities.js','lib/canvas-boost-host.js','vendor/canvas-boost/canvas-boost.js','lib/showcase.js',base+'misa.js']
 const src=bundleModules(modules)
 const page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
   .replace('/* CADENCE */hz:44',profile==='adaptive'?'hz:40,adaptive:true,reuse:true':'hz:44')

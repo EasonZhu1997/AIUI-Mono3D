@@ -32,7 +32,7 @@ async function loadMono3D(bytes,memory,scratch,out){
 // truncates a fractional offset or converts a missing argument to zero.
 function validSpan(start,end,alignment,capacity){
   return Number.isSafeInteger(start)&&start>=0&&start%alignment===0&&
-    end<=capacity&&end<=0x7fffffff;
+    end>=start&&end<=capacity&&end<=0x7fffffff;
 }
 function finiteMatrix(m){
   if(m?.length!==12)return false;
@@ -47,18 +47,39 @@ class Mono3D{
     if(!validSpan(scratch,scratch+workBytes(1),4,capacity)||!validSpan(out,out+pixelBytes,4,capacity))
       throw new RangeError('invalid frame storage');
     this.pixels=new Uint8Array(memory.buffer,out,pixelBytes);
+    this.outputOffset=out;
+    this.planes=null;
+    this.posePass=()=>{
+      const draw=this.poseDraw
+      this.begin(this.poseScale)
+      try{
+        if(draw(this)?.then)throw TypeError('Synchronous render required')
+        this.finish()
+      }finally{this.scale=0}
+    }
+  }
+  // memory.grow(0) can detach existing views too. Only rebind after checking
+  // the original output address and disjoint spans against the new buffer.
+  storage(scale){
+    const buffer=this.memory.buffer,end=this.scratch+workBytes(scale);
+    if(this.out!==this.outputOffset||!validSpan(this.scratch,end,4,buffer.byteLength)||
+       !validSpan(this.out,this.out+pixelBytes,4,buffer.byteLength)||
+       (end>this.out&&this.scratch<this.out+pixelBytes))throw new RangeError('invalid depth storage');
+    if(this.pixels.buffer!==buffer||this.pixels.byteLength!==pixelBytes){
+      this.pixels=new Uint8Array(buffer,this.out,pixelBytes);
+      this.planes=null;
+    }
+    if(this.pixels.byteOffset!==this.out)throw new RangeError('invalid frame storage');
+    return buffer;
   }
   begin(scale=1){
     this.scale=0;
     if(scale!==1&&scale!==2)throw new RangeError('invalid sample scale');
-    const end=this.scratch+workBytes(scale),capacity=this.memory.buffer.byteLength;
-    if(this.pixels.byteLength!==pixelBytes||!validSpan(this.scratch,end,4,capacity)||
-       this.out!==this.pixels.byteOffset||(end>this.out&&this.scratch<this.out+pixelBytes))
-      throw new RangeError('invalid depth storage');
+    this.storage(scale);
     // 1x writes RGBA during draw(), so begin() also clears the output.
     this.wasm.begin(this.scratch,scale,this.out);
     this.scale=scale;
-    this.depthEnd=end;
+    this.depthEnd=this.scratch+workBytes(scale);
   }
   meshSpan(start,end,alignment){
     return validSpan(start,end,alignment,this.memory.buffer.byteLength)&&
@@ -84,25 +105,37 @@ class Mono3D{
   }
   // A complete 1x pass with disposable input vertices, never a partial
   // layer. 2x owns additional sample and intensity planes and stays live.
-  renderPose(cache,frame,state,draw,{scale=1,warm=false}={}){
-    const render=()=>{
-      this.begin(scale)
-      try{
-        if(draw(this)?.then)throw TypeError('Synchronous render required')
-        this.finish()
-      }finally{this.scale=0}
-    }
-    if(!cache||scale!==1||frame.from){
-      if(warm)return false
-      cache?.clear()
-      render()
-      return {hit:false}
-    }
-    const buffer=this.memory.buffer
-    const planes={...state,width:480,rgba:new Uint32Array(buffer,this.out,pixelBytes/4),
-      depth:new Uint32Array(buffer,this.scratch,pixelBytes/4)}
+  renderPose(cache,frame,state,draw,options){
+    const scale=options?.scale===undefined?1:options.scale,warm=options?.warm
+    if(warm&&(!cache||scale!==1||frame?.from||this.poseDraw||typeof draw!=='function'))return false
+    if(this.poseDraw)throw Error('Nested renderPose')
+    if(typeof draw!=='function')throw TypeError('Pose callback')
     this.scale=0
-    return warm?cache.warm(frame,planes,render):cache.draw(frame,planes,render)
+    this.poseDraw=draw
+    this.poseScale=scale
+    try{
+      if(!cache||scale!==1||frame?.from){
+        cache?.clear(scale===2?'scale2':'blend')
+        this.posePass()
+        return {hit:false}
+      }
+      const buffer=this.storage(1)
+      if(!this.planes||this.planes.depth.byteOffset!==this.scratch)
+        this.planes={width:480,rgba:new Uint32Array(buffer,this.out,pixelBytes/4),
+          depth:new Uint32Array(buffer,this.scratch,pixelBytes/4)}
+      const p=this.planes
+      p.camera=state?.camera
+      p.geometry=state?.geometry
+      p.material=state?.material
+      p.lighting=state?.lighting
+      p.depthState=state?.depthState
+      p.generation=state?.generation
+      return warm?cache.warm(frame,p,this.posePass):cache.draw(frame,p,this.posePass)
+    }finally{
+      this.poseDraw=null
+      const p=this.planes
+      if(p)p.camera=p.geometry=p.material=p.lighting=p.depthState=p.generation=null
+    }
   }
 }
 
@@ -194,7 +227,7 @@ class FramePacer {
   }
   clearWindow(){
     this.n=this.span=this.work=this.late=this.stalls=this.excess=this.repeated=this.spare=0;
-    this.pose=undefined;
+    this.pose=this.segment=undefined;
   }
   // Call once per display opportunity. Keep phase through small jitter,
   // never submit a catch-up burst after suspension.
@@ -229,23 +262,26 @@ class FramePacer {
   // on this path. There are no rejected display pulses to count as spare.
   // A source position identifies a cell, independent of visual equality.
   // Repeating a cell is expected while displaying a slower source.
-  sample(now,cost,position,sourceHz=this.hz,warm=true){
+  sample(now,cost,position,sourceHz=this.hz,warm=true,segment){
     if(!Number.isFinite(now)||!Number.isFinite(cost)||cost<0||
        !Number.isFinite(sourceHz)||sourceHz<=0)throw new RangeError('sample')
-    if(this.now!=null&&now<=this.now)this.reset()
+    if(now===this.now)return this.hz
+    if(this.now!=null&&now<this.now)this.reset()
     this.now=now
-    return this.advance(cost,sourceHz<this.hz?undefined:position,warm,true)
+    return this.advance(cost,sourceHz<this.hz?undefined:position,warm,true,segment)
   }
-  advance(cost,pose,warm,timed){
+  advance(cost,pose,warm,timed,segment){
     const now=this.now,previous=this.last;
     this.last=now;
-    const repeats=pose!=null&&pose===this.pose;
+    // A cut may reuse a row number. Compare both fields without building a key.
+    const repeats=pose!=null&&pose===this.pose&&segment===this.segment;
     this.pose=pose;
+    this.segment=segment;
     if(previous==null)return this.hz;
     const gap=now-previous,period=1000/this.hz,n=++this.n;
     this.span+=gap;
     this.work+=Math.min(2*period,cost);
-    this.spare+=this.skips;this.skips=0;
+    if(!timed){this.spare+=this.skips;this.skips=0}
     if(repeats)this.repeated++;
     if(gap>period*1.36)this.late++;
     if(gap>=Math.max(90,period*1.8)){this.stalls++;this.excess=gap-period}
@@ -267,6 +303,8 @@ class FramePacer {
       this.stable=null;
     }else{
       if(!warm)this.stable=null;
+      // Keep collecting this window until recovery can be evaluated.
+      // Busy/urgent windows above can always step down earlier.
       if(this.span<1500)return this.hz;
       const higher=this.rates[this.level-1];
       if(higher&&warm&&this.stalls===0&&this.late<=n*recoveryLate&&
@@ -296,22 +334,30 @@ function createTubes(capacity=128,lens=focalFor()){
   function begin(){n=0}
   // A path stores triples of object coordinates. Width is in world units.
   function path(points,matrix,width,light=225,closed=false){
-    if(points.length%3||points.length<6||matrix.length!==12||!(width>0)||!Number.isFinite(light))
+    if(!Number.isSafeInteger(points?.length)||points.length%3||points.length<6||matrix?.length!==12||
+       !Number.isFinite(width)||!(width>0)||!Number.isFinite(light))
       throw new RangeError('invalid path');
+    for(let i=0;i<12;i++)if(!Number.isFinite(matrix[i]))throw new RangeError('invalid tube matrix');
     const end=points.length;
-    let x=0,y=0,z=0;
+    // Stage writes in unused slots. Invalid input or overflow leaves earlier
+    // paths intact and cannot expose a prefix of this one to draw().
+    let x=0,y=0,z=0,next=n;
     for(let j=0;j<end+(closed?3:0);j+=3){
       const k=j%end,u=points[k],v=points[k+1],w=points[k+2],a=matrix;
+      if(!Number.isFinite(u)||!Number.isFinite(v)||!Number.isFinite(w))throw new RangeError('invalid tube point');
       const depth=-(a[8]*u+a[9]*v+a[10]*w+a[11]);
       const scale=depth>=.14?lens/depth:0;
       const X=240+scale*(a[0]*u+a[1]*v+a[2]*w+a[3]);
       const Y=176-scale*(a[4]*u+a[5]*v+a[6]*w+a[7]);
+      if(!Number.isFinite(Math.fround(X))||!Number.isFinite(Math.fround(Y))||!Number.isFinite(Math.fround(depth)))
+        throw new RangeError('invalid tube projection');
       if(j&&scale&&z>=.14){
         const r=width*lens/(depth+z);
+        if(!Number.isFinite(Math.fround(2*r)))throw new RangeError('invalid tube width');
         if(Math.max(X,x)>=-r&&Math.min(X,x)<480+r&&Math.max(Y,y)>=-r&&Math.min(Y,y)<352+r){
-          if(n===capacity)throw new RangeError('tube capacity');
-          const p=n*7;
-          ids[n++]=p;
+          if(next===capacity)throw new RangeError('tube capacity');
+          const p=next*7;
+          ids[next++]=p;
           data[p]=x;data[p+1]=y;data[p+2]=X;data[p+3]=Y;
           data[p+4]=Math.max(1,2*r);data[p+5]=(depth+z)*.5;
           data[p+6]=Math.max(1,Math.min(255,light));
@@ -319,6 +365,7 @@ function createTubes(capacity=128,lens=focalFor()){
       }
       x=X;y=Y;z=depth;
     }
+    n=next;
   }
   function draw(ctx,shine=false){
     // Small fixed buffers. No per-segment objects or per-pixel JS work.
@@ -429,6 +476,251 @@ function tubeOrbit(ctx,steps=24){
   };
 }
 
+// Optional probes for Web and Ink. Call at attachment, not per frame.
+// No files, sensors, permission prompts, listeners or timers on import.
+function hostProperty(object,name){
+  try{return object?.[name]}catch{return undefined}
+}
+function hostMethod(object,name){
+  const fn=hostProperty(object,name)
+  return typeof fn==='function'?fn.bind(object):null
+}
+
+function probeContext(ctx,scope=globalThis){
+  return bindContext(ctx,scope).capabilities
+}
+
+// Some display adapters can replace their submission hook while mounted.
+// Read once, with no per-frame bind. A throwing submission must propagate
+// so the owner can invalidate the uncommitted surface and retry.
+function submitContext(ctx){
+  const submit=hostProperty(ctx,'flush')
+  if(typeof submit==='function')return submit.call(ctx)
+}
+
+// Old hosts may supply only a capability mask. It can disable an optional
+// method but cannot manufacture a submit operation on a browser context.
+function bindDisplay(ctx,host){
+  const bind=host?.bindContext
+  if(typeof bind==='function')return bind.call(host,ctx)
+  const mask=host?.probeContext?.(ctx)
+  const methods=displayMethods(ctx,globalThis,mask)
+  // The screen's current attributes need not describe a new spare. Only
+  // an explicit host veto should suppress the optional creation argument.
+  if(mask?.desynchronized===false)methods.allowDesynchronized=false
+  return methods
+}
+
+// Keep the methods bound to the actual canvas, including on sealed native
+// contexts. An absent submit means the host presents automatically.
+function bindContext(ctx,scope=globalThis){
+  return displayMethods(ctx,scope)
+}
+
+// On a native context even reading a disabled property can enter the host.
+function displayMethods(ctx,scope,mask){
+  let desynchronized=false,imageDataView=false
+  try{desynchronized=ctx?.getContextAttributes?.()?.desynchronized===true}catch{}
+  const submit=mask?.flush===false?null:hostMethod(ctx,'flush')
+  const setTransform=hostMethod(ctx,'setTransform')
+  const putImageData=!!hostMethod(ctx,'putImageData')
+  // Test constructor aliasing with a scratch pixel. It does not guarantee
+  // that a particular canvas accepts a view into WebAssembly memory.
+  if(putImageData)try{
+    const pixel=new Uint8ClampedArray(8).subarray(4)
+    const image=new scope.ImageData(pixel,1,1)
+    imageDataView=image.data.buffer===pixel.buffer&&image.data.byteOffset===pixel.byteOffset
+  }catch{}
+  const capabilities={flush:!!submit,desynchronized,
+    createPattern:mask?.createPattern!==false&&!!hostMethod(ctx,'createPattern'),setTransform:!!setTransform,
+    putImageData,imageDataView}
+  const fillRect=hostMethod(ctx,'fillRect')
+  return {capabilities,submit,setTransform,beginPath:hostMethod(ctx,'beginPath'),
+    fillRect,drawImage:hostMethod(ctx,'drawImage'),
+    canSnapshot:!!(capabilities.createPattern&&setTransform&&fillRect)}
+}
+
+function openContext(canvas,{desynchronized=false,onMode}={}){
+  if(desynchronized){
+    let ctx
+    try{ctx=canvas.getContext('2d',{desynchronized:true})}catch{}
+    if(ctx)return ctx
+    onMode?.('direct','desynchronized-unavailable')
+  }
+  return canvas.getContext('2d')
+}
+
+// Only opt into the optional fast path for a prepared or buffered surface.
+function openTile(canvas,buffered,onMode){
+  return openContext(canvas,{desynchronized:buffered,onMode})
+}
+
+function tryPattern(ctx,source,onMode){
+  let pattern
+  try{pattern=ctx.createPattern(source,'no-repeat')}catch{}
+  if(pattern)return pattern
+  onMode?.('direct','pattern-unavailable')
+  return null
+}
+
+// Presence is a hint. Check the actual response, digest and store operation
+// each time; hosts can deny access or expose only a subset of these APIs.
+function probeStorage(nav,scope=globalThis){
+  if(nav===undefined)nav=hostProperty(scope,'navigator')
+  return {
+    opfs:!!hostMethod(hostProperty(nav,'storage'),'getDirectory'),
+    crypto:!!hostMethod(hostProperty(hostProperty(scope,'crypto'),'subtle'),'digest'),
+    stream:!!hostMethod(hostProperty(hostProperty(scope,'ReadableStream'),'prototype'),'getReader'),
+    sensor:typeof hostProperty(scope,'AbsoluteOrientationSensor')==='function'||
+      typeof hostProperty(scope,'RelativeOrientationSensor')==='function'
+  }
+}
+
+// Use a matched scheduler/canceller pair. Bind the native receiver once.
+// Hosts with lexical timer bindings can supply an explicit scope.
+function probeTiming(scope=globalThis){
+  let request=hostMethod(scope,'requestAnimationFrame'),cancel=hostMethod(scope,'cancelAnimationFrame')
+  let later=hostMethod(scope,'setTimeout'),clear=hostMethod(scope,'clearTimeout')
+  let timer=hostMethod(hostProperty(scope,'performance'),'now')
+  let Surface=hostProperty(scope,'Canvas')
+  // Ink Page supplies these lexical bindings outside globalThis. Never
+  // borrow process timers or constructors for an explicitly isolated host.
+  if(scope===globalThis){
+    try{
+      if(typeof setTimeout==='function'&&typeof clearTimeout==='function'){
+        later=(fn,ms)=>setTimeout(fn,ms)
+        clear=id=>clearTimeout(id)
+      }
+    }catch{}
+    try{
+      if(typeof requestAnimationFrame==='function'&&typeof cancelAnimationFrame==='function'){
+        request=fn=>requestAnimationFrame(fn)
+        cancel=id=>cancelAnimationFrame(id)
+      }
+    }catch{}
+    try{if(typeof performance!=='undefined')timer=hostMethod(performance,'now')||timer}catch{}
+    if(!Surface)try{if(typeof Canvas==='function')Surface=Canvas}catch{}
+  }
+  return {
+    now:hostMethod(scope,'now')||timer||Date.now,
+    setTimeout:clear&&later,clearTimeout:later&&clear,
+    requestAnimationFrame:cancel&&request,cancelAnimationFrame:request&&cancel,
+    createCanvas:hostMethod(scope,'createCanvas')||(typeof Surface==='function'?(w,h)=>new Surface(w,h):null),
+    probeContext:ctx=>probeContext(ctx,scope),
+    bindContext:ctx=>bindContext(ctx,scope)
+  }
+}
+
+// Only this forwarding function can be left on a host with no offX method.
+// Clearing its target also disarms a listener installed just before a throw.
+function hostListener(handler){
+  const receive=value=>handler?.(value)
+  return {receive,clear(){handler=null}}
+}
+
+// An optional application adapter supplies onX(listener) => unsubscribe
+// or matching offX(listener). These are not assumed to be Ink Page methods.
+// Bind only requested events. Visibility callbacks receive a visible boolean.
+function bindHostEvents(source,handlers={}){
+  const detach=[]
+  for(const name of ['MemoryWarning','VisibilityChange','Thermal','LowPower']){
+    const key='on'+name
+    const handler=handlers[key]
+    if(typeof handler!=='function')continue
+    const listen=hostMethod(source,key)
+    if(listen){
+      const {receive,clear}=hostListener(handler)
+      const off=hostMethod(source,'off'+name)
+      try{
+        const unsubscribe=listen(receive)
+        detach.push({clear,off:typeof unsubscribe==='function'?unsubscribe:()=>off?.(receive)})
+        continue
+      }catch{clear();try{off?.(receive)}catch{}}
+    }
+    if(name!=='VisibilityChange')continue
+    const doc=hostProperty(source,'document')??hostProperty(globalThis,'document')
+    const add=hostMethod(doc,'addEventListener'),remove=hostMethod(doc,'removeEventListener')
+    if(!add||!remove)continue
+    const {receive,clear}=hostListener(handler)
+    const change=()=>{
+      const hidden=hostProperty(doc,'hidden')
+      if(typeof hidden==='boolean')receive(!hidden)
+    }
+    const off=()=>remove('visibilitychange',change)
+    try{
+      add('visibilitychange',change)
+      detach.push({clear,off})
+    }catch{clear();try{off()}catch{}}
+  }
+  return ()=>{
+    const all=detach.splice(0)
+    for(const entry of all)entry.clear()
+    for(const {off} of all)try{off()}catch{}
+  }
+}
+
+// Register owned resources only, in cancellation order (slot before loader,
+// loader before an owned store). Start every cleanup synchronously, even if
+// another resource fails. Waiting for one adapter must not block the others.
+function createResourceLifecycle(resources,{events,onError,onLowPower,onThermal}={}){
+  if(!Array.isArray(resources)||resources.some(r=>!r||typeof r!=='object'))
+    throw TypeError('expected resource list')
+  for(const fn of [onError,onLowPower,onThermal])
+    if(fn!=null&&typeof fn!=='function')throw TypeError('expected host callback')
+  resources=[...new Set(resources)]
+  let disposed=false,disposal,pending=0,lastError=null,off
+  async function invoke(action){
+    if(disposed&&action!=='dispose')return
+    pending++
+    let failure
+    const waiting=[]
+    function failed(error){
+      failure??=error||Error('resource '+action+' failed')
+      lastError=String(failure.message??failure)
+      try{onError?.(error,action)}catch{}
+    }
+    try{
+      for(const resource of resources){
+        if(disposed&&action!=='dispose')break
+        try{
+          const fn=resource[action]??(action==='hide'?resource.pressure:null)
+          const result=fn?.call(resource)
+          if(result?.then)waiting.push(Promise.resolve(result).catch(failed))
+        }catch(error){failed(error)}
+      }
+      if(waiting.length)await Promise.all(waiting)
+      if(failure)throw failure
+    }finally{pending--}
+  }
+  const api={
+    show:()=>invoke('show'), hide:()=>invoke('hide'),
+    pressure:()=>invoke('pressure'), resume:()=>invoke('resume'),
+    stats(){
+      const states=resources.map(resource=>resource.resourceStats?.()??
+        (typeof resource.stats==='function'?resource.stats():null))
+      return {disposed,pending,lastError,resources:states}
+    },
+    dispose(){
+      if(disposed)return disposal
+      disposed=true
+      off?.()
+      off=null
+      disposal=invoke('dispose')
+      resources=[]
+      return disposal
+    }
+  }
+  // DOM dispatch ignores returned promises. Errors remain observable through
+  // onError/stats and direct method calls still reject.
+  if(events)off=bindHostEvents(events,{
+    onVisibilityChange:visible=>invoke(visible?'show':'hide').catch(()=>{}),
+    onMemoryWarning:()=>invoke('pressure').catch(()=>{}),
+    onLowPower,onThermal
+  })
+  return api
+}
+
+
 
 
 
@@ -474,7 +766,7 @@ async function orbitTest(bytes,ctx,clock,onStage=()=>{},pathTest=false){
         dst.set(model.pixels);
         ctx.putImageData(frame,0,0);
       }
-      if(ctx.flush)ctx.flush();
+      submitContext(ctx);
       const cost=clock()-now;
       pacer.submit(cost);
       timings.push(cost);

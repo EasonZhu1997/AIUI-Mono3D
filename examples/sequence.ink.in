@@ -3,6 +3,7 @@
 import wx from 'wx';
 import {transform} from '../../lib/matrix.js';
 import {FramePacer} from '../../lib/pacing.js';
+import {submitContext} from '../../lib/host-capabilities.js';
 import {SequencePlayer} from '../../lib/sequence.js';
 import {preparePasture,stations} from '../../examples/horse.js';
 import scene from '../../assets/scene.wasm';
@@ -26,7 +27,7 @@ async function init(ctx){
     if(live)room.frame(camera,stations[0],frame/40,1);
     dst.set(live?room.renderer.pixels:player.seek(frame));
     ctx.putImageData(image,0,0);
-    if(ctx.flush)ctx.flush();
+    submitContext(ctx);
     const end=clock(),cost=end-start;
     pacer.submit(cost);
     if(i>=0){

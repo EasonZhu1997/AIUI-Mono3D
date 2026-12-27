@@ -97,7 +97,7 @@ const angles=[[0,0],[45,0],[90,0],[135,0],[180,0],[225,0],[270,0],[0,90],[0,-90]
 const canvas=$('surface'),ctx=canvas.getContext('2d'),tau=Math.PI*2
 const bytes=Uint8Array.from(atob('__BYTES__'),x=>x.charCodeAt(0))
 const actor=new Misa360(new WebAssembly.Instance(new WebAssembly.Module(bytes),{}).exports)
-let current=0,t=0,yaw=0,pitch=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,spinning=false,prev=0,drag,dirty=true
+let current=0,t=0,yaw=0,pitch=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,spinning=false,prev=null,drag,dirty=true
 const on=(el,v)=>el.setAttribute('aria-pressed',String(v))
 function playingState(flag){
  playing=flag
@@ -119,7 +119,8 @@ function aim(x,y){
  dirty=true
 }
 function tick(now){
- const dt=prev?Math.min(.1,(now-prev)/1000):0;prev=now
+ // Rebase a backward timestamp without rewinding the pose or orbit. Zero is a valid sample.
+ const dt=prev===null?0:Math.max(0,Math.min(.1,(now-prev)/1000));prev=now
  if(playing)t=(t+dt)%duration360(current)
  if(spinning)aim(yaw+24*dt,pitch)
  if(dirty||playing){

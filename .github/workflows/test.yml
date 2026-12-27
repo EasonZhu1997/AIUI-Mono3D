@@ -16,6 +16,10 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - run: npm run test:quality
+      - run: MONO3D_STAGE_INPUT=1 node --test --test-concurrency=1 tools/gym.test.mjs tools/dynamic.test.mjs
+      - run: node --expose-gc --test tools/tooling-*.test.mjs
+      - run: node tools/demo.mjs --check --manifest
       - run: npm ci --ignore-scripts --prefix tools/glb
       - run: npm run test:glb
       - run: npm ci --ignore-scripts --prefix examples/characters/misa-live
@@ -29,3 +33,87 @@ jobs:
       - run: npm run build:taichi -- --check
       - run: npm run test:taichi
       - run: npm run build:gym -- --check
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: node --expose-gc --test tools/tooling-*.test.mjs
+      - run: node bench.mjs --json > horse-macos.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: horse-macos
+          path: horse-macos.json
+          retention-days: 14
+
+  # Collect real-browser evidence before promoting this to a required check.
+  browser:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          node tools/demo.mjs --check --manifest > offline.json
+          node tools/demo.mjs --split "$RUNNER_TEMP/dev" --manifest > split.json
+          CHROME_BIN="$(command -v google-chrome)" node tools/offline-smoke.mjs index.html 'index.html#mono3d-stats' recording.html demo.html "$RUNNER_TEMP/dev/index.html" > "$RUNNER_TEMP/browser.json"
+          node tools/browser-report.mjs --check "$RUNNER_TEMP/browser.json"
+          mv "$RUNNER_TEMP/browser.json" browser.json
+          cat browser.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-smoke
+          path: |
+            offline.json
+            split.json
+            browser.json
+          retention-days: 14
+
+  # Shared runners are noisy. Compare paired measurements on the same host
+  # and archive the raw samples without absolute time thresholds.
+  perf:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          mkdir perf-results
+          node bench.mjs --json > perf-results/horse.json
+          node tools/sequence-bench.mjs --json > perf-results/sequence.json
+          node tools/reuse-bench.mjs --json > perf-results/reuse.json
+          node tools/playback-bench.mjs perf-results/playback
+          node tools/rg-trace/timeline.mjs tools/rg-trace/data/continuous-91.json.gz perf-results/rg-91.html > perf-results/rg-91.json
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: perf-base
+      - if: github.event_name == 'pull_request'
+        run: node tools/compare-runtime.mjs perf-base --json > perf-results/paired.json
+        env:
+          BASELINE_SHA: ${{ github.event.pull_request.base.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance
+          path: perf-results/
+          retention-days: 14

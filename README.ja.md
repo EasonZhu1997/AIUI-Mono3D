@@ -15,6 +15,8 @@
 
 **[オフライン版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [AIX 全 32 本](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
 
+この開発ブランチには[オフライン用の 3 つのテンプレートと Canvas の検査手順](docs/INTEGRATION.ja.md)、英語と日本語のスキルガイド、画質設定、単体のデバッグパネルが含まれます。
+
 経過時間で姿勢を選び、描画の送信と姿勢の変化を別々に記録します。ジムはオフラインで動作し、必要に応じて分割した動作データを読み込んで検証できます。従来のデモから同一フレームの比較と交差の検査を開けます。 比較基準は R2 で、B は実験用です。実機でのフレームレートと頭部追跡は未検証です。
 
 [API · AIUI · Web](examples/characters/misa-gym/README.md) · [再生](examples/characters/misa-eye-v3/PLAYBACK.md) · [素材](examples/assets/README.md) · [検査](tools/inspect/README.md) · [MIT](LICENSE) · [Assets](examples/characters/misa-taichi/ASSETS.md)
@@ -120,6 +122,7 @@ npm 版 `0.14.0` は `zh`、`en`、`ja` に対応しています。言語を省�
 | グラスで比較する | AIUI の単一ページデバッグ機能で [recording.ink](recording.ink) を開きます。[計測手順](reports/recording.ja.md) |
 | 立体を描く | [立方体](examples/cube.js)から始めて、[馬のサンプル](examples/horse.js)と[初期のベンチマーク](reports/horse-benchmark.ja.md)を参照してください。 |
 | 描画の頻度やポリゴン数を調整する | [フレーム制御](lib/pacing.js)と[メッシュの簡略化](lib/lod.js)を使います。 |
+| ステージと画質の選択 | [ステージ](examples/stage-lab/README.md)と[画質設定](examples/stage-lab/QUALITY.md)は任意です。Gym は 1× と 2×、eye-v3 と 360 は 1× に対応します。既定は stock です。[照明と遮蔽](examples/shading-lab/README.md)も選べます。 |
 
 以下のコマンドはリポジトリのルートで実行します。基本テストはオフラインで動作し、npm パッケージの追加インストールは不要です。
 
@@ -153,13 +156,13 @@ npm run bench
 
 ## AI Skill
 
-[Skills CLI](https://skills.sh/docs/cli) で [aiui-mono3d](skills/aiui-mono3d/SKILL.md) をインストールします。
+このブランチの[日本語ガイド](skills/aiui-mono3d/SKILL.ja.md)を参照してください。次の [Skills CLI](https://skills.sh/docs/cli) コマンドではバージョンを固定せずにリポジトリからインストールします。
 
 ```sh
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-Codex では、`$skill-installer` に[このディレクトリ](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.15.2/skills/aiui-mono3d)のインストールを依頼することもできます。インストール後は、例えば次のように依頼できます。
+リリース版を使う場合は、Codex に `$skill-installer` で [v0.16.1 のスキル](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.16.1/skills/aiui-mono3d)をインストールするよう依頼します。この版のガイドは中国語とフランス語のみで、スクリプトは `create.mjs` と `fr.mjs` の 2 本です。インストール後の依頼例です。
 
 > $aiui-mono3d を使って、4 種類のキャラクターを切り替えられるオフラインプレビューを作ってください。最初にサルを表示し、既存のプロジェクトはそのままにしてください。
 

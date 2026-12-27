@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mono3D · 场景编辑器</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<main>
+<fieldset id="editor" disabled>
+<header>
+  <div class="brand"><!-- MARK --><b>Mono3D</b><h1>场景编辑器</h1></div>
+  <input type="file" accept=".json,application/json" id="file" hidden>
+  <button id="import">导入</button>
+  <button id="save" class="primary"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10M6 8l4 4 4-4M3 13v4h14v-4"/></svg>导出 JSON</button>
+</header>
+<div role="status" id="status">正在载入本地场景…</div>
+<div role="alert" id="error"></div>
+<section class="controls" aria-label="场景设置">
+  <label>角色<select id="asset">
+    <option value="original">Misa · 原装</option>
+    <option value="songfeng">Misa · 松风</option>
+    <option value="boxing">Misa · 拳套</option>
+  </select></label>
+  <label>动作<select id="clip">
+    <option value="taichi">二十四式太极拳</option>
+    <option value="boxing">拳击</option>
+    <option value="jog" selected>慢跑</option>
+    <option value="rope">跳绳</option>
+  </select></label>
+  <label>CPU 档位<select id="scale">
+    <option value="1">标准 1×</option>
+    <option value="2">高清 2×</option>
+  </select></label>
+  <label class="orbit">固定视角 <output id="angle" for="yaw">0°</output>
+    <input type="range" id="yaw" min="0" max="360" step="1" value="0">
+  </label>
+</section>
+<div id="compare">
+  <figure>
+    <figcaption>CPU 运行时 <span id="size"></span></figcaption>
+    <canvas id="cpu" width="480" height="352"></canvas>
+  </figure>
+  <figure id="reference">
+    <figcaption>Three.js 描边预览 <span>WebGL 2</span></figcaption>
+    <canvas id="gpu" width="480" height="352" aria-label="Three.js 角色预览"></canvas>
+  </figure>
+</div>
+<p id="difference"><strong>预览与运行时 CPU 光栅存在差异</strong>。两侧使用同一姿态。描边预览采用正交投影，只显示角色。</p>
+<section class="transport" aria-label="播放与动作标记">
+  <button class="primary" id="play" aria-pressed="false">播放</button>
+  <div class="scrub">
+    <div class="readout"><span id="row"></span><span id="rate"></span><span id="stamp"></span></div>
+    <div class="track"><input type="range" id="time" aria-label="源帧" min="0" value="0"><div id="ticks"></div></div>
+  </div>
+  <div class="event"><span id="cue"></span><button id="next">下一标记 ↗</button></div>
+</section>
+<footer>JSON 保存角色、动作和固定视角。档位与播放进度仅用于本地预览，导入后从首帧暂停。</footer>
+</fieldset>
+</main>
+<script>
+// EDITOR
+</script>
+</body>
+</html>

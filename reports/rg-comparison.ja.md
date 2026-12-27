@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"未记录","version":"基线 7533421 / Canvas Boost 0.4.0","revision":"7533421","device":"Rokid RG","host":"Android 12","clock":"SurfaceFlinger 去重呈现","conditions":"静置，合成转头，未录屏","summary":"跟练优先更新视角，真人转头待验证","reproduced":"未复测","files":[]} -->
+
 # RG 実機比較とテスト手順
 
 [简体中文](rg-comparison.md) · [English](rg-comparison.en.md) · [日本語](rg-comparison.ja.md) · [Français](rg-comparison.fr.md) · [JSON](rg-comparison.json) · [フレームを再利用しない 3D 比較](rg-realtime.ja.md) · [PR #10](https://github.com/EasonZhu1997/AIUI-Mono3D/pull/10)
@@ -77,14 +79,20 @@ npm run demo:trajectory -- ../misa-replay
 npm run demo:showcase -- ../mono-showcase
 aix check ../misa-replay/ja
 aix pack ../misa-replay/ja -o ../misa-replay-ja.aix
-aix install ../misa-replay-ja.aix
-aix launch-page ../misa-replay-ja.aix pages/index/index
+```
+
+**ローカルでのビルドはパッケージ作成で終了します。** AIX CLI 1.0.0 の `install` では `Phone upload: dispatched` と表示されました。クラウドへの登録は未確認です。アンインストールもリモート削除を要求する可能性があります。どちらの操作にも個別の許可が必要です。起動前に、使用許可を得た空き状態のテスト機のシリアル番号を `ANDROID_SERIAL` に設定し、インストール済みの専用テスト版の ID、バージョン、SHA-256 が手元のパッケージと一致することを確認してください。`launch-page` は既存のページを開き、コードは更新しません。
+
+```sh
+: "${ANDROID_SERIAL:?ANDROID_SERIAL}"
+export ANDROID_SERIAL
+aix launch-page ../misa-replay-ja.aix pages/index/index -s "$ANDROID_SERIAL"
 ```
 
 前面のアプリに対応するレイヤーを確認します。「軌道再生」と表示されたら測定を開始し、毎回出力ファイル名を変えます。
 
 ```sh
-adb shell dumpsys SurfaceFlinger --list
+adb -s "${ANDROID_SERIAL:?ANDROID_SERIAL}" shell dumpsys SurfaceFlinger --list
 node tools/rg.mjs 60 "#0" > jog-1.json
 ```
 

@@ -5,10 +5,13 @@ import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {transform} from '../lib/matrix.js'
+import {median,report} from './bench-report.mjs'
+import {parseArgs} from 'node:util'
 
-const [path,option,...extra]=process.argv.slice(2)
-if(!path||extra.length||(option&&option!=='--glb'))
-  throw Error('node tools/compare-runtime.mjs <baseline directory> [--glb]')
+const {positionals:[path,...extra],values:{json,glb:withGLB}}=parseArgs({
+  allowPositionals:true,options:{json:{type:'boolean'},glb:{type:'boolean'}}})
+if(!path||extra.length)throw Error('node tools/compare-runtime.mjs <baseline directory> [--glb] [--json]')
+const results=[]
 const roots=[pathToFileURL(resolve(path)+'/'),new URL('../',import.meta.url)]
 const read=(file,i=1)=>readFileSync(new URL(file,roots[i]))
 const modules=file=>Promise.all(roots.map(root=>import(new URL(file,root))))
@@ -46,9 +49,11 @@ function pair(label,rounds,warm,frames,draw,compare){
     }
     perRound.push(sums.map(ms=>round(ms/frames)))
   }
-  console.log(JSON.stringify({label,rounds,warm,frames,ms:stats(...times),meanMsByRound:perRound}))
+  const row={label,rounds,warm,frames,ms:stats(...times),meanMsByRound:perRound}
+  if(json)results.push({...row,medianRoundPercent:round(median(perRound.map(([a,b])=>100*(b/a-1))))})
+  else console.log(JSON.stringify(row))
 }
-console.log('Node '+process.version+' '+process.arch+' | paired local measurements in ms | 480 × 352')
+if(!json)console.log('Node '+process.version+' '+process.arch+' | paired local measurements in ms | 480 × 352')
 for(const [v,index] of [0,1,2,1].entries()){
   const cameras=Array.from({length:84},(_,i)=>{
     const t=i/15
@@ -77,9 +82,9 @@ for(const [index,station] of current.stations.entries()){
     (a,b)=>{assert.equal(Buffer.compare(a,b),0);clip=b})
   const player=new sequences[1].SequencePlayer(clip)
   for(let i=0;i<=40;i++)assert.equal(Buffer.compare(player.seek(i%40),source[i%40]),0)
-  console.log(views[index]+' '+clip.length+' bytes, 40 frames and wrap matched')
+  if(!json)console.log(views[index]+' '+clip.length+' bytes, 40 frames and wrap matched')
 }
-if(option==='--glb'){
+if(withGLB){
   const glb=await modules('tools/glb/scene.mjs')
   for(const file of ['monkey-v3/Honey.glb','misa-360/Misa.glb','misa-eye-v3/Misa-eye-v3.glb']){
     const bytes=read('examples/characters/'+file)
@@ -94,3 +99,4 @@ if(option==='--glb'){
     }
   }
 }
+if(json)console.log(JSON.stringify(report('paired-runtime',{baselineRevision:process.env.BASELINE_SHA??null,results}),null,2))

@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"2026-12-21","version":"Canvas Boost 0.4.0，应用版本未记录","revision":"未记录","device":"Rokid RG","host":"未记录","clock":"SurfaceFlinger 去重呈现","conditions":"静置 90 秒，语音开启，未录屏","summary":"平均 48.73 FPS，6 次间隔超过 35 ms","reproduced":"未复测","files":[]} -->
+
 # Misa Live Mesh on RG glasses
 
 [简体中文](rg-live-mesh.md) · [English](rg-live-mesh.en.md) · [日本語](rg-live-mesh.ja.md) · [Français](rg-live-mesh.fr.md) · [JSON](rg-live-mesh.json)

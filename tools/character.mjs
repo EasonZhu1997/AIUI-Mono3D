@@ -1,7 +1,8 @@
 // Build a dedicated module for each source. Never overwrite another model's
 // group table, even when both bind the same skeleton.
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {fileURLToPath} from 'node:url'
 import {characterABI,characterTag,inspectCharacter} from '../lib/character.js'
 import {packModel} from '../examples/characters/misa-360/model.mjs'
 import {leb,segment} from '../examples/characters/misa-360/compile.mjs'
@@ -35,14 +36,38 @@ function withSegments(core,segments){
   if(!found)parts.push(section(11,Buffer.concat([leb(segments.length),...segments])))
   return Buffer.concat(parts)
 }
+// Explicit 1x build only. Compile once for all outfits, entirely in memory.
+// The stock packing path never imports a compiler or changes the shared core.
+export async function createClippedPacker(){
+  const cwd=new URL('../examples/characters/misa-gym/',import.meta.url)
+  const compiler=new URL('../misa-live/node_modules/assemblyscript/dist/asc.js',cwd)
+  if(!existsSync(compiler))throw Error('Missing local misa-live AssemblyScript 0.27.31 compiler')
+  const asc=await import(compiler)
+  if(asc.version!=='0.27.31')throw Error('Expected the misa-live AssemblyScript 0.27.31 compiler')
+  let program
+  const {error}=await asc.main(['kernel.ts','--baseDir',fileURLToPath(cwd),
+    '--use','MISA_CLIP_SEGMENTS=1','--use','MISA_DOUBLE_SIDED=1','--runtime','stub',
+    '--initialMemory','25','--maximumMemory','25','--noAssert','-O3','--outFile','segments.wasm'],
+    {writeFile(name,data){if(name==='segments.wasm')program=Buffer.from(data)}})
+  if(error)throw error
+  if(!program||WebAssembly.Module.imports(new WebAssembly.Module(program)).length)
+    throw Error('Expected a standalone Gym kernel')
+  return (id,groups,{scale=1}={})=>{
+    if(scale!==1)throw RangeError('Clipped segments require a 1x character')
+    return assemble(id,groups,scale,program)
+  }
+}
 export function packCharacter(id,groups,{scale=1}={}){
+  return assemble(id,groups,scale)
+}
+function assemble(id,groups,scale,program){
   if(scale!==1&&scale!==2)throw RangeError('Character scale')
   const {vertices,idx,slots}=inspectCharacter(groups)
   const mesh=packModel(vertices,idx)
   const metadata=Buffer.alloc(8)
   metadata.writeUInt32LE(groups.length)
   metadata.writeUInt32LE(slots.reduce((m,s)=>m|(1<<s),0),4)
-  const bytes=withSegments(core(scale),[segment(5760,metadata),segment(8192,mesh)])
+  const bytes=withSegments(program??core(scale),[segment(5760,metadata),segment(8192,mesh)])
   if(!WebAssembly.validate(bytes))throw Error('Character build')
   const descriptor={id,scale,abi:characterABI,rig:'misa28',groups:groups.length,vertices:vertices.length,
     faces:idx.length/3,slots,meshBytes:mesh.length,meshTag:characterTag(mesh),meshSha256:digest(mesh),

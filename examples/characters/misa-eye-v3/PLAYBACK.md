@@ -14,11 +14,61 @@ player.play([{id:0,durationMs:400},{id:1,durationMs:400}])
 ```
 
 - `adaptive` 与 `reuse` 可独立开启。省略两项仍使用原来的 44 Hz 时钟和 R2 单片缓存。`npm run demo:misa-eye-v3 -- new-demo zh adaptive` 生成可独立运行的示例，把末尾配置改成 `timed` 即可在另一个新目录生成原调度示例。`createGym` 同样支持 `adaptive`、`hz` 和 `phaseMs`。
+- 在独占 480 × 352 画布的 R2/B 实时转向路径，`turnStrips:true` 可开启窄条上传。直接调用时用 `actor.configure({turnStrips:true})`。默认关闭，stock 不变。每帧仍按原姿态、相机和角度完整计算颜色和深度。仅窄条池的像素存储上限为 4 MiB，进入时释放普通上传缓冲，退出时清池。压力通知后等待显式恢复。RG 静置转向对照中传输量较低，但帧率改善尚未证实。用 `turnStrips:false` 或省略该选项回退。
 - `createPlayback` 开启自动调速后按 40 → 30 → 15 或显式 30 → 15 → 10 Hz 反馈实际工作时间。常规判窗为 1.5 秒，满 650 毫秒即可因平均工作超过周期的 78% 降档，长停顿可更早触发。升档需达到高一档周期 71% 以下并持续至少 1.8 秒，还要满足迟到与停顿限制。用定时器的应用可单独调用 `FramePacer.sample`，同一实例只使用一种时钟入口。原有 `ready/submit` 的显示脉冲判据保持不变。
 - 有效源频率和调度频率分开。30 或 40 同频时将目标放到下一格内 7 毫秒，40 档读取 30 或 32 Hz 时每 3 或 4 格可插入一次半格显示机会。固定相机、有稳定姿态键的持帧无需重画。运动相机仍可更新。60 Hz 源按实际课钟选行。降低档位不会放慢动作。设 `phaseMs:0` 关闭偏移。
 - 只在可复用的静态视角保存最后两片及本片的精确色深矩形。命中后把记录移到当前片。公开 R2 轨道不同动作编号的姿态集合互不相交，若短片列表在两次切换内没有相同动作，直接走实时路径。已过两次切换且查询不少于 96 次时，若省下的光栅化不足一成，本列表停止缓存。这是主机开销保护，可用 `play` 重新开始。
 - 局部命中且前景耗时小于 10 毫秒、前一次未命中不超过预算、距目标还能预留 6 毫秒时，最多预热一个未来样本。跨片命中和预热命中不触发连锁预热。同步计算无法中途抢占，超过预算会关闭本轮预热。`warmMs:0` 仅关闭预热。调用 `pressure()` 释放并停止缓存，`invalidate()` 在修改资源和画布后强制重绘。不要在播放器之外改写同一个 Wasm 实例。
 - `cacheStats.bytes` 计入颜色、深度、姿态键和每项 256 字节的记账余量。默认上限 16 MiB。固定 Wasm 内存、画布上传缓冲、运行时对象开销及垃圾回收峰值另计。未命中会增加保存成本。`npm run bench:reuse` 在主机比较实际 R2 光栅化及画布复制，按合成时钟选姿。`npm run test:rg-trace` 另行复算[历史应用样本](../../../tools/rg-trace/README.md)。
+
+### 运行状态、失败与恢复
+
+播放默认沿用 stock 工程，`timed` 和 `adaptive` 必须显式选择。应用直接传 R2/B 内核时，`reuse:false` 关闭跨片色深复用，仍可用原单片颜色缓存。设 `liveOnly:true` 关闭两种缓存。低收益退出在同一列表内持续有效，`invalidate()`、隐藏和恢复不会重新尝试该列表。显式 `play()` 才重算资格。压力或分配失败会阻止重新填充，待宿主确认可用空间再调 `resume()`。此操作不绕过列表策略。预热的一般错误只暂停预热。销毁后恢复返回 false。
+
+`stats()` 返回累计提交、跳过、预热、错误、目标频率、运行时间与缓存状态。读 `cacheStats.hits + cacheStats.misses` 得到实际色深查询量，直接绘制也可能在播放层返回 `hit:false`。宿主自行提供 `events` 时可接入 [内存、可见性及功耗事件](../../../docs/HOST-COMPATIBILITY.md)，销毁时自动退订。通用播放器的 `profile` 可配置 `hz`、`adaptive`、`phaseMs`、`warmMs`、`lowPowerHz`、`onDemand` 和 `sustainedLoad`。只有显式启用按需重绘、单片单姿态循环且相机静止时才休眠。
+
+### 限速和连续负载
+
+调用 `setLowPower(true)` 会关闭预热，并以当前档和 `lowPowerHz` 两者中的较小者限制调度。默认上限为 15 Hz 或更低的配置频率。限速保留起帧时钟，并在节能时记录最近一秒的同步绘制返回时间。15 Hz 时要等第 15 个之前的真实提交满一秒才允许下一次自动绘制，避免先慢后快的上传在滑动一秒内挤入第 16 次提交。非整数频率仍按原周期排程，滑动一秒内的上限向上取整。30 ms 短片切换、混合、重新选择和转动视角共用同一组时隙。迟到后直接按源时钟取姿，不追补。片尾在下个可用时隙画出末姿并通知一次。暂停中的手动重绘和内存压力解除后明确标为 `surfaceLost` 的画布修复仍即时执行。这些显式修复可能打破单秒上限，后续自动播放仍会把它们计入预算。提交以同步绘制返回为准，不能据此推算光学刷新率。
+
+```js
+import {batteryPower, PlaybackMetrics} from 'aiui-mono3d'
+import {createEyePlayback} from 'aiui-mono3d/misa-eye-v3/playback'
+
+const metrics = new PlaybackMetrics()
+const player = createEyePlayback(ctx, r2Exports, {
+  metrics, adaptive:true, hz:30, warmMs:0, lowPowerHz:15,
+  sustainedLoad:{afterMs:120000, recoveryMs:60000, busyRatio:.8, recoveryRatio:.55},
+  events:{onLowPower:batteryPower(navigator)}
+})
+player.play(6)
+// 在同一前台测量窗口结束时读取
+const report = metrics.report(player.now(), player.stats())
+player.dispose()
+```
+
+持续负载策略默认关闭。设为 `true` 时采用上例阈值。每满一秒，以绘制、提交回调及同步预热的总用时除以前台采样跨度。连续 120 秒达到 80% 后限速。恢复要连续 60 秒同时满足实际占用和按原目标频率估算的占用不超过 55%，以免只因降频就立即升档。判定在完整采样窗结束时发生。暂停、隐藏、回拨、超过 600 ms 的空档和外部限速都会截断累计判窗，保留已触发的保护。切片不会清除高负载证据。普通自适应的快速过载反馈仍独立工作。
+
+`report.load` 记录播放器生命周期内的进入和退出次数、最近完整判窗的 `duty` 和 `projected`，以及正常、自动限速、外部限速三个阶段的活跃时间、同步工作时间、采样数和提交数。它排除暂停期间的手动画面和未完成的回调。外部限速期间不评估自动恢复。重置指标采集器不会清除播放器累计值。实际图层呈现仍需单独输入。
+
+### 每档同步工作预算
+
+下表用单帧中位毫秒数乘以目标 Hz 再除以 10，估算同步工作占用一个线程的百分比。桌面为 M1 Pro、Node 24.14.0 运行 `node bench.mjs --json`，马匹全身 1× 的中位 2.062 ms、P95 2.275 ms。眼镜列取 `1121170` 的两轮独立 R2 调试页，固定 90° 高命中 0.416 ms，24°/s 转向零命中 19.074 ms。实际设备可能无法维持表中频率。
+
+|目标 Hz|桌面 1×|RG 固定|RG 转向|预热建议|
+|---:|---:|---:|---:|---|
+|10|2.1%|0.4%|19.1%|关闭|
+|15|3.1%|0.6%|28.6%|关闭|
+|30|6.2%|1.2%|57.2%|低端先用 `warmMs:0`|
+|40|8.2%|1.7%|76.3%|固定视角且有余量时至多 4 ms|
+|44|9.1%|1.8%|83.9%|转向关闭，静态先测余量|
+|48|9.9%|2.0%|91.6%|仅作直接路径实测对照|
+
+同步时间不含宿主其他线程的合成、布局和常驻负载。上述 RG 固定和转向场景的实测进程单核等效 CPU 分别约 61% 和 117%，须另行验收。表中估算不能用于认定达到单核 80%、有效 40 FPS 或耗电目标。
+
+默认仍提交每帧。独占画布和两块 Wasm 工作面、内容跨提交持久时，才可传 `surface:{exclusive:true,retained:true}`。同一驻留结果可跳过实际提交，`unchanged` 单独计数。仅当宿主同步读取且独占时才传 `surface:{exclusive:true,synchronous:true,ImageData}`。初始化探测、真实视图身份或实际上传任一失败均回到原生复制。画布被清空、外部改写或丢失上下文后必须 `invalidate()`。
+
+`onError(error,{phase,frame,consecutive,fatal})` 为可选同步通知。连续三次前台失败会停止并释放定时器和显示回调。原画已提交时，观察器失败不会回滚画面。显式 `play()` 可以重试。预热、重置、结束或错误通知自身的异常不会切断有效的新播放。回调中切换、隐藏或销毁后，旧回调失效。通用 `createPlayback` 的 `now()` 可用于记录输入与查询指标，与内部校正时钟一致。回退在下一次受控入口执行重置。回调间空闲至少 600 ms 会清空反馈窗口，真正的长帧仍参与过载判定。`preserveTime` 仅保留时间位置，要求片段边界与循环方式一致。
 
 ### 接入自己的模型
 
@@ -42,7 +92,7 @@ const loop = createPlayback({
 loop.play(clips)
 ```
 
-`renderer` 是 `loadMono3D` 的结果。应用提供 `clips`、`drawFreshMeshes` 和 `present`。`clip.poseKey(row)` 返回完整不可变的有类型数组，最多 4096 字节，更大或缺失的键直接重绘。`renderState()` 必须返回 `{camera,geometry,material,lighting,depthState,generation}`。相机是完整的有限数值序列，包含投影参数。其余字段是不可变身份或版本号，分别涵盖几何与场景、材质、光照、深度条件和资源代次。原地修改后必须换版本并调用 `loop.invalidate()`。有外部深度输入、动态遮挡或副作用时走实时路径。1× 恢复完整 RGBA 和原深度位，混合与 2× 直接绘制。`renderPose` 完成一次完整提交准备，之后直接使用 `pixels`，无需再调用 `finish`。用 `warm:frame => renderer.renderPose(cache,frame,renderState(),r => drawFreshMeshes(r,frame),{warm:true})` 增加可选同步预热。回调只能写工作面，禁止提交画布或推进业务。
+`renderer` 是 `loadMono3D` 的结果。应用提供 `clips`、`drawFreshMeshes` 和 `present`。`clip.poseKey(row)` 返回完整不可变的有类型数组，键长计入缓存预算。超过 4 KiB 仍可缓存，键缺失、非视图或超出预算时直接重绘，`skippedKeys` 记录旁路次数。哈希仅作索引，命中仍复核类型与每个字节。`renderState()` 必须返回 `{camera,geometry,material,lighting,depthState,generation}`。相机是完整的有限数值序列，包含投影参数。其余字段是不可变身份或版本号，分别涵盖几何与场景、材质、光照、深度条件和资源代次。原地修改后必须换版本并调用 `loop.invalidate()`。有外部深度输入、动态遮挡或副作用时走实时路径。1× 恢复完整 RGBA 和原深度位，混合与 2× 直接绘制。`renderPose` 完成一次完整提交准备，之后直接使用 `pixels`，无需再调用 `finish`。用 `warm:frame => renderer.renderPose(cache,frame,renderState(),r => drawFreshMeshes(r,frame),{warm:true})` 增加可选同步预热。回调只能写工作面，禁止提交画布或推进业务。
 
 资源可由 `AssetLoader` 做分片及整体校验，`AssetSlot.generation` 在发布和重置时递增。已有低频轨道时，可用 `await loop.prepare(loadVerifiedTracks,{preserveTime:true,timeoutMs:5000,signal})` 在原时刻切换到已验证的高频轨道。要求分段边界和循环模式不变。加载器应检查收到的 `stale()` 并响应同一个中止信号。超时按提交前检查，调用方负责停止后台工作。校验失败抛错，旧轨继续。显式 `play` 可切回原轨。引擎不会从相邻图像推算新姿态。
 

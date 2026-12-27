@@ -6,13 +6,19 @@ license: MIT
 
 # AIUI Mono3D
 
-**简体中文** · [Français](SKILL.fr.md) · 法语示例在命令末尾加 `--lang fr`。
+**简体中文** · [English](SKILL.en.md) · [日本語](SKILL.ja.md) · [Français](SKILL.fr.md)
+
+## 选择入口
+
+- 只有技能目录时，用下方 `scripts/create.mjs`。界面支持 `--lang zh`（默认）或 `--lang fr`。已有页面先用 [check-page.mjs](scripts/check-page.mjs) 核对画布，再看[静态角色](references/pages.md#static)和 [Ink 生命周期](references/pages.md#ink)。
+- 有完整仓库时，从根目录运行 `node tools/create-starters.mjs ./starters zh --projects`，再运行 `node tools/check-starter-projects.mjs ./starters/projects`。可复制 [Cube 空间导览](references/pages.md#cube)、[Gym 教练](references/pages.md#gym)和 [Stage 训练或菜单](references/pages.md#stage)。见[引擎说明](references/engine.md)和[项目接入](../../docs/INTEGRATION.md)。
+- 用[三个交互模板](references/interaction-lab.md)试做教练、空间导览和菜单。示例在本地模拟头部朝向，导出的纯 JSON 只含配置，不含素材。
 
 先分清用户想看画风、把角色接进已有页面，还是接入其他三维场景。只看效果就交付离线预览。接入工程时先找现有画布、页面生命周期、帧回调和构建命令，沿用已有入口和交互。不要为预览改应用身份、部署服务或操作眼镜。
 
-太极演示打开 [Misa 松风](../../index.html)，或运行 `npm run demo:taichi -- ../Misa-TaiChi-zh zh`。另见[资源使用范围](../../examples/characters/misa-taichi/ASSETS.md)。
+仓库[首页](../../index.html)是运动馆。独立太极页用 `npm run preview:taichi -- ../Misa-TaiChi.html zh`，Ink 工程用 `npm run demo:taichi -- ../Misa-TaiChi-zh zh`。另见[资源使用范围](../../examples/characters/misa-taichi/ASSETS.md)。
 
-需要旋转看背面、俯仰观察、逐帧对照或导出可动 GLB 时，请用 [Misa 360](../../examples/characters/misa-360/README.md)。在 v0.15.2 仓库根目录执行 `npm run preview:misa-360 -- ../Misa-360.html` 或 `npm run demo:misa-360 -- ../misa-360-zh zh`。这套 1,000 面模型有 27 个关节，性能需要单独实测。
+需要旋转看背面、俯仰观察、逐帧对照或导出可动 GLB 时，请用 [Misa 360](../../examples/characters/misa-360/README.md)。在当前仓库根目录执行 `npm run preview:misa-360 -- ../Misa-360.html` 或 `npm run demo:misa-360 -- ../misa-360-zh zh`。这套 1,000 面模型有 27 个关节，性能需要单独实测。
 
 ## 角色与预览
 
@@ -28,7 +34,8 @@ license: MIT
 把 `<skill>` 替换为本文件的所在目录，路径相对当前项目解析。使用 Node.js 22 或 24，不用安装依赖。选择一个父目录已存在、目标尚不存在的临时路径。生成器拒绝覆盖已有目录。
 
 ```sh
-node "<skill>/scripts/create.mjs" "./mono3d-demo" --style misa
+node "<skill>/scripts/create.mjs" ./mono3d-demo --style misa
+node "<skill>/scripts/check-page.mjs" ./mono3d-demo/app/pages/index/index.ink stage
 ```
 
 - 打开 `mono3d-demo/preview.html`。可离线切换角色、暂停定格、调整视角和复制接入代码。交付时给出可直接打开的文件链接。
@@ -61,6 +68,6 @@ function changeActor(style) {
 
 确认四款能切换、动作持续推进，暂停后姿势固定，返回重进不会加速。至少查看一次抬膝、手臂过胸与侧身。已有项目同时检查背景、文字和原操作。
 
-若有 AIX CLI，运行 `aix check ./mono3d-demo/app` 和 `aix pack ./mono3d-demo/app -o ./mono3d-demo/demo.aix`，再用 `aix preview ./mono3d-demo/demo.aix` 核对整包。接入已有项目时改用其构建与验证路径。
+有本地 AIX CLI 时可用 `aix check ./mono3d-demo/app` 检查工程。需要封装时见[本地指南](../../docs/RELEASE.md)。接入已有项目时改用其构建与验证路径。
 
 说明实际验证的环境、文件与未覆盖项。浏览器预览、模拟器和 RG 实机分别记录。历史成绩只适用于当时的单人测试页，不能承诺接入后稳定 60 FPS。

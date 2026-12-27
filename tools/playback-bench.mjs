@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {cpus} from 'node:os'
+import {report} from './bench-report.mjs'
 import {createHash} from 'node:crypto'
 import {DirectMisa} from '../examples/characters/misa-360/direct.js'
 import {Misa360} from '../examples/characters/misa-360/misa.js'
@@ -22,9 +22,9 @@ const scenes=[
   {name:'turn',source:6,span:6000,zoom:1.025,turn:Math.PI*24/180},
   {name:'original',source:0,span:6000,zoom:.95,turn:Math.PI*24/180}
 ]
-const summary={node:process.version,platform:process.platform,cpu:cpus()[0]?.model,
+const summary=report('eye-playback',{
   hz:44,width:480,height:352,sourceHz:60,deviceCPU:null,layer:null,
-  fixed:{},pairs:{},wall:{},kernels:{}}
+  fixed:{},pairs:{},wall:{},kernels:{}})
 for(const name of ['misa-eye-v3','r2','b'])
   summary.kernels[name]=hash(readFileSync(new URL('../examples/characters/misa-eye-v3/'+name+'.wasm',import.meta.url)))
 if(path){
@@ -83,7 +83,12 @@ function run(scene,mode,{reference,verify=false}={}){
     }else host.advance(span)
   }
   const {user,system}=process.cpuUsage(cpu),wallMs=performance.now()-start
-  if(mode!=='direct')player.dispose()
+  if(mode!=='direct'){
+    assert.equal(player.stats().errors,0,player.stats().lastError?.stack)
+    assert.equal(player.stats().submissions,screen.flushes)
+    if(verify)assert.equal(frames.length,screen.flushes)
+    player.dispose()
+  }
   if(reference)assert.equal(screen.flushes,reference.length)
   return {cost:{mode,frames:screen.flushes,userUs:user,systemUs:system,cpuUs:user+system,wallMs},
     frames,peak,metrics}
@@ -158,6 +163,9 @@ for(const mode of ['r2','b']){
   p.play(0,{inputAt})
   await new Promise(resolve=>setTimeout(resolve,5200))
   const end=performance.now()
+  assert.equal(p.stats().errors,0,p.stats().lastError?.stack)
+  assert.equal(p.stats().submissions,frames.length)
+  assert.equal(screen.flushes,frames.length)
   p.dispose()
   const {user,system}=process.cpuUsage(cpu)
   summary.wall[mode]={userUs:user,systemUs:system,stats:metrics.report(end)}

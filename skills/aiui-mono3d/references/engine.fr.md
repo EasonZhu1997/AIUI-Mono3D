@@ -1,8 +1,16 @@
 # Autres scènes Mono3D et mesures
 
-[简体中文](engine.md) · **Français** · [Guide](../SKILL.fr.md)
+[简体中文](engine.md) · [English](engine.en.md) · [日本語](engine.ja.md) · **Français** · [Guide](../SKILL.fr.md)
 
-Le personnage est inclus dans la compétence. Les autres scènes utilisent les sources du [dépôt Mono3D](https://github.com/EasonZhu1997/AIUI-Mono3D). Cherchez d’abord une copie dans le projet. Si nécessaire, utilisez un dossier séparé. Conservez les chemins et la licence MIT. Ces interfaces correspondent à la version 0.14.0.
+La compétence contient le personnage. Cube, Gym et Stage nécessitent une copie locale du dépôt. Consultez [les exports et la migration](../../../docs/INTEGRATION.fr.md). Conservez les chemins, la licence MIT et les mentions des ressources.
+
+## Adapter une page
+
+- Lancez `node "<skill>/scripts/check-page.mjs" ./page.html` sur une page HTML ou Ink. Ajoutez l’id du canevas en cas d’ambiguïté. Le script lit les balises sans exécuter la page. Si `scale: null`, vérifiez les dimensions à l’exécution. Contrôlez le cycle de vie séparément.
+- Placez [la pose fixe](pages.md#static) près de `mono3d-runner.js`. Créez `const draw = mountStill(ctx)`, puis appelez `draw()` après le fond. Pour [Ink](pages.md#ink), copiez le module dans `lib/` et fusionnez les rappels existants. Cet exemple possède son canevas. Sur un canevas partagé, l’hôte efface et soumet.
+- Les autres exemples ESM partent de la racine du dépôt. Pour [Cube](pages.md#cube), créez `const cube = mountCube(ctx, bytes, 'simulate')` avec les octets de `assets/mono3d.wasm`. Gardez la référence et traitez un échec de `await cube.ready` en libérant le cube. Quand la page est visible, appelez `cube.show()`, puis `cube.simulate([0,0,0,1])`. Dans la boucle existante, `cube.draw(elapsedMs)` remplace l’image avant le HUD. Appelez `hide()` au masquage et `dispose()` à la fermeture, même pendant le chargement.
+- Pour [Gym](pages.md#gym), créez `const player = mountCoach(ctx, {meta, read, onChange, onError})`. Dans la page Ink générée, reprenez `meta: catalog` et `read: id => assets[id].arrayBuffer()`. Choisissez cet adaptateur au démarrage ou gardez `createGym` pour le menu existant. Le lecteur possède déjà son horloge. Reliez `await player.show()`, `await player.hide()` et `await player.dispose()` au cycle de vie. Traitez les refus et les erreurs signalées par `onChange`.
+- `SceneCamera` commence en mode `fixed`. Utilisez `head` après autorisation ou `simulate` sur ordinateur. Seule la rotation sur place est suivie. En cas de dérive, appelez `recenter()`. Si le signal manque, gardez la vue fixe et les touches. `GazeController` utilise l’orientation de la tête. Démarrez le coach avec `mode: 'simulate'` et appelez `player.simulate([0,0,0,1])` pour tester le maintien au centre. En vue fixe, `player.dispatch('tap', {x:240,y:176})` met en pause et `player.setPaused(false)` reprend la lecture. Pour le menu ou les deux coachs, choisissez [Stage](pages.md#stage), par exemple `mountStage(ctx, {meta, read, menu: false})`.
 
 ## Pistes, lignes et anneaux
 

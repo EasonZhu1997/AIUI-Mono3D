@@ -22,8 +22,10 @@ button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 button:hover,select:hover{background-color:#15392a}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
 button:active{transform:translateY(1px)}
-button[aria-pressed=true],.primary{background:var(--mint);color:#032718;font-weight:600;border-color:transparent}
+button[aria-pressed=true],button.primary{background:var(--mint);color:#032718;font-weight:600;border-color:transparent}
 [hidden]{display:none!important}
+#stats{display:block;contain:content;font:12px/18px var(--mono);color:var(--soft);overflow-wrap:anywhere}
+@media(min-width:1100px) and (min-height:821px){#local[hidden]+#stats{contain:strict;height:18px;margin:-24px 0 6px;white-space:nowrap;overflow:auto}}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(282px,28%);gap:clamp(18px,3vw,46px);align-items:center}
 .stage{position:relative;border-radius:22px;background:radial-gradient(ellipse at 50% 64%,#0d3524,#02100b 75%);border:1px solid #73b08c48;overflow:hidden}
 canvas{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
@@ -72,6 +74,7 @@ iframe{border:0;width:100%;flex:1}
 <select id="lang"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="fr">Français</option></select>
 </header>
 <div id="local" hidden></div>
+<output id="stats" hidden></output>
 <div class="hero">
 <section>
 <div class="stage">
@@ -114,32 +117,140 @@ const $=id=>document.getElementById(id), initial='__INITIAL__', system=navigator
 const canvas=$('stage'),ctx=canvas.getContext('2d'),camera=new SceneCamera({simulation:true})
 const decode=raw=>Uint8Array.from(atob(raw),c=>c.charCodeAt(0))
 const surface={createImageData:(w,h)=>ctx.createImageData(w,h),putImageData:(p,x,y)=>ctx.putImageData(p,x,y),flush(){}}
-const gym=createGym(surface,{meta:catalog,read:id=>decode(files[id]),camera,onChange:render,onSubmit:progress})
+const gym=createGym(surface,{meta:catalog,read:id=>decode(files[id]),camera,onChange:render,onSubmit:progress,
+  onError:()=>{if(monitor)showStats()}})
 let ui,drag,pan=0,tilt=0,roll=0
-function buttons(id,fn){Array.from($(id).children).forEach(fn)}
-function apply(el,yes){el.setAttribute('aria-pressed',String(yes))}
+const monitor=location.hash==='#mono3d-stats'?$('stats'):null
+// Keep the last 60 successful draws even after the capture buffer fills.
+// Sort a scratch copy only when publishing a reading.
+const costs=monitor&&new Float64Array(60).fill(Infinity),ordered=monitor&&new Float64Array(60)
+let measured=0,lastMonitor=-Infinity,rateStart,lastCount=0,monitorState,monitorErrors
+let ranked=0,monitorP95='—',lastPrefix,lastSuffix,lastReading
+let assetLabel='—',loadingAssets=false,assetError=false
+function monitorChange(status){
+  if(status.loading)loadingAssets=true
+  const previousLabel=assetLabel
+  if(loadingAssets&&!status.loading){
+    loadingAssets=false
+    // The built-in Tai Chi track does not create an AssetLoader.
+    if(status.sport>0||assetLabel!=='—'){
+      const a=gym.report().assets
+      assetLabel=a?a.cacheBytes+'/'+a.cachePeak+' B':'—'
+    }
+  }
+  const changed=assetError!==status.error
+  assetError=status.error
+  showStats(undefined,previousLabel!==assetLabel||changed)
+}
+function showStats(at,changed=false){
+  // Use playback's corrected submission clock. State changes (notably a
+  // pause immediately after a refresh) may have no subsequent submission.
+  const s=gym.stats()
+  // A manual camera edit can submit a final frame while paused. It cannot
+  // wait for a future tick. Ignore changes that did not submit anything.
+  if(at===undefined&&!changed&&s.state===monitorState&&s.errors===monitorErrors&&
+     (s.state!=='paused'||s.submissions===lastCount))return
+  const running=s.state==='running'
+  const rate=running&&at>rateStart?(1000*(s.submissions-lastCount)/(at-rateStart)).toFixed(1):'—'
+  if(at!==undefined)lastMonitor=at
+  rateStart=running?at:undefined
+  lastCount=s.submissions
+  monitorState=s.state
+  monitorErrors=s.errors
+  if(measured!==ranked){
+    ordered.set(costs)
+    ordered.sort()
+    monitorP95=ordered[Math.ceil(.95*Math.min(measured,costs.length))-1].toFixed(2)
+    ranked=measured
+  }
+  const profile=s.lowPower?'low power':s.profile?.adaptive?'adaptive':'fixed'
+  const hit=s.hitRate==null?'—':(s.hitRate*100).toFixed(1)+'%'
+  const error=assetError?'load':s.lastErrorPhase
+  const prefix=s.state+' · '+s.hz+' Hz · '
+  const values=s.submissions+' submits · '+
+    (s.lastDrawMs==null?'—':s.lastDrawMs.toFixed(2))+' ms · '+rate+'/s · p95 '+monitorP95
+  const suffix=' ms · '+profile+
+    ' · hit '+hit+' · cache '+assetLabel+' · '+s.errors+(s.errors===1?' error':' errors')+(error?' · '+error:'')
+  if(monitor.hidden)monitor.hidden=false
+  // A single Text mutation keeps unchanged labels available for layout
+  // reuse. Publish the complete reading on state, error or asset changes.
+  const node=monitor.firstChild,text=prefix+values+suffix
+  if(node&&node.data===lastReading&&lastPrefix===prefix&&lastSuffix===suffix&&
+     typeof node.replaceData==='function'){
+    node.replaceData(prefix.length,lastReading.length-prefix.length-suffix.length,values)
+  }else if(node)node.data=text
+  else monitor.textContent=text
+  lastReading=text
+  lastPrefix=prefix
+  lastSuffix=suffix
+}
+function buttons(id,fn){
+  const list=$(id).children
+  for(let i=0;i<list.length;i++)fn(list[i],i)
+}
+function apply(el,yes){
+  const value=String(yes)
+  if(el.getAttribute?.('aria-pressed')!==value)el.setAttribute('aria-pressed',value)
+}
+function viewerText(id,value){
+  const el=$(id)
+  if(el.textContent!==value)el.textContent=value
+}
+function viewerHidden(id,value){
+  const el=$(id)
+  if(el.hidden!==value)el.hidden=value
+}
 function render(s){
   const sport=s.sport??s.target.sport,model=s.model??s.target.model
   buttons('sports',(el,i)=>apply(el,i===sport))
   buttons('models',(el,i)=>apply(el,i===model))
-  $('now').textContent=s.error?ui.error:s.loading?ui.loading:ui.sports[sport]+' · '+(s.paused?ui.paused:ui.live)
-  $('play').textContent=s.paused?'▶  '+ui.play:'Ⅱ  '+ui.pause
-  $('badge').textContent=Math.round(s.yaw)+'°'
-  $('retry').hidden=!s.error
-  $('guide').textContent=s.mode==='fixed'?ui.drag:ui.look
-  $('rollPanel').hidden=s.mode==='fixed'
+  viewerText('now',s.error?ui.error:s.loading?ui.loading:ui.sports[sport]+' · '+(s.paused?ui.paused:ui.live))
+  viewerText('play',s.paused?'▶  '+ui.play:'Ⅱ  '+ui.pause)
+  viewerText('badge',Math.round(s.yaw)+'°')
+  viewerHidden('retry',!s.error)
+  viewerText('guide',s.mode==='fixed'?ui.drag:ui.look)
+  viewerHidden('rollPanel',s.mode==='fixed')
   apply($('fixed'),s.mode==='fixed')
   apply($('simulate'),s.mode==='simulate')
-  progress()
+  if(monitor)monitorChange(s)
+  // Selection can publish a new sport before its first successful upload.
+  // Until that slot, status.time belongs to the last displayed clip.
+  if(s.frame!=null||!('frame' in s))updateTimeline(s)
+  else if(shownTime!==undefined)writeTimeline()
 }
 function stamp(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
-function progress(){
-  const s=gym.status(),track=catalog.tracks[s.sport]
+const timelineInput=$('timeline'),timelineLabel=$('time')
+let shownStep,shownPosition,shownDuration,shownTick,shownTime
+function progress(frame,submission){
+  if(monitor){
+    const {at,costMs}=submission
+    if(Number.isFinite(costMs))costs[measured++%costs.length]=costMs
+    if(at<lastMonitor||at-lastMonitor>=500)showStats(at)
+  }
+  // The committed clip is the active track, including during a cut. Use
+  // the same time expression as createGym.draw without cloning status.target.
+  if(frame?.clip?.sport!=null&&Number.isFinite(frame.phase))updateTimeline(frame.clip,frame.phase)
+  else updateTimeline(gym.status())
+}
+function updateTimeline(s,phase){
+  const track=catalog.tracks[s.sport]
   if(!track)return
+  const time=phase===undefined?s.time:phase*track.frames/track.fps
   const duration=track.frames/track.fps
-  $('timeline').value=Math.round(1000*s.time/duration)
-  const value=duration>=10?stamp(s.time)+' / '+stamp(duration):s.time.toFixed(2)+' / '+duration.toFixed(2)+' s'
-  if($('time').textContent!==value)$('time').textContent=value
+  const step=Math.round(1000*time/duration)
+  if(step!==shownStep){shownStep=step;shownPosition=String(step)}
+  const tick=duration>=10?Math.floor(time):time
+  if(tick!==shownTick||duration!==shownDuration){
+    shownTick=tick
+    shownDuration=duration
+    shownTime=duration>=10?stamp(time)+' / '+stamp(duration):time.toFixed(2)+' / '+duration.toFixed(2)+' s'
+  }
+  writeTimeline()
+}
+function writeTimeline(){
+  // Still compare the live controls, including a seek within the same tick.
+  if(timelineInput.value!==shownPosition)timelineInput.value=shownPosition
+  if(timelineLabel.textContent!==shownTime)timelineLabel.textContent=shownTime
 }
 function locale(){
   const lang=$('lang').value
@@ -158,15 +269,16 @@ function locale(){
   $('outfit').textContent=ui.menu[1]
   $('view').textContent=ui.menu[2]
   $('rollLabel').textContent=ui.roll
-  buttons('sports',(el,i)=>{el.lastElementChild.textContent=ui.sports[i];el.onclick=()=>gym.select(i)})
+  buttons('sports',(el,i)=>{el.lastElementChild.textContent=ui.sports[i]})
   buttons('models',(el,i)=>{
     el.textContent=i===2?(catalog.local?ui.models[2]+' V2':ui.training):ui.models[i]
-    el.onclick=()=>gym.select(gym.status().target.sport,i)
   })
   render(gym.status())
 }
 $('lang').value=labels[initial]?initial:labels[system]?system:'en'
 $('lang').onchange=locale
+buttons('sports',(el,i)=>{el.onclick=()=>gym.select(i)})
+buttons('models',(el,i)=>{el.onclick=()=>gym.select(gym.status().target.sport,i)})
 $('retry').onclick=()=>{const t=gym.status().target;gym.select(t.sport,t.model)}
 $('play').onclick=()=>gym.pause()
 $('left').onclick=()=>gym.rotate(camera.yaw-45)
@@ -180,6 +292,7 @@ function look(){
   const {cos,sin}=Math
   gym.simulate([cos(a)*sin(b)*cos(c)+sin(a)*cos(b)*sin(c),sin(a)*cos(b)*cos(c)-cos(a)*sin(b)*sin(c),
     cos(a)*cos(b)*sin(c)-sin(a)*sin(b)*cos(c),cos(a)*cos(b)*cos(c)+sin(a)*sin(b)*sin(c)])
+  if(monitor&&monitorState==='paused')showStats()
 }
 $('roll').oninput=()=>{roll=Number($('roll').value)*Math.PI/180;look()}
 $('timeline').oninput=()=>{
@@ -206,10 +319,11 @@ document.onkeydown=e=>{
   e.preventDefault()
 }
 const frame=document.querySelector('iframe')
+function hideGym(){gym.hide();if(monitor)showStats()}
 $('demo').onchange=()=>{
   const key=$('demo').value
   if(!key)return
-  gym.hide()
+  hideGym()
   $('label').textContent=$('demo').selectedOptions[0].text
   $('demo').value=''
   const html=key==='tai'?legacy.tai.replace('@@CLASSIC@@',legacy.classic).replace('@@EYE@@',legacy.eye):new TextDecoder().decode(decode(legacy[key]))
@@ -219,8 +333,8 @@ $('demo').onchange=()=>{
 }
 $('close').onclick=()=>$('other').close()
 $('other').onclose=()=>{frame.removeAttribute('srcdoc');if(!document.hidden)gym.show()}
-document.onvisibilitychange=()=>{if(document.hidden)gym.hide();else if(!$('other').open)gym.show()}
-window.onpagehide=e=>{if(e.persisted)gym.hide();else gym.dispose()}
+document.onvisibilitychange=()=>{if(document.hidden)hideGym();else if(!$('other').open)return gym.show()}
+window.onpagehide=e=>{if(e.persisted)hideGym();else gym.dispose()}
 window.onpageshow=()=>{if(!$('other').open&&!document.hidden)gym.show()}
 locale()
 if(!document.hidden)gym.show()

@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"未记录","version":"Mono3D 0.14.0 / Canvas Boost 0.4.0","revision":"2d0c81a","device":"Rokid RG","host":"Android 12","clock":"SurfaceFlinger 去重呈现","conditions":"静置，原生与双缓冲开关，未录屏","summary":"双缓冲收益随场景和阶段变化","reproduced":"未复测","files":[]} -->
+
 # 毎フレーム 3D 描画すると、ダブルバッファでどれだけ速くなるか
 
 [简体中文](rg-realtime.md) · [English](rg-realtime.en.md) · [日本語](rg-realtime.ja.md) · [Français](rg-realtime.fr.md) · [JSON](rg-realtime.json)

@@ -1,0 +1,46 @@
+<script def>{"navigationBarTitleText":"Mono3D · Cube","schema":{"data":{"type":"object","properties":{}}}}</script>
+<script setup>
+import wx from 'wx'
+import kernel from '../../assets/mono3d.wasm'
+// ENGINE
+const scene=defineScene({camera:{mode:'head'},layers:[{asset:'cube',clip:'turn'}]})
+export default {
+  data:{hint:''},
+  async onReady(){
+    if(this.dead||this.loading||this.player)return
+    this.loading=true
+    try{
+      const bytes=await kernel.arrayBuffer()
+      if(this.dead)return
+      const ctx=wx.createCanvasContext('stage')
+      const player=await openCube(ctx,bytes,{scene,onError:()=>this.error()})
+      if(this.dead)return player.dispose()
+      this.player=player
+      if(!this.hidden)player.show()
+    }catch{this.player?.dispose();this.player=null;this.error()}
+    finally{this.loading=false}
+  },
+  error(){if(!this.dead)this.setData({hint:'Cube error'})},
+  onShow(){this.hidden=false;this.player?.show()},
+  onHide(){this.hidden=true;this.player?.hide()},
+  onUnload(){this.dead=true;this.player?.dispose();this.player=null},
+  onKeyUp(e){
+    if(!this.player||this.hidden||this.dead||e.repeat)return
+    if(e.code==='Enter'){
+      this.paused=!this.paused
+      this.player.setPaused(this.paused)
+    }else if(e.code==='KeyR')this.player.recenter()
+    else return
+    e.preventDefault()
+  }
+}
+</script>
+<page><view class="body">
+  <canvas id="stage" class="plane" width="480" height="352"/>
+  <text class="hint">{{hint}}</text>
+</view></page>
+<style>
+.body{width:480px;height:352px;background-color:#000000;}
+.plane{position:absolute;left:0;top:0;width:480px;height:352px;}
+.hint{position:absolute;bottom:8px;left:10px;font-size:16px;color:#40ff5e;}
+</style>

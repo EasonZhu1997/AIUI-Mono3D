@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:">
+<title>立方体观察室 · Mono3D</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--ink:#142d27;--green:#006647;--line:#d1dcd5;--mist:#eff4ee;--lime:#cbfa7c}
+body{margin:0;background:#f5f7f1;color:var(--ink);font:15px/1.6 system-ui,"PingFang SC",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;border-radius:9px;padding:9px 14px;font-weight:550;white-space:nowrap}
+button:hover{background:#dae7dc} :focus-visible{outline:3px solid #138fcc;outline-offset:3px}
+button:disabled{cursor:default;opacity:.6}
+svg{vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;width:1.3em;height:1.3em}
+.wrap{width:min(1120px,92vw);margin:auto}
+header,header>div,.bar,.tools,.row,.toggle,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:78px;border-bottom:1px solid var(--line)}
+.brand{letter-spacing:-.04em;font:800 23px/1 Arial,sans-serif;gap:9px}
+.brand svg{width:32px;height:34px}
+.brand span{font:600 14px/1.2 system-ui;letter-spacing:.1em;padding-left:18px;border-left:1px solid #bdcdc5;margin-left:9px}
+#exit{font-size:14px;padding-right:6px}
+.intro{margin:34px 0 24px}
+h1,h2,p{margin:0}h1{font-size:clamp(30px,4vw,46px);line-height:1.32;letter-spacing:.01em}
+.intro p{margin-top:7px;font-size:16px;color:#4f655d}
+.layout{display:grid;grid-template-columns:1.65fr 1fr;gap:24px}
+section{border:1px solid var(--line);border-radius:21px;background:white;overflow:hidden;min-width:0}
+.stage{position:relative;background:radial-gradient(ellipse,#17352f 0%,#0b211d 76%);isolation:isolate}
+.stage:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#96beaa10 1px,transparent 1px),linear-gradient(90deg,#96beaa10 1px,transparent 1px);background-size:32px 32px;background-position:center;pointer-events:none}
+canvas{width:100%;height:auto;display:block;position:relative;cursor:crosshair;outline-offset:-5px}
+.stage.aiming canvas{touch-action:none;cursor:move}
+.reading,.stamp{position:absolute;left:22px;color:#c3dfcf;pointer-events:none;font-size:13px;letter-spacing:.04em}
+.reading{top:18px;display:flex;align-items:center;gap:9px}
+.reading i{background:#93f8b5;border-radius:50%;width:8px;height:8px}
+.still i{background:#ffc67b}
+.stamp,time,.value,small{font:13px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em}
+.stamp{bottom:18px;color:#91b3a5}
+time{position:absolute;right:22px;top:22px;color:#b5d1c3;pointer-events:none}
+#target{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;width:44px;height:44px;filter:drop-shadow(0 1px 2px #0009)}
+#ring{transform-origin:center;transform:rotate(-90deg);stroke-dasharray:100;stroke-dashoffset:100}
+.layout>section{display:flex;flex-direction:column}
+.tools{padding:16px 20px;flex:1}
+#pause,#enter{background:var(--ink);color:#fff;padding:10px 21px}
+#pause:hover,#enter:hover{background:var(--green)}
+.toggle{padding:4px;background:var(--mist);border-radius:12px;gap:2px}
+.toggle button{padding:7px 13px;font-size:14px}
+.toggle [aria-pressed=true]{color:var(--green);background:white;box-shadow:0 1px 4px #17352720}
+aside{display:flex;flex-direction:column;gap:16px;min-width:0}
+.map{flex:1;padding:24px 26px;display:flex;flex-direction:column;justify-content:space-between}
+h2{font-size:21px;line-height:1.35}
+.value{font-weight:600;color:var(--green)}
+.net{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:4px;width:min(100%,328px);aspect-ratio:4/3;margin:24px auto}
+.net button{background:#e9efeb;border:1px solid #cbdad0;color:#24453b;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;line-height:1.3;gap:4px;padding:0;position:relative;border-radius:7px}
+.net small{opacity:.8;font-size:12px}
+.net button:hover,.net .focus{border:2px solid #108861;background:#d1f5d7}
+.net .seen:after{content:"";position:absolute;right:7px;top:7px;width:6px;height:6px;border-radius:50%;background:#09aa6a}
+.net [aria-pressed=true]{background:var(--green);color:white;border:0}
+.net [aria-pressed=true]:after{background:var(--lime)}
+#hint,.note p{font-size:14px;color:#526960;line-height:1.65}
+.note{background:#e1eedf;border:0;padding:22px 26px;min-height:158px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.note h2{font-size:18px}
+#back{color:var(--green);padding:5px 8px;font-size:14px}
+#meter{height:6px;background:#c4d7c6;border-radius:4px;overflow:hidden}
+#meter div{background:#087d43;height:100%}
+footer{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin:22px auto 26px;color:#50675d;font-size:13px}
+kbd{font:inherit;border:1px solid #c2d0c7;border-radius:5px;padding:1px 6px;background:white}
+#mode{margin-left:auto}
+#closed{margin-top:12vh;text-align:center;padding:60px 20px}
+#closed p{margin:16px auto 24px}
+#error{display:block;background:#ffead8;color:#902c0e;padding:12px}
+@media(max-width:880px){
+ .wrap{width:min(650px,94vw)}.layout{grid-template-columns:1fr;gap:15px}
+ aside{flex-direction:row;align-items:stretch;gap:12px}.map{flex:1.4;padding:16px}.note{flex:1;padding:16px}
+ .net{margin:16px 0}.intro{margin:24px 0 18px}footer{gap:14px}
+}
+@media(max-width:610px){
+ .brand span{display:none}header{height:60px}.intro p{font-size:14px}
+ .tools{gap:6px;padding:12px}.toggle button{padding:7px 9px}#pause{padding:9px 15px}
+ .reading,.stamp{left:14px;font-size:11px}.reading{top:11px}.stamp{bottom:11px}time{right:14px;top:14px;font-size:11px}
+ aside{flex-direction:column}.net{margin:14px auto}.note,.map{flex:auto}.note{min-height:120px}.map{padding:16px 20px}
+ footer{gap:10px;font-size:12px}#mode{margin:0}h2{font-size:18px}
+}
+</style>
+<div class="wrap">
+<header>
+  <div class="brand"><svg viewBox="0 0 32 34" aria-hidden="true" stroke="none"><path fill="#73db89" d="M16 1 30 9 16 17 2 9Z"/><path fill="#087749" d="M2 9 16 17V33L2 25Z"/><path fill="#123a2e" d="M30 9 16 17V33L30 25Z"/></svg>Mono3D<span>互动展厅</span></div>
+  <button id="exit">退出展厅　<svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg></button>
+</header>
+<output id="error" hidden role="alert"></output>
+<main>
+  <div class="intro">
+    <h1>立方体观察室</h1>
+    <p>转动中的立方体，一次最多能看到几个面？试着在展开图里点亮全部六面。</p>
+  </div>
+  <div class="layout">
+    <section aria-label="立方体视图">
+      <div class="stage">
+        <canvas width="480" height="352" tabindex="0" aria-label="旋转的立方体。点击可见面，或用左右键选择后按回车。"></canvas>
+        <div class="reading"><i></i><span id="state">载入中</span></div>
+        <time>0.00 s</time><span class="stamp">480 × 352　/　2× SSAA</span>
+        <svg id="target" hidden viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" stroke="#153928" stroke-width="4"/><circle id="ring" cx="22" cy="22" r="18" stroke="#fff" stroke-width="4" pathLength="100"/><circle cx="22" cy="22" r="3" fill="#fff" stroke="#142d27"/></svg>
+      </div>
+      <div class="tools">
+        <button id="pause" disabled><svg viewBox="0 0 24 24" stroke-width="3"><path d="M8 5v14M16 5v14"/></svg> <span>暂停</span></button>
+        <div class="toggle" role="group" aria-label="输入方式">
+          <button id="tap" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m4 3 6 17 3-7 7-3Z"/></svg> 点选</button>
+          <button id="gaze" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg> 模拟转头</button>
+        </div>
+      </div>
+    </section>
+    <aside>
+      <section class="map">
+        <div class="bar"><h2>六面展开图</h2><span class="value" id="count" role="status">已点亮 0 / 6</span></div>
+        <div class="net" role="group" aria-label="立方体六个面"></div>
+        <p id="hint"></p>
+      </section>
+      <section class="note" aria-live="polite">
+        <div class="bar"><h2 id="title">为什么看不到背后的面？</h2><button id="back" hidden>← 返回</button></div>
+        <p id="description">从同一个观察点出发，每条视线只能先碰到一个面。立方体有三对相对的面，每一对最多看见一个。</p>
+        <div id="meter" hidden><div></div></div>
+      </section>
+    </aside>
+  </div>
+  <footer><span><kbd>←</kbd> <kbd>→</kbd> 切换焦点</span><span><kbd>Enter</kbd> 查看</span><span><kbd>空格</kbd> 暂停或继续</span><span><kbd>Esc</kbd> 返回</span><span id="mode">离线展品　·　3DoF 模拟输入</span></footer>
+</main>
+<section id="closed" hidden><h2>已退出观察室</h2><p>播放已停止，重新进入会从第一个视角开始。</p><button id="enter">重新进入</button></section>
+</div>
+<script>
+/* LAB */
+</script>
+</html>

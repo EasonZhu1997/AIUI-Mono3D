@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"未记录","version":"未记录","revision":"未记录","device":"构建机型号未记录 / RG","host":"未记录","clock":"40 Hz 源帧","conditions":"固定与动态关键帧，录屏未记录","summary":"1,360 帧像素一致，存储与跳转成本需权衡","reproduced":"未复测","files":[]} -->
+
 # Convertir un GLB pour un écran vert monochrome
 
 [简体中文](hybrid.md) · [English](hybrid.en.md) · [日本語](hybrid.ja.md) · **Français**

@@ -1,3 +1,5 @@
+<!-- mono3d-report {"date":"2026-12-18","version":"未记录","revision":"未记录","device":"Rokid RG","host":"未记录","clock":"应用提交与视频时间戳","conditions":"系统录屏 4 Mbps，四环陀螺","summary":"96 段描边约 29.8 次绘制/秒，遮挡有差异","reproduced":"未复测","files":[]} -->
+
 # Choosing a renderer for screen recording
 
 [简体中文](录屏与帧率.md) · **English** · [日本語](recording.ja.md) · [Français](recording.fr.md) · [Back to the lab](../README.en.md#recording-lab)

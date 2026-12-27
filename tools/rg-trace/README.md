@@ -2,6 +2,18 @@
 
 简体中文 · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
+## RG 短测 · 离线交互报告
+
+将 `RG_SHORT_ZIP` 设为本地 2026-12-27 短测 ZIP 的路径。需要 Node 22 或 24 与 Info-ZIP 的 `unzip`，浏览器检查另需本机 Chrome。命令从仓库根目录运行，拒绝覆盖。单独打开 `rg.html` 即可。工具复算原始行并逐窗核对汇总，只写相对时间、固定标签与聚合数据。28 个应用阶段和 4 个仅含系统记录的阶段分别显示。分位数按短测原口径取从零起的 floor((N−1)×p) 项。图层与进程采样各自计时，不能推算镜片出光、端到端延迟或佩戴效果。原始 ZIP 留在本地。
+
+图层主值 `layerHz` 为从首个新增呈现起算的 30 或 60 秒半开窗口内呈现数除以窗长。`intervalHz` 用窗内呈现数减一除以首末呈现的间隔秒数。旧字段 `layerFps` 保留首末法的三位小数值，用于核对原记录。
+
+```sh
+out=$(mktemp -d)
+node tools/rg-trace/short-report.mjs "$RG_SHORT_ZIP" "$out/rg.html" > "$out/rg.json"
+node tools/rg-trace/check-short-report.mjs "$out/rg.html"
+```
+
 ## 四次连续原速和两组跳段
 
 ```sh

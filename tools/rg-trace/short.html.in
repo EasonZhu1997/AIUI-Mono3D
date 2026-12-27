@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Mono3D · RG 实播短测</title>
+<style>
+:root{color-scheme:dark;--ink:#eef5f9;--mute:#a9bbc7;--line:#2c404e;--bg:#0a141c;--green:#79ebbc;--blue:#8fcbff;--orange:#ffbc7a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:28px clamp(12px,3vw,42px) 60px}
+header,.row,nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between}
+header{color:var(--green);font-size:13px;letter-spacing:.08em;border-bottom:1px solid var(--line);padding:0 0 14px}
+a{color:var(--blue);text-underline-offset:4px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,4vw,38px);letter-spacing:-.04em;line-height:1.25;margin:24px 0 8px}
+h2{font-size:21px;line-height:1.4}
+h3{font-size:16px}
+p,small{color:var(--mute)}
+small{font-size:13px}
+b,strong{font-weight:600}
+nav{margin:22px 0 14px}
+select,button,input{font:inherit;accent-color:var(--green)}
+button,select{max-width:100%;cursor:pointer;background:#17303a;color:var(--ink);border:1px solid #385360;padding:7px 13px;border-radius:7px}
+button:hover,select:hover{border-color:var(--green)}
+button[aria-pressed=true]{background:var(--green);color:#0b2622}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+#phases{display:flex;gap:6px}
+#scope{scroll-margin-top:16px}
+#cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0}
+article,section,details{background:#101f2a;border:1px solid var(--line);border-radius:12px;padding:18px}
+article{display:flex;flex-direction:column;min-width:0;justify-content:space-between}
+article strong{font-size:clamp(21px,2.6vw,31px);line-height:1.35;letter-spacing:-.04em}
+article span{color:var(--mute);font-size:13px}
+section,details{margin:14px 0}
+section p,details p{margin-top:6px;font-size:14px}
+.green{color:var(--green)}
+.orange{color:var(--orange)}
+.blue{color:var(--blue)}
+.track{display:grid;grid-template-columns:122px minmax(0,1fr) 92px;align-items:center;gap:12px;font-size:14px;margin-top:6px}
+.track svg{display:block;width:100%;height:35px;background:#0a1822;cursor:crosshair;border-radius:3px}
+.track output{text-align:right;font-weight:600}
+.track input{display:block;width:100%;margin:0;height:20px;cursor:pointer}
+.track label,.track small{font-size:13px}
+.track small:last-child{text-align:right}
+.clock{display:flex;gap:8px;align-items:center;margin:18px 0 8px}
+.clock b{background:#1b3546;padding:2px 8px;border-radius:5px;color:var(--blue);letter-spacing:.04em}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.metrics span{display:block;font-size:13px;color:var(--mute)}
+.metrics b{font-size:15px}
+.summary{overflow:auto;max-height:63vh;margin-top:16px}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:right}
+td,th{border-bottom:1px solid var(--line);padding:6px 10px}
+thead th{position:sticky;top:0;background:#213947;font-weight:500}
+td:first-child,th:first-child{text-align:left}
+td button{font-size:14px;padding:4px 7px}
+tr.active{background:#183a38}
+summary{cursor:pointer;font-weight:600}
+#result{margin:12px 0 16px}
+[hidden]{display:none!important}
+@media(max-width:840px){
+ #cards{grid-template-columns:repeat(3,1fr)}
+ article,section,details{padding:14px}
+ .track{grid-template-columns:104px 1fr 75px;gap:8px}
+}
+@media(max-width:560px){
+ main{padding-top:16px}
+ header{font-size:12px;gap:4px}
+ #cards{grid-template-columns:1fr 1fr;gap:7px}
+ article,section,details{padding:11px}
+ article:last-child{grid-column:span 2}
+ article:last-child strong{font-size:23px}
+ nav{gap:9px}
+ .track{grid-template-columns:78px minmax(0,1fr) 61px;gap:5px;font-size:12px}
+ .track svg{height:32px}
+ .track small,.track label,small{font-size:12px}
+ .clock{display:block}
+ .clock b{display:inline-block;margin-bottom:4px}
+ .metrics{grid-template-columns:1fr 1fr;gap:10px}
+ .metrics b{font-size:13px}
+ .metrics span{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><strong>MONO3D　 /　 RG 实播短测</strong><a href="#overview">查看全部 32 个窗口 ↓</a></header>
+<h1>从应用回调到图层呈现</h1>
+<p>2026-12-27 短测 · RG / Android 12 · USB 静置 · 480 × 352 页面 · 无录屏、无光学测量</p>
+<p>对照条件为每秒至少 40 次有效换姿，主进程 CPU 不超过单核的 80%。图层呈现单独列出。</p>
+<nav id="scope" aria-label="选择测试">
+<select aria-label="记录"></select><div id="phases"></div>
+</nav>
+<div class="row"><h2 id="title"></h2><small id="context"></small></div>
+<div id="cards"></div>
+<p id="result" role="status"></p>
+<section id="app">
+ <div class="row"><h2>应用时间线</h2><button id="jump"></button></div>
+ <p id="bounds"></p>
+ <div id="application"></div>
+ <p id="window"></p>
+ <div id="metrics" class="metrics"></div>
+ <p>每条轨道从零起独立缩放，右侧为所选整秒的次数或 P95。空白和「—」表示没有可用样本。光栅、上传仅统计未命中。整秒条形与精确滚动窗口的起点可能不同。</p>
+</section>
+<section>
+ <h2>同阶段的系统观测</h2>
+ <p>应用、图层、主进程各有独立的时间原点。各图可独立选取区间。采样边界未精确对齐，不能逐秒相减、计算提交到呈现的延迟，或据此推算镜片出光。</p>
+ <div id="layer"></div>
+ <div id="process"></div>
+ <div id="system" class="metrics"></div>
+</section>
+<details open>
+ <summary>读数与复算方法</summary>
+ <p>应用按内容提交返回时刻划入左闭右开窗口。回调入口和取姿换姿按入口时钟另计。换姿先按相邻姿态完整字节去重，再分桶，跨窗保留上一姿态。相机旋转不计换姿。Jog 使用 648 B，运动馆使用 1,344 B。拳击固定视角，跳绳接入头部方向传感器，设备保持静止。</p>
+ <p>工作时间覆盖入口到返回，运动馆使用记录中的工作时长。其余 Eye 分层分别取 Wasm 起止、Wasm 结束至绘制结束、绘制结束至返回。上传段含 JS、复制和绘制收尾，无法拆出纯上传。运动馆未分层计时，也没有回调入口时间或命中记录。</p>
+ <p>短测分位数将样本升序排列，取从零起的 floor((N−1) × p) 项。间隔仅用同一阶段内的相邻事件，按后一个事件归入整秒。滚动最差一秒在完整阶段内按原时间精度滑动，取最早的最低计数。图层从首个新增 present 起计。固定窗呈现率为窗口内帧数除以 30 或 60 秒，右端点不计。首末法另列，用窗口内帧数减一除以首末帧的间隔秒数。CPU 为进程时钟增量除以实际观测时长，单核为 100%，可能超过 100%。</p>
+ <p>A、H 使用 4f6fe35，I、R、Z、B、G 使用 1121170。依据原短测记录，仅保留 A1 原始材料，排除受干扰的 I1 两段。共核对 14 次应用记录的 28 段及 4 段完整 stock 轮播。轮播未记录应用回调。暂停单独统计。</p>
+ <p id="pause"></p>
+</details>
+<section id="overview">
+ <div class="row"><h2>全部窗口</h2><a href="#scope">返回所选记录 ↑</a></div>
+ <p>点记录名查看时间线。门槛按阶段均值核对。双门槛只覆盖该段，不代表稳定 40 Hz、整机功耗或长时佩戴结果。</p>
+ <div class="summary" tabindex="0" role="region" aria-label="所有阶段数据">
+ <table>
+ <thead><tr><th>记录 / 阶段</th><th>提交 /s</th><th>换姿 /s</th><th>最差 1 s</th><th>间隔 P95 ms</th><th>工作 P95 ms</th><th>图层固定窗 /s</th><th>图层首末法 /s</th><th>CPU %</th><th>双门槛</th></tr></thead>
+ <tbody></tbody>
+ </table>
+ </div>
+</section>
+<noscript>请在本机浏览器开启 JavaScript 查看离线图表。</noscript>
+</main>
+<script id="capture" type="application/json">__REPORT__</script>
+<script>
+'use strict'
+const {windows,pause}=JSON.parse(document.querySelector('#capture').textContent)
+const $=q=>document.querySelector(q)
+function add(parent,tag,text,cls){
+  const n=document.createElement(tag)
+  if(text!=null)n.textContent=text
+  if(cls)n.className=cls
+  parent.append(n)
+  return n
+}
+const fmt=(n,d=2,u='')=>Number.isFinite(n)?n.toFixed(d)+u:'—'
+const ms=n=>fmt(n,3,' ms')
+const pct=n=>fmt(n,2,'%')
+const phase={side:'固定侧跑',turn:'自动转向',boxing:'固定拳击',rope:'头部视角跳绳',spin:'自动旋转'}
+const name=w=>w.duration===60?(w.phase==='side'?'90° 轮播':'旋转轮播'):phase[w.phase]
+const mode=w=>({r2:'R2',r2zoom:'R2',stock:'stock',b:'B',gym:'运动馆'})[w.mode]+(w.zoom?' × '+w.zoom:'')
+const build=w=>w.build==='main'?'4f6fe35':w.build==='iter'?'1121170':'完整 stock'
+function summary(target,items){
+  const root=$(target)
+  root.replaceChildren()
+  for(const [key,value] of items){
+    const box=add(root,'div')
+    add(box,'span',key)
+    add(box,'b',value??'—')
+  }
+}
+function series(root,clock,note,data,intervals){
+  const parent=$(root)
+  parent.replaceChildren()
+  const head=add(parent,'div',null,'clock')
+  add(head,'b',clock)
+  add(head,'small',note)
+  const axis=add(parent,'div',null,'track')
+  const label=add(axis,'label','选择区间')
+  const slider=add(axis,'input')
+  slider.type='range'
+  slider.id=label.htmlFor=parent.id+'-index'
+  slider.setAttribute('aria-label',clock+'选择区间')
+  const steps=intervals||data.find(([,values])=>values)[1].map((_,i)=>({from:i,to:i+1}))
+  const total=steps.at(-1).to
+  slider.min=0
+  slider.max=steps.length-1
+  add(axis,'small',fmt(total,Number.isInteger(total)?0:2,' s'))
+  const svgNS='http://www.w3.org/2000/svg'
+  const tracks=[]
+  for(const [key,values,color,decimals=0,worst] of data){
+    const item=add(parent,'div',null,'track')
+    const peak=Math.max(...(values||[0]).map(n=>n??0))
+    const caption=add(item,'span',key)
+    const svg=document.createElementNS(svgNS,'svg')
+    svg.setAttribute('viewBox','0 0 1000 40')
+    svg.setAttribute('preserveAspectRatio','none')
+    svg.setAttribute('aria-hidden','true')
+    item.append(svg)
+    const output=add(item,'output')
+    const set=(el,attrs)=>{for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v)}
+    function rect(attrs){
+      const box=document.createElementNS(svgNS,'rect')
+      set(box,attrs)
+      svg.append(box)
+      return box
+    }
+    const marker=rect({y:0,height:40,fill:'#fff',opacity:.14})
+    const x=n=>1000*n/total
+    if(values){
+      caption.title='最大值 '+fmt(peak,decimals)
+      for(const [i,{from,to}] of steps.entries()){
+        if(values[i]==null)continue
+        const h=peak?36*values[i]/peak:0
+        rect({x:x(from)+1,y:40-Math.max(.8,h),width:x(to-from)-2,height:Math.max(.8,h),fill:color})
+      }
+    }else caption.title='未记录'
+    if(worst!=null)rect({x:x(worst),y:1,width:x(1),height:38,fill:'none',stroke:orange,'stroke-width':2})
+    svg.onpointerdown=e=>{
+      const sec=(e.clientX-svg.getBoundingClientRect().left)*total/svg.clientWidth
+      change(Math.max(0,steps.findLastIndex(s=>s.from<=sec)))
+    }
+    tracks.push(i=>{
+      output.textContent=fmt(values?.[i],decimals)
+      set(marker,{x:x(steps[i].from),width:x(steps[i].to-steps[i].from)})
+    })
+  }
+  function change(i){
+    slider.value=String(i)
+    const d=intervals?2:0
+    label.textContent=fmt(steps[i].from,d)+'–'+fmt(steps[i].to,d)+' s'
+    slider.setAttribute('aria-valuetext',label.textContent)
+    tracks.forEach(update=>update(i))
+  }
+  slider.oninput=()=>change(+slider.value)
+  change(0)
+  return change
+}
+const green='#79ebbc',blue='#8fcbff',orange='#ffbc7a',purple='#b8a6fa'
+const pass=w=>w.app&&w.app.effective.hz>=40&&w.cpu.mean<=80
+function show(w){
+  const {app:a,cpu:c,sf:s,duration:n}=w
+  $('select').value=w.tag
+  $('#phases').replaceChildren()
+  for(const other of windows.filter(v=>v.tag===w.tag)){
+    const btn=add($('#phases'),'button',name(other))
+    btn.setAttribute('aria-pressed',String(w===other))
+    btn.onclick=()=>show(other)
+  }
+  $('#title').textContent=w.tag+' · '+mode(w)+' · '+name(w)
+  $('#context').textContent=build(w)+'　/　'+n+' s'+(a?'　/　源 '+a.sourceHz+' Hz　/　加载 '+w.loadMs+' ms':'')
+  const cards=$('#cards')
+  cards.replaceChildren()
+  for(const [key,value,info,cls] of [
+    ['提交 /s',fmt(a?.submit.hz),a?a.submit.count+' 次返回':'未记录','blue'],
+    ['有效换姿 /s',fmt(a?.effective.hz),a?a.effective.count+' 次换姿':'未记录','green'],
+    ['滚动最差 1 s',a?.effective.worst1??'—','换姿次数','green'],
+    ['图层固定窗 /s',fmt(s.hz,3),s.count+' 次 / '+n+' s','blue'],
+    ['主进程 CPU',pct(c.mean),'实际窗长 '+fmt(c.duration,2,' s'),'orange']]){
+    const box=add(cards,'article')
+    add(box,'span',key);add(box,'strong',value,cls);add(box,'span',info)
+  }
+  $('#result').textContent=!a?'只记录了图层与 CPU，无法判断有效换姿率。':
+    pass(w)?'此阶段达到两项均值门槛。':'此阶段未达双门槛。'+(a.effective.hz<40?'有效换姿不足。':'')+(c.mean>80?'CPU 超限。':'')
+  $('#result').className=pass(w)?'green':a?'orange':''
+  $('#app').hidden=!a
+  if(a){
+    $('#bounds').textContent='页面启动后 ['+a.startSec+', '+(a.startSec+n)+') 秒。整秒横轴相对本段起点。入口计回调，返回计提交。'
+    const move=series('#application','应用 · 1 s 桶','每条轨道可点选。延时行的单位为 ms，均为 P95。',[
+      ['回调入口',a.callbacks?.per,blue],['提交返回',a.submit.per,blue],['有效换姿',a.effective.per,green,0,a.effective.from],
+      ['换姿间隔',a.effective.gap95,green,3],['回调工作',a.work95,orange,3],
+      ['光栅',a.raster95,purple,3],['上传段',a.upload95,orange,3]])
+    const e=a.effective
+    const at=e.from
+    $('#jump').textContent='定位最差一秒'
+    $('#jump').onclick=()=>move(Math.floor(at))
+    move(Math.floor(at))
+    $('#window').textContent='橙框标记最差换姿窗口 ['+fmt(at,6)+', '+fmt(at+1,6)+') s，共 '+e.worst1+' 次。按整秒分桶的最小值为 '+e.minimum+'。'
+    const cost=v=>v?ms(v.p95)+' · n='+v.n:'—'
+    summary('#metrics',[
+      ['回调入口 / 取姿换姿',a.callbacks?a.callbacks.count+' / '+a.sampled.count:'—'],
+      ['跨入 / 迟返（提交）',a.callbacks?a.carryIn+' / '+a.lateReturn:'—'],
+      ['持帧 / 间隔超 50 ms',a.held+' / '+e.over50],
+      ['换姿间隔 P95',ms(e.gap?.p95)],['工作 P50 / P95',ms(a.work.p50)+' / '+ms(a.work.p95)],
+      ['光栅 P95',cost(a.raster)],['上传段 P95',cost(a.upload)],['绘制后 P95',cost(a.afterPaint)],
+      ['命中 / 未命中工作 P95',ms(a.hit?.p95)+' / '+ms(a.miss?.p95)],
+      ['缓存命中 / 峰值',a.hitRate==null?'—':pct(a.hitRate*100)+' / '+fmt(a.peak/1048576,2,' MiB')],
+      ['传感器读数增量',a.readings],['跟踪 / 不可用（次）',a.tracking==null?'—':a.tracking+' / '+a.unavailable]])
+  }
+  series('#layer','图层 · 1 s 桶','SurfaceFlinger #0 · 首个新增 present 起计 · '+n+' s',[
+    ['呈现次数',s.per,blue],['间隔 P95 ms',s.gap95,blue,3]])
+  series('#process','CPU · 采样区间','首个进程采样起计 · 条宽对应实际时长，各区间不可等权平均。',[
+    ['单核等效 %',c.intervals.map(r=>r.pct),orange,2]],c.intervals)
+  summary('#system',[['图层首末法 /s',fmt(s.intervalHz,3)],['图层最差滚动 1 s',s.worst1+' 次'],['图层间隔 P95',ms(s.gap.p95)],
+    ['CPU 区间 P95',pct(c.p95)],['CPU 采样区间',c.intervals.length]])
+  for(const [i,row] of [...$('tbody').rows].entries())row.classList.toggle('active',windows[i]===w)
+}
+for(const w of windows){
+  if(!$('select').querySelector('option[value="'+w.tag+'"]'))
+    add($('select'),'option',w.tag+'　'+mode(w)+' · '+build(w)).value=w.tag
+  const tr=add($('tbody'),'tr')
+  const btn=add(add(tr,'td'),'button',w.tag+' · '+name(w))
+  btn.onclick=()=>{show(w);$('#scope').scrollIntoView();$('select').focus({preventScroll:true})}
+  for(const v of [fmt(w.app?.submit.hz),fmt(w.app?.effective.hz),w.app?.effective.worst1??'—',
+      fmt(w.app?.effective.gap?.p95,3),fmt(w.app?.work.p95,3),fmt(w.sf.hz,3),fmt(w.sf.intervalHz,3),fmt(w.cpu.mean)])add(tr,'td',v)
+  add(tr,'td',!w.app?'未知':pass(w)?'达到':'未达',pass(w)?'green':'')
+}
+$('select').onchange=e=>show(windows.find(w=>w.tag===e.target.value))
+$('#pause').textContent='完整 stock 轮播注入 P 键暂停 '+fmt(pause.duration,2,' s')+'，图层记录'+
+  (pause.unchanged?'保持不变':'发生变化')+'，进程 CPU 为 '+pct(pause.cpu)+'。这个窗口没有应用内计时。'
+show(windows[0])
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
+import {bundleModules} from './bundle.mjs'
 const base='examples/characters/misa-taichi/'
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const source=f=>read(f).toString().replaceAll('\r\n','\n')
@@ -14,8 +15,7 @@ if(!target?.trim()||!Object.hasOwn(labels,lang)||extra.length)
 const wasm=read(base+'taichi.wasm')
 if(!WebAssembly.validate(wasm))throw Error('Invalid Tai Chi module')
 const license=source('LICENSE')+'\n'+source(base+'ASSETS.md').split('\n\n松风')[0]+'\n'
-const engine='/*\n'+license+'*/\n'+['lib/rg-direct.js',base+'actor.js']
-  .map(source).join('\n').replace(/^export /gm,'')
+const engine='/*\n'+license+'*/\n'+bundleModules(['lib/host-capabilities.js','lib/rg-direct.js',base+'actor.js'])
 if(html){
   const {offline}=await import('../examples/characters/misa-taichi/preview.mjs')
   writeFileSync(target,offline(locale),{flag:'wx'})

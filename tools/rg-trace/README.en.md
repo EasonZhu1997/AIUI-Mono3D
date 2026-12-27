@@ -2,6 +2,18 @@
 
 [简体中文](README.md) · English · [日本語](README.ja.md) · [Français](README.fr.md)
 
+## Offline interactive report for short RG captures
+
+Set `RG_SHORT_ZIP` to the local 2026-12-27 short capture ZIP. Use Node 22 or 24 and Info-ZIP `unzip` from the repository root. The browser check also needs local Chrome. Output must be new. Open `rg.html` on its own. The tool recomputes and checks the original summaries for 28 app phases and 4 system-only windows. It exports only relative times, fixed labels and aggregates. Short-capture percentiles use zero-based floor((N−1)×p). Independent layer and process clocks cannot establish optical output, end-to-end latency or behavior while worn. Keep the raw ZIP local.
+
+The primary layer rate `layerHz` counts presentations in the half-open 30 or 60 seconds starting at the first new presentation and divides by that duration. `intervalHz` divides the number of gaps by the elapsed seconds from the first to the last in-window presentation. The legacy `layerFps` keeps the latter to three decimal places for comparison with the original records.
+
+```sh
+out=$(mktemp -d)
+node tools/rg-trace/short-report.mjs "$RG_SHORT_ZIP" "$out/rg.html" > "$out/rg.json"
+node tools/rg-trace/check-short-report.mjs "$out/rg.html"
+```
+
 ## Follow-up runs and opt-in playback
 
 ```sh

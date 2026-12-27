@@ -1,5 +1,6 @@
 import { createDynamicPlayer } from '../../lib/dynamic.js'
 import { createSpatialLayer } from '../../lib/spatial.js'
+import { submitContext } from '../../lib/host-capabilities.js'
 
 // Misa adapter. The engine itself has no mesh layout or Canvas dependency.
 export async function livePlayer({ctx,clips,kernel,model,first=6,spatial,...options}){
@@ -29,6 +30,7 @@ export async function livePlayer({ctx,clips,kernel,model,first=6,spatial,...opti
       change(i,prev){return wasm.change(start+i,start+prev)},
       compose:layer&&layer.compose,
       pressure:layer&&layer.pressure,
+      close:layer&&layer.dispose,
       prepare:layer&&layer.canPrepare?(frame,i)=>{
         if(layer.canPrepare){expand(frame);layer.prepare(picture,i)}
       }:null,
@@ -38,7 +40,7 @@ export async function livePlayer({ctx,clips,kernel,model,first=6,spatial,...opti
         if(layer)return layer.upload(picture)
         if(fresh)ctx.clearRect(0,0,480,352)
         ctx.putImageData(picture,x,y)
-        if(ctx.flush)ctx.flush()
+        submitContext(ctx)
       }
     }
   }})

@@ -1,0 +1,32 @@
+<script def>{"navigationBarTitleText":"Mono3D · Misa","schema":{"data":{"type":"object","properties":{}}}}</script>
+<script setup>
+import wx from 'wx'
+// ENGINE
+export default {
+  data:{hint:''},
+  onReady(){this.ready=true;this.draw()},
+  onShow(){this.hidden=false;this.draw()},
+  onHide(){this.hidden=true;this.painted=false},
+  onUnload(){this.dead=true},
+  draw(){
+    if(this.dead||this.hidden||this.painted||!this.ready)return
+    try{
+      const ctx=wx.createCanvasContext('stage')
+      ctx.clearRect(0,0,480,352)
+      createRunner(ctx,'misa').draw(0.2,0)
+      if(typeof ctx.flush==='function')ctx.flush()
+      this.painted=true
+      this.setData({hint:''})
+    }catch{this.setData({hint:'Canvas error'})}
+  }
+}
+</script>
+<page><view class="body">
+  <canvas id="stage" class="plane" width="480" height="352"/>
+  <text class="hint">{{hint}}</text>
+</view></page>
+<style>
+.body{width:480px;height:352px;background-color:#000000;}
+.plane{position:absolute;left:0;top:0;width:480px;height:352px;}
+.hint{position:absolute;bottom:8px;left:10px;font-size:16px;color:#40ff5e;}
+</style>
