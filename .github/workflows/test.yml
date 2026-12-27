@@ -18,7 +18,7 @@ jobs:
       - run: npm test
       - run: npm run test:quality
       - run: node tools/performance-replay.mjs --four-hours
-      - run: MONO3D_STAGE_INPUT=1 node --test --test-concurrency=1 tools/gym.test.mjs tools/dynamic.test.mjs
+      - run: MONO3D_STAGE_INPUT=0 node --test --test-concurrency=1 tools/gym.test.mjs tools/dynamic.test.mjs
       - run: node --expose-gc --test tools/tooling-*.test.mjs
       - run: node tools/demo.mjs --check --manifest
       - run: npm ci --ignore-scripts --prefix tools/glb

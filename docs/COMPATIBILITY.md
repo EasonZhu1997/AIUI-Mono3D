@@ -1,6 +1,10 @@
 # Mono3D 兼容边界与迁移
 
-适用源码快照 **0.18.0**。以下记录本地实现和验证范围。项目版本、角色 ABI、动作清单、序列格式和宿主版本需要分别核对。已发布的同名版本可能没有这些本地增量，接入前请固定提交和文件摘要。
+适用源码快照 **0.19.0**。以下记录本地实现和验证范围。项目版本、角色 ABI、动作清单、序列格式和宿主版本需要分别核对。已发布的同名版本可能没有这些本地增量，接入前请固定提交和文件摘要。
+
+## 从 0.18.0 迁移
+
+[交互场景](INTERACTION.md)支持声明式动作和停留，保留固定视角。自定义 Gym 挂载请转交 `onView` 与 `onHold` 及其来源信息。关闭新版输入后可重建旧入口。
 
 ## 从 0.17.0 迁移
 
@@ -13,7 +17,8 @@
 ## 现有接口
 
 - JS 调用保留原有入口。以 [package.json](../package.json) 的 `exports` 和[公开导出](../lib/index.js)为准。使用 [loadMono3D](../lib/mono3d.js) 时同时更新 `assets/mono3d.wasm` 和 JS 包装器。直接调核心 Wasm 时用 `begin(scratch, scale, out)`，输出地址与 `finish` 相同。核心 1× 与 2× 最终均为 480 × 352。下方的角色内核有独立布局。
-- [defineScene](../lib/scene.js) 只接收 `camera`、单项 `layers` 和 `hotspots`。镜头支持 `fixed`、`head`、`simulate` 和有限的偏航数值。唯一图层用非空字符串 `asset` 和 `clip`。多图层、额外变换或脚本字段会被拒绝。`createMono3DPlayer` 要求调用方提供 `mount`，返回实现 `show/hide/pause/dispose` 的适配器。已有播放器可继续独立运行。接入时仅保留一个调度器。
+- [defineScene](../lib/scene.js) 保留单层限制。原有 `camera`、`layers` 和 `hotspots` 可原样载入，现在还可设置图层 `id`、动作标记 `markers` 和触发器 `triggers`。多层、变换或裁剪仍用 `defineStage`。场景数据不执行脚本。见[交互与回退](INTERACTION.md)。
+- `createMono3DPlayer` 仍由调用方提供 `mount`。适配器需实现 `show`、`hide`、`pause`、`dispose`，沿用同一个调度器。添加动作触发器时还要提供 `selectClip`，动作标记依赖相应的 `tracks`。已有独立播放器可继续使用。
 - 保留默认 stock。R2 是可选对照，B 是实验配置。3DoF 保持固定眼点，失去有效姿态时须保留固定视角或手动控制。浏览器模拟输入、原生图层呈现和佩戴效果分别验收。见[宿主矩阵](HOST-COMPATIBILITY.md)。
 
 ## 角色与动作

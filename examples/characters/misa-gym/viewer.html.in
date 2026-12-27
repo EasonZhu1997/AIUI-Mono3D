@@ -320,7 +320,14 @@ canvas.onpointermove=e=>{
 }
 canvas.onlostpointercapture=()=>{drag=null}
 document.onkeydown=e=>{
-  if($('other').open||['SELECT','INPUT'].includes(e.target.tagName))return
+  if(document.hidden||$('other').open||['SELECT','INPUT'].includes(e.target.tagName))return
+  // Returning false from onkeydown would cancel native Tab and Enter.
+  // The adapter calls preventDefault itself for shortcuts it consumes.
+  if(typeof browserKey==='function')return void browserKey(e,'gym',(type,value)=>{
+    if(type==='swipe')gym.select((gym.status().target.sport+value+4)%4)
+    else if(value==='Space')gym.pause()
+    else gym.rotate(camera.yaw+(value==='ArrowLeft'?-45:45))
+  })
   if(e.code==='Space')gym.pause()
   else if(e.code==='ArrowLeft'||e.code==='ArrowRight')gym.rotate(camera.yaw+(e.code==='ArrowLeft'?-45:45))
   else if(e.code==='ArrowUp'||e.code==='ArrowDown')gym.select((gym.status().target.sport+(e.code==='ArrowUp'?3:1))%4)

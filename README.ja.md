@@ -7,7 +7,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
-**v0.18.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.19.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
 
 ## [Misa スポーツジム](index.html)
 
@@ -16,6 +16,10 @@
 ローカルの[負荷制御デモ](index.html#mono3d-performance)では、ジムの同期描画とコールバックにかかる時間に応じて描画頻度を段階的に調整します。動作の速さ、姿勢のサンプリング規則、解像度は変わりません。通常の入口では従来のタイミングを維持します。`npm run test:performance` で復帰を検証し、`npm run bench:performance` で仮想時計による負荷を再現できます。実機の消費電力とレンズ上の表示は未測定です。
 
 `createPlayback` に `performance:true` を渡すと有効になります。Eye の画質設定で `adaptiveCache:true` を使うと、ヒット率が低いときの書き込みを抑えられます。`createResourceBudget` は所有するリソースを集計し、予算に応じて解放します。[導入と切り戻し](docs/PERFORMANCE.md)も参照してください。以下のダウンロード先は公開済みの v0.16.1 です。
+
+[インタラクティブなシーン](docs/INTERACTION.md)では 3DoF の向き、キー入力、注視を共通の手順で扱います。動作マーカーでクリップを切り替え、オフラインの例でシーンを JSON として保存し、読み込めます。ジムの固定視点と手動操作は引き続き使えます。
+
+Gym と Dynamic は標準で共通の入力処理を使います。以前のキー設定に戻すには `MONO3D_STAGE_INPUT=0` で再ビルドします。 ホストで認識済みのジェスチャーを受け取る Ink コールバックは `MONO3D_STAGE_INPUT=1` で明示的に追加します。
 
 [メッシュステージ](examples/stage-mesh/README.md)で複数のキャラクターを Wasm で一括描画できます。単体のバリアントは事前準備も可能です。[照明の例](examples/shading-lab/README.md)ではメッシュ、線分、チューブが深度バッファを共有します。2× サンプルの再利用は明示的に有効にします。既存のステージと標準の照明は変わりません。
 

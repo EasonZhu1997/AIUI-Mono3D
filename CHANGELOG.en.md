@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
+## 0.19.0 · 2026-12-27
+
+- [Interactive scenes](docs/INTERACTION.md) share 3DoF orientation, key and dwell handling. Use motion markers to change clips, then save and reload scene JSON in the offline demo. Gym retains fixed views and manual controls.
+
 ## 0.18.0 · 2026-12-27
 
 - The [mesh stage](examples/stage-mesh/README.md) can batch actors in Wasm or prewarm a single actor variant. The [lighting example](examples/shading-lab/README.md) shares one depth buffer across meshes, lines and tubes. The 2× sample cache is opt-in. The existing stage and default lighting are unchanged.

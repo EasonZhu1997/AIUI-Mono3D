@@ -151,7 +151,8 @@ function translate(lang){
  for(const id of ['headline','summary','cache','drawTitle','memTitle','workTitle','progressTitle','helpTitle','help','noteTitle','note'])$(id).textContent=copy[id]
  $('targetTitle').textContent=ui.target;$('prev').textContent=ui.previous;$('next').textContent=ui.next
  $('motion').setAttribute('aria-label',ui.action)
- $('motion').replaceChildren(...scene.clips.map((c,i)=>new Option(ui.list[c.id],String(i))))
+ $('motion').textContent=''
+ scene.clips.forEach((c,i)=>$('motion').appendChild(new Option(ui.list[c.id],String(i))))
  $('stage').setAttribute('aria-label',copy.headline)
  refresh()
 }
@@ -174,7 +175,10 @@ $('pause').onclick=()=>action(()=>player.toggle())
 $('motion').onchange=e=>action(()=>player.select(Number(e.target.value)))
 $('drop').onclick=()=>action(()=>player.stats().blocked?start(player.stats().current):player.pressure())
 document.addEventListener('keydown',e=>{
- if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT')return
+ if(document.hidden||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT')return
+ if(typeof browserKey==='function')return browserKey(e,'dynamic',(type,value)=>{
+   $(type==='confirm'?'pause':value===1?'next':'prev').click()
+ })
  const el={ArrowLeft:'prev',ArrowRight:'next',Space:'pause'}[e.code]
  if(el){e.preventDefault();$(el).click()}
 })
@@ -182,7 +186,7 @@ document.addEventListener('visibilitychange',()=>{
  if(player){if(document.hidden)player.hide();else player.show();refresh(true)}
 })
 const lang=new URLSearchParams(location.search).get('lang')||navigator.language.slice(0,2)
-translate(Object.hasOwn(strings,lang)?lang:'zh')
+translate(Object.prototype.hasOwnProperty.call(strings,lang)?lang:'zh')
 start(6);setInterval(()=>refresh(),180)
 </script>
 </html>

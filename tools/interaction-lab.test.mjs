@@ -12,7 +12,7 @@ import {cubeScene,pickFace} from '../examples/cube-lab/scene.js'
 import {trainingMenu} from '../examples/stage-lab/menu.js'
 import {templatePage} from '../examples/interaction-lab/build.mjs'
 import {templateDeck,templates} from '../examples/interaction-lab/templates.js'
-import {previewBox} from '../examples/interaction-lab/menu.js'
+import {previewBox,relayMenu} from '../examples/interaction-lab/menu.js'
 
 // Read the precise payload shipped to file://, not a second asset build.
 const html=await templatePage()
@@ -21,7 +21,7 @@ const script=checkInlinePage('interaction-lab',html)[1]
 // with real CPU/Wasm renderers, without starting a browser or native inputs.
 const entry=script.lastIndexOf('\n;interactionLab(')
 assert(entry>0)
-const bundled=new Script('(()=>{'+script.slice(0,entry)+'\nreturn {templateDeck,templates,args:['+
+const bundled=new Script('(()=>{'+script.slice(0,entry)+'\nreturn {templateDeck,templates,relayMenu,args:['+
   script.slice(entry+'\n;interactionLab('.length,-1)+']}})()').runInThisContext()
 const [meta,files]=bundled.args
 const read=id=>Buffer.from(files[id],'base64')
@@ -286,4 +286,108 @@ test('menu timer fallback retires the owner, including disposal during a confirm
   assert.equal(selected,0)
   assert.equal(deck.player,null)
   idle(host)
+})
+
+test('exported relay switches at the declared preview rows, never on an old display callback',async t=>{
+  const {deck,host,ctx,markers,cuts}=fixture(t)
+  assert.deepEqual(bundled.relayMenu,relayMenu)
+  assert(await deck.load(JSON.stringify(relayMenu)))
+  const p=deck.player,old=host.raf,boxing=new SequencePlayer(read('boxing'))
+  host.pulse(1249.99)
+  assert.deepEqual(cuts(),[])
+  host.pulse(1250)
+  assert.deepEqual(cuts().map(e=>[e.source,e.clip]),[['marker','boxing']])
+  assert(thumbnail(ctx).equals(boxing.seek(0)))
+  const second=host.raf,draws=ctx.flushes
+  old()
+  assert.equal(ctx.flushes,draws)
+  assert.equal(host.raf,second)
+  host.pulse(1999.99)
+  assert.equal(cuts().length,1)
+  host.pulse(2000)
+  assert.deepEqual(markers(),[['jog',0,0],['jog',15,0],['boxing',0,0],['boxing',9,0],['jog',0,0]])
+  assert.deepEqual(cuts().map(e=>e.clip),['boxing','jog'])
+  const hidden=host.raf
+  deck.hide()
+  host.advance(20000)
+  hidden()
+  assert(!p.dispatch('voice','box'))
+  await deck.show()
+  assert.equal(cuts().length,2)
+  host.pulse(21250)
+  assert.equal(cuts().length,3)
+  assert.equal(p.stats().current,1)
+})
+
+test('a marker observer can hide, recenter or dispose without allowing its stale relay action',async t=>{
+  for(const action of ['hide','recenter','dispose']){
+    const fired=[]
+    const {deck,host}=fixture(t,{onEvent(e){
+      if(e.type==='marker'&&e.id==='middle')deck.player[action]()
+      if(e.type==='select')fired.push(e)
+    }})
+    await deck.load(JSON.stringify(relayMenu))
+    host.pulse(1250);host.pulse(1250)
+    assert.deepEqual(fired,[])
+    await deck.dispose()
+  }
+})
+
+test('all six template orders reload from the standalone script, preserving first pixels and input ownership',async t=>{
+  const host=new Clock(),ctx=plane(),errors=[],first=new Map()
+  const deck=bundled.templateDeck(ctx,{host,read,meta,onError:e=>errors.push(e)})
+  t.after(()=>deck.dispose())
+  for(const order of ['012','021','102','120','201','210']){
+    for(const i of order){
+      const [name,data]=Object.entries(templates)[i]
+      const stale=[host.raf,host.timer?.fn],prior=deck.player
+      assert(await deck.load(JSON.stringify(data)))
+      const before=ctx.flushes
+      const owner=[host.raf,host.timer?.fn]
+      for(const wake of stale)wake?.()
+      assert.deepEqual([host.raf,host.timer?.fn],owner)
+      assert.equal(ctx.flushes,before)
+      assert(!prior?.dispatch('key','Enter'))
+      // Playback owns a deadline and a rescue pulse. Dynamic uses just rAF.
+      assert(host.raf)
+      assert.equal(!!host.timer,name!=='menu')
+      if(!first.has(name))first.set(name,Buffer.from(ctx.bytes))
+      assert(first.get(name).equals(Buffer.from(ctx.bytes.buffer)),name+' initial RGBA')
+      const p=deck.player
+      assert(p.dispatch('voice',name==='tour'?'+Z':name==='menu'?'box':'rope'))
+      if(name==='coach')assert.equal(p.stats().layers[0].clip,'rope')
+      if(name==='menu')assert.equal(p.stats().current,1)
+      if(name==='tour')assert.equal(p.focus,'+Z')
+    }
+  }
+  const p=deck.player,flushes=ctx.flushes
+  const bad=JSON.parse(JSON.stringify(relayMenu))
+  bad.markers[1].row=30
+  for(const data of [bad,{...templates.menu,camera:{mode:'head'}},{...templates.tour,script:'x'},
+    {...templates.menu,layers:[{id:'coach',asset:'other',clip:'jog'}]}]){
+    await assert.rejects(deck.load(JSON.stringify(data)),RangeError)
+    assert.equal(deck.player,p)
+    assert.equal(ctx.flushes,flushes)
+  }
+  await deck.dispose()
+  idle(host)
+  assert.deepEqual(errors,[])
+  t.diagnostic('6 permutations, 18 loads, 4 invalid imports preserved the active canvas')
+})
+
+test('imported menu timing and source rows really drive the new player',async t=>{
+  const {deck,host,cuts}=fixture(t)
+  const data=JSON.parse(JSON.stringify(relayMenu))
+  data.hotspots[1].dwellMs=50
+  data.markers.find(m=>m.id==='middle'&&m.clip==='boxing').row=3
+  assert(await deck.load(data))
+  data.hotspots.length=0
+  deck.player.simulate(turn(-3))
+  host.pulse(1);host.pulse(50)
+  assert.equal(cuts().length,0)
+  host.pulse(51);host.pulse(300)
+  assert.deepEqual(cuts().map(e=>e.source),['dwell'])
+  host.pulse(301)
+  assert.deepEqual(cuts().map(e=>e.source),['dwell','marker'])
+  assert.deepEqual(cuts().map(e=>e.clip),['boxing','jog'])
 })

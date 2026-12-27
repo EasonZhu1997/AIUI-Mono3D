@@ -6,6 +6,7 @@ import {bundleModules,checkOfflineScript} from '../../tools/bundle.mjs'
 // browser appends the DOM entry point. Keep Ink free of page.js.
 export const cubeModules=Object.freeze([
   'lib/mono3d.js','lib/matrix.js','lib/orientation.js','lib/camera.js','lib/input.js',
+  'lib/stage-keys.js','lib/stage-input.js','lib/stage-data.js','lib/markers.js',
   'lib/host-capabilities.js','lib/playback-power.js','lib/scene.js','lib/pacing.js','lib/playback-metrics.js',
   'lib/playback.js','examples/cube.js','examples/cube-lab/scene.js'
 ])

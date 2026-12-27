@@ -46,7 +46,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
   let borrowed=null,front=null,joints=null,matrix=null
   function dirty(){front=borrowed=joints=matrix=null}
   let active=null,target=initial,request=0,visible=false,dead=false
-  let session=0,paint=0
+  let session=0,paint=0,visit=0,source
   let retryOnShow=false,release,disposal
   let paused=false,loading=false,error=false,time=0,viewState='fixed'
   function status(){
@@ -138,12 +138,12 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       viewState=view.state
       notify()
     }
-    if(onView&&token===paint)onView(view,frame)
+    if(onView&&token===paint)onView(view,frame,source)
     return unchanged?{poseKey:pose,unchanged:true}:{poseKey:pose}
   }
   const loop=schedule({host,hz,adaptive,phaseMs,lowPowerHz,sustainedLoad,performance:policy,
     onHold:onHold?frame=>{
-      if(!dead&&visible&&active===frame.clip)return onHold(camera.view(),frame)
+      if(!dead&&visible&&active===frame.clip)return onHold(camera.view(),frame,source)
     }:undefined,
     metrics,onSubmit:retain&&(onSubmit==null||typeof onSubmit==='function')?submitted:onSubmit,
     onError,draw,continuous:()=>camera.mode==='head'})
@@ -175,6 +175,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       },()=>{
         borrowed=null
         active=next
+        if(onView)source={clip:track.id,visit:++visit,offsetMs:keep?time*1000:0,seek:keep}
         loading=false
       },publish=>{
         const fade=active&&!keep&&!paused?Math.min(blendMs,next.count*1000/next.fps):0
@@ -206,6 +207,9 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
   }
   return {
     status,select,pulse:loop.pulse,stats:loop.stats,
+    // A scene cut retains the actor selected by the application.
+    tracks:meta.tracks,
+    selectClip:id=>select(gymSports.indexOf(id),target.model),
     report(){
       const runtime=loop.stats?.()
       return {playback:metrics?.report(now(),runtime),assets:poses?.stats()??null,runtime,
@@ -282,6 +286,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
     simulate(q){if(!dead&&camera.simulate(q)&&active)loop.invalidate()},
     seek(seconds){
       if(!active||!Number.isFinite(seconds)||seconds<0)return
+      if(onView)source={clip:gymSports[active.sport],visit:++visit,offsetMs:seconds*1000,seek:true}
       loop.play(active,{offsetMs:seconds*1000})
       notify()
     },

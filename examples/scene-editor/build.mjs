@@ -15,6 +15,7 @@ import {gymAssets} from '../characters/misa-gym/source.mjs'
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8')
 const root=file=>read('../../'+file)
 const files=['lib/mono3d.js','lib/input.js','lib/scene.js',
+  'lib/stage-keys.js','lib/stage-input.js','lib/stage-data.js','lib/markers.js',
   'tools/authoring/markers.js',...['scene','reference','editor'].map(s=>'examples/scene-editor/'+s+'.js')]
 
 // The legacy preview.js is a closed IIFE for misa-v4 / monkey-v3, with no

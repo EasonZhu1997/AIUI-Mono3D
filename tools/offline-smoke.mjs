@@ -175,6 +175,39 @@ async function exercise(healthyMonitor){
     monitor,...(repair&&{repair})}
 }
 
+// Exercise native focus traversal and button activation. Synthetic events
+// alone cannot prove that the browser's default action actually ran.
+async function checkGymKeyboard(call){
+  async function read(expression){
+    const {result,exceptionDetails}=await call('Runtime.evaluate',{expression,returnByValue:true})
+    assert.ok(!exceptionDetails,exceptionDetails?.exception?.description)
+    return result.value
+  }
+  async function press(code,number,key=code,text='',modifiers=0){
+    const event={code,key,windowsVirtualKeyCode:number,modifiers}
+    await call('Input.dispatchKeyEvent',{...event,type:text?'keyDown':'rawKeyDown',text})
+    await call('Input.dispatchKeyEvent',{...event,type:'keyUp'})
+    return read('[document.activeElement.id,gym.status().paused,probe.clicks]')
+  }
+  await read(`(()=>{
+    const button=document.getElementById('play')
+    button.focus()
+    probe.clicks=0
+    button.addEventListener('click',()=>probe.clicks++)
+  })()`)
+  const before=await read('gym.status().paused')
+  const forward=await press('Tab',9)
+  const backward=await press('Tab',9,'Tab','',8)
+  const enter=await press('Enter',13,'Enter','\r')
+  const space=await press('Space',32,' ',' ')
+  const observed={forward,backward,enter,space}
+  assert.deepEqual(observed,{
+    forward:['timeline',before,0],backward:['play',before,0],
+    enter:['play',!before,1],space:['play',before,1]
+  })
+  return observed
+}
+
 // A mouse click leaves the transport hovered when its text switches
 // from Pause to Resume. Test the actual CSS cascade on the built page.
 async function checkGymButtons(call){
@@ -235,7 +268,10 @@ try{
       expression:'('+exercise+')('+healthyMonitor+')',awaitPromise:true,returnByValue:true})
     if(exceptionDetails)failures.push(exceptionDetails.exception?.description??exceptionDetails.text)
     assert.deepEqual(failures,[],path+' '+failures.join('\n'))
-    if(result.value.rollbackAndLegacyViewer)result.value.controlContrast=await checkGymButtons(call)
+    if(result.value.rollbackAndLegacyViewer){
+      result.value.controlContrast=await checkGymButtons(call)
+      result.value.keyboard=await checkGymKeyboard(call)
+    }
     const {split,...measurements}=result.value
     pages.push({path:pageLabel(path,split,pages.length),...measurements})
     await send('Target.closeTarget',{targetId})

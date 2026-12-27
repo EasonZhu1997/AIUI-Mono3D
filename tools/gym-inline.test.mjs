@@ -53,6 +53,12 @@ async function run(interrupted,trace=false){
     sandbox.window.onpageshow()
     host.advance(28)
     assert.equal(gym.status().sport,0)
+    // A false return from a document.onkeydown property cancels the native
+    // action even without a direct preventDefault() call.
+    for(const code of ['Tab','Enter','Escape','KeyX']){
+      const result=document.onkeydown({code,target:{tagName:'BUTTON'},preventDefault:assert.fail})
+      assert.notEqual(result,false,code+' belongs to the browser')
+    }
     rgba.length=frames.length=0
     armed=interrupted
     const selected=await element('sports').children[1].onclick()

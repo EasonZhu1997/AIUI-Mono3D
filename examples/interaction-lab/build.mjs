@@ -40,8 +40,8 @@ export async function templatePage(assets=gymAssets()){
   const files={original:assets.files.original,motion:assets.files.motion,cube:local('assets/mono3d.wasm')}
   for(const id of menuClips)files[id]=await menuSequence(assets,id)
   const encoded=Object.fromEntries(Object.entries(files).map(([id,bytes])=>[id,Buffer.from(bytes).toString('base64')]))
-  const modules=[...cubeModules,...['character','asset-io','assets','stage-data','stage-surface','stage-plugins',
-    'stage-keys','stage-input','stage','transition','pose-cache','dynamic','sequence'].map(n=>'lib/'+n+'.js'),
+  const modules=[...cubeModules,...['character','asset-io','assets','stage-surface','stage-plugins',
+    'stage','transition','pose-cache','dynamic','sequence'].map(n=>'lib/'+n+'.js'),
     'examples/characters/misa-gym/tracks.js','examples/characters/misa-gym/studio.js',
     'tools/authoring/markers.js','examples/stage-lab/menu.js',
     'examples/interaction-lab/menu.js','examples/interaction-lab/templates.js','examples/interaction-lab/page.js']

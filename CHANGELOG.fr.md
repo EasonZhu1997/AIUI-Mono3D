@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.19.0 · 2026-12-27
+
+- Les [scènes interactives](docs/INTERACTION.md) partagent la gestion de l’orientation 3DoF, des touches et de la durée du regard. Changez de séquence avec des marqueurs et enregistrez puis rechargez la scène JSON dans la démo hors ligne. La vue fixe et les commandes manuelles restent disponibles.
+
 ## 0.18.0 · 2026-12-27
 
 - La [scène de maillages](examples/stage-mesh/README.md) regroupe les personnages dans Wasm et permet de préparer une variante individuelle. Dans la [démo d’éclairage](examples/shading-lab/README.md), les maillages, segments et tubes partagent le tampon de profondeur. Le cache des échantillons 2× est facultatif. La scène et l’éclairage par défaut restent inchangés.
