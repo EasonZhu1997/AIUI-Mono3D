@@ -18,7 +18,9 @@ export function videoStats(times,start=0,end=Infinity){
   return {frames:t.length,fps:+((t.length-1)/(t.at(-1)-t[0])).toFixed(2),
     p50_ms:ms(.5),p95_ms:ms(.95),max_ms:ms(1)};
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+// Early Node 22 resolves the module URL but may keep a symlink in argv.
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href;
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const [file,first='0',last='Infinity']=process.argv.slice(2);
   if(!file||!existsSync(file))throw Error('node tools/video.mjs path/to/local.mp4 [from_s] [to_s]');
   const result=execFileSync('ffprobe',['-v','error','-protocol_whitelist','file',

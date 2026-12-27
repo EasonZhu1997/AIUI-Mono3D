@@ -64,7 +64,9 @@ async function measure(seconds,layer){
   throw Error('Insufficient new presentations. Check layer or paused state.')
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+// Early Node 22 resolves the module URL but may keep a symlink in argv.
+const entryURL=process.argv[1]&&pathToFileURL(process.argv[1]).href
+if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve(entryURL)===import.meta.url))){
   const result=await measure(Number(process.argv[2]),process.argv[3]??'#0')
   console.log(JSON.stringify(result,null,2))
 }
