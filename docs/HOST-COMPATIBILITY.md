@@ -52,7 +52,7 @@ export async function mount({ctx,draw,manifest,version,read,initial,events,onMod
 | 212 | 生成图案 | 明确禁用 createPattern 时跳过，走真实源画布的 drawImage 或原有直接绘制回退。 |
 | 365 | 排队的备用画布 flush | 自定义绑定器存在时，每个原生备用上下文仅用一个代理排队，提交只经绑定的 submit，绘图回调仍拿到原生对象。同一画布的两槽仍触发共用检查。禁用或绑定失败走 `no-offscreen`，提交抛错走 `flush-failed`，均回退直接绘制。 |
 
-只提供 `probeContext(ctx)` 的旧宿主可以按画布返回禁用掩码。若有 `bindContext(ctx)`，以绑定器返回的 submit、canSnapshot 和可选 allowDesynchronized 为准。注册后的能力变化需要重新挂载。定向回归在 `tools/host-scene-adapters.test.mjs`，覆盖一经调用就抛错的禁用方法。
+只提供 `probeContext(ctx)` 的旧宿主可以按画布返回禁用掩码。`bindDisplay` 遇到 `flush:false` 或 `createPattern:false` 时，连相应的原生属性也不会读取。未指定的项仍按画布实际能力探测。若有 `bindContext(ctx)`，以绑定器返回的 submit、canSnapshot 和可选 allowDesynchronized 为准。注册后的能力变化需要重新挂载。定向回归在 `tools/host-scene-adapters.test.mjs`，覆盖主屏和备用画布上读取或调用就抛错的属性。
 
 ## 读取和恢复
 

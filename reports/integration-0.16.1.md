@@ -45,7 +45,7 @@
 
 ### 公开复跑
 
-在当前版本根目录使用 Node 24，并备好可信的公开主线 Git 对象。先核对输入，再从主线导出独立目录。若输入摘要不同，应给本次结果另记版本。公开主线的单轮 `bench.mjs` 只有文本，不能与三轮 JSON 合并做趋势。下方命令不要求任何本地实验提交。
+**核对历史输入。** 仅在持有历史样本或内容相同的源码副本时运行下段。`2911df3` 的文件与下列摘要一致。旧式宿主禁用属性的修复改变了内联的 `lib/host-capabilities.js`，`index.html` 从 9,739,692 B 增至 9,739,840 B。历史首页的测试结果只适用于原摘要。请保留原始记录，给新页面单独记录版本和摘要。
 
 ```sh
 node --input-type=module <<'JS'
@@ -56,6 +56,13 @@ const {sha256}=JSON.parse(readFileSync('reports/integration-0.16.1.json'))
 for(const [path,sum] of Object.entries(sha256))
   assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),sum,path)
 JS
+```
+
+**复测当前版本。** 在当前源码根目录使用 Node 24，备好可信的公开主线 Git 对象。先校验当前离线页与源码一致，再导出对照目录。公开主线的单轮 `bench.mjs` 只有文本，不能与三轮 JSON 合并做趋势。下方命令不要求任何本地实验提交。
+
+```sh
+node tools/demo.mjs --check --manifest
+node --test --test-concurrency=1 tools/host-scene-adapters.test.mjs tools/gym-inline.test.mjs recording.test.mjs
 out=$(mktemp -d)
 export BASELINE_SHA=4f6fe35379a42fa48f1a4736a5bb41790f4efb28
 export GITHUB_SHA=$(git rev-parse HEAD)
