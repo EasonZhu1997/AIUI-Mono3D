@@ -9,10 +9,12 @@ const bytes=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength)
 const depth=w=>Buffer.from(w.memory.buffer,eyeLayout.depth,pixelBytes)
 const packed=w=>Buffer.from(w.memory.buffer,eyeLayout.packed,eyeLayout.bandWidth*eyeLayout.height*4)
 
-for(const name of ['r2','b'])test(name+' saves the existing crop, restores scratch and keeps stock bits',()=>{
+for(const name of ['r2','b'])for(const clear of [true,false])
+test(name+' saves the existing crop, restores scratch and keeps stock bits, clearRect='+clear,()=>{
   const wasm=eyeKernel(name),ref=new Misa360(eyeKernel('misa-eye-v3'))
   wasm.init()
   const ctx=plane(),cache=new RasterCache()
+  if(!clear)delete ctx.clearRect
   let before,rows=0
   const eye=new EyeRaster(ctx,{...wasm,present(...args){
     const ptr=wasm.present(...args)
@@ -37,7 +39,9 @@ for(const name of ['r2','b'])test(name+' saves the existing crop, restores scrat
       const expected=ref.frame(0,0,0,0,zoom)
       rows=0
       assert(!eye.draw(f,0,0,zoom).hit)
-      assert.equal(rows,cache.front.w===eyeLayout.width?0:cache.front.h)
+      const cropped=cache.front.w!==eyeLayout.width
+      assert.equal(!!cache.front.picture,clear&&cropped)
+      assert.equal(rows,cropped?cache.front.h:0)
       assert(packed(wasm).equals(before))
       assert(bytes(ctx.bytes).equals(bytes(expected)))
       assert(depth(wasm).equals(depth(ref.wasm)))
@@ -77,6 +81,21 @@ function fixture(){
   render()
   return {s,c,f,rect,render,crop,original:new Uint8Array(buffer).slice()}
 }
+
+test('a native crop restores every packed color and raw depth word, including NaN payloads',()=>{
+  const {s,c,f,rect,crop,original}=fixture()
+  s.cropPicture=(w,h)=>({data:new Uint8ClampedArray(w*h*4)})
+  assert(!c.draw(f,s,()=>rect).hit)
+  assert(c.front.picture)
+  assert.deepEqual(c.front.rgba,crop)
+  assert.deepEqual([...c.front.depth],Array.from({length:6},(_,i)=>0x7fc00123+i))
+  assert.deepEqual(new Uint8Array(s.depth.buffer),original)
+  s.rgba.fill(1);s.depth.fill(2);crop.fill(3)
+  assert(c.draw(f,s,assert.fail).hit)
+  assert.deepEqual(s.rgba,new Uint32Array(original.buffer,12,20))
+  assert.deepEqual(s.depth,new Uint32Array(original.buffer,100,20))
+  assert(crop.every(v=>v===3))
+})
 
 test('only the declared, aligned, disjoint packed span may replace the generic copy',()=>{
   for(const mode of ['packed','unrelated','overlap','unaligned','short','unsupported']){
