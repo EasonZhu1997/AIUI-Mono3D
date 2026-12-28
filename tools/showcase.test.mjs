@@ -146,9 +146,9 @@ test('uncached horse and Misa draw identical moving pixels in all three presenta
         const bytes=read('assets/'+name+'.wasm')
         return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)
       }})
-      const run=async fail=>{
+      const run=async (fail,interrupt)=>{
         const images=[]
-        const {host,screen,step,stopped,presented}=stage(fail,(data,x,y)=>{
+        const {host,screen,step,stopped,presented,surfaces}=stage(fail,(data,x,y)=>{
           assert.ok(data.some(v=>v!==0))
           images.push([x,y,createHash('sha256').update(data).digest('hex')])
         })
@@ -157,10 +157,34 @@ test('uncached horse and Misa draw identical moving pixels in all three presenta
         const app=make({error:(...args)=>errors.push(args)},{createCanvasContext:()=>screen},
           asset(horse?'scene':'model'),asset(horse?'mono3d':'live'),
           host,host.requestAnimationFrame,host.cancelAnimationFrame,host.setTimeout,host.clearTimeout,
-          class {constructor(w,h){return host.createCanvas(w,h)}})
+          class {constructor(w,h){
+            const tile=host.createCanvas(w,h)
+            inject(tile.ctx)
+            return tile
+          }})
+        function inject(ctx){
+          if(interrupt==='missing')delete ctx.putImageData
+          if(interrupt==='hide'){
+            const put=ctx.putImageData
+            Object.defineProperty(ctx,'putImageData',{get(){app.onHide();return put}})
+          }
+          if(interrupt==='unload'){
+            const put=ctx.putImageData
+            ctx.putImageData=function(...args){put.apply(this,args);app.onUnload()}
+          }
+        }
         app.setData=o=>Object.assign(app.data,o)
         await app.onReady()
-        if(fail){
+        if(mode!=='buffered')inject(screen)
+        if(interrupt){
+          step()
+          assert.equal(images.length,interrupt==='unload'?1:0)
+          assert.equal(errors.length,interrupt==='missing'?1:0)
+          if(interrupt==='missing')assert.equal(app.data.mode,'STOP')
+          assert.equal(presented.length,0)
+          stopped();app.onHide();app.onUnload();stopped()
+          return
+        }else if(fail){
           step()
           assert.equal(app.data.mode,'STOP')
           assert.equal(images.length,0)
@@ -169,6 +193,8 @@ test('uncached horse and Misa draw identical moving pixels in all three presenta
           assert.equal(app.data.mode,mode)
           assert.equal(images.length,3)
           assert.notDeepEqual(images[0],images[2])
+          assert.equal(!!screen.pixels,mode!=='buffered')
+          assert.equal(surfaces.filter(s=>s.pixels).length,mode==='buffered'?2:0)
           assert.equal(presented.length,mode==='buffered'?2:3)
           reference??=images
           assert.deepEqual(images,reference)
@@ -178,6 +204,7 @@ test('uncached horse and Misa draw identical moving pixels in all three presenta
       }
       await run(false)
       if(mode==='buffered')await run(true)
+      if(subject==='Jog')for(const event of ['missing','hide','unload'])await run(false,event)
     }
   }
 })
@@ -310,5 +337,281 @@ test('RG P40 generated project rotates full frames, presents urgent input direct
     const n=presented.length
     step();assert.equal(presented.length,n+1)
     app.onUnload();stopped()
+  }
+})
+
+// Exercise the original generator and assets. The page stops on hide and
+// starts a fresh owner when its cycle timer advances to the next mode.
+function rgFixture(t,subject,mode){
+  const dir=mkdtempSync(join(tmpdir(),'mono3d-submit-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const dest=join(dir,'demo'),horse=subject==='Horse'
+  execFileSync(process.execPath,['tools/rg-realtime.mjs',dest,subject,mode])
+  const read=file=>readFileSync(join(dest,file))
+  const body=read('pages/index/index.ink').toString().split('<script setup>')[1].split('</script>')[0]
+    .replace(/^import .*$/gm,'').replace('export default {','return {')
+  const make=new Function('console','wx',horse?'scene':'model','kernel','performance',
+    'requestAnimationFrame','cancelAnimationFrame','setTimeout','clearTimeout','Canvas',body)
+  const asset=name=>({arrayBuffer:()=>Uint8Array.from(read('assets/'+name+'.wasm')).buffer})
+  return ()=>{
+    const images=[],archived=[],errors=[]
+    const {host,screen,step,stopped}=stage(false,(data,x,y)=>{
+      images.push([x,y,createHash('sha256').update(data).digest('hex')])
+    })
+    let advance
+    const app=make({log(){},error:(...a)=>errors.push(a)},{createCanvasContext:()=>screen},
+      asset(horse?'scene':'model'),asset(horse?'mono3d':'live'),host,
+      f=>{archived.push(f);return host.requestAnimationFrame(f)},host.cancelAnimationFrame,
+      (fn,ms)=>ms<1000?host.setTimeout(fn,ms):(advance=fn,2),
+      id=>{if(id===2)advance=null;else host.clearTimeout(id)},
+      class {constructor(w,h){return host.createCanvas(w,h)}})
+    app.setData=o=>Object.assign(app.data,o)
+    return {app,images,archived,errors,screen,step,advance:()=>advance(),
+      stopped(){stopped();assert(!advance)}}
+  }
+}
+
+test('RG native calls the current flush without reading properties on the callable',async t=>{
+  const {app,screen,step,images,archived,errors,stopped}=rgFixture(t,'Jog','native')()
+  const events=[]
+  function submit(){
+    assert.equal(this,screen)
+    assert.equal(arguments.length,0)
+    events.push(app.hidden?'stale':'live')
+  }
+  for(const name of ['call','apply'])Object.defineProperty(submit,name,{get(){
+    events.push(name)
+    app.onHide()
+    return Function.prototype[name]
+  }})
+  function replacement(){
+    assert.equal(this,screen)
+    assert.equal(arguments.length,0)
+    events.push(app.hidden?'stale':'replacement')
+    app.onHide()
+  }
+  let reads=0
+  Object.defineProperty(screen,'flush',{get(){
+    return ++reads===1?submit:replacement
+  }})
+  await app.onReady()
+  step()
+  assert.deepEqual(events,['live'])
+  step()
+  for(const fn of archived)fn()
+  assert.deepEqual(events,['live','replacement'])
+  assert.deepEqual([reads,images.length,errors.length,app.hidden],[2,2,0,true])
+  app.onUnload()
+  stopped()
+})
+
+test('RG native skips the retired page check when flush is unavailable',async t=>{
+  const mount=rgFixture(t,'Jog','native')
+  for(const denied of [false,true]){
+    const {app,screen,step,images,archived,errors,stopped}=mount()
+    let reads=0,retired=0
+    Object.defineProperty(screen,'flush',{get(){
+      reads++
+      app.onUnload()
+      Object.defineProperty(app,'phase',{get(){retired++;throw Error('retired')}})
+      if(denied)throw Error('denied')
+    }})
+    await app.onReady()
+    step()
+    for(const fn of archived)fn()
+    assert.deepEqual([reads,retired,images.length,errors.length],[1,0,1,0])
+    stopped()
+  }
+})
+
+for(const subject of ['Horse','Jog','Open'])test(subject+' native reads once and never submits after a hiding getter',async t=>{
+  const mount=rgFixture(t,subject,'native')
+  let first
+  for(const mode of ['live','denied','throw','hide','unload']){
+    const {app,screen,images,archived,errors,step,stopped}=mount()
+    let reads=0,calls=0
+    Object.defineProperty(screen,'flush',{configurable:true,get(){
+      reads++
+      if(mode==='denied')throw Error('getter')
+      if(mode==='hide')app.onHide()
+      if(mode==='unload')app.onUnload()
+      return function(){
+        assert.equal(this,screen)
+        calls++
+        if(mode==='throw')throw Error('submit')
+      }
+    }})
+    await app.onReady()
+    step()
+    assert.equal(images.length,1)
+    first??=images[0]
+    assert.deepEqual(images[0],first)
+    assert.equal(reads,1)
+    assert.equal(calls,Number(mode==='live'||mode==='throw'),mode)
+    assert.equal(errors.length,Number(mode==='throw'))
+    if(mode==='throw')assert.equal(app.data.mode,'STOP')
+    if(mode==='live'){
+      Object.defineProperty(screen,'flush',{value(){assert.equal(this,screen);calls+=10}})
+      step()
+      assert.equal(calls,11)
+    }
+    app.onHide()
+    archived.at(-1)()
+    app.onUnload()
+    stopped()
+    assert.equal(images.length,mode==='live'?2:1)
+  }
+})
+
+test('cycle cancels the old native owner during flush lookup without losing the direct phase',async t=>{
+  const {app,screen,step,advance,images,archived,stopped,errors}=rgFixture(t,'Jog','cycle')()
+  let reads=0,calls=0
+  Object.defineProperty(screen,'flush',{get(){
+    if(++reads===1)advance()
+    return function(){assert.equal(this,screen);calls++}
+  }})
+  await app.onReady()
+  step()
+  assert.equal(app.data.mode,'direct')
+  assert.equal(images.length,1)
+  assert.equal(calls,0)
+  assert.equal(reads,2)
+  archived[1]()
+  step()
+  assert.equal(images.length,2)
+  assert.equal(calls,1)
+  assert.equal(errors.length,0)
+  app.onUnload()
+  stopped()
+})
+
+for(const mode of ['direct','buffered'])test(mode+' stops before renderer startup when the native binding hides',async t=>{
+  const {app,screen,images,errors,stopped}=rgFixture(t,'Jog',mode)()
+  let reads=0
+  Object.defineProperty(screen,'flush',{get(){
+    reads++
+    app.onHide()
+    return assert.fail
+  }})
+  await app.onReady()
+  assert.equal(reads,1)
+  assert.equal(images.length,0)
+  assert.equal(errors.length,0)
+  stopped()
+  app.onUnload()
+})
+
+// Request IDs are unique only among live reservations. A fired callback can
+// arrive again during cancellation, while the replacement may reuse its ID.
+test('RG registration handoff preserves the next reservation and retires old callbacks',async t=>{
+  const tmp=mkdtempSync(join(tmpdir(),'rg-handoff-'))
+  t.after(()=>rmSync(tmp,{recursive:true,force:true}))
+  for(const mode of ['native','cycle']){
+    const root=join(tmp,mode)
+    execFileSync(process.execPath,['tools/rg-realtime.mjs',root,'Jog',mode])
+    const read=path=>readFileSync(join(root,path))
+    const body=read('pages/index/index.ink').toString().split('<script setup>')[1].split('</script>')[0]
+      .replace(/^import .*$/gm,'').replace('export default {','return {')
+    const make=new Function('console','wx','model','kernel','performance',
+      'requestAnimationFrame','cancelAnimationFrame','setTimeout','clearTimeout','Canvas',body)
+    const asset=name=>({arrayBuffer:()=>Uint8Array.from(read('assets/'+name+'.wasm')).buffer})
+    const cases=mode==='cycle'?['expire','retire','pending','cancel','hideOnCancel','hideOnStart','moveOnStart','firstDirect']:['sync','repeat','hide','immediate']
+    for(const site of cases)for(const reuse of ['zero','object','different']){
+      await t.test(mode+' / '+site+' / '+reuse,async()=>{
+        const images=[],errors=[],old=[],frames=new Map(),timers=new Map(),post=new Map()
+        const {screen,host,presented}=stage(false,b=>images.push(createHash('sha256').update(b).digest('hex')))
+        let n=0,arose=false,first=true,app,cancelling=false
+        const shared=reuse==='zero'?0:Object.freeze({})
+        function reserve(map,fn){
+          const key=reuse==='different'||map.has(shared)?++n:shared
+          map.set(key,fn)
+          return key
+        }
+        function deliver(map){
+          assert.equal(map.size,1)
+          const [key,fn]=map.entries().next().value
+          map.delete(key)
+          old.push(fn)
+          fn()
+        }
+        function later(fn,ms){
+          if(ms<1000){post.set(post,fn);return post}
+          const key=reserve(timers,fn)
+          if(site==='expire'&&!arose){arose=true;deliver(timers)}
+          return key
+        }
+        function frame(fn){
+          const key=reserve(frames,fn)
+          if(site==='immediate'&&old.length<4)deliver(frames)
+          if(app.data.mode==='direct'&&site==='hideOnStart')app.onHide()
+          if(app.data.mode==='direct'&&site==='moveOnStart')deliver(timers)
+          if(site==='firstDirect'&&app.data.mode==='direct'&&!arose){
+            arose=true
+            deliver(frames)
+          }
+          if(first){
+            first=false
+            if(site==='retire'){frames.delete(key);old.push(fn)}
+            if(site==='pending'||site==='retire')deliver(timers)
+            if(site==='sync')deliver(frames)
+            if(site==='hide')app.onHide()
+          }
+          return key
+        }
+        function drop(key){
+          const fn=frames.get(key)
+          frames.delete(key)
+          if(fn)old.push(fn)
+          if(!cancelling&&(site==='cancel'||site==='hideOnCancel')){
+            cancelling=true
+            for(const stale of old.slice())stale()
+            if(site==='hideOnCancel')app.onHide()
+          }
+        }
+        app=make({log(){},error:()=>errors.push(1)},{createCanvasContext:()=>screen},
+          asset('model'),asset('live'),host,frame,drop,later,
+          key=>(key===post?post:timers).delete(key),
+          class {constructor(w,h){return host.createCanvas(w,h)}})
+        app.setData=x=>Object.assign(app.data,x)
+        await app.onReady()
+        if(['cancel','hideOnCancel','hideOnStart','moveOnStart','firstDirect'].includes(site))deliver(timers)
+        if(site==='repeat')deliver(frames)
+        if(site==='immediate'){
+          assert.equal(app.data.mode,'STOP')
+          assert.equal(errors.length,1)
+          assert.equal(images.length,0)
+        }
+        const stopped=['hide','hideOnCancel','hideOnStart','immediate'].includes(site)
+        const state=()=>[frames.size,timers.size,images.length,presented.length,errors.length,post.size]
+        const initial=state()
+        for(const fn of old.slice())fn()
+        assert.deepEqual(state(),initial,'stale wake')
+        if(site==='firstDirect'){
+          assert.equal(app.data.mode,'direct')
+          assert.deepEqual(initial,[1,1,1,1,0,0])
+        }else if(site==='moveOnStart'){
+          assert.equal(app.data.mode,'buffered')
+          assert.equal(frames.size,1)
+          assert.equal(timers.size,1)
+          for(let i=0;i<2;i++){deliver(frames);deliver(post)}
+          assert.equal(images.length,2)
+          assert.equal(presented.length,1)
+        }else if(!stopped){
+          assert.equal(app.data.mode,mode==='cycle'?'direct':'native')
+          assert.equal(timers.size,Number(mode==='cycle'))
+          deliver(frames)
+          assert.equal(frames.size,1)
+          assert.equal(images.length,initial[2]+1)
+          assert.equal(presented.length,images.length)
+        }
+        app.onHide()
+        app.onUnload()
+        const end=state()
+        for(const fn of old.slice())fn()
+        assert.deepEqual(state(),end)
+        assert.deepEqual([frames.size,timers.size,post.size],[0,0,0])
+        assert.equal(errors.length,Number(site==='immediate'))
+      })
+    }
   }
 })

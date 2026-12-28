@@ -13,8 +13,8 @@ export function interactionLab(meta,files){
   }
   const names={tap:'点击',confirm:'确认',yaw:'转头',dwell:'停留',voice:'语音指令',marker:'动作标记'}
   let name,buttons,scene,paused=false,ready=false,aiming=false,serial=0,fileRequest=0
-  let suspended=false,retired=false
-  const active=()=>ready&&!suspended&&!retired&&!document.hidden
+  let suspended=false,retired=false,blurred=false
+  const active=()=>ready&&!suspended&&!blurred&&!retired&&!document.hidden
   function status(message,error=false){
     get('notice').textContent=message
     get('notice').classList.toggle('error',error)
@@ -213,11 +213,13 @@ export function interactionLab(meta,files){
     if(retired)return
     const owner=serial
     center()
-    if(document.hidden||suspended)deck.hide()
+    if(document.hidden||suspended||blurred)deck.hide()
     else deck.show()?.catch(error=>{if(owner===serial)status(error.message,true)})
   }
   if(document.hidden)deck.hide()
   document.addEventListener('visibilitychange',visibility)
+  window.addEventListener('blur',()=>{if(!blurred){blurred=true;visibility()}})
+  window.addEventListener('focus',()=>{if(blurred){blurred=false;visibility()}})
   window.addEventListener('pagehide',e=>{
     ++fileRequest
     if(e.persisted){suspended=true;visibility();return}

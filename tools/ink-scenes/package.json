@@ -1,0 +1,10 @@
+{
+  "name": "mono3d-ink-scenes",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "fflate": "0.8.2",
+    "terser": "5.47.1",
+    "wabt": "1.0.39"
+  }
+}

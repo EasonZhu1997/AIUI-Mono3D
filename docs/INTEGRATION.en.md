@@ -4,6 +4,8 @@
 
 Choose who draws the frame. If the page already owns a loop, a background and a HUD, add a painter. For a dedicated coach or menu, let one player own the clock and submission. The [standalone skill](../skills/aiui-mono3d/SKILL.en.md) can generate the four character styles. The commands below use Node.js 22 or 24 at the root of a local checkout.
 
+In Ink, use `createPlaybackCheckpoint` for one-time recovery. Pass `startMs` to `play` on the player returned by `createPlayback`. Call `SceneCamera.setFocused(false)` on blur. Enable `createPlaybackTrace` only for diagnostics. See [recovery, timing and validation (Chinese)](PLAYBACK-RECOVERY.md).
+
 ## New page
 
 Use the full source of this development branch. Generating and checking files requires no installed npm package, AIX CLI or browser. The `v0.16.1` release lacks `check-page.mjs`, the three starters, [quality profiles](../examples/stage-lab/QUALITY.md) and the [standalone debug panel](../examples/debug-panel/README.md).

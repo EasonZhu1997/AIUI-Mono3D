@@ -1,132 +1,76 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {setImmediate} from 'node:timers/promises'
-import {createPlayback} from '../lib/playback.js'
-import {RasterCache} from '../lib/raster-cache.js'
-import {AssetSlot,AssetLoader} from '../lib/assets.js'
-import {buildAssets} from './assets.mjs'
-import {Clock} from './playback-fixtures.mjs'
+import {spawnSync} from 'node:child_process'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 
-const limit=64*1024
-const keys=Array.from({length:16},(_,i)=>new Uint8Array([i]))
-const clip={count:keys.length,fps:40,poseKey:row=>keys[row]}
-const payload=Buffer.alloc(1024,17)
-const {manifest}=buildAssets({version:'soak',assets:{a:payload}})
+const probe=fileURLToPath(new URL('./soak-probe.mjs',import.meta.url))
+const retainedBuffers='retained raster or asset buffers'
 
-async function round(){
-  const host=new Clock(),cache=new RasterCache({limit})
-  const state={width:16,rgba:new Uint32Array(256),depth:new Uint32Array(256),
-    camera:[0,0,1],geometry:1,material:1,lighting:1,depthState:1,generation:1}
-  let draws=0
-  const player=createPlayback({host,hz:40,continuous:true,onReset:()=>cache.clear(),
-    draw(frame){
-      const {row}=frame
-      state.rgba.fill(0)
-      state.depth.fill(0)
-      const result=cache.draw(frame,state,()=>{
-        state.rgba.fill(row+1)
-        state.depth.fill(256-row)
-      })
-      assert.equal(state.rgba[0],row+1)
-      assert.equal(state.depth[255],256-row)
-      assert.ok(cache.bytes<=limit)
-      draws++
-      return result
-    }})
-  player.play(clip)
-  for(let i=1;i<1000;i++){
-    if(i===500||i===950){
-      if(i===500)cache.clear()
-      else cache.pressure()
-      assert.equal(cache.bytes,0)
-    }
-    host.wake()
+function measure(t,leak){
+  // V8 can still be sweeping backing stores when global.gc() returns. Use a
+  // fresh process with synchronous ArrayBuffer sweeping from startup. This
+  // does not change GC settings for any other test or the application.
+  const args=['--expose-gc','--no-concurrent-array-buffer-sweeping',probe]
+  if(leak)args.push('--retain-selected')
+  const result=spawnSync(process.execPath,args,{encoding:'utf8'})
+  const dir=process.env.MONO3D_SOAK_DIR
+  if(dir&&result.stdout){
+    mkdirSync(dir,{recursive:true})
+    writeFileSync(join(dir,leak?'retained.json':'release.json'),result.stdout,{flag:'wx'})
   }
-  assert.equal(draws,1000)
-  assert.ok(cache.hits>0&&cache.peak>0&&cache.peak<=limit)
-  const stale=host.timer.fn
-  player.dispose()
-  stale()
-  assert.equal(draws,1000)
-  assert.equal(host.timer,null)
-  assert.equal(host.raf,null)
-  assert.equal(cache.bytes,0)
-  cache.dispose()
-  assert.equal(cache.stats().disposed,true)
-  assert.equal(cache.stats().bytes,0)
-  // A built-in asset bypasses the cache. Exercise both paths, and keep a
-  // reference to the owned store so dispose cannot hide retained bytes.
-  for(const source of [{builtin:{a:payload}},{read:async()=>new Uint8Array(payload)}])await selections(source)
-  return cache.hits
+  if(result.error)throw result.error
+  assert.equal(result.status,0,result.stderr)
+  const {summary:s,observations}=JSON.parse(result.stdout)
+  t.diagnostic(JSON.stringify(s))
+  assert.equal(s.gc,true)
+  assert.equal(s.synchronousSweep,true)
+  assert.equal(s.leak,leak)
+  assert.deepEqual(s.start,s.initial.first)
+  assert.deepEqual(s.end,s.final.first)
+  for(const key of ['heapUsed','arrayBuffers'])assert.equal(s.growth[key],s.end[key]-s.start[key])
+  assert.deepEqual([s.warmup,s.rounds,s.frames,s.cancels,s.offlineSelects,s.cachePrimeSelects,s.refillSelects],
+    [5,100,100000,3200,3200,100,200])
+  assert.equal(observations.length,105)
+  for(const [i,row] of observations.entries()){
+    assert.equal(row.warmup,i<5)
+    assert.equal(row.round,i<5?i+1:i-4)
+    assert.ok(row.memory.arrayBuffers>0&&row.memory.heapUsed>0)
+    assert.equal(row.cacheBytesAfterDispose,0)
+    assert.ok(row.raster.peak>0)
+    assert.equal(row.cached.refilled,1024)
+    const {owners,planes,snapshots,selections}=row.refs
+    assert.deepEqual([owners.tracked,planes.tracked,snapshots.tracked,selections.tracked],[9,2,2,32])
+    if(leak&&!row.warmup)assert.equal(row.refs.selections.live,32)
+  }
+  assert.equal(s.cacheBytesAfterDispose,0)
+  return s
 }
 
-async function selections(source){
-  const loader=new AssetLoader(manifest,{version:'soak',...source,maxBytes:payload.length})
-  const store=loader.store
-  const slot=new AssetSlot(null)
-  const expected=source.builtin?0:payload.length
-  if(expected){
-    await slot.select(loader,'a')
-    slot.reset()
-  }
-  assert.equal(loader.resourceStats().cacheBytes,expected)
-  for(let i=0;i<16;i++){
-    const task=slot.select(loader,'a',{offline:true})
-    // Cancelling the subscriber cannot interrupt an already running native
-    // digest. Its job can finish after the new selection on another worker.
-    const inflight=Array.from(loader.jobs.values(),job=>job.promise)
-    slot.cancel()
-    await assert.rejects(task,{name:'AbortError'})
-    const selected=await slot.select(loader,'a',{offline:true})
-    assert.deepEqual(Buffer.from(selected),payload)
-    slot.reset()
-    await Promise.allSettled(inflight)
-    assert.equal(slot.current,null)
-    assert.equal(slot.pending,null)
-    assert.equal(slot.loading,null)
-    assert.equal(slot.selection,null)
-    assert.equal(loader.loads.size,0)
-    assert.equal(loader.reserved,0)
-    assert.equal(loader.active,0)
-    assert.equal(loader.jobs.size,0)
-    assert.equal(loader.queue.length,0)
-  }
-  assert.equal(loader.stats.hits,source.builtin?0:16)
-  await loader.pressure()
-  assert.equal(loader.resourceStats().cacheBytes,0)
-  assert.equal(store.stats().bytes,0)
-  await slot.select(loader,'a')
-  assert.equal(store.stats().bytes,expected)
-  slot.dispose()
-  await loader.dispose()
-  assert.equal(store.stats().bytes,0)
-  assert.equal(loader.resourceStats().bytes,0)
-  assert.equal(slot.current,null)
-  assert.equal(slot.disposed,true)
-  assert.equal(loader.jobs.size+loader.loads.size+loader.queue.length+loader.active,0)
-  assert.equal(loader.builtin.size,0)
+function checkRetention({initial,final}){
+  const start=initial.first,end=final.first
+  assert.ok(end.heapUsed-start.heapUsed<Math.max(4*1024*1024,start.heapUsed/2),'retained JavaScript heap')
+  assert.ok(end.arrayBuffers-start.arrayBuffers<2*1024*1024,retainedBuffers)
 }
 
-async function retained(){
-  await setImmediate()
-  global.gc?.()
-  const {heapUsed,arrayBuffers}=process.memoryUsage()
-  return {heapUsed,arrayBuffers}
-}
-test('100,000 virtual frames release raster, scheduling and asset resources after repeated pressure',async t=>{
-  for(let i=0;i<5;i++)await round()
-  const start=await retained()
-  let hits=0
-  for(let i=0;i<100;i++)hits+=await round()
-  const end=await retained()
-  const growth={heapUsed:end.heapUsed-start.heapUsed,arrayBuffers:end.arrayBuffers-start.arrayBuffers}
-  t.diagnostic(JSON.stringify({frames:100000,hits,rounds:100,cancels:3200,offlineSelects:3200,
-    cachePrimeSelects:100,refillSelects:200,cacheBytesAfterDispose:0,
-    gc:!!global.gc,start,end,growth}))
-  // Check retained memory only after warm-up and explicit collections.
-  // These broad budgets target leaks, not allocator noise or elapsed time.
-  if(global.gc){
-    assert.ok(growth.heapUsed<Math.max(4*1024*1024,start.heapUsed/2),'retained JavaScript heap')
-    assert.ok(growth.arrayBuffers<2*1024*1024,'retained raster or asset buffers')
-  }
+test('100,000 virtual frames release raster, scheduling and asset resources after repeated pressure',t=>{
+  const release=measure(t,false)
+  assert.equal(release.heldBytes,0)
+  checkRetention(release)
+})
+
+test('keeping every offline selection alive fails the same first-sample buffer check with empty caches',t=>{
+  const retained=measure(t,true)
+  assert.equal(retained.heldBytes,3200*1024)
+  assert.throws(()=>checkRetention(retained),{code:'ERR_ASSERTION',message:retainedBuffers})
+})
+
+test('a later drop cannot rescue the original strict 2 MiB boundary',()=>{
+  const start={heapUsed:0,arrayBuffers:0}
+  const first={heapUsed:0,arrayBuffers:2*1024*1024}
+  assert.throws(()=>checkRetention({initial:{first:start},final:{first,idle:start}}),
+    {code:'ERR_ASSERTION',message:retainedBuffers})
+  assert.throws(()=>checkRetention({initial:{first:start},final:{first:{...start,heapUsed:4*1024*1024}}}),
+    /retained JavaScript heap/)
 })

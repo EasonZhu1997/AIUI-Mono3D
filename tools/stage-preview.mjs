@@ -7,7 +7,7 @@ const out=process.argv[2]
 if(!out)throw Error('Usage: node tools/stage-preview.mjs <new file.html>')
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
 const modules=['orientation','camera','mono3d','input','character','asset-io','assets','playback-metrics',
-  'pacing','playback-power','playback','host-capabilities','markers','stage-data','stage-surface','stage-plugins','stage-keys','stage-input','stage']
+  'pacing','playback-power','playback-jobs','playback-deadlines','playback','host-capabilities','markers','stage-data','stage-surface','stage-plugins','stage-keys','stage-input','stage']
   .map(n=>'lib/'+n+'.js').concat('examples/characters/misa-gym/tracks.js',
     'examples/stage-lab/training.js','examples/stage-lab/app.js')
 const engine=bundleModules(modules,[],{load(path){

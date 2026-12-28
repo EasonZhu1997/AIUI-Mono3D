@@ -7,10 +7,13 @@ const ui=/* LOCALE */null
 export default {
   data:{name:'__TITLE__',hint:ui.hint,angle:'0°'},
   async onReady(){
+    if(this.dead||this.loading||this.loop)return
+    this.loading=true
     try{
       const result=await WebAssembly.instantiate(await model.arrayBuffer(),{})
       if(this.dead)return
       const ctx=wx.createCanvasContext('stage')
+      if(this.dead)return
       if(!ctx)throw Error('stage')
       this.actor=new __ACTOR__((result.instance||result).exports).configure(/* OPTIONS */{})
       this.mode=0
@@ -27,23 +30,59 @@ export default {
         if(a!==this.angle||m!==this.last){
           this.angle=a;this.last=m
           this.setData({name:ui.names[m],angle:a+'°'})
+          if(this.dead||this.hidden)return
         }
         this.actor.paint(screen,m,elapsed-this.start,this.yaw*Math.PI/180,0,__ZOOM__)
       },{buffered:__BUFFERED__})
-      if(!this.hidden)this.loop.show()
+      if(!this.hidden)this.resume()
     }catch(e){
       this.loop?.dispose()
       this.loop=this.actor=null
       if(!this.dead)this.setData({hint:ui.error})
-    }
+    }finally{this.loading=false}
   },
-  onHide(){this.hidden=true;this.loop?.hide();this.actor?.invalidate()},
-  onShow(){this.hidden=false;this.actor?.invalidate();this.loop?.show()},
-  onUnload(){this.dead=true;this.loop?.dispose();this.loop=null;this.actor=null},
+  resume(){
+    this.point??=createPlaybackCheckpoint(wx,{profile:/* RESUME */null,durationMs:48000})
+    if(!this.loop)return
+    this.point.show()
+    if(this.hidden||this.dead)return
+    const saved=this.point.take()
+    if(this.dead)return
+    if(saved){
+      this.mode=Math.floor(saved.elapsedMs/6000)
+      this.start=-(saved.elapsedMs%6000)/1000
+      if(saved.paused)this.loop.setPaused(this.paused=true)
+    }
+    if(!this.hidden)this.loop.show()
+  },
+  onMemoryWarning(){this.loop?.pressure?.();this.actor?.pressure?.()},
+  onHide(){
+    if(this.hidden)return
+    this.hidden=true
+    this.loop?.hide()
+    if(!this.hidden)return
+    this.actor?.invalidate()
+    if(this.loop&&!this.loop.stats().stoppedByError)
+      this.point.hide(this.mode*6000+(this.previous-this.start)*1000,!!this.paused)
+  },
+  onShow(){
+    if(this.dead||this.hidden===false)return
+    this.hidden=false
+    this.actor?.invalidate()
+    this.resume()
+  },
+  onUnload(){
+    if(this.dead)return
+    this.dead=true
+    try{this.onHide()}finally{this.loop?.dispose();this.loop=this.actor=this.point=null}
+  },
   onKeyUp(event){
     const {code,repeat}=event
-    if(this.hidden||this.dead||repeat||!this.actor||!this.loop)return
+    if(this.hidden||this.dead||repeat)return
+    if(code==='Backspace'){this.point?.discard();return}
+    if(!this.actor||!this.loop)return
     if(code==='KeyP'){
+      this.point.interact()
       this.paused=!this.paused
       this.actor.invalidate()
       this.loop.setPaused(this.paused)
@@ -55,6 +94,7 @@ export default {
       this.yaw=(Math.round(this.yaw/45)*45+((code==='ArrowLeft'||code==='ArrowUp')?-45:45)+360)%360
     }else if(['Enter','NumpadEnter','Space'].includes(code))this.turn=!this.turn
     else return
+    this.point.interact()
     event.preventDefault?.()
     this.actor.invalidate()
     this.loop?.invalidate()

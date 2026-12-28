@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {getEventListeners} from 'node:events'
 import {bundleModules} from './bundle.mjs'
-import {probeContext,openContext,tryPattern,probeStorage,probeTiming,bindHostEvents} from '../lib/host-capabilities.js'
+import {bindSubmission,probeContext,openContext,tryPattern,probeStorage,probeTiming,bindHostEvents} from '../lib/host-capabilities.js'
 import {createShowcase} from '../lib/showcase.js'
 import {AssetLoader,AssetSlot} from '../lib/assets.js'
 import {memoryStore,webReader} from '../lib/asset-io.js'
@@ -197,4 +197,44 @@ test('damaged no-stream bytes never enter RAM and only the failed encoding is re
   assert.equal(loader.stats.writes,1)
   assert.equal(calls.length,2)
   assert(calls[0].endsWith('.br')&&calls[1].endsWith('.gz'))
+})
+
+
+test('public submission ignores extra positions, with single-read options and live receiver',()=>{
+  assert.equal(bindSubmission.length,2)
+  const veto=()=>false
+  const stop=Object.freeze(function(){throw Error('foreign fourth argument')})
+  const opaque=new Proxy({},{get:stop})
+  for(const extra of [opaque,null,stop,veto,undefined,true,0,{}]){
+    const reads=[],options=new Proxy({},{
+      get(_,key){reads.push(key);return false}
+    })
+    let n=0
+    const ctx={flush(){assert.equal(this,ctx);assert.equal(arguments.length,0);return ++n}}
+    const binding=bindSubmission.call(opaque,ctx,null,options,extra,stop)
+    assert.deepEqual(reads,['upload','view','live'])
+    assert.deepEqual(Object.keys(binding),['mask','submit','allowed'])
+    assert.equal(binding.submit.length,0)
+    assert.equal(binding.submit(opaque),1)
+    const error=Error('real submit error')
+    ctx.flush=()=>{throw error}
+    assert.throws(binding.submit,e=>e===error)
+    Object.defineProperty(ctx,'flush',{get(){n++;throw error}})
+    assert.equal(binding.submit(),undefined)
+    assert.equal(n,2)
+  }
+})
+
+test('public submission preserves bound arity and arguments despite spare parameters',()=>{
+  const never=()=>{throw Error('disabled')}
+  for(const extra of [never,{},null]){
+    const ctx={},endpoint={submit(x,y){assert.equal(this,endpoint);return [x,y]}}
+    const host={bindContext(t){assert.equal(this,host);assert.equal(t,ctx);return endpoint}}
+    const {submit}=bindSubmission(ctx,host,{},extra)
+    assert.equal(submit.length,2)
+    assert.deepEqual(submit(4,5),[4,5])
+    endpoint.capabilities={flush:false}
+    Object.defineProperty(endpoint,'submit',{get:never})
+    assert.equal(bindSubmission(ctx,host,{},extra).submit,null)
+  }
 })

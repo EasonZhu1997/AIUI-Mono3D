@@ -1,6 +1,17 @@
 // Full orbit rendering, in radians. Each instance owns its Wasm frame and depth buffers.
 export const motions360=Object.freeze(['Hello','March','Target','Knee','Curl','Open','Jog','Easy'])
 export const duration360=i=>i===7?5:2.5
+export const misaLayout=Object.freeze({width:480,height:352,rgba:960000,depth:280000,
+  track:1664000,poseWords:324,rows:1350})
+
+// The mixer temporarily writes this row. Reject even an in-bounds pointer
+// into another table or another pose before constructing a writable view.
+export function misaPose(wasm,k){
+  const address=wasm.pose(k),{track,poseWords,rows}=misaLayout
+  if(!Number.isInteger(k)||k<0||k>=rows||address!==track+2*k*poseWords||
+     address+2*poseWords>wasm.memory.buffer.byteLength)throw RangeError('Invalid Misa pose address')
+  return new Int16Array(wasm.memory.buffer,address,poseWords)
+}
 export class Misa360 {
   constructor(wasm,width=480,height=352){
     wasm.init()
@@ -18,6 +29,7 @@ export class Misa360 {
     this.invalidate()
   }
   invalidate(){
+    this.epoch=(this.epoch??0)+1
     this.canvas=null
     this.pic=null
     this.valid=false
@@ -41,6 +53,7 @@ export class Misa360 {
     const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch)
     const p=this.wasm.render(k,a,b,c,d,zoom,this.width,this.height)
     const mem=this.wasm.memory.buffer,n=this.width*this.height*4
+    if(p!==misaLayout.rgba||p+n>mem.byteLength)throw RangeError('Unexpected Misa output address')
     if(!this.pixels||this.pixels.buffer!==mem||this.pixels.byteOffset!==p||this.pixels.length!==n)
       this.pixels=new Uint8ClampedArray(mem,p,n)
     return this.pixels
@@ -50,34 +63,50 @@ export class Misa360 {
     return this.raster(this.sample(index,seconds,yaw,pitch,zoom),yaw,pitch,zoom)
   }
   paint(ctx,index,seconds,yaw=0,pitch=0,zoom=1,x=0,y=0){
-    const k=this.sample(index,seconds,yaw,pitch,zoom)
+    const k=this.sample(index,seconds,yaw,pitch,zoom),token=++this.epoch
     // Ink copies putImageData synchronously. Reuse the upload allocation across
     // alternating canvases, never the assumption that the target is still valid.
     const changed=this.canvas!==ctx
     if(changed)this.valid=false
     const shared=changed&&this.sharedUpload&&this.pic!=null
-    if((changed&&!shared)||this.imageW!==this.width||this.imageH!==this.height){
+    if(!this.pic||(changed&&!shared)||this.imageW!==this.width||this.imageH!==this.height){
       this.valid=false
-      this.pic=ctx.createImageData(this.width,this.height)
+      const pic=ctx.createImageData(this.width,this.height)
+      if(token!==this.epoch)return false
+      this.pic=pic
       this.canvas=ctx
       this.imageW=this.width;this.imageH=this.height
     }
     const hit=this.reuse&&this.valid&&this.last===k&&this.yaw===yaw&&this.pitch===pitch&&
       this.zoom===zoom&&this.left===x&&this.top===y
     this.valid=false
-    if(!hit)this.pic.data.set(this.raster(k,yaw,pitch,zoom))
+    if(!hit){
+      const pixels=this.raster(k,yaw,pitch,zoom)
+      if(token!==this.epoch)return false
+      this.pic.data.set(pixels)
+      if(token!==this.epoch)return false
+    }
     // Canvas Boost clears before draw. Submit even on a hit or a restored canvas can go blank.
     if(shared){
       try{ctx.putImageData(this.pic,x,y)}
-      catch{
+      catch(error){
+        if(token!==this.epoch)throw error
         // Hosts with context-local ImageData get a native replacement.
         this.sharedUpload=false
-        this.pic=ctx.createImageData(this.width,this.height)
-        this.pic.data.set(this.pixels)
-        ctx.putImageData(this.pic,x,y)
+        const pic=ctx.createImageData(this.width,this.height)
+        if(token!==this.epoch)return false
+        this.pic=pic
+        if(!this.pixels.byteLength)
+          this.pixels=new Uint8ClampedArray(this.wasm.memory.buffer,misaLayout.rgba,this.width*this.height*4)
+        pic.data.set(this.pixels)
+        if(token!==this.epoch)return false
+        ctx.putImageData(pic,x,y)
       }
+      if(token!==this.epoch)return false
       this.canvas=ctx
     }else ctx.putImageData(this.pic,x,y)
+    if(token!==this.epoch)return false
+    if(this.pic.data.byteLength===0){this.pic=null;return !hit}
     this.last=k;this.yaw=yaw;this.pitch=pitch;this.zoom=zoom
     this.left=x;this.top=y
     this.valid=this.reuse

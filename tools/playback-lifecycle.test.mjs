@@ -4,7 +4,8 @@ import {createPlayback,createTimeline} from '../lib/playback.js'
 import {FramePacer} from '../lib/pacing.js'
 import {createDynamicPlayer} from '../lib/dynamic.js'
 import {createDirectShowcase} from '../lib/rg-direct.js'
-import {Clock} from './playback-fixtures.mjs'
+import {Clock,plane,eyeKernel} from './playback-fixtures.mjs'
+import {createEyePlayback} from '../examples/characters/misa-eye-v3/playback.js'
 
 const clip={fps:60,count:1800,poseKey:i=>i}
 const empty=h=>assert(!h.timer&&!h.raf)
@@ -452,4 +453,460 @@ test('pressure delivered from a hot presentation preserves the cold deadline',t=
   assert(p.stats().draws>before)
   p.dispose()
   empty(h)
+})
+
+for(const actor of ['timeline','eye'])for(const fault of ['request','cancel','off','partial','missing','call']){
+  test(actor+' keeps the timer on optional frame failure: '+fault,()=>{
+    const host=new Clock(),errors=[],reads=[0,0]
+    let submits=0
+    if(fault==='missing')host.requestAnimationFrame=host.cancelAnimationFrame=undefined
+    else Object.defineProperties(host,{
+      requestAnimationFrame:{get(){
+        reads[0]++
+        if(fault==='request')throw Error('denied request')
+        if(fault==='off')return null
+        return function(){assert.equal(this,host);throw Error('frame call')}
+      }},
+      cancelAnimationFrame:{get(){
+        reads[1]++
+        if(fault==='off'||fault==='cancel')throw Error('denied cancel')
+        return fault==='partial'?undefined:assert.fail
+      }}
+    })
+    const options={host,hz:40,onSubmit(){submits++},onError:(e,i)=>errors.push([i.phase,i.fatal,e.message])}
+    const p=actor==='eye'?createEyePlayback(plane(),eyeKernel(),options):createPlayback({...options,draw(){}})
+    try{
+      p.play(actor==='eye'?6:clip)
+      host.wake(25)
+      assert.equal(submits,2)
+      assert.deepEqual(errors,fault==='call'?[['requestAnimationFrame',false,'frame call']]:[])
+      assert.deepEqual(reads,fault==='missing'?[0,0]:[1,+!['request','off'].includes(fault)])
+    }finally{p.dispose()}
+    empty(host)
+  })
+}
+
+for(const id of [0,Object.freeze({})]){
+  test('one read per frame endpoint keeps the native receiver and '+(id?'object':'zero')+' handle',()=>{
+    const host=new Clock(),reads=[0,0],errors=[],dropped=[],wakes=[]
+    let draws=0
+    Object.defineProperties(host,{
+      requestAnimationFrame:{get(){
+        if(++reads[0]>1)throw Error('request read twice')
+        return function(fn){assert.equal(this,host);wakes.push(fn);return id}
+      }},
+      cancelAnimationFrame:{get(){
+        if(++reads[1]>1)throw Error('cancel read twice')
+        return function(handle){assert.equal(this,host);dropped.push(handle);wakes[0]()}
+      }}
+    })
+    const p=createPlayback({host,hz:40,draw(){draws++},onError:e=>errors.push(e.message)})
+    p.play(clip)
+    const oldTimer=host.timer.fn
+    p.hide()
+    assert.equal(host.timer,null)
+    p.show()
+    const nextTimer=host.timer
+    host.nowMs=25
+    oldTimer()
+    wakes[0]?.()
+    assert.equal(host.timer,nextTimer)
+    assert.equal(draws,2)
+    assert.deepEqual(errors,[])
+    assert.equal(wakes.length,2)
+    wakes[1]()
+    assert.equal(draws,3)
+    p.dispose()
+    for(const fn of wakes)fn()
+    assert.equal(draws,3)
+    assert.deepEqual(reads,[1,1])
+    assert.equal(dropped.length,2)
+    assert(dropped.every(value=>value===id))
+    empty(host)
+  })
+}
+
+test('a denied required timer or a failed draw is not an optional display probe',()=>{
+  const host=new Clock()
+  Object.defineProperty(host,'setTimeout',{get(){throw Error('timer denied')}})
+  assert.throws(()=>createPlayback({host,draw(){}}),/timer denied/)
+  const timer=new Clock(),seen=[]
+  timer.requestAnimationFrame=null
+  const p=createPlayback({host:timer,draw(){throw Error('draw failed')},onError:(e,i)=>seen.push([i.phase,e.message])})
+  p.play(clip)
+  assert.deepEqual(seen,[['draw','draw failed']])
+  p.dispose()
+  empty(timer)
+})
+
+// A getter can be consumable. A method on the same host can be changed
+// while the callback is pending, including by overriding its prototype.
+for(const target of ['requestAnimationFrame','cancelAnimationFrame']){
+  test('live '+target+' coexists with the other endpoint being single-read',()=>{
+    const host=new Clock(),log=[],errors=[],opening=target==='requestAnimationFrame'
+    const key=opening?'cancelAnimationFrame':'requestAnimationFrame'
+    const kept=host[key],replace=host[target]
+    let reads=0
+    Object.defineProperty(host,key,{get(){
+      if(++reads>1)throw Error('one read only')
+      return kept
+    }})
+    const p=createPlayback({host,hz:40,draw:f=>{log.push(f.clip.id)},onError:e=>errors.push(e)})
+    p.play({...clip,id:0})
+    const old=host.raf,stale=host.timer.fn
+    host[target]=function(arg){
+      assert.equal(this,host)
+      delete this[target]
+      if(opening)p.dispose()
+      const id=replace.call(this,arg)
+      if(!opening)p.play({...clip,id:6})
+      return id
+    }
+    p.play({...clip,id:1})
+    const next=host.raf,alarm=host.timer
+    old();stale()
+    assert.equal(next,host.raf)
+    assert.equal(alarm,host.timer)
+    assert.deepEqual(log,opening?[0,1]:[0,6])
+    assert.equal(p.stats().state,opening?'disposed':'running')
+    assert.equal(!!next,!opening)
+    p.dispose()
+    empty(host)
+    assert.equal(reads,1)
+    assert.deepEqual(errors,[])
+  })
+}
+for(const id of [0,Object.freeze({})]){
+  test('a replacement pair owns only its own '+(id?'object':'zero')+' handle',()=>{
+    const host=new Clock(),log=[],wakes=[],errors=[]
+    const install=name=>{
+      host.requestAnimationFrame=function(fn){
+        assert.equal(this,host)
+        log.push(name+'+')
+        wakes.push(fn)
+        return id
+      }
+      host.cancelAnimationFrame=function(handle){
+        assert.equal(this,host)
+        assert.equal(handle,id)
+        log.push(name+'-')
+      }
+    }
+    install('a')
+    const p=createPlayback({host,hz:40,draw(){},onError:e=>errors.push(e)})
+    p.play(clip)
+    install('b')
+    p.hide()
+    p.show()
+    wakes[0]()
+    host.requestAnimationFrame=null
+    host.cancelAnimationFrame=null
+    p.hide()
+    p.show()
+    assert(host.timer)
+    p.dispose()
+    for(const fn of wakes)fn()
+    empty(host)
+    assert.deepEqual(log,['a+','a-','b+','b-'])
+    assert.deepEqual(errors,[])
+  })
+}
+test('a replacement request failure disables only display pulses',()=>{
+  const host=new Clock(),errors=[]
+  let draws=0
+  const p=createPlayback({host,hz:40,draw(){draws++},onError:(e,i)=>errors.push([e.message,i.fatal])})
+  p.play(clip)
+  host.requestAnimationFrame=()=>{throw Error('replaced')}
+  p.hide()
+  p.show()
+  const count=draws
+  host.wake()
+  assert(draws>count)
+  assert.deepEqual(errors,[['replaced',false]])
+  p.dispose()
+  empty(host)
+})
+
+test('a late frame registration returns to its own cancellation endpoint after teardown',()=>{
+  const host=new Clock(),token=Object.freeze({}),log=[],errors=[]
+  const p=createPlayback({host,hz:40,draw(){log.push('draw')},onError:e=>errors.push(e)})
+  let stale
+  host.requestAnimationFrame=function(fn){
+    stale=fn
+    this.requestAnimationFrame=()=>{throw Error('wrong queue')}
+    this.cancelAnimationFrame=()=>log.push('wrong drop')
+    p.dispose()
+    return token
+  }
+  host.cancelAnimationFrame=id=>log.push(id)
+  p.play(clip)
+  stale()
+  empty(host)
+  assert.deepEqual(log,['draw',token])
+  assert.equal(p.stats().state,'disposed')
+  assert.deepEqual(errors,[])
+})
+
+test('a throwing cancellation replacement cannot wake a retired display callback',()=>{
+  const host=new Clock(),errors=[]
+  let draws=0,drops=0
+  const p=createPlayback({host,hz:40,draw(){draws++},onError:e=>errors.push(e)})
+  p.play(clip)
+  const stale=host.raf
+  host.cancelAnimationFrame=function(){
+    drops++
+    this.raf=null
+    stale()
+    throw Error('retired')
+  }
+  p.hide()
+  stale()
+  assert.equal(draws,1)
+  assert.equal(drops,1)
+  empty(host)
+  p.dispose()
+  assert.deepEqual(errors,[])
+})
+
+
+// Values obtained from a custom draw can run user code just like draw itself.
+for(const field of ['then','hit','poseKey','unchanged','distance','warmed']){
+  test('draw result '+field+' cannot publish after its owner is superseded',()=>{
+    for(const action of ['play','hide','dispose']){
+      const host=new Clock(),metrics=[],notices=[],reads=[],paints=[],trace=[]
+      const next={count:8,fps:40,poseKey:i=>i===0?2:1}
+      const first={...next,poseKey:i=>i+1}
+      let cut=false
+      const p=createPlayback({host,hz:40,draw(f){
+        paints.push(f.poseKey)
+        const value={hit:true,poseKey:f.poseKey,distance:0,unchanged:false,warmed:false}
+        if(cut||field==='warmed'&&f.row===0)return value
+        return new Proxy(value,{get(t,k){
+          reads.push(k)
+          if(!cut&&k===field){
+            cut=true
+            if(action==='play')p.play(next)
+            else p[action]()
+          }
+          return t[k]
+        }})
+      },metrics:{input(){},submit:(at,key)=>metrics.push(key)},
+        onSubmit:(f,s)=>notices.push([f.clip===next,s.poseKey]),
+        trace:{now:()=>host.nowMs,span(){},submit:(at,k)=>trace.push(k)},warm(){}})
+      p.play(first)
+      if(field==='warmed')host.wake()
+      assert(cut)
+      assert.equal(reads.at(-1),field)
+      const done=field==='warmed'?[1,2]:field==='distance'?[1]:[]
+      const submitted=[...done,...(action==='play'?[2]:[])]
+      assert.deepEqual(metrics,submitted)
+      assert.deepEqual(trace,submitted)
+      assert.equal(p.stats().submissions,submitted.length)
+      assert.equal(p.stats().lookups,submitted.length)
+      assert.deepEqual(notices,[...(field==='warmed'?[[false,1],[false,2]]:[]),
+        ...(action==='play'?[[true,2]]:[])])
+      assert.equal(p.stats().errors,0)
+      assert.equal(p.stats().warms,0)
+      if(action==='play'){
+        host.wake()
+        assert.deepEqual(paints.slice(-2),[2,1])
+        assert.equal(p.stats().skipped,0)
+        assert.deepEqual(notices.at(-1),[true,1])
+      }else{
+        empty(host)
+        assert.equal(p.stats().state,action==='hide'?'hidden':'disposed')
+      }
+      p.dispose()
+      empty(host)
+    }
+  })
+}
+
+test('draw result reads each getter once with its receiver and preserves falsy values and held results',()=>{
+  const host=new Clock(),notices=[],metrics=[],warm=[],seen=[]
+  const p=createPlayback({host,hz:40,draw(f){
+    const hit=f.row!==2
+    const data={then:undefined,hit,poseKey:f.row===0?0:f.row,distance:0,warmed:false,unchanged:false}
+    const keys=new Set()
+    seen.push(keys)
+    const wrapper=new Proxy(data,{get(t,k,self){
+      assert.equal(self,wrapper)
+      assert(!keys.has(k),k)
+      keys.add(k)
+      return t[k]
+    }})
+    return wrapper
+  },metrics:{input(){},submit:(at,key,{hit})=>metrics.push([at,key,hit])},
+    warm:f=>warm.push(f.row),onSubmit:(f,s)=>notices.push(s)})
+  p.play({...clip,fps:40})
+  host.wake()
+  host.wake()
+  assert.equal(p.stats().errors,0)
+  assert.deepEqual(metrics,[[0,0,true],[25,1,true],[50,2,false]])
+  assert.deepEqual(notices.map(s=>[s.at,s.poseKey,s.hit,s.distance]),metrics.map(a=>[...a,0]))
+  assert.deepEqual(warm,[2])
+  assert.deepEqual(seen.map(s=>s.has('warmed')),[false,true,false])
+  assert.equal(p.stats().hits,2)
+  assert.equal(p.stats().lookups,3)
+  p.dispose()
+  empty(host)
+})
+
+for(const field of ['distance','warmed']){
+  test('draw result '+field+' warm failure leaves the painted frame running',()=>{
+    const host=new Clock(),events=[],bad=Error(field)
+    let reads=0
+    const p=createPlayback({host,hz:40,draw(){return {hit:true,get [field](){reads++;throw bad}}},
+      warm(){assert.fail('ineligible')},onError:(e,s)=>events.push([e,s.phase,s.fatal,s.consecutive])})
+    p.play({...clip,fps:40})
+    assert.equal(reads,0)
+    host.wake()
+    host.wake()
+    assert.equal(reads,1)
+    assert.deepEqual(events,[[bad,'warm',false,0]])
+    assert.equal(p.stats().warmBlocked,true)
+    assert.equal(p.stats().errors,1)
+    assert.equal(p.stats().submissions,3)
+    assert.equal(p.stats().warms,0)
+    assert.equal(p.stats().state,'running')
+    p.dispose()
+    empty(host)
+  })
+}
+
+test('draw result distance required by the observer reports once after each completed submit',()=>{
+  const host=new Clock(),events=[],keys=[]
+  let reads=0
+  const p=createPlayback({host,hz:40,draw(){return {hit:true,get distance(){reads++;throw Error('bad')}}},
+    warm(){assert.fail('ineligible')},metrics:{input(){},submit:(at,key)=>keys.push(key)},
+    onSubmit(){assert.fail('missing distance')},onError:(e,s)=>events.push([e.message,s.phase,s.fatal])})
+  p.play({...clip,fps:40})
+  host.wake()
+  host.wake()
+  assert.deepEqual(events,[false,false,true].map(fatal=>['bad','onSubmit',fatal]))
+  assert.deepEqual(keys,[0,1,2])
+  assert.equal(reads,3)
+  assert.equal(p.stats().submissions,3)
+  assert.equal(p.stats().state,'error')
+  empty(host)
+  p.dispose()
+})
+
+test('draw result thenable detection reads once and drains rejection with its original receiver',async()=>{
+  const host=new Clock(),errors=[]
+  let reads=0,called=0
+  const job={get then(){
+    reads++
+    return function(ok,no){
+      if(this===job)called++
+      no(Error('late'))
+    }
+  }}
+  const p=createPlayback({host,hz:40,draw:()=>job,onError:(e,s)=>errors.push([s.phase,e.message])})
+  p.play(clip)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(reads,1)
+  assert.equal(called,1)
+  assert.deepEqual(errors,[['draw','Prepare asynchronously before draw']])
+  assert.equal(p.stats().submissions,0)
+  p.dispose()
+  empty(host)
+})
+
+test('draw result returned frame and stale fallback never read a getter a second time',()=>{
+  for(const alias of [false,true]){
+    const host=new Clock(),notices=[]
+    let count=0
+    const p=createPlayback({host,hz:40,draw(f){
+      Object.defineProperty(f,'poseKey',{get(){count++}})
+      if(alias)return f
+      return {get poseKey(){p.hide();return null}}
+    },onSubmit:(f,s)=>notices.push(s.poseKey)})
+    p.play(clip)
+    assert.equal(count,alias?1:0)
+    assert.deepEqual(notices,alias?[undefined]:[])
+    assert.equal(p.stats().errors,0)
+    p.dispose()
+    empty(host)
+  }
+})
+
+test('draw result obsolete then cannot reenter, and a native rejected promise is still drained',async()=>{
+  for(const mode of ['inDraw','inGetter','native']){
+    const host=new Clock(),events=[]
+    const p=createPlayback({host,hz:40,draw(){
+      if(mode!=='inGetter')p.hide()
+      if(mode==='native')return Promise.reject(Error('late'))
+      return {get then(){
+        events.push('getter')
+        p.hide()
+        return ok=>{events.push('late');ok()}
+      }}
+    }})
+    p.play(clip)
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.deepEqual(events,mode==='inGetter'?['getter']:[])
+    assert.equal(p.stats().state,'hidden')
+    assert.equal(p.stats().errors,0)
+    empty(host)
+    p.dispose()
+  }
+})
+
+test('draw result warm and notification accessors that revoke ownership then throw cannot poison a successor',()=>{
+  for(const field of ['hit','distance','warmed']){
+    const host=new Clock(),notices=[],errors=[]
+    const next={fps:40,count:8,poseKey:i=>7-i}
+    const p=createPlayback({host,hz:40,draw(f){
+      if(f.clip===next)return {hit:true}
+      return {hit:true,get [field](){p.play(next);throw Error('retired')}}
+    },warm(){},onSubmit:(f,s)=>notices.push(s.poseKey),onError:e=>errors.push(e)})
+    p.play({...clip,fps:40})
+    if(field==='warmed')host.wake()
+    host.wake()
+    assert.deepEqual(notices,field==='warmed'?[0,1,7,6]:[7,6])
+    assert.deepEqual(errors,[])
+    assert.equal(p.stats().errors,0)
+    assert.equal(p.stats().warmBlocked,false)
+    p.dispose()
+    empty(host)
+  }
+})
+
+test('draw result observer replacement retains only the facts that already ran',()=>{
+  for(const stage of ['metrics','notice']){
+    const host=new Clock(),notices=[],metrics=[],span=[],submits=[]
+    const next={fps:40,count:8,poseKey:i=>8-i}
+    const p=createPlayback({host,hz:40,draw(){return {hit:true}},
+      trace:{now:()=>host.nowMs,submit:(at,k)=>submits.push(k),span:k=>{if(k==='callback')span.push(k)}},
+      metrics:{input(){},submit(at,k){metrics.push(k);if(k===0&&stage==='metrics')p.play(next)}},
+      onSubmit(f,s){notices.push(s.poseKey);if(s.poseKey===0&&stage==='notice')p.play(next)}})
+    p.play(clip)
+    assert.deepEqual(metrics,[0,8])
+    assert.deepEqual(submits,[0,8])
+    assert.deepEqual(notices,stage==='metrics'?[8]:[0,8])
+    assert.deepEqual(span,['callback'])
+    assert.equal(p.stats().submissions,2)
+    host.wake()
+    assert.equal(notices.at(-1),7)
+    p.dispose()
+    empty(host)
+  }
+})
+
+test('draw result rejection handler does not inspect properties of a callable proxy',async()=>{
+  const host=new Clock(),events=[],errors=[]
+  const then=new Proxy(function(resolve,reject){
+    events.push(this===value?'receiver':'wrong')
+    reject(Error('late'))
+  },{get(t,k){events.push(k);throw Error('unexpected property')}})
+  const value={then}
+  const player=createPlayback({host,draw:()=>value,onError:(e,s)=>errors.push([s.phase,e.message])})
+  player.play(clip)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(errors,[['draw','Prepare asynchronously before draw']])
+  assert.deepEqual(events,['receiver'])
+  assert.equal(player.stats().submissions,0)
+  player.dispose()
+  empty(host)
 })

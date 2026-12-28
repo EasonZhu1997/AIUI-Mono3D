@@ -1,28 +1,85 @@
+import {bindFrame} from '../../../lib/host-submit.js'
 import {createPlayback} from '../../../lib/playback.js'
 import {createPowerHints} from '../../../lib/playback-power.js'
-import {bindHostEvents,probeContext,submitContext} from '../../../lib/host-capabilities.js'
+import {bindHostEvents,imageViewConstructor} from '../../../lib/host-capabilities.js'
 import {RasterCache} from '../../../lib/raster-cache.js'
 import {blendRigidPose} from '../../../lib/rigid-blend.js'
 import {DirectMisa,EyeRaster} from '../misa-360/direct.js'
-import {Misa360,duration360,motions360} from '../misa-360/misa.js'
+import {Misa360,duration360,motions360,misaPose,misaLayout} from '../misa-360/misa.js'
+
+// Only a caller that owns the planes and guarantees consumption before put
+// returns can lend them. A successful one-pixel probe is insufficient: the
+// host may reject Wasm memory, copy the view, detach it, or replace playback.
+function liveView(ctx,ImageData,current){
+  if(!ImageData)return null
+  let image=null
+  return {
+    get active(){return !!ImageData},
+    reset(){image=null},
+    put(pixels,w,h,x,y,token){
+      try{
+        const next=image?.data===pixels?image:new ImageData(pixels,w,h)
+        if(!current(token))return true
+        if(next.data===pixels&&pixels.byteLength===w*h*4&&
+           (next.width??next.w??w)===w&&(next.height??next.h??h)===h){
+          if(!current(token))return true
+          ctx.putImageData(next,x,y)
+          if(current(token))image=pixels.byteLength?next:null
+          return true
+        }
+      }catch(error){if(!current(token))throw error}
+      if(!current(token))return true
+      ImageData=image=null
+      return false
+    }
+  }
+}
+
+// Stock and mixer share an upload contract but own different heaps. Keep
+// native allocation before render on the ordinary path, including reentry.
+function fullUpload(ctx,actor,shared,delayed,current){
+  function prepare(token){
+    if(!shared?.active&&(!actor.pic||actor.pic.data.byteLength===0)){
+      const pic=ctx.createImageData(actor.width,actor.height)
+      if(!current(token))return false
+      actor.pic=pic
+    }
+    return true
+  }
+  function put(pixels,token){
+    const {width,height,wasm}=actor
+    if(shared?.active&&shared.put(pixels,width,height,0,0,token))return
+    if(!prepare(token))return
+    // A failing native constructor or submission can renew a fixed heap.
+    if(pixels.buffer!==wasm.memory.buffer||!pixels.byteLength)
+      pixels=new Uint8ClampedArray(wasm.memory.buffer,misaLayout.rgba,width*height*4)
+    const pic=actor.pic
+    pic.data.set(pixels)
+    if(!current(token))return
+    ctx.putImageData(pic,0,0)
+    if(current(token)&&(delayed||pic.data.byteLength===0))actor.pic=null
+  }
+  return {prepare,put}
+}
 
 // A stock kernel is optional and used only between poses. R2/B visibility
 // masks are row-specific and must never be applied to interpolated joints.
 // Borrow one row of a separate, private stock instance just for render().
-function mixer(wasm,{onSubmit,onError,metrics},current){
+function mixer(ctx,wasm,{onSubmit,onError,metrics},current,shared,delayed){
   if(wasm.present)throw Error('Use an independent stock eye-v3 kernel for blending')
   const actor=new Misa360(wasm)
-  let row=new Int16Array(wasm.memory.buffer,wasm.pose(0),324)
+  const upload=fullUpload(ctx,actor,shared,delayed,current)
+  let row=misaPose(wasm,0)
   function track(){
-    if(row.buffer!==wasm.memory.buffer)row=new Int16Array(wasm.memory.buffer,wasm.pose(0),324)
+    if(row.buffer!==wasm.memory.buffer)row=misaPose(wasm,0)
     return row
   }
-  const saved=row.slice(),a=new Float32Array(324),b=a.slice(),out=a.slice(),work=new Float64Array(14)
+  const saved=row.slice(),a=new Float32Array(saved.length),b=a.slice(),out=a.slice(),work=new Float64Array(14)
   // An observer can retain a key (including frame.from.poseKey) indefinitely.
   // Otherwise only the fade origin and the last committed pose can be live.
   const privateKeys=onSubmit==null&&onError==null&&metrics==null
   const keys=privateKeys?[]:null
-  let committed=null,active=null,picture=null
+  let committed=null,active=null
   // At weight zero the source actor drew a raw row, but the scheduler's
   // clip already names the destination. Keep its address for a second cut
   // after memory.grow() detaches that view, without changing the public key.
@@ -33,21 +90,17 @@ function mixer(wasm,{onSubmit,onError,metrics},current){
     if(frame.from&&!frame.from.mixed&&frame.weight===0)remember(committed,frame.from)
   }
   function writable(prior){
-    if(!keys||active)return new Int16Array(324)
+    if(!keys||active)return new Int16Array(saved.length)
     for(let i=0;i<keys.length;i++){
       const key=keys[i]
       if(key!==prior&&key!==committed)return key
     }
-    const key=new Int16Array(324)
+    const key=new Int16Array(saved.length)
     keys.push(key)
     return key
   }
-  function paint(ctx,frame,yaw,pitch,zoom,token){
-    if(!picture){
-      const image=ctx.createImageData(actor.width,actor.height)
-      if(!current(token))return
-      picture=image
-    }
+  function paint(frame,yaw,pitch,zoom,token){
+    if(!upload.prepare(token))return
     const {from,weight}=frame
     // A manual cut may have captured the last pose before memory.grow().
     const origin=rawSource&&from.poseKey===rawKey?rawSource:from
@@ -73,12 +126,11 @@ function mixer(wasm,{onSubmit,onError,metrics},current){
     }
     // Restore before calling host code, even when upload or flush fails.
     if(!current(token))return
-    picture.data.set(pixels)
-    if(current(token))ctx.putImageData(picture,0,0)
+    upload.put(pixels,token)
     return key
   }
   // Only playback knows whether the upload, flush and clock all succeeded.
-  return {paint,remember:privateKeys?null:remember,onSubmit:privateKeys?commit:onSubmit}
+  return {paint,reset:()=>actor.invalidate(),remember:privateKeys?null:remember,onSubmit:privateKeys?commit:onSubmit}
 }
 
 function camera(yaw,pitch,zoom,turn){
@@ -120,29 +172,38 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
   if(blendWasm?.memory===wasm.memory)throw Error('Do not share mixer memory with the source')
   let actor=wasm.present?new DirectMisa(wasm):new Misa360(wasm)
   if(turnStrips&&wasm.present)actor.configure({turnStrips})
-  let mix=blendWasm?mixer(blendWasm,options,t=>!disposed&&generation===t):null,selected=null
   const cache=reuse&&!liveOnly&&wasm.present?new RasterCache(reuse===true?{}:reuse):null
   // The application must guarantee exclusive ownership of both planes and
   // the canvas. Never infer persistence or synchronous reads from a global.
   const exclusive=surface?.exclusive===true
   // A host veto also applies to the scratch probe. Without a bound host
   // submission, continue resolving a replaceable flush hook per upload.
-  const bound=options.host?.bindContext?.(ctx)
-  const mask=bound?bound.capabilities:options.host?.probeContext?.(ctx)
-  let submit=bound?bound.submit:mask?.flush===false?null:()=>submitContext(ctx)
+  const retains=surface?.retainsUploads===true
+  const borrow=exclusive&&surface.synchronous===true&&!retains
+  let eligible=false,attempts=0,benefits=0,writer=null,generation=0,disposed=false
+  const current=t=>!disposed&&generation===t
+  let {mask,submit,allowed}=bindFrame(ctx,options.host,{upload:true,view:borrow},current)
+  if(!allowed)throw Error('Eye upload unavailable')
+  // `synchronous` only permits borrowing a Wasm view. A native upload
+  // that remains live after putImageData needs separate ownership even
+  // without that extension. Such a host must set retainsUploads: true.
+  const delayed=retains||mask?.retainsUploads===true
+  const owned=exclusive&&mask?.exclusive!==false
+  const ImageData=borrow&&owned&&!delayed&&mask?.synchronous!==false&&mask?.imageDataView!==false
+      ?imageViewConstructor(surface):null
   const eye=cache?new EyeRaster(ctx,wasm,cache,{
-    retained:exclusive&&surface.retained===true,
-    ImageData:exclusive&&surface.synchronous===true&&mask?.imageDataView!==false&&
-      probeContext(ctx,surface,{putImageData:mask?.putImageData,flush:false,createPattern:false,
-        setTransform:false,fillRect:false,drawImage:false,beginPath:false,desynchronized:false}).imageDataView
-      ?surface.ImageData:null
+    retained:owned&&surface.retained===true&&mask?.retained!==false,ImageData,delayed
   }):null
+  let shared=liveView(ctx,ImageData,current)
+  let stock=wasm.present?null:fullUpload(ctx,actor,shared,delayed,current)
+  let mix=blendWasm?mixer(ctx,blendWasm,options,current,shared,delayed):null,selected=null
   if(wasm.present){
+    actor.liveView=liveView(ctx,ImageData,t=>actor?.epoch===t)
+    actor.delayed=delayed
     actor.liveOnly=!!cache||liveOnly===true
     actor.liveCrop=!!cache?.adaptive&&cache.limit>0
     actor.retained=!!eye?.retained
   }
-  let eligible=false,attempts=0,benefits=0,writer=null,generation=0,disposed=false
   let released=null,settle=0
   let lastCut=-1,lastRow=-1,olderRow=-1,lastAngle,olderAngle
   const keyViews=[]
@@ -154,7 +215,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     return {...spec,count:duration360(id)*60,fps:60,poseKey(row){
       const k=id*150+row
       if(keyViews[k]?.buffer!==wasm.memory.buffer)
-        keyViews[k]=new Int16Array(wasm.memory.buffer,wasm.pose(k),324)
+        keyViews[k]=misaPose(wasm,k)
       return keyViews[k]
     }}
   }
@@ -165,6 +226,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     lastCut=lastRow=olderRow=-1
     eye?.invalidate()
     actor?.invalidate()
+    shared?.reset()
     writer=null
   }
   // A fixed timeout can cover the entire useful tail of a mixed playlist.
@@ -212,25 +274,16 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
       }
       return result
     }
-    if(blending)return {poseKey:mix.paint(ctx,frame,a,pitch,zoom,token)}
+    if(blending)return {poseKey:mix.paint(frame,a,pitch,zoom,token)}
     const target=mix&&frame.from?frame.from:frame
     if(wasm.present){
       actor.paint(ctx,target.clip.id,target.row/60,a,pitch,zoom)
       if(token===generation&&actor.blocked&&cache&&!cache.blocked)cache.pressure('allocation')
     }else{
-      // Stock owns one full upload image, released by actor.invalidate().
-      // A host callback can replace playback even before rasterization.
-      if(!actor.pic){
-        const pic=ctx.createImageData(actor.width,actor.height)
-        if(token!==generation)return false
-        actor.pic=pic
-      }
+      if(!stock.prepare(token))return false
       const pixels=actor.frame(target.clip.id,target.row/60,a,pitch,zoom)
       if(token!==generation)return false
-      actor.pic.data.set(pixels)
-      if(token!==generation)return false
-      ctx.putImageData(actor.pic,0,0)
-      if(token===generation&&actor.pic.data.byteLength===0)actor.pic=null
+      stock.put(pixels,token)
     }
     if(token!==generation)return false
     const poseKey=target.poseKey?.length?target.poseKey:target.clip.poseKey(target.row)
@@ -243,7 +296,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     try{
       const result=paint(frame,a,token)
       if(token!==generation)return false
-      if(!result.unchanged)submit?.()
+      if(!result.unchanged)submit?.(token)
       // A native operation, including flush, may renew the fixed heap.
       // Keep the same selected row and rebind only a detached raw key.
       if(token===generation&&!frame.poseKey.byteLength){
@@ -257,26 +310,37 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
       return result
     }catch(error){
       // Even a successful putImageData is uncommitted after a failed flush.
-      if(token===generation)invalidate()
+      if(token===generation){mix?.reset();invalidate()}
       throw error
     }
   }
   function warm(frame){
     if(writer!=='raster'||!eligible||cache.blocked||cache.warmBlocked||moving(frame))return false
     const before=cache.warmFailures,token=generation
+    // Hide or pressure still owns the planes. Disposal hands the Wasm
+    // instance back immediately, even inside a reentrant present call.
     const ok=eye.warm(frame,frame.clip.yaw??angle(frame.elapsedMs),pitch,zoom,
-      ()=>token===generation||writer!=='actor')
+      ()=>!disposed&&(token===generation||writer!=='actor'))
     if(token!==generation)return false
     // Cache.warm returns false for both an ordinary skip and a failed job.
     // Forward only the latter through the scheduler's speculative error path.
     if(cache.warmFailures!==before)throw Error(cache.lastError)
     return ok
   }
+  let notifying=false
+  function hide(){
+    // A reset hook can play a new clip and hide it before returning. The
+    // scheduler suppresses nested reset notifications, not nested draws.
+    // Release before cancellation: showing from cancel owns the next draw.
+    if(notifying&&!disposed){invalidate();attempts=benefits=0}
+    player.hide()
+  }
   const player=createPlayback({...options,continuous:moving,draw,onSubmit:mix?.onSubmit??options.onSubmit,
     onReset(){
       invalidate()
       attempts=benefits=0
-      options.onReset?.()
+      notifying=true
+      try{options.onReset?.()}finally{notifying=false}
     },
     warm:eye?warm:options.warm
   })
@@ -345,6 +409,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     },
     pressure(){
       if(disposed)return
+      mix?.reset()
       invalidate()
       cache?.pressure()
       actor.pressure?.()
@@ -361,7 +426,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     },
     get canBlend(){return !!mix},
     now:player.now,pulse:player.pulse,setPaused:player.setPaused,setLowPower:power.setLowPower,
-    show:player.show,invalidate:player.invalidate,hide:player.hide,
+    show:player.show,invalidate:player.invalidate,hide,
     dispose(){
       if(disposed)return
       disposed=true
@@ -371,12 +436,12 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
       actor.dispose?.()
       released=controller.resourceStats()
       keyViews.length=0
-      actor=mix=ctx=wasm=blendWasm=surface=events=unbind=options=submit=null
+      actor=mix=shared=stock=ctx=wasm=blendWasm=surface=events=unbind=options=submit=null
     }
   }
   if(events)unbind=bindHostEvents(events,{
     onMemoryWarning:controller.pressure,
-    onVisibilityChange:visible=>visible?player.show():player.hide(),
+    onVisibilityChange:visible=>visible?player.show():hide(),
     onLowPower:power.onLowPower,onThermal:power.onThermal
   })
   return controller

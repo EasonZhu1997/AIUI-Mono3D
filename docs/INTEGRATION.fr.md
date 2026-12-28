@@ -4,6 +4,8 @@
 
 Décidez qui dessine l’image. Si la page gère déjà la boucle, le fond et les informations superposées, ajoutez une fonction de dessin. Pour un coach ou un menu dédié, laissez un seul lecteur gérer l’horloge et la soumission. La [compétence autonome](../skills/aiui-mono3d/SKILL.fr.md) permet de comparer les quatre styles. Lancez les commandes suivantes à la racine du dépôt local avec Node.js 22 ou 24.
 
+Dans Ink, utilisez `createPlaybackCheckpoint` pour reprendre la lecture une seule fois. Passez `startMs` à la méthode `play` du lecteur créé par `createPlayback`. À la perte du focus, appelez `SceneCamera.setFocused(false)`. Réservez `createPlaybackTrace` au diagnostic. Voir le [guide de reprise, de mesure et de validation en chinois](PLAYBACK-RECOVERY.md).
+
 ## Nouvelle page
 
 Utilisez les sources complètes de cette branche de développement. La génération et la vérification des fichiers ne nécessitent ni paquet npm préinstallé, ni CLI AIX, ni navigateur. La version `v0.16.1` ne contient pas `check-page.mjs`, les trois modèles, les [profils de qualité](../examples/stage-lab/QUALITY.md) ni le [panneau de diagnostic autonome](../examples/debug-panel/README.md).

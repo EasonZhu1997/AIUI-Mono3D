@@ -15,7 +15,7 @@ if(!target?.trim()||!Object.hasOwn(labels,lang)||extra.length)
 const wasm=read(base+'taichi.wasm')
 if(!WebAssembly.validate(wasm))throw Error('Invalid Tai Chi module')
 const license=source('LICENSE')+'\n'+source(base+'ASSETS.md').split('\n\n松风')[0]+'\n'
-const engine='/*\n'+license+'*/\n'+bundleModules(['lib/host-capabilities.js','lib/rg-direct.js',base+'actor.js'])
+const engine='/*\n'+license+'*/\n'+bundleModules(['lib/host-capabilities.js','lib/playback-jobs.js','lib/rg-direct.js',base+'actor.js'])
 if(html){
   const {offline}=await import('../examples/characters/misa-taichi/preview.mjs')
   writeFileSync(target,offline(locale),{flag:'wx'})

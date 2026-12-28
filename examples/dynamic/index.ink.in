@@ -16,6 +16,12 @@ export default {
         kernel:await kernel.arrayBuffer(),model:await model.arrayBuffer(),clock,
         request:typeof requestAnimationFrame==='function'?cb=>requestAnimationFrame(cb):null,
         cancel:typeof cancelAnimationFrame==='function'?id=>cancelAnimationFrame(id):null,
+        onError:(_,{fatal})=>{
+          if(!fatal||this.dead||this.player?.stats().visible)return
+          this.running=false
+          this.spatial?.stop()
+          this.setData({title:text.failed})
+        },
         update:s=>{
           const title=s.error?text.failed:text.list[scene.clips[s.action].id]
           const state=String(s.action)+(s.paused?'p':'')+title
@@ -31,7 +37,14 @@ export default {
       if(this.dead){player.dispose();return}
       this.spatial=spatial
       this.player=player
-      this.unbind=bindHostEvents(wx,{onMemoryWarning:()=>player.pressure()})
+      const unbind=bindHostEvents(wx,{onMemoryWarning:()=>player.pressure(),onFocusChange:value=>{
+        if(this.dead||typeof value!=='boolean'||!!this.blurred===!value)return
+        this.blurred=!value
+        if(value)this.resume()
+        else this.suspend()
+      }})
+      if(this.dead){unbind();return}
+      this.unbind=unbind
       if(!this.hidden)this.resume()
     }catch(e){
       console.error('Misa initialization failed',String(e))
@@ -39,17 +52,22 @@ export default {
     }
   },
   resume(){
-    if(!this.player||this.running||this.dead)return
-    this.running=true
-    if(this.spatial)this.spatial.start()
-    try{this.player.show()}catch(e){this.onHide();throw e}
+    if(!this.player||this.running||this.dead||this.hidden||this.blurred)return
+    const session=this.running={}
+    try{
+      this.spatial?.start()
+      if(this.running===session)this.player.show()
+    }catch(e){
+      if(this.running===session)this.suspend()
+      throw e
+    }
   },
   onShow(){this.hidden=false;this.resume()},
-  onHide(){
-    this.hidden=true;this.running=false
-    if(this.player)this.player.hide()
-    if(this.spatial)this.spatial.stop()
+  suspend(){
+    this.running=false
+    try{this.player?.hide()}finally{if(!this.running)this.spatial?.stop()}
   },
+  onHide(){this.hidden=true;this.suspend()},
   onUnload(){
     this.dead=true
     this.unbind?.()
@@ -60,7 +78,7 @@ export default {
   },
   onMemoryWarning(){if(this.player)this.player.pressure()},
   onKeyUp(e){
-    if(e.repeat||!this.player||this.hidden)return
+    if(e.repeat||!this.player||this.hidden||this.blurred)return
     const k=e.code
     if(k==='Enter'||k==='NumpadEnter'||k==='Space')this.player.toggle()
     if(k==='ArrowLeft'||k==='ArrowUp')this.player.move(-1)

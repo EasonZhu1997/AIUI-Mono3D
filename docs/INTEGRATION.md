@@ -4,6 +4,8 @@
 
 先决定谁负责绘制。已有循环、背景和 HUD 时，嵌入绘制函数。需要独立的教练或菜单时，交给一个播放器管理时钟和提交。只有[技能目录](../skills/aiui-mono3d/SKILL.md)也能生成四种画风的示例。下列命令在完整仓库根目录使用 Node.js 22 或 24。
 
+在 Ink 中用 `createPlaybackCheckpoint` 保存一次性播放位置，在 `createPlayback` 的 `play` 调用中传入 `startMs`。通过 `SceneCamera.setFocused(false)` 处理失焦。需要定位停顿时才启用 `createPlaybackTrace`。见[恢复、时刻追踪和验收方法](PLAYBACK-RECOVERY.md)。
+
 ## 新页面
 
 以下命令需要本开发分支的完整源码。生成和检查文件无需预装 npm 包、AIX CLI 或浏览器。发布版 `v0.16.1` 没有 `check-page.mjs`、这三个模板、[画质档位](../examples/stage-lab/QUALITY.md)和[独立调试面板](../examples/debug-panel/README.md)。

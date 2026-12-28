@@ -1,11 +1,15 @@
 name: Test
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node: [22, 24]
     steps:
@@ -15,12 +19,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - run: npm test
+      - run: npm run setup:tests
+      - name: Run all suites including the first retention probe
+        id: default_tests
+        shell: bash
+        env:
+          MONO3D_SOAK_DIR: ${{ runner.temp }}/tooling/main
+        run: |
+          set -o pipefail
+          mkdir -p "$MONO3D_SOAK_DIR"
+          npm test 2>&1 | tee "$MONO3D_SOAK_DIR/main.log"
       - run: npm run test:quality
       - run: node tools/performance-replay.mjs --four-hours
       - run: MONO3D_STAGE_INPUT=0 node --test --test-concurrency=1 tools/gym.test.mjs tools/dynamic.test.mjs
       - run: MONO3D_STAGE_INPUT=1 node --test --test-concurrency=1 tools/gym.test.mjs tools/dynamic.test.mjs
-      - run: node --expose-gc --test tools/tooling-*.test.mjs
+      - name: Test tooling and capture retention samples
+        id: tooling
+        shell: bash
+        env:
+          MONO3D_SOAK_DIR: ${{ runner.temp }}/tooling
+        run: |
+          set -o pipefail
+          mkdir -p "$MONO3D_SOAK_DIR"
+          node --expose-gc --test tools/tooling-*.test.mjs 2>&1 | tee "$MONO3D_SOAK_DIR/tooling.log"
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.tooling.outcome != 'skipped' || steps.default_tests.outcome == 'failure')
+        with:
+          name: tooling-${{ runner.os }}-node-${{ matrix.node }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tooling/
+          if-no-files-found: error
+          retention-days: 14
       - run: node tools/demo.mjs --check --manifest
       - run: npm run check:release
       - run: node --test --test-concurrency=1 tools/aix-layers/*.test.mjs
@@ -29,7 +57,6 @@ jobs:
       - run: npm run soak:resources
       - run: npm ci --ignore-scripts --prefix tools/glb
       - run: npm run test:glb
-      - run: npm ci --ignore-scripts --prefix examples/characters/misa-live
       - run: node build.mjs --check
         working-directory: examples/characters/misa-live
       - run: node examples/characters/misa-360/build.mjs --check
@@ -40,6 +67,25 @@ jobs:
       - run: npm run build:taichi -- --check
       - run: npm run test:taichi
       - run: npm run build:gym -- --check
+      - name: Load the pinned renderer reference for the compatibility checks
+        uses: actions/checkout@v4
+        with:
+          repository: EasonZhu1997/AIUI-Mono3D
+          ref: 6d6919168ed7eb78b1426135b55c9d828fea77f6
+          path: .ink-reference
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /package.json
+            /assets/mono3d.wasm
+            /moon/raster.mbt
+            /moon/scene.mbt
+            /lib/mono3d.js
+            /lib/matrix.js
+            /examples/cube.js
+            /examples/orbit.js
+      - run: node tools/ink-scenes/rebuild.mjs .ink-reference --check
+      - run: node tools/ink-scenes/compare.mjs .ink-reference
 
   macos:
     runs-on: macos-latest
@@ -50,8 +96,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm test
-      - run: node --expose-gc --test tools/tooling-*.test.mjs
+      - run: npm run setup:tests
+      - name: Run all suites including the first retention probe
+        id: default_tests
+        shell: bash
+        env:
+          MONO3D_SOAK_DIR: ${{ runner.temp }}/tooling/main
+        run: |
+          set -o pipefail
+          mkdir -p "$MONO3D_SOAK_DIR"
+          npm test 2>&1 | tee "$MONO3D_SOAK_DIR/main.log"
+      - name: Test tooling and capture retention samples
+        id: tooling
+        shell: bash
+        env:
+          MONO3D_SOAK_DIR: ${{ runner.temp }}/tooling
+        run: |
+          set -o pipefail
+          mkdir -p "$MONO3D_SOAK_DIR"
+          node --expose-gc --test tools/tooling-*.test.mjs 2>&1 | tee "$MONO3D_SOAK_DIR/tooling.log"
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.tooling.outcome != 'skipped' || steps.default_tests.outcome == 'failure')
+        with:
+          name: tooling-${{ runner.os }}-node-24-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tooling/
+          if-no-files-found: error
+          retention-days: 14
       - run: node bench.mjs --json > horse-macos.json
       - uses: actions/upload-artifact@v4
         with:
@@ -76,10 +146,9 @@ jobs:
           node tools/demo.mjs --split "$RUNNER_TEMP/dev" --manifest > split.json
           node tools/gym.mjs --html "$RUNNER_TEMP/single.html"
           node tools/check-gym-offline.mjs --single "$RUNNER_TEMP/single.html" --development . --split "$RUNNER_TEMP/dev" > copies.json
-          CHROME_BIN="$(command -v google-chrome)" node tools/offline-smoke.mjs index.html 'index.html#mono3d-stats' recording.html demo.html "$RUNNER_TEMP/dev/index.html" > "$RUNNER_TEMP/browser.json"
-          node tools/browser-report.mjs --check "$RUNNER_TEMP/browser.json"
+          CHROME_BIN="$(command -v google-chrome)" node tools/offline-smoke.mjs index.html 'index.html#mono3d-stats' recording.html demo.html "$RUNNER_TEMP/dev/index.html" > browser.json
+          node tools/browser-report.mjs --check browser.json
           CHROME_BIN="$(command -v google-chrome)" node tools/offline-smoke.mjs 'index.html#mono3d-performance' > dynamic-browser.json
-          mv "$RUNNER_TEMP/browser.json" browser.json
           CHROME_BIN="$(command -v google-chrome)" node tools/check-gym-entry.mjs "$RUNNER_TEMP/single.html" . --development > comparison.json
           CHROME_BIN="$(command -v google-chrome)" node tools/check-gym-panel.mjs index.html "$RUNNER_TEMP/single.html" > panel.json
           cat browser.json
@@ -124,14 +193,34 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.pull_request.base.sha }}
           path: perf-base
-      - if: github.event_name == 'pull_request'
-        run: node tools/compare-runtime.mjs perf-base --json > perf-results/paired.json
+      - name: Measure the checked-out PR base on the same runner
+        if: github.event_name == 'pull_request'
         env:
           BASELINE_SHA: ${{ github.event.pull_request.base.sha }}
-      - name: Compare performance samples
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C perf-base rev-parse HEAD)" = "$BASELINE_SHA"
+          test "$BASELINE_SHA" != "$GITHUB_SHA"
+          node tools/compare-runtime.mjs perf-base --json > perf-results/paired.json
+          mkdir perf-results/base
+          cd perf-base
+          export GITHUB_SHA="$BASELINE_SHA"
+          node bench.mjs --json > ../perf-results/base/horse.json
+          node tools/reuse-bench.mjs --json > ../perf-results/base/reuse.json
+          node tools/playback-bench.mjs ../perf-results/base/playback
+      - name: Report comparison coverage and advisory trends
         if: always()
-        continue-on-error: true
-        run: node tools/perf-trend.mjs --report perf-results > perf-results/trend.json
+        shell: bash
+        run: |
+          args=(--report perf-results)
+          if [[ -d perf-results/base ]]; then args+=(--base perf-results/base); fi
+          rc=0
+          node tools/perf-trend.mjs "${args[@]}" > perf-results/trend.json || rc=$?
+          jq -r '"### Node performance — \(.comparison) (\(.state), advisory)",
+            (.reports[] | "- \(.benchmark // "input") — \(.state) " +
+             (if (.metrics | length) > 0 then "\(.baseline) → \(.current)" else "(not compared)" end))' \
+            perf-results/trend.json >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict'
+import {gymAssets} from '../../examples/characters/misa-gym/source.mjs'
+import {misaSlots,characterTag} from '../../lib/character.js'
+import {clips,model} from '../../examples/characters/misa-eye-v3/model.mjs'
+import {leb,segment} from '../../examples/characters/misa-360/compile.mjs'
+import {bundleModules} from '../bundle.mjs'
+import {gymEngine} from '../gym-bundle.mjs'
+import {stagePage} from '../quality-input.mjs'
+import {starterInk} from '../starter-projects.mjs'
+import {probe} from './probe.mjs'
+import {mark} from './rg1-probe.mjs'
+import {read,text,hash,compact,pack,change} from './codec.mjs'
+
+const gym='examples/characters/misa-gym/'
+const eye='examples/characters/misa-eye-v3/'
+const base='examples/characters/misa-360/'
+const json=JSON.stringify
+const angle=Math.PI/2
+const row=900,count=150,step=648
+export const targets=['gym-rope','gym-boxing','gym-jog','cube-1x','cube-2x','recording','eye-stock','eye-r2','eye-b']
+
+// Only the selected data rows are emitted. Verify the entire source
+// section first, then derive the original offsets from the same ABI as
+// compile.mjs, sides.ts and cpu.ts. Never edit an instruction or a mask
+// reachable from Jog. Unsupported formats fail before a page is written.
+function section(parts){
+  const bytes=Buffer.concat([leb(parts.length),...parts])
+  return Buffer.concat([Buffer.from([11]),leb(bytes.length),bytes])
+}
+export function eyeSlice(profile){
+  if(!['stock','r2','b'].includes(profile))throw Error('Unsupported eye-v3 kernel')
+  const original=read(eye+(profile==='stock'?'misa-eye-v3':profile)+'.wasm')
+  const motion=clips(),mesh=segment(8192,model()),all=[mesh],selected=[mesh]
+  if(profile!=='stock'){
+    const sides=read(eye+'visibility.bin'),sectors=read(eye+'sectors.bin')
+    all.push(segment(65536,sides),segment(76000,sectors.subarray(0,65536)),
+      segment(170000,sectors.subarray(65536,114688)),segment(232000,sectors.subarray(114688)))
+    for(let side=0;side<8;side++){
+      const i=side*1024+6*128
+      selected.push(segment(65536+i,sides.subarray(i,i+128)))
+    }
+    selected.push(segment(170000+2*16384,sectors.subarray(6*16384,7*16384)))
+    if(profile==='b'){
+      const miss=read(eye+'miss.bin')
+      all.push(segment(2818048,miss))
+      selected.push(segment(2818048,miss.subarray(0,8)),segment(2818056+6400,miss.subarray(6408)))
+    }
+  }
+  const source=section([...all,segment(1664000,motion)])
+  assert(original.subarray(-source.length).equals(source),'Unexpected eye-v3 data section')
+  const track=motion.subarray(row*step,(row+count)*step)
+  const kernel=Buffer.concat([original.subarray(0,-source.length),
+    section([...selected,segment(1664000+row*step,track)])])
+  assert(WebAssembly.validate(kernel),'Invalid selected module')
+  const prefix=kernel.subarray(0,-track.length)
+  return {original,kernel,prefix,track}
+}
+
+function joinParts(parts){
+  const bytes=new Uint8Array(parts.reduce((size,p)=>size+p[2],0))
+  let start=0
+  for(const part of parts){
+    bytes.set(decodeInk(part),start)
+    start+=part[2]
+  }
+  return bytes
+}
+
+// Reversible field interleaving on the original byte ranges. Keep even
+// the Wasm data headers, unused alignment bytes and mesh lookup tables.
+function packedModule(bytes,mesh,extras=[],tail=[],faceStride=6){
+  const vertices=mesh.readUInt32LE(0),faces=mesh.readUInt32LE(4)
+  const first=bytes.indexOf(mesh),v=first+16,f=v+vertices*28
+  assert(first>0&&vertices&&faces&&f+faces*6<=first+mesh.length,'Unknown mesh layout')
+  const parts=[pack(bytes.subarray(0,v)),pack(bytes.subarray(v,f),28,4),pack(bytes.subarray(f,f+faces*6),faceStride,1,1)]
+  let pos=f+faces*6
+  for(const [data,group] of extras){
+    const at=bytes.indexOf(data,pos)
+    assert(at>=pos,'Unknown visibility layout')
+    if(at>pos)parts.push(pack(bytes.subarray(pos,at)))
+    parts.push(pack(data,128,group))
+    pos=at+data.length
+  }
+  if(pos<bytes.length)parts.push(pack(bytes.subarray(pos)))
+  return '('+joinParts.toString()+')('+json([...parts,...tail])+')'
+}
+
+async function eyePage(profile,{measurement}={}){
+  const {original,kernel,prefix,track}=eyeSlice(profile)
+  const modules=['lib/host-capabilities.js','lib/pacing.js','lib/raster-cache.js','lib/playback-metrics.js',
+    'lib/playback-power.js','lib/playback-jobs.js','lib/playback-deadlines.js','lib/playback-checkpoint.js','lib/playback.js','lib/rigid-blend.js',base+'misa.js',base+'direct.js',eye+'playback.js']
+  let page=text(eye+'timed.ink.in')
+  const originalTemplate=!page.includes('/* RESUME */')
+  if(originalTemplate)modules.splice(modules.indexOf('lib/playback-jobs.js'),3)
+  const extras=[]
+  if(profile!=='stock')extras.push([read(eye+'sectors.bin').subarray(6*16384,7*16384),1])
+  if(profile==='b')extras.push([read(eye+'miss.bin').subarray(6408),4])
+  // B includes a second visibility table. Delta-code its triangle indices
+  // per uint16 instead of per face, without changing a single Wasm byte.
+  const dense=profile==='b'
+  const code='const model={arrayBuffer:()=>'+packedModule(prefix,model(),extras,[pack(track,step,1,3,dense)],dense?2:6)+'}'
+  page=change(page,"import model from '../../assets/misa360.wasm'",code)
+  page=change(page,'// ENGINE',bundleModules(modules))
+  page=change(page,'/* LOCALE */null',json(JSON.parse(text(base+'ui.json')).zh))
+  page=change(page,'<image class="logo" src="/assets/icon.png"/>','')
+  page=change(page,'zoom:1.025,/* CADENCE */hz:44,','yaw:'+angle+',zoom:1.025,hz:44,')
+  // A single-action measurement must never read the eight-action player's cursor.
+  if(!originalTemplate){
+    page=change(page,'createPlaybackCheckpoint(wx,{profile:/* RESUME */null','createPlaybackCheckpoint(null,{profile:"debug-jog"')
+    page=change(page,'this.loop.play(motions360.map((_,id)=>({id,durationMs:6000})),{startMs:saved?.elapsedMs})','this.loop.play(6)')
+    if(measurement)page=change(page,'createPlaybackCheckpoint(null,{profile:"debug-jog",durationMs:48000})',
+      '({show(){},take(){},hide(){},discard(){},interact(){}})')
+  }else{
+    if(!measurement)throw Error('Unpinned timed template')
+    page=change(page,'this.loop.play(motions360.map((_,id)=>({id,durationMs:6000})))','this.loop.play(6)')
+  }
+  page=change(page,'"navigationBarTitleText":"Misa eye-v3"',
+    '"navigationBarTitleText":"Debug Jog '+profile+'"')
+  if(measurement)page=mark(page,'eye-'+profile,measurement)
+  return {page:await compact(page),kernel,original,info:{action:'Jog',profile,frames:count,
+    sourceHz:60,hz:measurement?.reference48?48:44,original:hash(original),module:hash(kernel),motion:hash(track)}}
+}
+
+// Preserve the original memory and ABI. Only the selected interval is
+// readable via select(), including on a host without crypto or AbortController.
+function motionFile(prefix,length,offset,track){
+  const bytes=new Uint8Array(length)
+  bytes.set(prefix)
+  bytes.set(track,offset)
+  return bytes
+}
+
+// The stock Jog action is itself derived from this signed row stream.
+// Permit the compact path only when all 201600 expanded bytes match.
+function expandJog(data,slots){
+  const src=new Int16Array(data.buffer,data.byteOffset,data.length/2)
+  const out=new Float32Array(150*336)
+  for(let r=0;r<150;r++){
+    const start=r*336
+    out[start+204]=out[start+209]=out[start+214]=1
+    out[start+212]=-0 // transform() stores -sin(0) in the unused slot
+    for(let j=0;j<324;j++)out[start+slots[Math.floor(j/12)]*12+j%12]=
+      src[r*324+j]/(j%4===3?10000:30000)
+  }
+  return new Uint8Array(out.buffer)
+}
+
+async function gymPage(action,options){
+  const {files,meta,pack:bank}=gymAssets()
+  const actor=action==='boxing'?'boxing':'original',kernel=files[actor]
+  const entry=meta.manifest.assets.find(a=>a.id===action)
+  if(!entry)throw Error('No equivalent single Gym action: '+action)
+  const motion=Buffer.concat(entry.chunks.map(part=>bank.chunks.get(part.sha256)))
+  const track=meta.tracks.find(t=>t.id===action)
+  assert.equal(hash(motion),track.sha256)
+  let decode='decodeInk('+json(pack(motion,1344,48,2))+')'
+  if(action==='jog'){
+    const source=clips().subarray(row*step,(row+count)*step)
+    assert(motion.equals(expandJog(source,misaSlots)),'Inexact Jog expansion')
+    decode='('+expandJog.toString()+')(decodeInk('+json(pack(source,step,1,3))+'),misaSlots)'
+  }
+  const length=meta.tracks.slice(1).reduce((n,t)=>n+t.frames*1344,0)
+  const prefix=files.motion.subarray(0,-length)
+  const start=prefix.length+track.offset
+  assert(files.motion.subarray(start,start+motion.length).equals(motion),'Unexpected Gym motion layout')
+  const selected=motionFile(prefix,files.motion.length,start,motion)
+  assert(WebAssembly.validate(selected),'Unexpected Gym motion module')
+  meta.files.motion={bytes:selected.length,tag:characterTag(selected),sha256:hash(selected)}
+  const d=meta.cast.find(a=>a.id===actor)
+  const w=new WebAssembly.Instance(new WebAssembly.Module(kernel)).exports
+  const mesh=Buffer.from(w.memory.buffer,8192,d.meshBytes)
+  assert.equal(hash(mesh),d.meshSha256)
+  const code='const assets={'+actor+':{arrayBuffer:()=>'+packedModule(kernel,mesh)+'},'+
+    'motion:{arrayBuffer:()=>('+motionFile.toString()+')('+json([...prefix])+','+selected.length+','+start+','+decode+')}}'
+  let page=stagePage(text(gym+'index.ink.in'),'gym',true)
+  for(const id of Object.keys(files))page=change(page,"import "+id+" from '../../assets/"+id+".wasm'\n",'')
+  page=change(page,'// ENGINE',gymEngine())
+  page=change(page,'/* LOCALE */null',json(JSON.parse(text(gym+'ui.json')).zh))
+  page=change(page,'/* META */null',json(meta))
+  page=change(page,'const assets={songfeng,original,boxing,taichi,motion}',code)
+  page=change(page,'<image class="logo" src="/assets/word.png" mode="aspectFit"/>','')
+  page=change(page,'const track=meta.tracks[sport]','const track=meta.tracks[sport]\n'+
+    'if(track.id!=='+json(action)+'||gymModels[model]!=='+json(actor)+')throw Error("Unavailable debug selection")')
+  page=change(page,'this.gym=createGym(ctx,{meta:catalog,','this.gym=createGym(ctx,{meta:catalog,layer:'+
+    json({clip:action,asset:actor})+',')
+  page=change(page,'"navigationBarTitleText":"Mono3D · Misa"','"navigationBarTitleText":"Debug Gym '+action+'"')
+  page=options.measurement?mark(page,'gym-'+action,options.measurement):probe(page,'gym-'+action,options)
+  return {page:await compact(page),kernel,motion,selected,info:{actor,action,motionModule:hash(selected),frames:track.frames,sourceHz:track.fps,
+    hz:44,module:hash(kernel),motion:hash(motion)}}
+}
+
+export async function source(name,options={}){
+  if(!targets.includes(name))throw Error('No equivalent debug path: '+name)
+  if(options.uncached&&name!=='gym-rope'||options.double&&!name.startsWith('gym-')||
+     options.full&&!(name.startsWith('cube-')||name==='recording')||options.trace&&name.startsWith('eye-'))
+    throw Error('No equivalent debug option for '+name)
+  if(name.startsWith('gym-'))return gymPage(name.slice(4),options)
+  if(name.startsWith('eye-'))return eyePage(name.slice(4),options)
+  const kernel=read('assets/mono3d.wasm')
+  if(name==='recording')return {page:options.measurement?
+    mark(text('recording.ink'),name,options.measurement):probe(text('recording.ink'),name,options),kernel,info:{hz:30,module:hash(kernel)}}
+  const scale=name==='cube-1x'?1:2
+  let page=starterInk('cube')
+  page=change(page,"import kernel from '../../assets/mono3d.wasm'",
+    'const kernel={arrayBuffer:()=>decodeInk('+json(pack(kernel))+')}')
+  if(options.measurement&&page.includes('makeCube(bytes,2)')){
+    if(scale===1)page=change(page,'makeCube(bytes,2)','makeCube(bytes,1)')
+  }else page=change(page,'openCube(ctx,bytes,{scene,','openCube(ctx,bytes,{scene,scale:'+scale+',')
+  page=change(page,'Mono3D · Cube','Debug Cube '+scale+'x')
+  page=options.measurement?mark(page,name,options.measurement):probe(page,name,options)
+  return {page:await compact(page),kernel,info:{hz:40,scale,module:hash(kernel)}}
+}

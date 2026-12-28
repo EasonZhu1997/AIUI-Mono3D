@@ -20,7 +20,10 @@
 
 ## 日常检查
 
+首次运行完整回归前用 `npm run setup:tests` 按两份锁文件安装本地依赖。常规引擎和离线演示构建不依赖这些测试工具。独立执行 `npm run test:integration` 可检查内存首读与真实持有反例、非自比趋势、原生角色 ABI、可选转换、画布所有权、内存增长及[调试单页](ink-scenes/README.md)。`npm test` 已包含该组和[恢复、时标、3DoF](../docs/PLAYBACK-RECOVERY.md)专项。若指定 `MONO3D_SOAK_DIR`，每次测试应使用新目录，首读文件禁止覆盖。
+
 ```sh
+npm run setup:tests
 npm test
 node --expose-gc --test tools/tooling-*.test.mjs
 node tools/demo.mjs --check --manifest
@@ -28,6 +31,17 @@ node tools/check-dynamic.mjs
 npm ci --ignore-scripts --prefix examples/characters/misa-live
 npm run build:gym -- --check
 ```
+
+十万帧专项可单独运行。每次使用新目录，保留正常组 `release.json`、泄漏负控 `retained.json` 和每轮观测。
+
+```sh
+out=$(mktemp -d)
+MONO3D_SOAK_DIR="$out" node --expose-gc --test tools/tooling-soak.test.mjs
+```
+
+两组各自启动 Node 进程，预热 5 轮后测 100 轮，每轮 1,000 帧。仅探测进程使用 `--no-concurrent-array-buffer-sweeping`，让回收缓冲区的工作在 GC 返回前完成。首尾各让出一次事件循环，显式 GC 一次，立即读数。判定只用 `initial.first` 和 `final.first` 的差值，要求缓冲区增长严格小于 2 MiB，堆增长严格小于 4 MiB 与起始堆一半中的较大值。`idle` 只供诊断。每轮记录实际的栅格和存储释放量、待处理任务数、堆和缓冲区读数。弱引用在该阶段首读后统一检查，标明这一轮创建的对象中仍能取回的数量。弱引用只覆盖抽样对象，记录自身也占用部分堆内存。
+
+负控强持有全部 3,200 个离线选取结果，即使缓存归零，仍应触发同一条缓冲区断言。只看默认并发清扫时的时序可用 `node --expose-gc tools/soak-probe.mjs`，它只输出观测值。验收使用上面的测试命令。
 
 - `--check` 只读，按原始字节验证四个默认产物。即使只变了换行也会失败。`--manifest` 将版本、字节数和 SHA-256 输出到标准输出，单独使用仍会执行默认写入。`demo.html` 保留自带马匹场景，构建只同步渲染内核，校验两份 Wasm 与页面脚本。它的其余内容属于输入，检查不会从零重造场景。
 - 默认写入前先验证模块、模板占位、内联脚本、内核和输出文件类型。全部待更新文件在同一文件系统暂存后逐个替换，仅单个重命名是原子的。中途断电后重新运行 `--check` 和 `npm run demo`。
@@ -86,7 +100,8 @@ node tools/rg-trace/timeline.mjs tools/rg-trace/data/continuous-91.json.gz "$out
 
 - 马匹基准保存三轮原始统计，各视角取三轮中位数。配对基准加载可信的本地基线，同一主机交替执行两版，检查像素、编码、回放接缝，记录各轮均值与相对变化。`--glb` 需要两侧都已 `npm ci --ignore-scripts --prefix tools/glb`。重用基准另外校验 RGBA 和深度。播放基准在新目录写出配对明细与 `summary.json`。
 - 连续 RG 记录按秒汇总，不接受跳段窗口数组。提交和命中按取样时间分桶，换姿与间隔按返回时间分桶。最差滑动一秒的起点可落在整数秒内，图表显示其所在的整秒。回调耗时包含到提交返回的延迟。历史数据不代表新设备表现。
-- Linux Node 22/24 和 macOS Node 24 执行阻断回归。浏览器与性能任务先做非阻断报告，PR 对照其基线提交，上传诊断 JSON 和历史时间线，保留 14 天。没有绝对耗时断言。跨主机比较前先核对系统、CPU、架构和 Node 版本。
+- Test 支持推送、PR 和手动触发。Linux Node 22/24 分别返回结果，任一版本失败不会取消另一版本。macOS Node 24 继续执行阻断回归。工具链步骤运行后，即使失败也按系统、Node 版本和尝试次数归档原始日志与内存观测，保留 14 天。
+- 浏览器与性能任务只提供诊断。PR 在同一台主机上核对候选和基线的实际提交，交替测量配对运行时，并分别采集马匹、重用和播放数据。推送和手动运行只采集候选数据，摘要明确标记未比较。查看 `performance` 中的 `trend.json`、原始数据和历史时间线，保留期为 14 天。跨主机比较前先核对系统、CPU、架构和 Node 版本。
 
 趋势工具只接收两组相同结构的 `format: 1` 报告。公开主线 `4f6fe35` 只输出单轮马匹文本和逐行重用记录，不能作为下方 JSON 输入。对照该版本时请按[公开基准复测](../reports/host-1121170.md#复算与新测量)运行当前的配对工具。
 
@@ -98,7 +113,7 @@ node tools/perf-trend.mjs "$base/reuse.json" "$out/reuse.json"
 node tools/perf-trend.mjs "$base/playback/summary.json" "$out/playback/summary.json"
 ```
 
-`changePercent` 保留变化方向。耗时上升或提交率下降超过 10% 标记 `warn`，超过 20% 标记 `fail`。默认只报告趋势，数据缺失或测试条件不匹配会报错。稳定环境可显式加 `--enforce` 让 `fail` 返回非零状态。马匹采用三轮中位数，重用采用六对计时，播放只比较实际 Node 定时器的提交数除以秒数、间隔和绘制 P95。单轮播放容易受其他进程影响，不能据此推算屏幕 FPS 或面板开销。工作流仍只采集报告，此比较命令可供集成方接入。
+`changePercent` 保留变化方向。耗时上升或提交率下降超过 10% 标记 `warn`，超过 20% 标记 `fail`。默认只报告趋势，数据缺失或测试条件不匹配会报错。稳定环境可显式加 `--enforce` 让 `fail` 返回非零状态。马匹采用三轮中位数，重用采用六对计时，播放只比较实际 Node 定时器的提交数除以秒数、间隔和绘制 P95。单轮播放容易受其他进程影响，不能据此推算屏幕 FPS 或面板开销。
 
 ## 分片与本地发行核对
 
@@ -142,3 +157,38 @@ node tools/perf-trend.mjs --report "$out" > "$out/trend.json"
 ```
 
 单次录制和复用数字只供参考。可另传 `--base` 和同环境的原始报告目录。默认只报告趋势，超过 10% 时警告。只有显式加 `--enforce` 且重复稳定的马匹或配对指标严格退化超过 20% 时返回 1。来源错误或不可比时返回 2。样本不足、部分缺失和噪声需结合 `partial`、`status` 与原始样本解释。CI 的性能作业保留原始 JSON、趋势与[分段时间线](rg-trace/TIMELINE.md)，不以共享主机的偶发耗时阻止功能检查。
+
+文件对比要求候选与基线有不同的完整提交号，同一提交换时间戳或全零占位符均无效。目录报告的 `comparison` 只说明对比覆盖范围，`not-compared`、`partial`、`complete` 分别表示未比较、部分比较、全部比较。检查各项 `state` 和原始样本才能判断趋势。未提供基线时可只采集当前数据，显示 `no-baseline`。若没有任何有效对照，`--enforce` 返回 2。
+
+## 本地联调
+
+`npm run setup:tests` 用子项目锁文件安装构建与回归依赖。常规 `npm test` 已包含 `test:recovery` 和 `test:integration`，覆盖播放失败、中断、头部方向、十万帧首读及反例、单页装码、协议回放和渲染兼容。另跑 `test:tooling`、`test:quality` 和 `check:release`，每次为 `MONO3D_SOAK_DIR` 指定独立新目录。生成、回读普通单页及两版带唯一标签的对照页见[运动馆与 Ink 单页对照](ink-scenes/README.md)。所有调试钩子仅在专用命令中开启。
+
+## 2× 渲染器与可选视角剔除
+
+常规集成入口覆盖 `tools/ink-scenes/*.test.mjs` 和 `tools/eye-*.test.mjs`，需要 C++17 和上述子项目锁文件。Linux 矩阵另外取同一份固定参考，重编译两段内联 WAT，逐字节验证旧指令、新内核及扫描器，比较 1696 帧。该校验只重建这两段，不代替整套 Moon 编译。可在干净本地仓库用同样的输入复跑。
+
+```sh
+out=$(mktemp -d)
+mkdir "$out/base"
+git archive 6d6919168ed7eb78b1426135b55c9d828fea77f6 | tar xf - -C "$out/base"
+node tools/ink-scenes/rebuild.mjs "$out/base" --check
+node tools/ink-scenes/compare.mjs "$out/base"
+node tools/ink-scenes/check-moon.mjs "$out/base" "$out/rebuilt"
+node --expose-gc tools/ink-scenes/triad.mjs "$out/base" --uncached --verify
+node --expose-gc tools/ink-scenes/triad.mjs "$out/base" --uncached > "$out/rope.json"
+```
+
+`check-moon.mjs` 需要 moon 0.1.20261207 与 moonc v1.0.0-rc2+ca74ebe6d，使用新的目标目录和项目原始打包步骤。它核对完整编译、已签入的 3500 字节内核和内联 WAT 重建三者一致。CI 矩阵另行核验 WAT 和逐帧对照。
+
+最后两项需要提供线程 CPU 接口的 Node 24。`--uncached` 令中列采用当前版本和 `cycleBytes:0`，末列采用同一版本的 16 MiB 缓存。原始基线仍在第一列。固定、迟到、转向、切换和资源压力分别核对，前 22 次、冷段和尾段独立判读。缓存失效和资源压力会丢弃已退休的私有扫描器，保留正常绘制。异步持图的宿主须显式声明 `synchronous:false`。
+
+常规分发会以 UTF-8 字节数检查每份 Ink 页面，允许 131072 字节，超出即失败。Gym 仅在 Ink 内嵌引擎生成时压缩自有注释和多余空白，保留语句分隔换行并核对压缩前后的语法树。许可、资源、语言包和开发网页的源映射独立保留。
+
+原包路径和旧内核摘要保持不变。本树示例用 `assets/mono3d.wasm`，新增包路径为 `aiui-mono3d/mono3d-2x.wasm`。可选的转向剔除仅在独立离线命令下构建。默认 Eye 内核、1.025 倍和不符合条件的视角仍走原路径。需要全量复核时在新目录执行下列命令，不把实验产物放入默认分发。
+
+```sh
+node examples/characters/misa-eye-v3/orbit-build.mjs "$out/orbit" 6 3
+MONO3D_ORBIT_DIR="$out/orbit" MONO3D_ALL=1 node --test tools/eye-orbit.test.mjs
+npm run build:misa-eye-v3 -- --check
+```

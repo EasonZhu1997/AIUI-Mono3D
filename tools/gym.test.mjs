@@ -318,6 +318,7 @@ test('offline bundle, four localized AIUI projects, complete resources and defau
     assert.equal(config.nativeVersion,JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version)
     assert(!('workers' in config))
     const ink=String(read(config.pages[0]+'.ink'))
+    assert(Buffer.byteLength(ink)<=131072,'Gym project exceeds 128 KiB')
     assert(ink.includes(ui[lang].title))
     assert.doesNotMatch(ink,/wx\.request|globalThis\.fetch/)
     assert(!config.permissions?.includes('INTERNET'))

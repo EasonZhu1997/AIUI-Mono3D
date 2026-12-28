@@ -1,7 +1,7 @@
 // Compare a trusted local source snapshot with this checkout. No network,
 // writes, package installation or device access. Timings exclude assertions.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,realpathSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {transform} from '../lib/matrix.js'
@@ -11,6 +11,9 @@ import {parseArgs} from 'node:util'
 const {positionals:[path,...extra],values:{json,glb:withGLB}}=parseArgs({
   allowPositionals:true,options:{json:{type:'boolean'},glb:{type:'boolean'}}})
 if(!path||extra.length)throw Error('node tools/compare-runtime.mjs <baseline directory> [--glb] [--json]')
+assert.notEqual(realpathSync(path),realpathSync(new URL('../',import.meta.url)),'Baseline is the current checkout')
+if(process.env.BASELINE_SHA)assert.notEqual(process.env.BASELINE_SHA,process.env.GITHUB_SHA,
+  'Baseline and current commit must differ')
 const results=[]
 const roots=[pathToFileURL(resolve(path)+'/'),new URL('../',import.meta.url)]
 const read=(file,i=1)=>readFileSync(new URL(file,roots[i]))

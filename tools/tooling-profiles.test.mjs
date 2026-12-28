@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {languages,projectArgs,readProfiles} from './profiles.mjs'
 import {checkPlayer,compareFiles,inventory} from './dist-check.mjs'
 import {parseJS} from './bundle.mjs'
-import {gymEngine} from './gym-bundle.mjs'
+import {gymInkEngine} from './gym-bundle.mjs'
 import {gymAssets} from '../examples/characters/misa-gym/source.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -60,10 +60,16 @@ for(const lang of languages)test('offline release source '+name+' '+lang,t=>{
   assert.equal(config.nativeVersion,version)
   assert.equal(JSON.parse(read('agent.json')).id,'develop.rokid.agent.'+read('.aix/agent-id').toString().trim())
   if(profile==='gym'){
-    assert.ok(ink.includes(gymEngine()))
+    assert.ok(ink.includes(gymInkEngine()))
+    assert(Buffer.byteLength(ink)<=131072)
     assert.equal(kernel,'misa-gym/gym.wasm')
     const {files}=gymAssets()
     checkPlayer(ink,profile,lang,Object.keys(files))
+    if(lang==='zh'){
+      const padded=ink+' '.repeat(131072-Buffer.byteLength(ink))
+      checkPlayer(padded,profile,lang,Object.keys(files))
+      assert.throws(()=>checkPlayer(padded.slice(0,-1)+'字',profile,lang,Object.keys(files)),/128 KiB/)
+    }
     for(const [key,data] of Object.entries(files))assert.ok(read('assets/'+key+'.wasm').equals(data))
   }else{
     const id=profile==='taichi'?'taichi':'misa360',path='assets/'+id+'.wasm'

@@ -37,11 +37,30 @@ Confirm asset rights with the owner before external publication or reuse.
 松风 V3 的模型、二十四式动作、衍生角色资源与品牌用于本项目演示。
 工程代码沿用 MIT。原件未附独立的角色、动作或标识再授权，公开分发或另作他用前请与权利人确认。
 */
+function hostProperty(object,name){
+  try{return object?.[name]}catch{}
+}
+function flush(ctx,valid,t){
+  const fn=hostProperty(ctx,'flush')
+  if((!valid||valid(t))&&typeof fn==='function')return flush.call.call(fn,ctx)
+}
+
+function bindFrame(ctx,host,{upload=false,view=false,live},valid){
+  const requested={putImageData:upload,imageDataView:view,createPattern:false,
+    setTransform:false,fillRect:false,drawImage:false,beginPath:false,desynchronized:false}
+  const bound=host?.bindContext?.(ctx,requested)
+  const mask=bound?bound.capabilities:host?.probeContext?.(ctx,requested)
+  const allowed=!upload||mask?.putImageData!==false&&mask?.createImageData!==false
+  // Stage permits live replacement.
+  const submit=mask?.flush===false?null:!bound?(t=0)=>flush(ctx,valid,t):
+    live?()=>bound.submit?.():bound.submit?.bind(bound)
+  return {mask,submit:valid&&bound&&submit?()=>submit():submit,allowed}
+}
+
+
+
 // Optional probes for Web and Ink. Call at attachment, not per frame.
 // No files, sensors, permission prompts, listeners or timers on import.
-function hostProperty(object,name){
-  try{return object?.[name]}catch{return undefined}
-}
 function hostMethod(object,name){
   const fn=hostProperty(object,name)
   return typeof fn==='function'?fn.bind(object):null
@@ -51,25 +70,44 @@ function probeContext(ctx,scope=globalThis,mask){
   return bindContext(ctx,scope,mask).capabilities
 }
 
-// Some display adapters can replace their submission hook while mounted.
-// Read once, with no per-frame bind. A throwing submission must propagate
-// so the owner can invalidate the uncommitted surface and retry.
+// Live hook. Propagate call errors so the owner invalidates the frame.
 function submitContext(ctx){
-  const submit=hostProperty(ctx,'flush')
-  if(typeof submit==='function')return submit.call(ctx)
+  return flush(ctx)
+}
+function boundSubmit(methods){
+  return methods.capabilities?.flush===false?null:methods.submit?.bind(methods)
 }
 
-// Old hosts may supply only a capability mask. It can disable an optional
-// method but cannot manufacture a submit operation on a browser context.
-function bindDisplay(ctx,host,requested){
-  const bind=host?.bindContext
+// Direct writers only request submission and optional pixel upload.
+function bindSubmission(ctx,host,opts={}){
+  return bindFrame(ctx,host,opts)
+}
+
+// Use the tested constructor. Live Wasm views still need validation.
+function imageViewConstructor(scope){
+  try{
+    const View=scope.ImageData,pixel=new Uint8ClampedArray(8).subarray(4)
+    const data=new View(pixel,1,1).data
+    if(data.buffer===pixel.buffer&&data.byteOffset===pixel.byteOffset)return View
+  }catch{}
+  return null
+}
+
+// A legacy mask can veto a capability, never grant it.
+function bindDisplay(ctx,host,requested,bind=host?.bindContext){
   if(typeof bind==='function')return requested?bind.call(host,ctx,requested):bind.call(host,ctx)
-  const mask=host?.probeContext?.(ctx)
-  return displayMethods(ctx,globalThis,mask,requested)
+  const mask=host?.probeContext?.(ctx,requested)
+  const methods=displayMethods(ctx,globalThis,mask,requested)
+  const caps=methods.capabilities
+  if(mask&&caps.putImageData){
+    if(mask.synchronous===false||mask.retainsUploads===true)caps.synchronous=false
+    if(mask.exclusive===false)caps.exclusive=false
+    if(mask.retained===false)caps.retained=false
+  }
+  return methods
 }
 
-// Keep the methods bound to the actual canvas, including on sealed native
-// contexts. An absent submit means the host presents automatically.
+// Preserve native receivers even on sealed surfaces.
 function bindContext(ctx,scope=globalThis,mask){
   return displayMethods(ctx,scope,mask)
 }
@@ -78,30 +116,25 @@ function bindContext(ctx,scope=globalThis,mask){
 function displayMethods(ctx,scope,mask,requested){
   const enabled=name=>requested?.[name]!==false&&mask?.[name]!==false
   const method=name=>enabled(name)?hostMethod(ctx,name):null
-  let desynchronized=false,imageDataView=false
-  if(enabled('desynchronized'))try{desynchronized=ctx?.getContextAttributes?.()?.desynchronized===true}catch{}
+  const allowDesynchronized=enabled('desynchronized'),allowImageDataView=enabled('imageDataView')
+  const allowDrawImage=enabled('drawImage')
+  let desynchronized=false
+  if(allowDesynchronized)try{desynchronized=ctx?.getContextAttributes?.()?.desynchronized===true}catch{}
   const submit=method('flush')
   const setTransform=method('setTransform')
   const putImageData=!!method('putImageData')
-  // Test constructor aliasing with a scratch pixel. It does not guarantee
-  // that a particular canvas accepts a view into WebAssembly memory.
-  if(putImageData&&enabled('imageDataView'))try{
-    const pixel=new Uint8ClampedArray(8).subarray(4)
-    const image=new scope.ImageData(pixel,1,1)
-    imageDataView=image.data.buffer===pixel.buffer&&image.data.byteOffset===pixel.byteOffset
-  }catch{}
+  const imageDataView=putImageData&&allowImageDataView&&!!imageViewConstructor(scope)
   const capabilities={flush:!!submit,desynchronized,
     createPattern:!!method('createPattern'),setTransform:!!setTransform,
     putImageData,imageDataView}
   const fillRect=method('fillRect')
   const methods={capabilities,submit,setTransform,beginPath:method('beginPath'),
-    fillRect,drawImage:method('drawImage'),
+    fillRect,drawImage:allowDrawImage?hostMethod(ctx,'drawImage'):null,
     canSnapshot:!!(capabilities.createPattern&&setTransform&&fillRect)}
-  // A binder and a legacy mask must preserve the same explicit vetoes.
-  // Actual screen attributes alone cannot veto an option on a new spare.
-  if(mask?.desynchronized===false)methods.allowDesynchronized=false
-  if(mask?.imageDataView===false)methods.allowImageDataView=false
-  if(mask?.drawImage===false)methods.allowDrawImage=false
+  // Current screen attributes do not veto a new spare.
+  if(!allowDesynchronized)methods.allowDesynchronized=false
+  if(!allowImageDataView)methods.allowImageDataView=false
+  if(!allowDrawImage)methods.allowDrawImage=false
   return methods
 }
 
@@ -128,8 +161,7 @@ function tryPattern(ctx,source,onMode){
   return null
 }
 
-// Presence is a hint. Check the actual response, digest and store operation
-// each time; hosts can deny access or expose only a subset of these APIs.
+// Availability is a hint. Validate each actual operation.
 function probeStorage(nav,scope=globalThis){
   if(nav===undefined)nav=hostProperty(scope,'navigator')
   return {
@@ -141,36 +173,44 @@ function probeStorage(nav,scope=globalThis){
   }
 }
 
-// Use a matched scheduler/canceller pair. Bind the native receiver once.
-// Hosts with lexical timer bindings can supply an explicit scope.
-function probeTiming(scope=globalThis){
-  let request=hostMethod(scope,'requestAnimationFrame'),cancel=hostMethod(scope,'cancelAnimationFrame')
-  let later=hostMethod(scope,'setTimeout'),clear=hostMethod(scope,'clearTimeout')
-  let timer=hostMethod(hostProperty(scope,'performance'),'now')
-  let Surface=hostProperty(scope,'Canvas')
-  // Ink Page supplies these lexical bindings outside globalThis. Never
-  // borrow process timers or constructors for an explicitly isolated host.
+// Bind matched timer pairs once.
+function probeTiming(scope=globalThis,withCanvas=true){
+  let request,cancel,later,clear,Surface
+  let timer=hostMethod(scope,'now')
+  // Only the default scope may use Ink lexical bindings.
   if(scope===globalThis){
     try{
-      if(typeof setTimeout==='function'&&typeof clearTimeout==='function'){
-        later=(fn,ms)=>setTimeout(fn,ms)
-        clear=id=>clearTimeout(id)
+      const schedule=setTimeout,drop=clearTimeout
+      if(typeof schedule==='function'&&typeof drop==='function'){
+        later=schedule.bind(scope)
+        clear=drop.bind(scope)
       }
     }catch{}
     try{
-      if(typeof requestAnimationFrame==='function'&&typeof cancelAnimationFrame==='function'){
-        request=fn=>requestAnimationFrame(fn)
-        cancel=id=>cancelAnimationFrame(id)
+      const schedule=requestAnimationFrame,drop=cancelAnimationFrame
+      if(typeof schedule==='function'&&typeof drop==='function'){
+        request=schedule.bind(scope)
+        cancel=drop.bind(scope)
       }
     }catch{}
-    try{if(typeof performance!=='undefined')timer=hostMethod(performance,'now')||timer}catch{}
-    if(!Surface)try{if(typeof Canvas==='function')Surface=Canvas}catch{}
+    if(!timer)try{timer=hostMethod(performance,'now')}catch{}
+    if(withCanvas)try{Surface=Canvas}catch{}
   }
+  if(!later){
+    later=hostMethod(scope,'setTimeout')
+    clear=hostMethod(scope,'clearTimeout')
+  }
+  if(!request){
+    request=hostMethod(scope,'requestAnimationFrame')
+    cancel=hostMethod(scope,'cancelAnimationFrame')
+  }
+  if(!timer)timer=hostMethod(hostProperty(scope,'performance'),'now')
+  if(withCanvas&&!Surface)Surface=hostProperty(scope,'Canvas')
   return {
-    now:hostMethod(scope,'now')||timer||Date.now,
+    now:timer||Date.now,
     setTimeout:clear&&later,clearTimeout:later&&clear,
     requestAnimationFrame:cancel&&request,cancelAnimationFrame:request&&cancel,
-    createCanvas:hostMethod(scope,'createCanvas')||(typeof Surface==='function'?(w,h)=>new Surface(w,h):null),
+    createCanvas:withCanvas&&hostMethod(scope,'createCanvas')||(typeof Surface==='function'?(w,h)=>new Surface(w,h):null),
     probeContext:(ctx,mask)=>probeContext(ctx,scope,mask),
     bindContext:(ctx,mask)=>bindContext(ctx,scope,mask)
   }
@@ -197,7 +237,7 @@ function detachHost(off){
 // Bind only requested events. Visibility callbacks receive a visible boolean.
 function bindHostEvents(source,handlers={}){
   const detach=[]
-  for(const name of ['MemoryWarning','VisibilityChange','Thermal','LowPower']){
+  for(const name of ['MemoryWarning','VisibilityChange','Thermal','LowPower','FocusChange']){
     const key='on'+name
     const handler=handlers[key]
     if(typeof handler!=='function')continue
@@ -211,8 +251,22 @@ function bindHostEvents(source,handlers={}){
         continue
       }catch{clear();detachHost(off)}
     }
-    if(name!=='VisibilityChange')continue
+    if(name!=='VisibilityChange'&&name!=='FocusChange')continue
     const doc=hostProperty(source,'document')??hostProperty(globalThis,'document')
+    if(name==='FocusChange'){
+      const target=hostProperty(doc,'defaultView')
+      const add=hostMethod(target,'addEventListener'),remove=hostMethod(target,'removeEventListener')
+      if(!add||!remove)continue
+      const {receive,clear}=hostListener(handler)
+      const blur=()=>receive(false),focus=()=>receive(true)
+      const off=()=>{try{remove('blur',blur)}finally{remove('focus',focus)}}
+      try{
+        add('blur',blur)
+        add('focus',focus)
+        detach.push({clear,off})
+      }catch{clear();detachHost(off)}
+      continue
+    }
     const add=hostMethod(doc,'addEventListener'),remove=hostMethod(doc,'removeEventListener')
     if(!add||!remove)continue
     const {receive,clear}=hostListener(handler)
@@ -347,9 +401,11 @@ function cameraMatrix([a,b,c,d],[u,v,r,t]){
     2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y),0];
 }
 class Headset{
-  constructor({responsive=false}={}){this.responsive=responsive;this.sensor=null;this.seq=0;this.last=0;}
+  constructor({responsive=false}={}){this.responsive=responsive;this.sensor=null;this.seq=0;this.last=0;this.generation=0;}
   start(){
+    let token=this.generation+1;
     this.stop();
+    if(token!==this.generation)return;
     const sources=[];
     if(typeof AbsoluteOrientationSensor==='function')sources.push(AbsoluteOrientationSensor);
     if(typeof RelativeOrientationSensor==='function')sources.push(RelativeOrientationSensor);
@@ -357,22 +413,33 @@ class Headset{
       for(const hz of [60,30]){
         try{
           const sensor=new Orientation({frequency:hz});
+          if(token!==this.generation){
+            if(sensor!==this.sensor)sensor.stop();
+            return;
+          }
           this.sensor=sensor;
           this.onReading=event=>{
-            if(sensor!==this.sensor)return;
+            if(token!==this.generation||sensor!==this.sensor)return;
             try{
               const data=event&&(event.quaternion||event.x!=null)?event:sensor;
               this.read(data.quaternion||[data.x,data.y,data.z,data.w],data.timestamp);
             }catch{}
           };
           this.onError=()=>{
-            if(this.sensor===sensor)this.stop();
+            if(token===this.generation&&this.sensor===sensor)this.stop();
           };
           sensor.addEventListener('reading',this.onReading);
+          if(token!==this.generation)return;
           sensor.addEventListener('error',this.onError);
+          if(token!==this.generation)return;
           sensor.start();
           return;
-        }catch{this.stop();}
+        }catch{
+          if(token!==this.generation)return;
+          token++;
+          this.stop();
+          if(token!==this.generation)return;
+        }
       }
     }
   }
@@ -408,12 +475,12 @@ class Headset{
     }
   }
   lock(now=Date.now()){
-    if(!this.candidate||this.anchorCount<4||now-this.last>180||now-this.stableFrom<256)return false;
+    if(!Number.isFinite(now)||now<this.last||!this.candidate||this.anchorCount<4||now-this.last>180||now-this.stableFrom<256)return false;
     this.origin=this.candidate;this.pose=this.origin;
     return true;
   }
   view(now=Date.now()){
-    if(this.origin&&this.pose&&now-this.last<720){
+    if(this.origin&&this.pose&&now>=this.last&&now-this.last<720){
       // A wide snap-to-centre threshold can itself cause a one-pixel jump.
       if(Math.abs(dot(this.origin,this.pose))>(this.responsive?1-1e-10:.99999994))return [1,0,0,0,0,1,0,0,0,0,1,0];
       return cameraMatrix(this.origin,this.pose);
@@ -421,16 +488,17 @@ class Headset{
     return null;
   }
   stop(){
-    const old=this.sensor;
-    this.sensor=null;
-    if(old){
-      try{old.removeEventListener?.('reading',this.onReading)}catch{}
-      try{old.removeEventListener?.('error',this.onError)}catch{}
-      try{old.stop()}catch{}
-    }
-    this.onReading=this.onError=null;
+    const old=this.sensor,read=this.onReading,fail=this.onError;
+    this.generation++;
+    this.sensor=this.onReading=this.onError=null;
     this.recenter();
     this.stamp=null;this.pose=null;this.seq=0;this.last=0;
+    // Stop may re-enter start. Never clear the replacement session.
+    if(old){
+      try{old.removeEventListener?.('reading',read)}catch{}
+      try{old.removeEventListener?.('error',fail)}catch{}
+      if(this.sensor!==old)try{old.stop()}catch{}
+    }
   }
 }
 
@@ -454,7 +522,7 @@ function unit(q){
 // A reflected basis, a scaled forward row or an injected translation cannot
 // qualify as a turn or as a gaze sample.
 function rotationView(camera,view,maxAge=250){
-  if(!camera?.visible||camera.checkTracking?.(maxAge)===false||camera.disposed||camera.paused||
+  if(!camera?.visible||camera.focused===false||camera.checkTracking?.(maxAge,view?.readAt)===false||camera.disposed||camera.paused||
      view?.calibration!==camera.calibration||view?.state!==camera.state||
      view.state!=='tracking'&&view.state!=='simulate')return false
   const m=view.matrix
@@ -494,6 +562,7 @@ class SceneCamera {
     this.head=new Headset({responsive:true})
     this.mode=this.state='fixed'
     this.calibration=0
+    this.focused=true
     this.visible=this.paused=this.disposed=false
     this.yaw=0
     this.session=null
@@ -551,7 +620,7 @@ class SceneCamera {
   }
   simulate(q){
     const pose=unit(q)
-    if(this.mode!=='simulate'||!pose||this.disposed)return false
+    if(this.mode!=='simulate'||!pose||this.disposed||!this.focused)return false
     this.simulated=cameraMatrix([0,0,0,1],pose)
     return true
   }
@@ -559,6 +628,11 @@ class SceneCamera {
     if(!this.disposed&&!this.visible){this.visible=true;this.recenter()}
   }
   hide(){this.visible=false;this.release()}
+  setFocused(value){
+    if(this.disposed||this.focused===!!value)return
+    this.focused=!!value
+    this.recenter()
+  }
   pause(value=true){
     if(this.paused===!!value||this.disposed)return
     this.paused=!!value
@@ -581,11 +655,13 @@ class SceneCamera {
   }
   recenter(){
     const token=this.release()
-    if(token!==this.calibration||this.disposed||!this.visible)return
+    if(token!==this.calibration||this.disposed||!this.visible||!this.focused)return
     if(this.mode==='simulate'){this.state='simulate';return}
     if(this.paused||this.mode!=='head')return
-    const s={start:this.clock()}
+    const s={}
+    try{s.start=this.clock()}catch{}
     if(token!==this.calibration)return
+    if(!Number.isFinite(s.start)){this.state='unavailable';return}
     this.session=s
     s.fail=()=>{
       if(this.session!==s)return
@@ -600,13 +676,16 @@ class SceneCamera {
         const now=this.clock()
         if(this.session!==s)return
         // A new reading must not conceal a timeout between display frames.
-        if(this.head.origin&&(now-this.head.last>=720||now<this.head.last))return s.fail()
+        if(!Number.isFinite(now)||now<s.start||this.head.origin&&(now-this.head.last>=720||now<this.head.last))return s.fail()
         this.head.read(q,data.timestamp,now)
       }catch{s.fail()}
     }
     try{
       s.sensor=this.make()
-      if(this.session!==s)return
+      if(this.session!==s){
+        if(this.session?.sensor!==s.sensor)s.sensor?.stop?.()
+        return
+      }
       if(!s.sensor)return s.fail()
       this.state='calibrating'
       s.sensor.addEventListener('reading',s.read)
@@ -615,26 +694,34 @@ class SceneCamera {
     }catch{s.fail()}
   }
   // Manual confirmation may arrive before the next display callback.
-  checkTracking(maxAge=720){
+  checkTracking(maxAge=720,readAt){
     const s=this.session
     if(this.state!=='tracking'||!s)return true
-    const age=this.clock()-this.head.last
+    let now
+    try{now=this.clock()}catch{s.fail();return false}
+    const age=now-this.head.last
     if(!(age>=0&&age<720))s.fail()
     // Keep rendering the held orientation up to the existing timeout,
     // without mistaking a frozen sensor for a deliberate continuous dwell.
-    return s===this.session&&age<=maxAge
+    return s===this.session&&age<=maxAge&&
+      (readAt==null||Number.isFinite(readAt)&&now>=readAt&&now-readAt<=maxAge)
   }
   view(){
     let matrix=this.state==='simulate'?this.simulated:forward
     if(this.session){
-      const s=this.session,now=this.clock()
+      const s=this.session
+      let now
+      try{now=this.clock()}catch{}
+      if(!Number.isFinite(now)||now<s.start)s.fail()
       if(this.session!==s)return {matrix:forward,yaw:this.yaw,state:'fixed',calibration:this.calibration}
       if(!this.head.origin&&this.head.lock(now))this.state='tracking'
       const tracked=now>=this.head.last&&this.head.view(now)
       if(tracked)matrix=tracked
       else if(this.head.origin||now-this.session.start>3200)this.session.fail()
     }
-    return {matrix,yaw:this.yaw,state:this.state,calibration:this.calibration}
+    const view={matrix,yaw:this.yaw,state:this.state,calibration:this.calibration}
+    if(this.state==='tracking')view.readAt=this.head.last
+    return view
   }
   dispose(){this.disposed=true;this.hide()}
 }
@@ -643,9 +730,23 @@ class SceneCamera {
 // raster has 27 joints: the unused slot 17 is replaced by thumb R.
 const misaSlots=Object.freeze(Array.from({length:27},(_,i)=>i===17?26:i===26?27:i))
 const maxGroups=512,maxVerts=4062,maxFaces=4110
-const meshStart=8192,poseStart=6000,cameraStart=5400,linesStart=269336
-const frameBytes=480*352*4
 const characterABI=1
+// Byte offsets in the standalone Gym kernel. Its 28 world-space slots
+// differ from the compact 27-joint orbit track, even at the same resolution.
+const characterLayout=Object.freeze({
+  camera:5400,metadata:5760,pose:6000,mesh:8192,vertices:153600,lines:269336,lineCount:380,
+  width:480,height:352,depth:280000,rgba:960000,rgba2x:3000000,pages:25,pages2x:88
+})
+
+// every() skips holes and a finite double can overflow a Wasm f32.
+function characterFloats(values,count){
+  if(values?.length!==count)return false
+  for(let i=0;i<count;i++){
+    const v=values[i]
+    if(!Number.isFinite(v)||!Number.isFinite(Math.fround(v)))return false
+  }
+  return true
+}
 
 // Build-time validation is usable without a compiler or Wasm runtime.
 function inspectCharacter(groups){
@@ -690,7 +791,7 @@ function validate(d){
     if(!Number.isSafeInteger(x)||x<1||x>limit)throw RangeError('Character capacity')
   if(!Number.isInteger(d.tag)||!Number.isInteger(d.meshTag))throw TypeError('Character tags')
   const size=((16+28*d.vertices+6*d.faces+3)&~3)+1248
-  if(size!==d.meshBytes||meshStart+size>153600)throw RangeError('Character table')
+  if(size!==d.meshBytes||characterLayout.mesh+size>characterLayout.vertices)throw RangeError('Character table')
 }
 
 // Do not let a numeric length, an array-like host reply or an unbounded
@@ -730,11 +831,12 @@ async function loadCharacter(descriptor,source){
     throw Error('Character module mismatch')
   const result=await WebAssembly.instantiate(bytes,{})
   let w=(result.instance||result).exports
+  const layout=characterLayout,meshStart=layout.mesh
   if(w.abi?.()!==characterABI||typeof w.render!=='function'||typeof w.init!=='function'||
-    w.memory?.buffer.byteLength!==(d.scale===2?88:25)*65536)throw Error('Character ABI')
+    w.memory?.buffer?.byteLength!==(d.scale===2?layout.pages2x:layout.pages)*65536)throw Error('Character ABI')
   const buffer=w.memory.buffer
   const mesh=new Uint8Array(buffer,meshStart,d.meshBytes)
-  const meta=new Uint32Array(buffer,5760,2)
+  const meta=new Uint32Array(buffer,layout.metadata,2)
   const head=new Uint32Array(buffer,meshStart,4)
   const mask=d.slots.reduce((m,s)=>m|(1<<s),0)
   if(meta[0]!==d.groups||meta[1]!==mask||head[0]!==d.vertices||head[1]!==d.faces||
@@ -748,16 +850,18 @@ async function loadCharacter(descriptor,source){
   }
   if(bindings!==mask)throw Error('Mesh bindings')
   w.init()
-  const output=d.scale===2?3000000:960000
-  let pose,camera,lines,pixels,installed
+  const output=d.scale===2?layout.rgba2x:layout.rgba
+  const size=layout.width*layout.height*4*d.scale*d.scale
+  let pose,camera,lines,pixels,installed,drawing=false
   // Even grow(0) can detach the views of a fixed-size heap. Publish pixels
   // last so that a failed rebind is retried before any input is written.
   function bind(){
     const memory=w.memory.buffer
-    pose=new Float32Array(memory,poseStart,336)
-    camera=new Float32Array(memory,cameraStart,12)
-    lines=new Float32Array(memory,linesStart,380*7)
-    pixels=new Uint8ClampedArray(memory,output,frameBytes*d.scale*d.scale)
+    if(memory.byteLength<output+size)throw RangeError('Character storage')
+    pose=new Float32Array(memory,layout.pose,336)
+    camera=new Float32Array(memory,layout.camera,12)
+    lines=new Float32Array(memory,layout.lines,layout.lineCount*7)
+    pixels=new Uint8ClampedArray(memory,output,size)
     installed=undefined
   }
   bind()
@@ -767,23 +871,29 @@ async function loadCharacter(descriptor,source){
     // the same immutable array for a static scene. Rope endpoints follow hands.
     frame(matrices,view,{scene,rope=-1}={}){
       if(!w)throw Error('Disposed character')
-      if(matrices?.length!==336||!matrices.every(Number.isFinite)||
-        view?.matrix?.length!==12||!view.matrix.every(Number.isFinite)||
-        !Number.isFinite(view.yaw)||!Number.isFinite(rope))throw RangeError('Character pose')
-      if(pixels.buffer!==w.memory.buffer)bind()
-      if(scene!==installed){
-        if(scene&&(scene.length%7||scene.length>lines.length||!scene.every(Number.isFinite)))
-          throw RangeError('Scene capacity')
-        if(scene)lines.set(scene)
-        installed=scene
-      }
-      pose.set(matrices)
-      camera.set(view.matrix)
-      const yaw=view.yaw*Math.PI/180
-      if(w.render(Math.cos(yaw),Math.sin(yaw),scene?scene.length/7:0,rope)!==output)
-        throw Error('Character output')
-      if(!pixels.byteLength)bind()
-      return pixels
+      if(drawing)throw Error('Nested character frame')
+      drawing=true
+      try{
+        const matrix=view?.matrix,angle=view?.yaw
+        if(!characterFloats(matrices,336)||!characterFloats(matrix,12)||!Number.isFinite(angle)||
+           !Number.isFinite(rope)||!Number.isFinite(Math.fround(rope)))throw RangeError('Character pose')
+        const yaw=angle*Math.PI/180
+        if(!Number.isFinite(yaw))throw RangeError('Character pose')
+        if(pixels.buffer!==w.memory.buffer||pixels.byteLength!==size)bind()
+        if(scene!==installed){
+          if(scene&&(!Number.isSafeInteger(scene.length)||scene.length<0||scene.length%7||
+             scene.length>lines.length||!characterFloats(scene,scene.length)))throw RangeError('Scene capacity')
+          if(scene)lines.set(scene)
+          installed=scene
+        }
+        pose.set(matrices)
+        camera.set(matrix)
+        if(w.render(Math.cos(yaw),Math.sin(yaw),scene?scene.length/7:0,rope)!==output)
+          throw Error('Character output')
+        if(!w)throw Error('Disposed character')
+        if(pixels.buffer!==w.memory.buffer||pixels.byteLength!==size)bind()
+        return pixels
+      }finally{drawing=false}
     },
     dispose(){w=pose=camera=lines=pixels=installed=null}
   }
@@ -913,6 +1023,13 @@ class CharacterRack {
 
 // Render cadence and motion time are independent. Feed a monotonic clock (ms).
 // Use one instance per foreground scene. No dependency on wx or a browser.
+// Timer owners never see rejected display opportunities. Keep their
+// thresholds separate, including the recovery test for unused pulses.
+const timerFeedback={work:.78,late:.32,span:1.15,recovery:.15,holdMs:250,
+  countHolds:hz=>hz>15,hasSpare:()=>true}
+const pulseFeedback={work:.72,late:.25,span:1.1,recovery:.10,holdMs:0,
+  countHolds:()=>true,hasSpare:(spare,n)=>spare>=n*.4}
+
 class FramePacer {
   constructor({rates=[40,30,20,15,10], recoveryMs=4500}={}) {
     if (!Array.isArray(rates)||!rates.length||rates.some((h,i)=>
@@ -994,33 +1111,33 @@ class FramePacer {
     // its normal budget. Two or more stalls restore the original span.
     const elapsed=this.span-(this.stalls===1?this.excess:0);
     const urgent=gap>=600||this.stalls>=3||(n>=5&&this.repeated===n);
-    const countHolds=!timed||this.hz>15
-    const workLimit=timed ? .78 : .72
-    const lateLimit=timed ? .32 : .25
-    const recoveryLate=timed ? .15 : .10
-    const busy=(countHolds&&n>=5&&(!timed||elapsed>=250)&&this.repeated>=n*.6)||(elapsed>=650&&(
-      elapsed>period*n*1.28||this.work>n*period*workLimit||
-      (this.late>=3&&this.late>n*lateLimit&&elapsed>period*n*(timed?1.15:1.1))||
+    const feedback=timed?timerFeedback:pulseFeedback
+    const countHolds=feedback.countHolds(this.hz)
+    const busy=(countHolds&&n>=5&&elapsed>=feedback.holdMs&&this.repeated>=n*.6)||(elapsed>=650&&(
+      elapsed>period*n*1.28||this.work>n*period*feedback.work||
+      (this.late>=3&&this.late>n*feedback.late&&elapsed>period*n*feedback.span)||
       (countHolds&&this.repeated>n*(elapsed<1200?.30:.15))));
-    const before=this.level;
+    if(!warm)this.stable=null;
+    // Only close a window when there is a decision or enough recovery data.
+    const complete=urgent||busy||this.span>=1500
+    if(complete)this.evaluateWindow(feedback,urgent,busy,warm)
+    return this.hz
+  }
+  evaluateWindow(feedback,urgent,busy,warm){
+    const {now,n}=this,before=this.level
     if(urgent||busy){
       this.level=Math.min(this.rates.length-1,urgent?this.rates.length-1:this.level+1);
       this.stable=null;
     }else{
-      if(!warm)this.stable=null;
-      // Keep collecting this window until recovery can be evaluated.
-      // Busy/urgent windows above can always step down earlier.
-      if(this.span<1500)return this.hz;
       const higher=this.rates[this.level-1];
-      if(higher&&warm&&this.stalls===0&&this.late<=n*recoveryLate&&
-         this.work<n*710/higher&&(timed||this.spare>=n*.4)&&this.repeated<=1){
+      if(higher&&warm&&this.stalls===0&&this.late<=n*feedback.recovery&&
+         this.work<n*710/higher&&feedback.hasSpare(this.spare,n)&&this.repeated<=1){
         if(this.stable==null)this.stable=now-this.span;
         if(now-this.stable>=this.recoveryMs){this.level--;this.stable=null}
       }else this.stable=null;
     }
     if(this.level!==before)this.due=now+1000/this.hz;
     this.clearWindow();
-    return this.hz;
   }
 }
 
@@ -1376,16 +1493,261 @@ function batteryPower(source,{enter=.15,exit=.25,onError}={}){
   }
 }
 
-// A visible running player owns one deadline and at most one rescue pulse.
-// Hidden and paused players hold their clock. A paused cut/invalidation may
-// paint once. Disposed is terminal. After three consecutive foreground
-// failures both handles stop until an explicit play. A replacement, hide or
-// disposal during a callback supersedes that callback and any later error.
-// onError(error,{phase,frame,consecutive,fatal}) is optional. Reset/end/input
-// are notifications, warm is speculative (disabled until reset on failure).
-// A failed draw retries on the next tick. A failed submission observer cannot
-// undo an already painted frame. An end notification never restarts the loop.
-// Dispose fences callbacks before the final reset (the cache release hook).
+// Construct the host closure outside the owner/host scope. The gate is
+// private to the slot. Once empty even an archived wake has no path back
+// to a hidden page that the host destroys without calling unload.
+function loopWake(gate){
+  function wake(){
+    if(gate.job!==wake)return
+    if(!gate.ready){gate.early=true;return}
+    // Snapshot before reentry. The host can overwrite wake.at but not
+    // the private deadline, payload or generation.
+    const {fn,at,token}=gate
+    gate.job=gate.fn=null
+    gate.at=gate.token=gate.id=undefined
+    gate.ready=false
+    if(token===undefined)fn()
+    else fn(at,token)
+  }
+  return wake
+}
+
+// Shared by timer-driven, display-driven and mixed loops. Cancellation can
+// synchronously replace a loop, even before the retiring handle is returned.
+function createLoopJobs(host,owner,display=null){
+  function slot(request,drop,pair){
+    let active
+    // Some hosts retain callbacks separately from object handles or add
+    // annotations of their own. Keep readiness and the handle in the slot.
+    const gate={job:null,fn:null,at:undefined,token:undefined,id:undefined,ready:false,early:false}
+    function retire(id,prior){
+      // A hot cancel hook owns the same request, never a different queue.
+      const now=pair?.()
+      if(!gate.ready||gate.id!==id&&!Object.is(gate.id,id)){
+        try{
+          if(prior)(now?.request===prior.request?now:prior).stop.call(host,id)
+          else host[drop](id)
+        }catch{}
+      }
+    }
+    function cancel(){
+      const {ready,id}=gate,prior=active
+      active=null
+      gate.job=gate.fn=null
+      gate.at=gate.token=gate.id=undefined
+      gate.ready=gate.early=false
+      if(ready)retire(id,prior)
+    }
+    function queue(fn,delay,at,token=undefined){
+      if(gate.job)return
+      const wake=gate.job=loopWake(gate)
+      gate.fn=fn
+      gate.at=at
+      gate.token=token
+      try{
+        const ops=pair?.()
+        if(gate.job!==wake)return
+        if(pair&&!ops){cancel();return}
+        active=ops
+        const id=ops?ops.request.call(host,wake):delay===undefined?host[request](wake):host[request](wake,delay)
+        if(gate.job!==wake){retire(id,ops);return}
+        gate.id=id
+        gate.ready=true
+        if(gate.early)throw Error('Synchronous '+request+' delivery')
+      }catch(error){
+        if(gate.job!==wake)return
+        cancel()
+        throw error
+      }
+    }
+    return {queue,cancel,get job(){return gate.job},get at(){return gate.at}}
+  }
+  const timer=slot('setTimeout','clearTimeout')
+  const raf=slot('requestAnimationFrame','cancelAnimationFrame',display)
+  return {timer,raf,cancel(token){
+    timer.cancel()
+    if(token!==owner())return false
+    raf.cancel()
+    return token===owner()
+  }}
+}
+
+// Record before invoking the host. Once a fatal event commits it belongs to
+// the old owner even if cleanup synchronously starts a new one. A nonfatal
+// observer may itself encounter a fatal. Never recurse on observer errors.
+function createLoopFaults(onError,stop){
+  let reporting=false,notifyingFatal=false
+  const state={
+    errors:0,lastError:null,lastErrorPhase:null,failures:0,stoppedByError:false,
+    restart(){state.stoppedByError=false;state.failures=0},
+    dispose(){onError=null},
+    report(error,phase,frame,foreground=false,fatal=false){
+      const consecutive=foreground?++state.failures:0
+      fatal=fatal||consecutive>=3
+      const notify=onError
+      state.errors++
+      state.lastError=error
+      state.lastErrorPhase=phase
+      if(fatal){
+        state.stoppedByError=true
+        stop()
+      }
+      if(!notify||reporting&&(!fatal||notifyingFatal))return
+      const nested=reporting
+      reporting=true
+      notifyingFatal=fatal
+      try{notify(error,{phase,frame,consecutive,fatal})}catch{}finally{
+        reporting=nested
+        notifyingFatal=false
+      }
+    }
+  }
+  return state
+}
+
+// Reading time never calls a reset hook. The loop consumes a rollback at
+// the next safe transition. A clock may re-enter the host before returning.
+function createLoopClock(host,owner){
+  let last=null,correction=0
+  function now(){
+    const token=owner(),raw=host.now()
+    if(token!==owner())return (last??raw)+correction
+    if(!Number.isFinite(raw))throw RangeError('Invalid playback clock')
+    if(last!=null&&raw<last){
+      correction+=last-raw
+      now.rolledBack=true
+    }
+    last=raw
+    return raw+correction
+  }
+  now.rolledBack=false
+  now.last=()=>(last??0)+correction
+  return now
+}
+
+// Diagnostics are optional even on a failing host. A malformed observer
+// must never turn a successful upload into a retry or take over the loop.
+function loopTrace(observer){
+  if(!observer)return null
+  return {
+    now(){try{return observer.now()}catch{return NaN}},
+    span(name,start,end){try{observer.span(name,start,end)}catch{}},
+    submit(at,key,hit){try{observer.submit(at,key,hit)}catch{}},
+    dispose(){observer=null}
+  }
+}
+
+
+
+// A target inside a source cell tolerates timer jitter around its edge.
+// At 40 Hz a 30/32 Hz source needs one additional display opportunity
+// every 3/4 cells. A static camera still submits each distinct pose once.
+function sourceDeadline(frame,hz,phaseMs,moving,repeat,clocked){
+  const fps=frame.clip.fps
+  if(frame.from)return
+  if(phaseMs&&hz===40&&(fps===30||fps===32)&&(moving||clocked)){
+    const cell=1000/fps
+    const index=Math.floor(frame.timeMs/cell+1e-6)
+    const half=(index+.5)*cell+phaseMs-frame.timeMs
+    if(index%(fps===30?3:4)===0&&half>0)return half
+    return frame.nextRowMs+phaseMs
+  }
+  if(phaseMs&&hz===fps&&(hz===30||hz===40))return frame.nextRowMs+phaseMs
+  if(!moving&&(fps<=hz||(repeat&&!clocked)))return frame.nextRowMs+
+    (hz===40&&(fps===30||fps===32)?phaseMs:0)
+}
+
+// A timeout owns the deadline. A display pulse may rescue it but must
+// relinquish the timeout before drawing. A broken observer is optional.
+function createDeadlineJobs(host,owner,clock,period,run,report,trace){
+  const ask='requestAnimationFrame',drop='cancelAnimationFrame'
+  // Accessors may be single-use. Keep ordinary methods live independently.
+  function endpoint(name){
+    let obj=host,desc
+    while(obj&&!(desc=Object.getOwnPropertyDescriptor(obj,name)))obj=Object.getPrototypeOf(obj)
+    if(desc&&'value' in desc)return ()=>host[name]
+    const fn=host[name]
+    return ()=>fn
+  }
+  let start,end,last
+  function displayPair(){
+    try{
+      const request=(start||(start=endpoint(ask)))()
+      if(typeof request!=='function')return
+      const stop=(end||(end=endpoint(drop)))()
+      if(typeof stop!=='function')return
+      if(last?.request!==request||last.stop!==stop)last={request,stop}
+      return last
+    }catch{}
+  }
+  let watch=!!displayPair()
+  const {timer,raf,cancel}=createLoopJobs(host,owner,displayPair)
+  function pulse(){
+    const job=timer.job,at=timer.at
+    if(!job)return false
+    const token=owner()
+    try{
+      if((clock()<at&&!clock.rolledBack)||job!==timer.job)return false
+      timer.cancel()
+      if(token!==owner())return false
+      run(false,at,true)
+      return true
+    }catch(e){report(e,'pulse',null,token,false,true);return false}
+  }
+  function display(){
+    if(!pulse())observe()
+  }
+  function timedDisplay(now,token){
+    trace.span('displayWait',now)
+    if(token===owner())display()
+  }
+  function observe(){
+    if(!watch||!timer.job)return
+    const token=owner()
+    try{
+      const now=clock()
+      if(token!==owner()||!timer.job)return
+      if(raf.job){
+        if(now-raf.at<Math.max(100,period()*2))return
+        raf.cancel()
+        if(token!==owner()||!timer.job)return
+      }
+      if(trace)raf.queue(timedDisplay,undefined,now,token)
+      else raf.queue(display,undefined,now)
+    }catch(e){
+      if(token!==owner())return
+      watch=false
+      report(e,ask,null,token)
+    }
+  }
+  function fire(at,token){
+    try{
+      // Some hosts truncate fractional delays.
+      const now=clock()
+      if(token!==owner())return
+      if(now<at&&!clock.rolledBack){schedule(at);return}
+      run(false,at)
+    }catch(e){report(e,'timer',null,token,false,true)}
+  }
+  function schedule(at){
+    const token=owner()
+    try{
+      const start=clock(),delay=Math.max(1,Math.ceil(at-start))
+      if(token!==owner())return
+      timer.queue(fire,delay,at,token)
+      trace?.span('schedule',start)
+    }catch(e){
+      report(e,'setTimeout',null,token,false,true)
+      return
+    }
+    if(token===owner())observe()
+  }
+  return {pulse,schedule,cancel}
+}
+
+// Playback deadlines, ownership and failure rules are in docs/HOST-COMPATIBILITY.md.
+
+
 
 
 
@@ -1395,7 +1757,7 @@ function nonnegative(ms){
   return ms
 }
 
-function sampleClip(clip,timeMs,ended=false){
+function sampleClip(clip,timeMs,ended=false,elapsedMs,segment,serial,segmentMs,nextSegmentMs){
   const {count,fps,loop=true}=clip
   // Match Misa360.sample at floating point frame boundaries.
   const pos=timeMs*fps/1000
@@ -1403,8 +1765,13 @@ function sampleClip(clip,timeMs,ended=false){
   const step=ended?Math.max(0,Math.ceil(pos-1e-6)-1):Math.floor(pos+1e-6)
   const row=loop?step%count:Math.min(count-1,step)
   const phase=loop?pos/count%1:Math.min(1,pos/count)
-  return {clip,timeMs,row,phase,poseKey:clip.poseKey?.(row),
-    nextRowMs:!loop&&row===count-1?Infinity:(step+1-pos)*1000/fps}
+  const poseKey=clip.poseKey?.(row)
+  const nextRowMs=!loop&&row===count-1?Infinity:(step+1-pos)*1000/fps
+  // One fresh, fully shaped frame. Callbacks may retain it indefinitely.
+  // A transition source still exposes just its original six fields.
+  if(elapsedMs===undefined)return {clip,timeMs,row,phase,poseKey,nextRowMs}
+  return {clip,timeMs,row,phase,poseKey,nextRowMs,elapsedMs,segment,serial,
+    segmentMs,ended,nextSegmentMs,weight:1,from:null}
 }
 
 // Time in a segment and time on its source track are separate. A short
@@ -1448,16 +1815,10 @@ function createTimeline(source,{repeat,offsetMs=0,from=null,blendMs=0}={}){
     }
     const clip=clips[lo],segmentMs=local-(ends[lo-1]||0)
     const first=!lo&&elapsedMs<durationMs
-    const frame=sampleClip(clip,(lo?0:offsetMs)+(clip.offsetMs??0)+segmentMs,ended)
+    const frame=sampleClip(clip,(lo?0:offsetMs)+(clip.offsetMs??0)+segmentMs,ended,
+      ended?durationMs:elapsedMs,lo,cycles?Math.floor(elapsedMs/durationMs)*clips.length+lo:lo,
+      segmentMs,ends[lo]-local)
     const fade=first?blendMs:clip.blendMs??0
-    frame.elapsedMs=ended?durationMs:elapsedMs
-    frame.segment=lo
-    frame.serial=cycles?Math.floor(elapsedMs/durationMs)*clips.length+lo:lo
-    frame.segmentMs=segmentMs
-    frame.ended=ended
-    frame.nextSegmentMs=ends[lo]-local
-    frame.weight=1
-    frame.from=null
     if(segmentMs<fade&&!ended){
       if(first&&from)frame.from=from
       else if(!first){
@@ -1475,34 +1836,17 @@ function createTimeline(source,{repeat,offsetMs=0,from=null,blendMs=0}={}){
   return {durationMs,sample,repeat:cycles,boundaries:Object.freeze(ends)}
 }
 
-// A target inside a source cell tolerates timer jitter around its edge.
-// At 40 Hz a 30/32 Hz source needs one additional display opportunity
-// every 3/4 cells. A static camera still submits each distinct pose once.
-function sourceDeadline(frame,hz,phaseMs,moving,repeat,clocked){
-  const fps=frame.clip.fps
-  if(frame.from)return
-  if(phaseMs&&hz===40&&(fps===30||fps===32)&&(moving||clocked)){
-    const cell=1000/fps
-    const index=Math.floor(frame.timeMs/cell+1e-6)
-    const half=(index+.5)*cell+phaseMs-frame.timeMs
-    if(index%(fps===30?3:4)===0&&half>0)return half
-    return frame.nextRowMs+phaseMs
-  }
-  if(phaseMs&&hz===fps&&(hz===30||hz===40))return frame.nextRowMs+phaseMs
-  if(!moving&&(fps<=hz||(repeat&&!clocked)))return frame.nextRowMs+
-    (hz===40&&(fps===30||fps===32)?phaseMs:0)
-}
-
 function playbackHost(){
+  const lexical=fn=>typeof fn==='function'?arg=>fn(arg):null
   return {now:()=>performance.now(),
     setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id),
-    requestAnimationFrame:typeof requestAnimationFrame==='function'?fn=>requestAnimationFrame(fn):null,
-    cancelAnimationFrame:typeof cancelAnimationFrame==='function'?id=>cancelAnimationFrame(id):null}
+    get requestAnimationFrame(){return lexical(requestAnimationFrame)},
+    get cancelAnimationFrame(){return lexical(cancelAnimationFrame)}}
 }
 
 // A timer or a display pulse may advance playback. Neither owns motion time.
 function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptive??false,
-                                hz=profile.hz??(adaptive?40:44),draw,metrics,onSubmit,onEnd,onHold,
+                                hz=profile.hz??(adaptive?40:44),draw,metrics,trace:observer,onSubmit,onEnd,onHold,
                                 continuous=false,phaseMs=profile.phaseMs??(adaptive?7:0),
                                 warm,warmMs=profile.warmMs??4,onReset,onError,
                                 onDemand=profile.onDemand??false,lowPowerHz=profile.lowPowerHz??Math.min(15,hz),
@@ -1525,70 +1869,35 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   const tracked=Object.isFrozen(profile)&&profile.width===480&&profile.height===352&&
     typeof profile.character==='string'
   let downs=0,powerDowns=0
-  let watch=typeof host.requestAnimationFrame==='function'&&typeof host.cancelAnimationFrame==='function'
   let rate=hz,period=1000/hz,warmBlocked=false,previousTime=null,missMs=0
-  let lastClock=null,correction=0,pendingReset=false,resetting=false
+  let resetting=false
   let timeline=null,visible=true,paused=false,dead=false,finished=false,retry=false
-  let pending=0,epoch=0,timer=null,raf=null,base=null,held=0,previous=null,lastDraw=null
-  let lastError=null,lastErrorPhase=null,stoppedByError=false,failures=0,reporting=false
+  let pending=0,epoch=0,base=null,held=0,previous=null,lastDraw=null
   let lowPower=false,powerHint=false,capped=false,limitedRate=lowPowerHz,idle=false,single=false,priorMs=0
   let lastStart=null,powerStart=0,powerTick=0,powerDue=-Infinity,dirty=false
   let lastCommit=null,returns=null,oldest=0
-  let draws=0,submissions=0,unchanged=0,skipped=0,lookups=0,hits=0,warms=0,errors=0,lastDrawMs=null
+  let draws=0,submissions=0,unchanged=0,skipped=0,lookups=0,hits=0,warms=0,lastDrawMs=null
 
-  function clock(){
-    const token=epoch,raw=host.now()
-    // A synchronous host may select another timeline before returning an
-    // older sample. Only its new owner may update the rollback correction.
-    if(token!==epoch)return (lastClock??raw)+correction
-    if(!Number.isFinite(raw))throw RangeError('Invalid playback clock')
-    if(lastClock!=null&&raw<lastClock){
-      // Reads and stale checks can observe rollback. Only a controlled
-      // entry to play/run or a lifecycle transition may notify the host.
-      correction+=lastClock-raw
-      pendingReset=true
-    }
-    lastClock=raw
-    return raw+correction
-  }
+  const owner=()=>epoch
+  const clock=createLoopClock(host,owner)
+  const trace=loopTrace(observer)
+  const jobs=createDeadlineJobs(host,owner,clock,()=>period,run,report,trace)
+  const {schedule,pulse}=jobs
+  const faults=createLoopFaults(onError,()=>{
+    load?.interrupt()
+    held=elapsed(clock.last())
+    base=null
+    pending++
+    cancel()
+  })
   function elapsed(now){
     return base==null?held:Math.max(0,now-base)
   }
-  function retire(job,method){
-    // A handle can be zero, lost, or still inside registration.
-    if(job&&'id' in job)try{host[method](job.id)}catch{}
-  }
-  function cancel(){
-    const token=++epoch,t=timer
-    timer=null
-    retire(t,'clearTimeout')
-    // A nested selection takes responsibility for the other old handle.
-    // Never clear a new handle installed by that selection.
-    if(token!==epoch)return false
-    const r=raf
-    raf=null
-    retire(r,'cancelAnimationFrame')
-    return token===epoch
-  }
+  function cancel(){return jobs.cancel(++epoch)}
   function report(error,phase,frame,token,foreground=false,fatal=false){
     if(dead||token!==epoch)return
     budget?.interrupt()
-    lastError=error
-    lastErrorPhase=phase
-    errors++
-    const consecutive=foreground?++failures:0
-    if(fatal||consecutive>=3){
-      stoppedByError=fatal=true
-      load?.interrupt()
-      held=elapsed(lastClock+correction)
-      base=null
-      pending++
-      if(!cancel())return
-    }
-    if(onError&&!reporting){
-      reporting=true
-      try{onError(error,{phase,frame,consecutive,fatal})}catch{}finally{reporting=false}
-    }
+    faults.report(error,phase,frame,foreground,fatal)
   }
   function resetRate(){
     pacer?.reset()
@@ -1600,9 +1909,6 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     returns[oldest]=end
     oldest=(oldest+1)%returns.length
   }
-  // An early return after an expensive draw can otherwise deliver 16
-  // uploads in one rolling second even on a perfect 15 Hz start grid.
-  // Keep the grid independent: a later completion may delay, never advance it.
   function powerDeadline(){
     return Math.max(powerDue,returns[oldest]+1000)
   }
@@ -1628,7 +1934,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   function account(start,end,submitted,failed){
     const changed=load?.sample(start,end,submitted,powerHint)
     if(budget){
-      if(changed||powerHint||load?.limited||failed||pendingReset)budget.interrupt()
+      if(changed||powerHint||load?.limited||failed||clock.rolledBack)budget.interrupt()
       else if(budget.sample(start,end,rate)){
         powerChanged()
         return true
@@ -1641,11 +1947,11 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     load?.interrupt()
     budget?.interrupt()
   }
-  function reset(interrupted=pendingReset){
+  function reset(interrupted=clock.rolledBack){
     // play() can consume a clock rollback before the next run().
     if(interrupted)interrupt()
     resetRate()
-    idle=warmBlocked=pendingReset=false
+    idle=warmBlocked=clock.rolledBack=false
     missMs=0
     previousTime=null
     // Commit the new timeline and cancellation token before notifying.
@@ -1657,88 +1963,100 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     }
     return token===epoch
   }
-  function pulse(){
-    if(!timer)return false
-    const token=epoch
-    try{
-      const job=timer
-      if((clock()<job.at&&!pendingReset)||job!==timer)return false
-      timer=null
-      host.clearTimeout(job.id)
-      if(token!==epoch)return false
-      run(false,job.at,true)
-      return true
-    }catch(e){report(e,'pulse',null,token,false,true);return false}
-  }
-  function observe(){
-    if(!watch||!timer)return
-    const token=epoch
-    try{
-      const now=clock()
-      if(token!==epoch||!timer)return
-      if(raf){
-        if(now-raf.since<Math.max(100,period*2))return
-        const previous=raf
-        raf=null
-        host.cancelAnimationFrame(previous.id)
-        if(token!==epoch)return
-      }
-      const job=raf={since:now}
-      job.id=host.requestAnimationFrame(()=>{
-        if(raf!==job)return
-        raf=null
-        if(!pulse())observe()
-      })
-      if(raf!==job&&(!raf||raf.id!==job.id))retire(job,'cancelAnimationFrame')
-    }catch(e){
+  function finishFrame(frame,token,now,submittedBefore,errorsBefore,sleep){
+    if(load||budget){
+      const end=clock()
       if(token!==epoch)return
-      // Display pulses are optional. Keep the working timer.
-      watch=false
-      raf=null
-      report(e,'requestAnimationFrame',null,token)
+      account(now,end,submissions!==submittedBefore,faults.errors!==errorsBefore)
     }
-  }
-  function schedule(at){
-    const job=timer={at},token=epoch
-    try{
-      const delay=Math.max(1,Math.ceil(at-clock()))
-      if(timer!==job)return
-      job.id=host.setTimeout(()=>{
-        if(timer!==job)return
-        timer=null
-        try{
-          // Some hosts truncate fractional delays.
-          const now=clock()
-          if(token!==epoch)return
-          if(now<at&&!pendingReset){schedule(at);return}
-          run(false,at)
-        }catch(e){report(e,'timer',null,token,false,true)}
-      },delay)
-      if(timer!==job){
-        if(!timer||timer.id!==job.id)retire(job,'clearTimeout')
-        return
-      }
-    }catch(e){
-      if(timer!==job)return
-      timer=null
-      report(e,'setTimeout',null,token,false,true)
+    // Only static, looping single-pose scenes can sleep until invalidated.
+    if(sleep){
+      interrupt()
+      idle=true
+      cancel()
       return
     }
-    observe()
+    finished=true
+    held=timeline.durationMs
+    base=null
+    if(cancel()){
+      const finalToken=epoch
+      try{onEnd?.(frame)}catch(e){report(e,'onEnd',frame,finalToken)}
+    }
+    // A synchronous play() from cancellation or onEnd is a cut, not
+    // downtime. Only an actual stop ends the current load window.
+    if(finished)interrupt()
+    return
+  }
+  function speculate(token,next,frame,result,near){
+    try{
+      if(near===undefined)near=!result.distance
+      if(token!==epoch||!near||result.warmed||token!==epoch)return
+    }catch(e){
+      if(token===epoch){
+        warmBlocked=true
+        report(e,'warm',frame,token)
+      }
+      return
+    }
+    const begin=clock()
+    if(token!==epoch)return
+    if(begin+warmMs+6<=next){
+      let candidate
+      try{
+        candidate=timeline.sample(next-base)
+        if(token!==epoch)return
+        if(!candidate.from&&!candidate.ended){
+          const stop=begin+warmMs
+          warms++
+          const job=warm(candidate,stop)
+          if(job?.then){
+            Promise.resolve(job).catch(()=>{})
+            throw TypeError('Warm must be synchronous')
+          }
+          if(token!==epoch)return
+          const end=clock()
+          if(token!==epoch)return
+          trace?.span('warm',begin,end)
+          if(end>stop)warmBlocked=true
+        }
+      }catch(e){
+        if(token!==epoch)return
+        warmBlocked=true
+        trace?.span('warm',begin)
+        report(e,'warm',candidate,token)
+        if(token!==epoch)return
+      }
+    }
+  }
+  function deadline(frame,now,origin,rescued,moving,repeat){
+    if(capped){
+      const at=powerDeadline()
+      if(budget&&!powerHint&&!load?.limited&&base!=null&&!retry&&!moving&&!frame.from&&frame.clip.fps<rate)
+        return Math.max(at,base+frame.elapsedMs+Math.min(frame.nextRowMs,frame.nextSegmentMs))
+      return at
+    }
+    let next=rescued&&now-origin<period*3?origin+period:Math.max(now-period*.45,origin)+period
+    if(base!=null&&!retry){
+      const start=base+frame.elapsedMs
+      const wait=sourceDeadline(frame,rate,phaseMs,moving,repeat,!!pacer)
+      if(wait!=null)next=start+wait
+      const noCut=single&&timeline.repeat&&!frame.clip.blendMs&&onDemand&&frame.clip.count===1
+      if(!noCut)next=Math.min(next,start+frame.nextSegmentMs)
+    }
+    return next
   }
   function run(force,due,rescued=false,restore=false){
-    if(!timeline||dead||!visible||stoppedByError)return
+    if(!timeline||dead||!visible||faults.stoppedByError)return
     const token=epoch,now=clock()
     if(token!==epoch)return
-    if(pendingReset||(previousTime!=null&&now-previousTime>=600)){
+    if(due!=null&&now>=due)trace?.span('wake',due,now)
+    if(token!==epoch)return
+    if(clock.rolledBack||(previousTime!=null&&now-previousTime>=600)){
       if(!reset(true))return
       force=true
       due=now
     }
-    // The budget belongs to the player, not to a particular clip or timer.
-    // A cut before its slot replaces the pending frame, not the source clock.
-    // An explicit repair of a lost surface and a paused manual repaint remain
-    // synchronous. Neither may launch a second automatic drawing loop.
     if(capped){
       const available=powerDeadline()
       if(now<available&&!paused&&!finished&&!restore){
@@ -1747,8 +2065,6 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
         schedule(available)
         return
       }
-      // Integer timers round up by less than 1 ms. Keep the exact grid in
-      // that case only. A late wake buys one sample, never a catch-up burst.
       if(now<powerDue||now>=powerDue+1){
         powerStart=now
         powerTick=0
@@ -1758,8 +2074,8 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if(dirty)force=true
     dirty=false
     lastStart=previousTime=now
-    const submittedBefore=submissions,errorsBefore=errors
-    let frame,moving,repeat,result,end=now,origin=due??now,phase='sample'
+    const submittedBefore=submissions,errorsBefore=faults.errors
+    let frame,moving,repeat,result,hit,near,drawStart,end=now,origin=due??now,phase='sample'
     try{
       frame=timeline.sample(elapsed(now))
       if(token!==epoch)return
@@ -1772,44 +2088,89 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
         samePose(previous,frame.poseKey)
       if(force||!repeat){
         phase='draw'
+        if(trace){
+          drawStart=trace.now()
+          trace.span('sample',now,drawStart)
+          if(token!==epoch)return
+        }
         draws++
         result=draw(frame)
-        if(result?.then){
-          Promise.resolve(result).catch(()=>{})
+        const then=token===epoch&&result?.then
+        if(token!==epoch){
+          try{Promise.prototype.then.call(result,null,()=>{})}catch{}
+          return
+        }
+        if(then){
+          if(typeof then==='function'){
+            // Binding the intrinsic avoids probing a callable proxy's length and name.
+            const invoke=Function.prototype.call.bind(then,result)
+            Promise.resolve({then:invoke}).catch(()=>{})
+          }
           throw TypeError('Prepare asynchronously before draw')
         }
-        if(token!==epoch)return
         end=clock()
         if(token!==epoch)return
-        lastDrawMs=end-now
-        if(typeof result?.hit==='boolean'){lookups++;if(result.hit)hits++}
-        if(result?.hit===false)missMs=end-now
-        retry=result===false
-        if(!retry){
+        trace?.span('draw',drawStart,end)
+        if(token!==epoch)return
+        // Accessors can replace this run. Commit only a complete result.
+        hit=result?.hit
+        if(token!==epoch)return
+        if(result!==false){
+          let key=result?.poseKey
+          if(token!==epoch)return
+          if(key==null){
+            key=frame.from?null:result===frame?key:frame.poseKey
+            if(token!==epoch)return
+          }
+          const same=result?.unchanged===true
+          if(token!==epoch)return
+          lastDrawMs=end-now
+          if(typeof hit==='boolean'){
+            lookups++
+            if(hit)hits++
+            else missMs=end-now
+          }
+          retry=false
           if(base==null&&!paused&&!finished){base=end-held;origin=end}
-          previous=result?.poseKey??(frame.from?null:frame.poseKey)
+          previous=key
           lastDraw=frame
           // unchanged confirms the correct pixels are already on screen.
           // It advances the clock without inventing a submission or present.
-          if(result?.unchanged===true)unchanged++
+          if(same)unchanged++
           else{
             submissions++
             lastCommit=end
             if(capped)charge(end)
+            trace?.submit(end,key,hit)
+            if(token!==epoch)return
             phase='metrics.submit'
-            metrics?.submit(end,previous,{hit:result?.hit,costMs:end-now})
+            metrics?.submit(end,key,{hit,costMs:end-now})
             if(token!==epoch)return
             phase='onSubmit'
-            onSubmit?.(frame,{at:end,hit:result?.hit,distance:result?.distance,poseKey:previous,costMs:end-now})
+            if(onSubmit){
+              // A failed distance read also rules out speculative work.
+              near=false
+              const distance=result?.distance
+              if(token!==epoch)return
+              near=!distance
+              onSubmit(frame,{at:end,hit,distance,poseKey:key,costMs:end-now})
+              if(token!==epoch)return
+            }
+            if(metrics||onSubmit)trace?.span('callback',end)
             if(token!==epoch)return
           }
-          failures=0
+          faults.failures=0
+        }else{
+          lastDrawMs=end-now
+          retry=true
         }
       }else{
         skipped++
         // A repeated source pose can carry new events. This notification
         // never runs for a draw (including unchanged), a retry or warm-up.
         if(onHold){
+          const heldAt=trace?.now()
+          if(token!==epoch)return
           try{
             const job=onHold(frame)
             if(job?.then){
@@ -1817,12 +2178,16 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
               throw TypeError('Hold must be synchronous')
             }
           }catch(e){report(e,'onHold',frame,token)}
+          trace?.span('callback',heldAt)
           if(token!==epoch)return
         }
       }
     }catch(e){
       if(token!==epoch)return
       const committed=phase==='metrics.submit'||phase==='onSubmit'
+      if(committed)trace?.span('callback',end)
+      else if(phase==='draw')trace?.span('draw',drawStart)
+      if(token!==epoch)return
       retry=!committed
       report(e,phase,frame,token,true)
       if(token!==epoch)return
@@ -1836,87 +2201,13 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     }
     if(paused||finished)return
     const sleep=onDemand&&single&&timeline.repeat&&!retry&&!frame.from&&!moving&&frame.clip.count===1
-    if((frame.ended&&!retry)||sleep){
-      if(load||budget){
-        const end=clock()
-        if(token!==epoch)return
-        account(now,end,submissions!==submittedBefore,errors!==errorsBefore)
-      }
-      // Only static, looping single-pose scenes can sleep until invalidated.
-      if(sleep){
-        interrupt()
-        idle=true
-        cancel()
-        return
-      }
-      finished=true
-      held=timeline.durationMs
-      base=null
-      if(cancel()){
-        const finalToken=epoch
-        try{onEnd?.(frame)}catch(e){report(e,'onEnd',frame,finalToken)}
-      }
-      // A synchronous play() from cancellation or onEnd is a cut, not
-      // downtime. Only an actual stop ends the current load window.
-      if(finished)interrupt()
-      return
-    }
-    // Keep small jitter on the old grid. Rebase after a missed tick,
-    // never schedule one catch-up callback per skipped row.
-    // A display-only host can wake up to one refresh late. Clamping each
-    // such pulse to a fraction of a tick repeatedly loses the original phase
-    // (e.g. 44 Hz on a 60 Hz display degrades towards every second pulse).
-    function deadline(){
-      if(capped){
-        const at=powerDeadline()
-        // A performance ceiling must not speed up a slower, static source
-        // after a cut. Keep the original explicit power-hint grid intact.
-        if(budget&&!powerHint&&!load?.limited&&base!=null&&!retry&&!moving&&!frame.from&&frame.clip.fps<rate)
-          return Math.max(at,base+frame.elapsedMs+Math.min(frame.nextRowMs,frame.nextSegmentMs))
-        return at
-      }
-      let next=rescued&&now-origin<period*3?origin+period:Math.max(now-period*.45,origin)+period
-      if(base!=null&&!retry){
-        const start=base+frame.elapsedMs
-        const wait=sourceDeadline(frame,rate,phaseMs,moving,repeat,!!pacer)
-        if(wait!=null)next=start+wait
-        // A single looping pose has no cut at each source period. Capping
-        // here would turn a 40 Hz live view of a 60 Hz still into 60 Hz.
-        const noCut=single&&timeline.repeat&&!frame.clip.blendMs&&onDemand&&frame.clip.count===1
-        if(!noCut)next=Math.min(next,start+frame.nextSegmentMs)
-      }
-      return next
-    }
-    let next=deadline()
+    if((frame.ended&&!retry)||sleep)
+      return finishFrame(frame,token,now,submittedBefore,errorsBefore,sleep)
+    let next=deadline(frame,now,origin,rescued,moving,repeat)
     if(!force&&!capped&&warm&&warmMs&&missMs<=warmMs&&!warmBlocked&&!moving&&!frame.from&&rate>=30&&
-       result?.hit&&!result.distance&&!result.warmed&&end-now<10){
-      const begin=clock()
+       hit&&end-now<10){
+      speculate(token,next,frame,result,near)
       if(token!==epoch)return
-      if(begin+warmMs+6<=next){
-        let candidate
-        try{
-          candidate=timeline.sample(next-base)
-          if(token!==epoch)return
-          if(!candidate.from&&!candidate.ended){
-            const stop=begin+warmMs
-            warms++
-            const job=warm(candidate,stop)
-            if(job?.then){
-              Promise.resolve(job).catch(()=>{})
-              throw TypeError('Warm must be synchronous')
-            }
-            if(token!==epoch)return
-            end=clock()
-            if(token!==epoch)return
-            if(end>stop)warmBlocked=true
-          }
-        }catch(e){
-          if(token!==epoch)return
-          warmBlocked=true
-          report(e,'warm',candidate,token)
-          if(token!==epoch)return
-        }
-      }
     }
     if(pacer&&!capped&&!retry&&(!force||pacer.last==null)){
       const {clip,row}=frame
@@ -1929,7 +2220,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
         rate=target
         period=1000/rate
         origin=now
-        next=deadline()
+        next=deadline(frame,now,origin,rescued,moving,repeat)
       }
     }
     // A long foreground draw is real workload. Only idle time between
@@ -1937,9 +2228,9 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     const complete=clock()
     if(token!==epoch)return
     previousTime=complete
-    if((load||budget)&&account(now,previousTime,submissions!==submittedBefore,retry||errors!==errorsBefore)){
+    if((load||budget)&&account(now,previousTime,submissions!==submittedBefore,retry||faults.errors!==errorsBefore)){
       origin=now
-      next=deadline()
+      next=deadline(frame,now,origin,rescued,moving,repeat)
     }
     schedule(Math.max(previousTime+1,next))
   }
@@ -1965,7 +2256,13 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
       next=createTimeline(source,settings)
     }
     if(owner!==epoch)return
-    const previousMs=elapsed(now),at=resume?previousMs:0
+    const start=options.startMs
+    if(start!==undefined&&(options.preserveTime||!Number.isFinite(start)||start<0||start>=next.durationMs))
+      throw RangeError('Invalid playback start')
+    if(owner!==epoch)return
+    // A checkpoint starts inside the same timeline, without rebasing the
+    // source clips or counting the old session in this run's statistics.
+    const previousMs=elapsed(now),at=resume?previousMs:start??0
     pending++
     if(!cancel())return
     // Clearing a host timer can start another async selection without
@@ -1982,8 +2279,8 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     previous=base=lastDraw=null
     held=at
     if(resume&&visible&&!paused)base=now-at
-    finished=retry=stoppedByError=false
-    failures=0
+    finished=retry=false
+    faults.restart()
     // An adapter can publish selection-specific state only once cancellation
     // of the previous handles has completed, and before the first reset/draw.
     if(typeof commit==='function'){
@@ -2017,7 +2314,12 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   }
   function freeze(){
     interrupt()
-    const token=epoch,now=clock()
+    const token=epoch
+    let now
+    try{now=clock()}catch(e){
+      now=clock.last()
+      report(e,'clock',null,token)
+    }
     if(token!==epoch)return false
     held=elapsed(now)
     base=null
@@ -2026,16 +2328,19 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   function restart(resuming=true,restore=false){
     // Sample before consuming the reset. A time origin may have changed
     // while hidden, or since the last tick before an invalidation.
-    const token=epoch,now=clock()
+    const token=epoch
+    let now
+    try{now=clock()}catch(e){report(e,'clock',null,token,false,true);return}
     if(token!==epoch||!cancel()||!reset())return
-    if(resuming&&!paused&&lastDraw&&!finished&&!stoppedByError)base=now-held
+    if(resuming&&!paused&&lastDraw&&!finished&&!faults.stoppedByError)base=now-held
     run(true,undefined,false,restore)
   }
   function stats(){
     const elapsedMs=base==null?held:elapsed(clock())
-    const state=dead?'disposed':stoppedByError?'error':!visible?'hidden':paused?'paused':
+    const state=dead?'disposed':faults.stoppedByError?'error':!visible?'hidden':paused?'paused':
       finished?'ended':!timeline||idle?'idle':'running'
     const runtime=priorMs+elapsedMs
+    const {errors,lastError,lastErrorPhase,stoppedByError,failures}=faults
     const snapshot={state,visible,paused,idle:state==='idle',hz:rate,profile:settings,lowPower,
       ...(load&&{load:load.stats()}),
       ...(budget&&{performance:budget.stats()}),
@@ -2060,7 +2365,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     },
     // Consumers that timestamp input and report metrics must share the
     // corrected time domain even after a host clock rollback.
-    now:()=>dead?(lastClock??0)+correction:clock(),
+    now:()=>dead?clock.last():clock(),
     get hz(){return rate},
     get repeat(){return timeline?.repeat},
     get canWarm(){return !dead&&!capped&&!warmBlocked},
@@ -2082,9 +2387,11 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
       visible=false
       pending++
       cancel()
-      try{held=elapsed(clock())}catch{held=elapsed(lastClock+correction)}
+      try{held=elapsed(clock())}catch{held=elapsed(clock.last())}
       base=timeline=previous=lastDraw=returns=null
       if(!resetting)try{onReset?.()}catch{}
+      trace?.dispose()
+      faults.dispose()
       draw=metrics=onSubmit=onEnd=onHold=warm=onReset=onError=continuous=null
     }
   }
@@ -2179,7 +2486,7 @@ function ioAbort(){
   return error
 }
 
-// Only the cold usage scan has interruptible steps. Never race a mutation
+// Reads and the cold usage scan have interruptible steps. Never race a mutation
 // against cancellation. The native task may retain its reactions forever,
 // so leave them with no references to the scanner, its waiter or its data.
 function scanStep(task,scan){
@@ -2329,7 +2636,7 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   const allowed=managedKeys==null?null:new Set(Array.from(managedKeys,key))
   const managed=name=>typeof name==='string'&&hex.test(name)&&(!allowed||allowed.has(name))
   const reads=new Set()
-  let pending,closed=false,reading=0,readPeak=0
+  let pending,openingRead,closed=false,reading=0,readPeak=0
   function reserve(n){
     reading+=n
     readPeak=Math.max(readPeak,reading)
@@ -2346,6 +2653,25 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
     pending=opening
     opening.catch(()=>{if(pending===opening)pending=null})
     return opening
+  }
+  // Concurrent cold reads share one cancellable opening. A writer must not
+  // join that ticket: it must finish even if pressure retires all readers.
+  // Publish before calling a host that can synchronously hide or reopen.
+  function readRoot(request){
+    if(pending||openingRead)return scanStep(pending||openingRead,request)
+    let start
+    const task=openingRead=new Promise(resolve=>{start=resolve})
+    start((async()=>{
+      const top=await scanStep(storage.getDirectory(),request)
+      checkScan(request)
+      return scanStep(top.getDirectoryHandle(directory,{create:true}),request)
+    })())
+    task.then(()=>{
+      if(openingRead!==task)return
+      openingRead=null
+      pending??=task
+    },()=>{if(openingRead===task)openingRead=null})
+    return task
   }
   async function snapshot(dir,name,scan){
     const file=await scanStep(dir.getFileHandle(name,{create:false}),scan)
@@ -2387,12 +2713,12 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   }
   async function read(hash,n,request){
     try{
-      const dir=await root()
+      const dir=await readRoot(request)
       if(request.cancelled)throw ioAbort()
-      const file=await snapshot(dir,hash)
+      const file=await snapshot(dir,hash,request)
       if(request.cancelled)throw ioAbort()
       if(file.size!==n)return null
-      const data=await contents(file,hash,request)
+      const data=await contents(file,hash,request,request)
       if(!data)throw digestMismatch(hash)
       return data
     }catch(error){
@@ -2441,7 +2767,7 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   const store=bounded({
     dispose(){closed=true;pending=storage=digest=null;allowed?.clear()},
     readStats:()=>({bytes:reading,peak:readPeak,active:reads.size}),
-    cancelReads(){for(const request of reads)request.cancel()},
+    cancelReads(){openingRead=null;for(const request of reads)request.cancel()},
     async list(interruptible){
       if(!interruptible)return list()
       const scan={opening:true,cancel(){
@@ -2460,7 +2786,11 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
         chunkLimit(n,maxChunkBytes)
         if(!managed(hash))throw Error('unmanaged OPFS key')
         reserve(n)
-        const request={cancel(){request.cancelled=true;finish(reject,ioAbort())}}
+        const request={cancel(){
+          request.cancelled=true
+          request.stop?.()
+          finish(reject,ioAbort())
+        }}
         reads.add(request)
         function finish(fn,value){
           if(!reads.delete(request))return
@@ -3189,6 +3519,179 @@ function gymTracks(meta,read,{base,wx,readChunk,store,digest,offline=false}={}){
   }
 }
 
+// Native Gym ABI 1. The private character exposes its RGBA view after
+// render. Only restore both completed planes in that same, live heap.
+// The room has lines across the whole screen. Keep an exact reference,
+// then save one differing span per scanline, including depth-only writes.
+const layout={width:480,height:352,pose:6000,depth:280000,rgba:960000,heap:25*65536}
+const count=layout.width*layout.height
+const budget=16*1024*1024
+
+function sameValues(saved,input){
+  if(saved.length!==input?.length)return false
+  for(let i=0;i<saved.length;i++)if(!Object.is(saved[i],input[i]))return false
+  return true
+}
+
+// The optional integer scanner has no imports and never touches the actor.
+// Its entire fixed memory, including scratch and pack space, counts against
+// the cycle budget. Rebuild the embedded bytes from rope-spans.wat with
+// tools/ink-scenes/rebuild.mjs. Old engines keep the original scalar path.
+const scanBytes=62*65536
+let spanModule
+function makeSpanBase(rgba,depth,available){
+  if(available<scanBytes)return
+  let instance
+  try{
+    if(typeof WebAssembly.Module!=='function'||typeof WebAssembly.Instance!=='function')return
+    spanModule??=new WebAssembly.Module(Uint8Array.from([0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,5,4,1,1,62,62,7,17,2,6,109,101,109,111,114,121,2,0,4,115,99,97,110,0,0,10,167,2,1,164,2,1,6,127,3,64,32,0,33,1,32,0,65,128,15,106,33,0,32,0,33,2,2,64,2,64,3,64,32,1,41,3,0,32,1,41,3,128,192,82,133,32,1,41,3,8,32,1,41,3,136,192,82,133,132,32,1,41,3,128,160,41,32,1,41,3,128,224,123,133,32,1,41,3,136,160,41,32,1,41,3,136,224,123,133,132,132,80,69,13,1,32,1,65,16,106,33,1,32,1,32,2,73,13,0,12,2,11,11,3,64,32,2,65,16,107,33,2,32,2,41,3,0,32,2,41,3,128,192,82,133,32,2,41,3,8,32,2,41,3,136,192,82,133,132,32,2,41,3,128,160,41,32,2,41,3,128,224,123,133,32,2,41,3,136,160,41,32,2,41,3,136,224,123,133,132,132,80,13,0,11,32,2,65,16,106,32,1,107,33,4,32,3,65,128,128,165,1,106,33,5,32,5,32,1,65,2,118,54,2,0,32,5,32,4,65,2,118,54,2,4,32,5,65,8,106,33,5,32,5,32,1,65,128,192,210,0,106,32,4,252,10,0,0,32,5,32,4,106,32,1,65,128,224,251,0,106,32,4,252,10,0,0,32,3,65,8,106,32,4,65,1,116,106,33,3,11,32,0,65,128,160,41,73,13,0,11,32,3,65,2,118,11]))
+    instance=new WebAssembly.Instance(spanModule).exports
+  }catch{return}
+  const buf=instance.memory.buffer
+  if(buf.byteLength!==scanBytes)return
+  const base={rgba:new Uint32Array(buf,0,count),depth:new Uint32Array(buf,count*4,count)}
+  base.rgba.set(rgba)
+  base.depth.set(depth)
+  const input=new Uint32Array(buf,count*8,2*count),output=new Uint32Array(buf,count*16)
+  base.pack=limit=>{
+    input.set(rgba)
+    input.set(depth,count)
+    const words=instance.scan()
+    // The scanner emits at most one run per row. Reserve 192 bytes per
+    // view (including its index) in addition to every byte of the backing
+    // store. The private run array never aliases a live actor or a host.
+    const bytes=words*4+layout.height*2*192
+    if(bytes>limit)return
+    const packed=output.slice(0,words),runs=[]
+    for(let p=0;p<words;){
+      const first=packed[p++],n=packed[p++]
+      runs.push(first,new Uint32Array(packed.buffer,p*4,n),new Uint32Array(packed.buffer,(p+n)*4,n))
+      p+=2*n
+    }
+    return {runs,bytes}
+  }
+  return base
+}
+
+function difference(base,rgba,depth,limit){
+  const spans=new Uint32Array(layout.height*2)
+  let size=0,n=0
+  for(let i=0;i<count;i+=layout.width){
+    let start=i,end=i+layout.width
+    while(start<end&&rgba[start]===base.rgba[start]&&depth[start]===base.depth[start])start++
+    if(start===end)continue
+    while(rgba[end-1]===base.rgba[end-1]&&depth[end-1]===base.depth[end-1])end--
+    spans[n++]=start
+    spans[n++]=end
+    size+=end-start
+  }
+  const bytes=spans.byteLength+size*8
+  if(bytes>limit)return
+  const data=new Uint32Array(size*2)
+  for(let i=0,p=0;i<n;i+=2){
+    for(let k=spans[i];k<spans[i+1];k++){
+      data[p++]=rgba[k]
+      data[p++]=depth[k]
+    }
+  }
+  return {spans,data,n,bytes}
+}
+
+function restore(base,{spans,data,n,runs},rgba,depth){
+  rgba.set(base.rgba)
+  depth.set(base.depth)
+  if(runs){
+    for(let j=0;j<runs.length;j+=3){
+      rgba.set(runs[j+1],runs[j])
+      depth.set(runs[j+2],runs[j])
+    }
+    return
+  }
+  for(let i=0,p=0;i<n;i+=2){
+    for(let k=spans[i];k<spans[i+1];k++){
+      rgba[k]=data[p++]
+      depth[k]=data[p++]
+    }
+  }
+}
+
+function ropeCycle(limit){
+  if(!Number.isSafeInteger(limit)||limit<0||limit>budget)throw RangeError('Gym cycle budget')
+  let state,bytes=0,hits=0,misses=0,peak=0,blocked=false
+  function clear(){
+    state=null
+    bytes=0
+  }
+  function stop(){
+    clear()
+    blocked=true
+  }
+  function get(actor,view,row,rope,pose){
+    if(blocked)return
+    if(state&&(state.actor!==actor||state.base&&!state.pixels.byteLength||
+      !Object.is(state.yaw,view.yaw)||!sameValues(state.matrix,view.matrix)))clear()
+    if(state?.base&&!state.base.rgba.byteLength)return stop()
+    const entry=state?.rows?.get(row)
+    if(!entry||!Object.is(entry.rope,rope)||!sameValues(entry.pose,pose)){
+      misses++
+      return
+    }
+    state.pose.set(pose)
+    restore(state.base,entry,state.rgba,state.depth)
+    hits++
+    return state.pixels
+  }
+  function save(actor,view,row,rope,pose,pixels){
+    if(blocked)return
+    // Avoid allocating or scanning a frame on a continuously changing view.
+    if(!state){
+      state={actor,yaw:view.yaw,matrix:Array.from(view.matrix)}
+      return
+    }
+    if(state.rows?.has(row))return
+    if(actor.descriptor.abi!==1||pixels.byteOffset!==layout.rgba||
+      pixels.buffer.byteLength!==layout.heap||pixels.byteLength!==count*4||
+      state.pixels&&state.pixels!==pixels)return stop()
+    try{
+      const slot=pose.byteLength+256
+      if(!state.base){
+        if(8*count+slot>limit)return stop()
+        const depth=new Uint32Array(pixels.buffer,layout.depth,count)
+        const rgba=new Uint32Array(pixels.buffer,layout.rgba,count)
+        const input=new Float32Array(pixels.buffer,layout.pose,336)
+        // Preserve cache capacity for applications with a smaller budget.
+        const pending=state
+        const accelerated=limit===budget?makeSpanBase(rgba,depth,limit-slot):null
+        // Host wrappers may deliver a pressure or clear callback synchronously.
+        if(state!==pending)return
+        const base=accelerated??{depth:depth.slice(),rgba:rgba.slice()}
+        state={...state,pose:input,depth,rgba,pixels,rows:new Map(),base}
+        bytes=base.pack?scanBytes:8*count
+      }
+      const room=limit-bytes-slot
+      let delta
+      if(!state.rows.size)delta={n:0,bytes:0}
+      else if(state.base.pack){
+        // Only the disposable scanner can fail here. The original actor has
+        // already painted both surfaces, so keep them and retire this cache.
+        const pending=state,used=bytes
+        try{delta=pending.base.pack(room)}
+        catch{if(state===pending)stop();return}
+        if(state!==pending||bytes!==used)return
+      }else delta=difference(state.base,state.rgba,state.depth,room)
+      if(!delta)return stop()
+      state.rows.set(row,{...delta,rope,pose:new Float32Array(pose)})
+      bytes+=slot+delta.bytes
+      peak=Math.max(bytes,peak)
+    }catch(e){
+      if(!(e instanceof RangeError||e?.name==='OutOfMemoryError'||e?.code==='ENOMEM'))throw e
+      stop()
+    }
+  }
+  return {get,save,clear,stop,stats:()=>({limit,bytes,hits,misses,peak,blocked,scanner:state?.base?.pack?'i64':state?.base?'scalar':null})}
+}
+
+
 
 
 
@@ -3212,7 +3715,7 @@ function matchesGymInput(saved,values){
 // matrices, never the view, a wall clock or the number of Canvas flushes.
 function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,
   scene=studioLines(),onChange=()=>{},onSubmit,onError,onView,onHold,layer,capacity=2,host,assets,adaptive=false,hz=adaptive?40:44,
-  phaseMs,lowPowerHz,sustainedLoad,performance:policy,surface,blendMs=100,metrics=new PlaybackMetrics()}={}){
+  phaseMs,lowPowerHz,sustainedLoad,performance:policy,surface,cycleBytes=0,blendMs=100,metrics=new PlaybackMetrics()}={}){
   if(meta.cast.length!==gymModels.length||meta.cast.some((d,i)=>d.id!==gymModels[i])||
     meta.tracks.length!==gymSports.length||meta.tracks.some((d,i)=>d.id!==gymSports[i]))
     throw Error('Gym catalog')
@@ -3227,15 +3730,20 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
   let image=ctx.createImageData(width,height)
   if(image.data.length!==bytes)throw Error('Canvas size')
   const display=bindDisplay(ctx,host)
-  let submit=display.submit
+  let submit=display.capabilities?.flush===false?null:()=>display.submit?.()
   // Only the owner can promise that the canvas survives a draw. A separate
   // promise is required to lend the private Wasm output until put returns.
-  const exclusive=surface?.exclusive===true
-  const retain=exclusive&&surface.retained===true&&schedule===createPlayback
-  const lend=display.allowImageDataView!==false&&(!host?.bindContext||display.capabilities?.imageDataView!==false)
+  const exclusive=surface?.exclusive===true&&display.capabilities?.exclusive!==false
+  const retain=exclusive&&surface.retained===true&&display.capabilities?.retained!==false&&schedule===createPlayback
+  // An adapter that reads the ImageData after put returns cannot lend
+  // the actor heap or receive another frame through the same backing store.
+  const delayed=surface?.synchronous===false||display.capabilities?.synchronous===false
+  const outstanding=delayed?new WeakSet():null
+  const lend=!delayed&&display.allowImageDataView!==false&&(!host?.bindContext||display.capabilities?.imageDataView!==false)
   let View=exclusive&&lend&&surface.synchronous===true?surface.ImageData:null
   let borrowed=null,front=null,joints=null,matrix=null
-  function dirty(){front=borrowed=joints=matrix=null}
+  const cycle=cycleBytes!==0&&scale===1&&schedule===createPlayback?ropeCycle(cycleBytes):null
+  function dirty(){front=borrowed=joints=matrix=null;cycle?.clear()}
   let active=null,target=initial,request=0,visible=false,dead=false
   let session=0,paint=0,visit=0,source
   let retryOnShow=false,release,disposal
@@ -3245,7 +3753,7 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
       visible,mode:camera.mode,view:camera.state,yaw:camera.yaw,time,frame:active?.frame}
   }
   const notify=()=>{if(!dead)onChange(status())}
-  function raster(actor,clip,pose,row,view){
+  function raster(actor,clip,pose,row,view,frame){
     const rope=clip.sport===3?row*2*Math.PI/clip.count:-1
     // One immutable room per Gym. Every other render input, including the
     // cord angle and all components of a borrowed camera, must match. Any
@@ -3254,7 +3762,14 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
       front.pixels.byteLength===bytes&&Object.is(front.rope,rope)&&Object.is(front.yaw,view?.yaw)&&
       matchesGymInput(matrix,view.matrix)&&matchesGymInput(joints,pose))return front.pixels
     front=null
-    const pixels=actor.frame(pose,view,{scene,rope})
+    const cache=cycle&&frame&&!frame.from&&camera.mode==='fixed'&&clip.sport===3&&
+      clip.count===30&&pose instanceof Float32Array&&pose.length===336
+    if(!cache)cycle?.clear()
+    let pixels=cache&&cycle.get(actor,view,row,rope,pose)
+    if(!pixels){
+      pixels=actor.frame(pose,view,{scene,rope})
+      if(cache)cycle.save(actor,view,row,rope,pose,pixels)
+    }
     if(retain){
       joints??=new Float32Array(336)
       matrix??=new Float64Array(12)
@@ -3278,8 +3793,19 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
       if(token!==paint)return
       View=borrowed=null
     }
+    if(!image?.data.byteLength){
+      const next=ctx.createImageData(width,height)
+      if(token!==paint)return
+      image=next
+    }
+    const buffer=image.data.buffer
+    if(image.data.byteLength!==bytes||buffer===pixels.buffer||outstanding?.has(buffer))throw Error('Canvas storage')
+    outstanding?.add(buffer)
     image.data.set(pixels)
-    return image
+    const frame=image
+    // Take the image out of circulation during reentrant put/flush.
+    image=null
+    return frame
   }
   function submitted(frame,info){
     // A trial raster, a failed flush or an interrupted callback cannot
@@ -3302,7 +3828,7 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
         if(!(e instanceof RangeError))throw e
       }
     }
-    const pixels=raster(rack.current,active,pose,frame.row,view)
+    const pixels=raster(rack.current,active,pose,frame.row,view,frame)
     const unchanged=front?.committed===true
     if(!unchanged){
       try{
@@ -3312,6 +3838,7 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
         if(token!==paint)return false
         submit?.()
         if(token!==paint)return false
+        if(!delayed&&data!==borrowed)image=data
         if(front)front.pending=frame
       }catch(err){
         // Preserve the original draw error. Retry through the copying path
@@ -3337,7 +3864,8 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
       if(!dead&&visible&&active===frame.clip)return onHold(camera.view(),frame,source)
     }:undefined,
     metrics,onSubmit:retain&&(onSubmit==null||typeof onSubmit==='function')?submitted:onSubmit,
-    onError,draw,continuous:()=>camera.mode==='head'})
+    // Equal actor keys can still require a different cord angle.
+    onError,draw,continuous:f=>camera.mode==='head'||active?.sport===3&&active.frame!==f?.row})
   const now=()=>loop.now?.()??(host?host.now():performance.now())
   async function select(sport,model=wardrobe[sport]){
     if(dead)return false
@@ -3404,13 +3932,14 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
     report(){
       const runtime=loop.stats?.()
       return {playback:metrics?.report(now(),runtime),assets:poses?.stats()??null,runtime,
-        characters:rack.cache.size}
+        characters:rack.cache.size,...cycle&&{cycle:cycle.stats()}}
     },
     setLowPower:value=>loop.setLowPower?.(value),
     pressure(){
       if(dead)return
       dirty()
       const token=++request
+      cycle?.stop()
       rack.pressure()
       const done=poses.pressure()
       // A transport abort listener may already have chosen the next clip.
@@ -3527,7 +4056,7 @@ function stageKeyUp(dispatch,event,page){
 // A host can supply an explicit control id or a tap on the 480 x 352
 // canvas (activate current focus). Keep applyKey as the one action table.
 function stagePageInput(page,gym,type,value,clips){
-  if(page.dead||(gym?!page.visible:page.hidden||!page.player))return false
+  if(page.dead||page.blurred||(gym?!page.visible:page.hidden||!page.player))return false
   const action=semanticInput(type,value,gym?'gym':'dynamic')
   if(!action||page.handlingInput)return false
   ;({type,value}=action)

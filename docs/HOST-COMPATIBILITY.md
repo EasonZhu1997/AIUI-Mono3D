@@ -33,12 +33,13 @@ export async function mount({ctx,draw,manifest,version,read,initial,events,onMod
 - `probeContext(ctx, scope)` 返回 `flush`、`desynchronized`、`createPattern`、`setTransform`、`putImageData`、`imageDataView`。后两项分别表示方法存在、构造单像素 ImageData 时保留了视图。实际提交 Wasm 视图仍要验证。探测不读写可见画布。
 - `openContext(canvas, {desynchronized:true,onMode})` 在双参数调用抛错或返回空值时再试单参数。`tryPattern(ctx, source, onMode)` 创建失败时返回 null。两者分别报告 `desynchronized-unavailable` 和 `pattern-unavailable`，调用方可走直接绘制。最终取不到画布时由宿主处理。
 - `bindContext(ctx)` 在挂载时返回能力快照和已绑定接收者的 `submit`、`setTransform`、`beginPath`。缺少提交方法时使用 `submit?.()`。原生提交自身抛出的错误仍会传播。`probeTiming(scope)` 提供该绑定器，只暴露可取消的 RAF 和定时器对。时钟按宿主 `now`、`performance.now`、`Date.now` 依次选择。默认环境还支持 Ink Page 的词法定时器和 `Canvas`，显式传入隔离作用域时不会借用外部绑定。
-- `bindDisplay(ctx, host)` 兼容宿主提供的绑定器与旧版能力掩码。RG 直出与 eye-v3 支持运行中替换提交函数，使用 `submitContext(ctx)` 每次读取一次并保留接收者，无逐帧 bind。提交失败仍由调用方清理未提交画面、重试或停机。
+- `bindDisplay(ctx, host)` 优先使用宿主绑定器，兼容旧版掩码。绑定器应遵守第二参数中的禁用项，方法与能力在挂载时确定，重建上下文须重新挂载。`bindSubmission` 只请求当前路径所需的能力。RG 直出和 eye-v3 未绑定时用 `submitContext` 支持逐帧替换，Stage 保留绑定后可替换提交方法的语义。禁用时不读原生提交方法。缺失的可选方法按原自动提交路径处理，真正的提交调用失败交给原错误处理。
+- 自有调试程序可在 `trace.surface(ctx, trackFlush, mask)` 第三参数显式传入已知的禁用项。仅将 `trackFlush` 设为 false 会保留透传。创建诊断包装器后才提供的限制无法追溯阻止先前的探测。能力不明时保留原路线，不能从探针、计时或回读成功推断画布独占、内容持久或上传已消费。异步持有上传的 eye-v3 宿主应声明 `retainsUploads:true`。探测不自动开启局部清除、保留画面或借用 Wasm 视图。
 - 空间层用 `openTile` 打开局部画布，`tryPattern` 失败时放弃可选快照。选项被拒、无可用快照、首次填充失败、无法预取分别报告 `desynchronized-unavailable`、`pattern-unavailable`、`pattern-failed`、`lookahead-unavailable`。`stats().fallback` 保留最近降级原因。动态页隐藏时关闭当前层，释放姿态缓存、预备画布和快照。压力回调即使发生在创建画布或快照期间，返回的旧对象也不能重新入缓存。解除压力后动态播放器显式调用 `resumeCache()`，独立空间层调用 `resume()`。
 - [Canvas Boost 适配器](../lib/canvas-boost-host.js) 把真实画布传给宿主的图案或拷贝方法，保留共用上下文检查。浏览器自动提交、旧版单参数上下文和图案失败时的图像拷贝都有专项覆盖。上游 MIT 快照、许可、调度和摘要保持原样，第三方源码内部仍有独立调用。
 - showcase 和 Gym 支持传入 `host: probeTiming()` 或旧版 host。showcase 在自动提交画布上报告 `no-flush`，可选清理操作不完整时报告 `limited-context`，缺少可取消调度器时报告 `no-scheduler` 并只在显示、状态变化和主动失效时绘制。普通暂停不保留定时器或双缓冲。双缓冲的 `bytes`、`peak` 按两块 480 × 352 RGBA 估算，未计原生额外分配。内存告警后即使隐藏再显示也保留直接模式，明确调用 `resume()` 才尝试恢复请求的模式。
 - `probeStorage(navigator, scope)` 只检查 OPFS、Web Crypto、流读取与朝向传感器入口。操作时仍要处理权限、配额、无流响应和运行时异常。缺少 Web Crypto 时由应用提供可信的 `digest(bytes)`。无法校验外部字节时拒绝加载。Gym 原有包内降级保留。
-- `bindHostEvents(source, handlers)` 可选接入 `onMemoryWarning`、`onVisibilityChange`、`onThermal`、`onLowPower`。由应用适配器提供 `onX(listener)` 并返回退订函数，或提供配对的 `offX(listener)`。可见性传入布尔值，未提供时尝试 DOM 的 `visibilitychange`。热状态和低功耗事件保持原始载荷，具体响应由应用决定。卸载时调用返回的退订函数。Ink Page 可直接在 `onHide`、`onShow`、`onUnload` 转发这些动作，无需假设设备有事件订阅 API。
+- `bindHostEvents(source, handlers)` 可选接入 `onMemoryWarning`、`onVisibilityChange`、`onFocusChange`、`onThermal`、`onLowPower`。由应用适配器提供 `onX(listener)` 并返回退订函数，或提供配对的 `offX(listener)`。可见性传入布尔值，未提供时尝试 DOM 的 `visibilitychange`。焦点事件传入布尔值，缺省尝试 `document.defaultView` 的 `blur` 和 `focus`。失焦时停止方向传感器和确认操作，重新获焦并校准后才接受头部输入。旧 Ink 宿主仍须转发生命周期。参见[播放恢复和头部方向验证](PLAYBACK-RECOVERY.md)。热状态和低功耗事件保持原始载荷，具体响应由应用决定。卸载时调用返回的退订函数。Ink Page 可直接在 `onHide`、`onShow`、`onUnload` 转发这些动作，无需假设设备有事件订阅 API。
 - 传给 `createMono3DPlayer` 或 `createEyePlayback` 的 `events.onLowPower` 接收布尔值。手动、宿主与温控各自持有限速，只有全部解除才释放外部上限。可在 `stats().powerHints` 查看各来源。温控适配器接收 `hot/serious/severe/critical/emergency/shutdown` 降档，接收 `normal/nominal/fair/light/none` 解除。Android 热状态枚举按 3–6 限速、0–1 解除、2 保持处理。可传枚举值或 `{androidStatus:3}`，文本可放在 `state` 或 `status`。请勿传入摄氏度、原始传感器数值或其他平台的数字枚举。未知状态不修改现有限制。
 - Ink 或 Web 可显式传 `events:{onLowPower:batteryPower(navigator)}`。此适配器订阅 BatteryManager 的 `levelchange` 和 `chargingchange`，未充电且电量 ≤15% 时限速，恢复充电或电量 ≥25% 时解除。阈值可通过 `{enter:.15,exit:.25,onError}` 配置。销毁后忽略迟到的异步结果。无此能力时不轮询。温控仍由应用提供，不从电量推断。详见[持续负载判据和各档预算](../examples/characters/misa-eye-v3/PLAYBACK.md)。
 
@@ -75,6 +76,35 @@ export async function mount({ctx,draw,manifest,version,read,initial,events,onMod
 
 ## 兼容矩阵
 
+以下逐行对应 `2342870` 之后的本地候选回归。全部采用离线替身或静态检查，未启动设备、浏览器、SDK 或 AIX。每行只证明链接断言的边界。真实宿主状态见下方历史记录。用 `node --test tools/host-matrix.test.mjs` 可核对行、源码位置和测试名，执行断言还需运行链接的测试文件。
+
+<!-- host-matrix:start -->
+| 编号 | 宿主与范围 | 如何探测 | 降级或拒收条件 | 本版验证 | 离线断言 |
+| --- | --- | --- | --- | --- | --- |
+| API-PROBE | 共用能力入口 | 六项画布和四项存储、传感器入口 | 探针异常时报告不可用，不主动写画布或启动传感器 | 模拟，待实测真实 API 和权限 | [host-capabilities:16](../tools/host-capabilities.test.mjs#L16) |
+| RG-SENSOR | Rokid AI glasses · 3DoF | 校验方向传感器、焦点和校准状态 | 失焦停传感器并拒绝输入，恢复后重新校准 | 模拟，待实测权限和焦点 | [head-direction:71](../tools/head-direction.test.mjs#L71) |
+| RG-INK | Rokid · Ink Canvas | 屏幕禁用提交、图案和备用面 | 报告 no-flush，播放、暂停及失效重绘均不调用禁用方法 | 模拟，待实测原生呈现 | [host-scene-adapters:194](../tools/host-scene-adapters.test.mjs#L194) |
+| RG-UPLOAD | Rokid · ImageData | 独占、同步、构造器别名及实际 put | 只有明确授权才可借用，拒绝视图则用原生图片 | 模拟，待实测异步读取及合成器所有权 | [eye-live-upload:76](../tools/eye-live-upload.test.mjs#L76) |
+| RG-UNKNOWN | Rokid · 未声明上传寿命 | 由绑定器核查实际申请的选项 | 不申请别名，不自动启用共享视图或保留画面 | 模拟，待实测合成器所有权与读取寿命 | [host-mount:108](../tools/host-mount.test.mjs#L108) |
+| RG-CLOCK | Rokid · 直绘截止时间 | 模拟 performance.now 接收者和缺取消函数的 RAF | 回退至配对定时器，按时钟推进，隐藏后旧回调失效 | 模拟，待实测实际唤醒间隔和节拍抖动 | [host-window:9](../tools/host-window.test.mjs#L9) |
+| RG-RAF | Rokid · RAF 配对 | 分别提供完整和不完整的请求与取消对 | 只启用成对 RAF，句柄 0 也须释放，拒绝隐藏后的旧回调 | 模拟，待实测系统取消语义 | [host-window:53](../tools/host-window.test.mjs#L53) |
+| RG-TRACE | Rokid · 诊断计时 | 交叉测试显式开关和是否计时 | 禁用不读，允许时实际提交一次，仅启用计时才累计钩子时长 | 模拟，待实测实测扰动和合成延迟 | [host-window:73](../tools/host-window.test.mjs#L73) |
+| RG-OPFS | Rokid · OPFS | 注入写打开、写入、关闭、短片与等长损坏 | 拒绝坏片并保留邻片，故障解除后手动重写成功 | 模拟，待实测实际断写和重启 | [resource-boundaries:166](../tools/resource-boundaries.test.mjs#L166) |
+| RG-AIX | Rokid · AIX 源页 | 检查静态和 Cube 页导入清单、UTF-8 字节 | 接收 131072 B，拒绝多 1 B 或未知导入 | 源码静态检查，待实测打包、安装和冷启动 | [host-templates:30](../tools/host-templates.test.mjs#L30) |
+| INK-WEB | Ink Web 0.21.1 | 注入词法定时器、取消函数及 Canvas | 句柄 0 可取消，隔离作用域不借用外部定时器和画布 | 模拟，待实测本版 SDK | [host-resource-lifecycle:92](../tools/host-resource-lifecycle.test.mjs#L92) |
+| INK-PARK | Ink · 缺少可取消调度器 | 仅提供 RAF 请求，不提供任何完整调度对 | 报告 no-scheduler，显示和主动失效各绘制一次，隐藏时不绘制 | 模拟，待实测Ink 事件循环 | [host-resource-lifecycle:125](../tools/host-resource-lifecycle.test.mjs#L125) |
+| WV-READ | 旧 Android WebView · 无流 | 模拟响应体缺 getReader、解码字节长度及摘要 | 回退整包，短读、超长、等长损坏均拒收，要求流时提前失败 | 模拟，待实测旧版原生响应 | [host-window:98](../tools/host-window.test.mjs#L98) |
+| WV-CANVAS | 旧 Android WebView · 画布 | 模拟拒绝双参数上下文、图案访问异常或快照为空 | 单参数重开，降级到直接拷贝，记录原因并释放可选缓存 | 模拟，待实测旧版原生画布 | [host-scene-adapters:77](../tools/host-scene-adapters.test.mjs#L77) |
+| WV-MASK | 旧 Android WebView · 画布禁用项 | 旧掩码禁止图案和 desynchronized | 不读图案，备用面仅传一个参数，从首个源画布拷至原点 | 模拟，待实测旧版限制 | [host-window:114](../tools/host-window.test.mjs#L114) |
+| CHROME | 桌面 Chrome | 检查显式提交方法及暂停后的失效 | 没有 flush 时直接绘制，恢复时重画 | 模拟，待实测正式客户端 | [resource-boundaries:93](../tools/resource-boundaries.test.mjs#L93) |
+| SAFARI | 桌面 Safari | 尝试打开已声明的 OPFS 目录 | 拒权时报告原因，回退至有上限的会话内存 | 模拟，待实测正式客户端与隐私模式 | [host-resource-lifecycle:274](../tools/host-resource-lifecycle.test.mjs#L274) |
+| FIREFOX | 桌面 Firefox | DOM 可见性和加载任务的取消 | 隐藏时取消未发布工作，丢缓存，保留当前对象 | 模拟，待实测正式客户端 | [host-capabilities:106](../tools/host-capabilities.test.mjs#L106) |
+<!-- host-matrix:end -->
+
+全文搜索仍能在锁定的 Canvas Boost 内看到原生调用，独立安装的技能模板也保留本地单次读取。基准夹具的提交计数、浏览器诊断包装、应用代理与生成物中的副本需分别核对。上游文件未修改。不能据自有运行层的封装宣称全仓仅剩一个调用点。
+
+### 既有引擎和模拟记录
+
 以下为 2026-12-26 至 27 日的本机验证，平台为 macOS arm64。WebKit 为 Playwright 引擎。Ink Web 为 Chromium 中运行的 SDK。无流路径使用实际 fetch 响应配合隐藏 body 的适配器。残片场景在测试目录写入摘要不符的单字节文件，再核对索引。受控残片不等同于设备断电。
 
 | 宿主 | 能力与回退 | 验证状态 |
@@ -103,6 +133,8 @@ export async function mount({ctx,draw,manifest,version,read,initial,events,onMod
 ## 复验与集成
 
 ```sh
+node --test tools/host-contract.test.mjs tools/host-mount.test.mjs tools/host-templates.test.mjs tools/host-matrix.test.mjs
+node --test tools/head-direction.test.mjs tools/eye-live-upload.test.mjs
 node --test tools/host-resource-lifecycle.test.mjs tools/gym-resource-cycle.test.mjs tools/host-scene-adapters.test.mjs
 node --expose-gc tools/host-resource-soak.mjs
 node --expose-gc tools/playback-soak.mjs
@@ -118,3 +150,57 @@ node examples/assets/demo.mjs
 - 资源分支三个专项在 Node 22.24.0 和 24.14.0 各通过 25 项。运行 `npm run soak:resources` 可复测真实慢跑分片与模拟 OPFS 快照，暖机 100 轮，再做 1,000 轮。每轮核对选择槽、缓存、队列、监听、持久用量 201,600 字节和离线 0 请求。每批显式 GC 后相对暖机采样的峰值增长门槛为堆 4 MiB、数组缓冲 1 MiB、RSS 64 MiB，仅用于本地回归。
 - `spatial`、RG 直出、eye-v3、showcase、sequence、hybrid、dynamic、motion、cube-lab 和 RG 对照页使用能力层。旧 replay 与 Gym 独立打包的共享模块清单均包含 `lib/host-capabilities.js`，分别使用 `submitContext` 和 `bindDisplay`。统计自有调用点时区分实际调用、注释、浏览器空操作的接口定义和上游快照。
 - Ink Web 0.21.1 本轮检查的 wx 模块未提供 `onMemoryWarning`、`onThermal` 或 `onLowPower`。仅消费应用明确提供的事件，未据电量猜测温控状态。设备端中断写入重启、1 小时与 4 小时续跑、温耗、AIX 体积及冷启动对比需单独验收。
+
+## 播放器的可选显示回调
+
+`createPlayback` 将可选的请求和取消端分开处理。挂载时只读取一次各自的访问器，Ink 词法绑定也遵守这个规则。直接传入的普通方法支持在同一挂载期内替换，包括实例覆盖原型。访问器或已绑定的 `probeTiming` 适配器需要销毁并重新挂载来切换来源。请勿在运行中将普通属性改写成单读访问器。请求端缺失或禁用时不读取消端。取值抛错或只有一端时只用定时器。注册调用抛错则通过原错误回调报告一次，定时器继续运行。直接传入宿主时，必需的时钟与定时器仍在调用时读取。
+
+同一请求方法可以更新配对的取消方法。请求方法一旦替换，旧句柄仍由注册时的取消方法释放。两端一起撤回时也遵守这个边界。过期回调仅凭私有票据进入，不能干扰新一代同号句柄。
+
+### Playback ownership and failure rules
+
+A visible running player owns one deadline and at most one rescue pulse.
+Hidden and paused players hold their clock. A paused cut/invalidation may
+paint once. Disposed is terminal. After three consecutive foreground
+failures both handles stop until an explicit play. A replacement, hide or
+disposal during a callback supersedes that callback and any later error.
+onError(error,{phase,frame,consecutive,fatal}) is optional. Reset/end/input
+are notifications, warm is speculative (disabled until reset on failure).
+A failed draw retries on the next tick. A failed submission observer cannot
+undo an already painted frame. An end notification never restarts the loop.
+Dispose fences callbacks before the final reset (the cache release hook).
+
+### Playback deadlines
+
+The player keeps one budget across cuts and timer replacements. A cut before
+the next slot replaces the pending frame and preserves the source clock.
+Repairing a lost surface and manually repainting a paused scene both remain
+synchronous. Neither operation may launch a second automatic drawing loop.
+
+On the power grid, a timer rounded up by less than 1 ms keeps the original
+deadline. A later wake buys one sample. A slow draw followed by a quick return
+can otherwise put 16 uploads in a rolling second even at exactly 15 Hz.
+Completion times can delay the next grid slot, never advance it.
+
+Keep small jitter on the old grid and rebase after a missed tick. Avoid a
+catch-up callback for each skipped row. A display-only host can wake one
+refresh late. Clamping each pulse to a fraction of a tick loses the original
+phase, so 44 Hz on a 60 Hz display can fall towards every second pulse.
+A performance ceiling must leave slower static sources alone after a cut.
+Keep the explicit power-hint grid. A single looping pose has no cut at each
+source period. Capping a live 40 Hz view at those cuts could raise it to
+60 Hz on a 60 Hz still.
+
+### Synchronous draw results
+
+The player checks ownership after reading each custom result field. It reads
+each requested value once. A cut while reading hit, poseKey or unchanged
+supersedes the old frame before the player records a submission. The draw
+itself may already have changed the host surface. The player cannot undo that
+write. A submission already reported to tracing or metrics stays counted
+when a later observer changes clips or disposes the player.
+
+An onSubmit observer receives the original distance value. Failure to read
+that value follows the existing observer failure policy. Distance required
+only for speculation and warmed belong to the warm path. Failure there disables
+speculation until reset and leaves the foreground clock running.

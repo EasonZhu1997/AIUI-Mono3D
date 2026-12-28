@@ -30,6 +30,7 @@
 
 ## 现有接口
 
+- [播放恢复和诊断](PLAYBACK-RECOVERY.md)新增两个可选入口 `aiui-mono3d/playback-checkpoint`、`aiui-mono3d/playback-trace`。已有 `play` 调用无需修改。`startMs` 只接受当前时间线内的有限非负值，不能同时使用 `preserveTime`。宿主缺少同步私有存储时按原方式从头播放。
 - JS 调用保留原有入口。以 [package.json](../package.json) 的 `exports` 和[公开导出](../lib/index.js)为准。使用 [loadMono3D](../lib/mono3d.js) 时同时更新 `assets/mono3d.wasm` 和 JS 包装器。直接调核心 Wasm 时用 `begin(scratch, scale, out)`，输出地址与 `finish` 相同。核心 1× 与 2× 最终均为 480 × 352。下方的角色内核有独立布局。
 - [defineScene](../lib/scene.js) 保留单层限制。原有 `camera`、`layers` 和 `hotspots` 可原样载入，现在还可设置图层 `id`、动作标记 `markers` 和触发器 `triggers`。多层、变换或裁剪仍用 `defineStage`。场景数据不执行脚本。见[交互与回退](INTERACTION.md)。
 - `createMono3DPlayer` 仍由调用方提供 `mount`。适配器需实现 `show`、`hide`、`pause`、`dispose`，沿用同一个调度器。添加动作触发器时还要提供 `selectClip`，动作标记依赖相应的 `tracks`。已有独立播放器可继续使用。

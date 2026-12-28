@@ -273,6 +273,42 @@ test('speculation errors restore both planes and do not stop foreground playback
   idle(host)
 })
 
+test('a disposed warm job cannot restore its front over a newly acquired Wasm instance',()=>{
+  for(const name of ['r2','b'])for(const mode of ['reuse','throw','grow','separate']){
+    const host=new Clock(),ctx=plane(),w=eyeKernel(name),target=mode==='separate'?eyeKernel(name):w
+    let next,expectedDepth,job
+    const old=createEyePlayback(ctx,{...w,present(...args){
+      const ptr=w.present(...args)
+      if(args[0]===116&&!next){
+        // Synchronous hand-off after the speculative render, before its
+        // caller gets control back. There is never a second live writer.
+        old.dispose()
+        if(mode==='grow')target.memory.grow(0)
+        next=createEyePlayback(ctx,target,{host,hz:48,yaw:Math.PI/2})
+        next.play(6)
+        job=host.timer
+        expectedDepth=Buffer.from(depth(target))
+        if(mode==='throw')throw Error('retired render')
+      }
+      return ptr
+    }},{host,hz:60,reuse:true})
+    try{
+      old.play({id:0,offsetMs:110*1000/60})
+      const cancelled=host.timer.fn
+      host.advance(84)
+      assert(next&&job)
+      cancelled()
+      assert.equal(host.timer,job)
+      assert(old.resourceStats().disposed&&!old.resourceStats().bytes)
+      assert(bytes(ctx.bytes).equals(Buffer.from(target.memory.buffer,eyeLayout.rgba,pixelBytes)),name+' '+mode+' color')
+      assert(depth(target).equals(expectedDepth),name+' '+mode+' depth')
+      host.wake()
+      assert.equal(next.stats().errors,0)
+      assert.equal(next.stats().submissions,2)
+    }finally{old.dispose();next?.dispose();idle(host)}
+  }
+})
+
 test('independent mixer restores its borrowed row even across memory replacement and interrupted fades',()=>{
   const host=new Clock(),w=eyeKernel(),blendWasm=eyeKernel('misa-eye-v3'),ctx=plane()
   const p=createEyePlayback(ctx,w,{host,hz:40,reuse:true,blendWasm})

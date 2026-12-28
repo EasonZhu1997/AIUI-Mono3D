@@ -4,6 +4,8 @@
 
 まず描画の担当を決めます。すでにループ、背景、HUD がある場合は描画関数を追加します。専用のコーチやメニューでは 1 つのプレーヤーに時計と画面送信を任せます。[スキル単体](../skills/aiui-mono3d/SKILL.ja.md)でも 4 種類のキャラクターを試せます。以下はローカルのリポジトリのルートで Node.js 22 または 24 を使う手順です。
 
+Ink では `createPlaybackCheckpoint` で再開位置を一度だけ保存し、`createPlayback` が返すプレーヤーの `play` に `startMs` を渡します。フォーカスを失ったときは `SceneCamera.setFocused(false)` を呼びます。`createPlaybackTrace` は診断時だけ有効にします。[再開、計測、検証の手順（中国語）](PLAYBACK-RECOVERY.md)を参照してください。
+
 ## 新しいページ
 
 この開発ブランチのソース一式を使います。ファイルの生成と検査には npm パッケージの事前インストール、AIX CLI、ブラウザーは不要です。リリース版 `v0.16.1` には `check-page.mjs`、3 つのテンプレート、[画質設定](../examples/stage-lab/QUALITY.md)、[単体のデバッグパネル](../examples/debug-panel/README.md)は含まれません。

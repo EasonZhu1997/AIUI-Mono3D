@@ -37,6 +37,7 @@ export function compareFiles(expected,actual,project=false){
 // Validate generated Ink before packing, also in the CLI-free profile suite.
 // The three R2 players share identical Wasm. Check their actual entry points.
 export function checkPlayer(page,profile,lang,modules){
+  assert(Buffer.byteLength(page)<=131072,'Ink page exceeds 128 KiB')
   const group=profile==='gym'?'misa-gym':profile==='taichi'?'misa-taichi':'misa-360'
   const ui=JSON.parse(readFileSync(new URL('../examples/characters/'+group+'/ui.json',import.meta.url)))
   const setup=page.match(/<script setup>(.*?)<\/script>/s),def=page.match(/<script def>(.*?)<\/script>/s)

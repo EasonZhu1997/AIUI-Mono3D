@@ -6,18 +6,32 @@ export default {
   data:{hint:''},
   onReady(){this.ready=true;this.draw()},
   onShow(){this.hidden=false;this.draw()},
-  onHide(){this.hidden=true;this.painted=false},
-  onUnload(){this.dead=true},
+  onHide(){this.hidden=true;this.painted=false;this.paint=null},
+  onUnload(){this.dead=true;this.paint=null},
   draw(){
-    if(this.dead||this.hidden||this.painted||!this.ready)return
+    if(this.dead||this.hidden||this.painted||this.paint||!this.ready)return
+    const job=this.paint={}
     try{
       const ctx=wx.createCanvasContext('stage')
+      if(this.paint!==job)return
       ctx.clearRect(0,0,480,352)
+      if(this.paint!==job)return
       createRunner(ctx,'misa').draw(0.2,0)
-      if(typeof ctx.flush==='function')ctx.flush()
+      if(this.paint!==job)return
+      // A native getter can hide, remount or destroy this page.
+      const {submit}=bindContext(ctx,globalThis,{createPattern:false,desynchronized:false,
+        putImageData:false,imageDataView:false,setTransform:false,fillRect:false,
+        drawImage:false,beginPath:false})
+      if(this.paint!==job)return
+      submit?.()
+      if(this.paint!==job)return
       this.painted=true
       this.setData({hint:''})
-    }catch{this.setData({hint:'Canvas error'})}
+    }catch{
+      if(this.paint===job)this.setData({hint:'Canvas error'})
+    }finally{
+      if(this.paint===job)this.paint=null
+    }
   }
 }
 </script>

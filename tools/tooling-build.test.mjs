@@ -86,7 +86,7 @@ function demo(t){
   symlinkSync(src('tools/vendor'),path('tools/vendor'),'junction')
   cpSync(src('lib'),path('lib'),{recursive:true})
   for(const file of ['demo.html','package.json','tools/demo.mjs','tools/bundle.mjs','tools/gym-bundle.mjs','tools/gym-entry.mjs',
-    'tools/horse-kernel.mjs','tools/profiles.mjs','tools/profiles.json','tools/quality-input.mjs','examples/replay.js','examples/replay.ink.in','examples/lab.html.in',
+    'tools/horse-kernel.mjs','tools/profiles.mjs','tools/profiles.json','tools/quality-input.mjs','examples/scanout.js','examples/replay.js','examples/replay.ink.in','examples/lab.html.in',
     'examples/orbit.js','examples/tubes.js'])copyFileSync(src(file),path(file))
   const pkg=JSON.parse(readFileSync(path('package.json')))
   const layout=demo=>writeFileSync(path('package.json'),JSON.stringify({...pkg,mono3d:{demo}}))

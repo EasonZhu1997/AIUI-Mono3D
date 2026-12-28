@@ -5,29 +5,64 @@ import wx from 'wx';
 const bytes=new Uint8Array(BINARY);
 const clock=()=>typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
 const pathTest=true;
+function cancelPulse(id){
+  if(id!=null)try{
+    if(typeof cancelAnimationFrame==='function')cancelAnimationFrame(id);
+  }catch{}
+}
 export default {
  data:{label:'准备中'},
- onReady(){
-   this.visible=true;
-   const canvas=wx.createCanvasContext('track');
-   orbitTest(bytes.buffer,canvas,clock,(i,n)=>this.setData({label:(i+1)+'/4   '+n}),pathTest).then(tick=>{
-     if(!this.visible)return;
+ onLoad(){this.generation=0;this.visible=true},
+ onReady(){this.ready=true;return this.open()},
+ onShow(){this.visible=true;if(this.ready)this.open()},
+ async open(){
+   if(!this.visible||this.running||this.done||this.dead)return;
+   this.running=true;
+   const token=++this.generation;
+   const valid=()=>this.visible&&!this.dead&&this.generation===token;
+   const fail=e=>{
+     if(!valid())return;
+     this.running=false;
+     this.setData({label:'加载失败'});
+     console.error(String(e));
+   };
+   try{
+     const canvas=wx.createCanvasContext('track');
+     const tick=await orbitTest(bytes.buffer,canvas,clock,(i,n)=>{
+       if(valid())this.setData({label:(i+1)+'/4   '+n});
+     },pathTest,{exclusive:true,retained:true,valid});
+     if(!valid())return;
      const beginAt=clock()+3000;
      console.log('MONO3D ready');
      const run=()=>{
-       if(!this.visible)return;
-       const t=clock(),result=t>=beginAt&&tick(t);
-       if(result){
-         for(const row of result)console.log('MONO3D '+JSON.stringify(row));
-         this.setData({label:'已结束'});return;
-       }
-       this.raf=requestAnimationFrame(run);
+       if(!valid())return;
+       this.raf=null;
+       try{
+         const t=clock(),result=t>=beginAt&&tick(t);
+         if(!valid())return;
+         if(result){
+           this.running=false;this.done=true;
+           for(const row of result)console.log('MONO3D '+JSON.stringify(row));
+           this.setData({label:'已结束'});return;
+         }
+         const id=requestAnimationFrame(run);
+         if(valid())this.raf=id;
+         else cancelPulse(id);
+       }catch(e){fail(e)}
      };
      run();
-   }).catch(e=>{if(this.visible)this.setData({label:'加载失败'});console.error(String(e))});
+   }catch(e){fail(e)}
  },
- onHide(){this.visible=false;if(this.raf!=null)cancelAnimationFrame(this.raf)},
- onUnload(){this.onHide()}
+ onHide(){
+   this.visible=false;this.generation++;
+   const id=this.raf,interrupted=this.running;
+   this.raf=null;this.running=false;
+   // A canceller may be missing, throw or synchronously show the page.
+   // The generation was retired before any host call. Never splice sessions.
+   cancelPulse(id);
+   if(interrupted)console.log('MONO3D interrupted');
+ },
+ onUnload(){this.dead=true;this.onHide()}
 }
 </script>
 <page><view class="body"><canvas id="track" class="plane" width="480" height="352"/><text class="title">Mono3D</text><text class="version">{{label}}</text></view></page>

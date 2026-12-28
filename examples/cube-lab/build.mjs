@@ -8,7 +8,8 @@ export const cubeModules=Object.freeze([
   'lib/mono3d.js','lib/matrix.js','lib/orientation.js','lib/camera.js','lib/input.js',
   'lib/stage-keys.js','lib/stage-input.js','lib/stage-data.js','lib/markers.js',
   'lib/host-capabilities.js','lib/playback-power.js','lib/scene.js','lib/pacing.js','lib/playback-metrics.js',
-  'lib/playback.js','examples/cube.js','examples/cube-lab/scene.js'
+  'lib/playback-jobs.js','lib/playback-deadlines.js','lib/playback.js',
+  'examples/cube.js','examples/scanout.js','examples/cube-lab/scene.js'
 ])
 
 export function cubePage(){

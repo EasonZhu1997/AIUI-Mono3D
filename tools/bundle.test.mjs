@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {runInNewContext} from 'node:vm'
-import {bundleModules} from './bundle.mjs'
+import {bundleModules,shareMemberKeys} from './bundle.mjs'
 
 test('multiline imports keep live aliases, reject missing exports and forbid writes',()=>{
   function bundle(source){
@@ -35,7 +35,7 @@ test('the demo builder rejects unsupported or missing imports before replacing a
     symlinkSync(new URL('../'+name,import.meta.url),join(cwd,name),'junction')
   for(const file of ['tools/demo.mjs','tools/bundle.mjs','tools/gym-bundle.mjs','tools/gym-entry.mjs','assets/mono3d.wasm','tools/horse-kernel.mjs',
     'package.json','tools/profiles.mjs','tools/profiles.json','tools/quality-input.mjs','assets/brand/mark.svg','assets/brand/mono3d-dark.svg','demo.html',
-    'examples/replay.js','examples/replay.ink.in','examples/lab.html.in','examples/orbit.js',
+    'examples/scanout.js','examples/replay.js','examples/replay.ink.in','examples/lab.html.in','examples/orbit.js',
     'examples/tubes.js']){
     const src=new URL('../'+file,import.meta.url)
     if(existsSync(src))copyFileSync(src,join(cwd,file))
@@ -63,4 +63,46 @@ test('the demo builder rejects unsupported or missing imports before replacing a
   assert.notEqual(result.status,0)
   assert.match(result.stderr,/Expected one horse kernel/)
   for(const file of outputs)assert.equal(readFileSync(file,'utf8'),'previous')
+})
+
+test('tight standalone pages share only member spellings and preserve receiver, reads and writes',()=>{
+  const source=`
+    const $0=1,events=[]
+    const target={
+      value:$0, get somethingLong(){events.push(this.value);return this},
+      set somethingLong(x){this.value=x},
+      incrementValue(){this.value++}
+    }
+    ${'target.somethingLong.incrementValue();'.repeat(9)}
+    target.somethingLong=42
+    const other=null
+    events.push(target['value'],other?.somethingLong,'target.somethingLong')
+    JSON.stringify(events)`
+  const small=shareMemberKeys(source,75)
+  assert(small.length<=source.length-75)
+  assert(small.includes('other?.somethingLong'))
+  assert(small.includes("'target.somethingLong'"))
+  assert.equal(runInNewContext(small),runInNewContext(source))
+  assert.equal(shareMemberKeys(source,source.length),source)
+})
+
+test('standalone host reads only its declared private helper through the same loader',()=>{
+  const host='lib/host-capabilities.js',part='lib/host-submit.js'
+  const files=Object.freeze([host]),reads=[]
+  const build=(source,inputs=files)=>bundleModules(inputs,[],{load(name){
+    reads.push(name)
+    if(name===host)return source
+    if(name===part)return 'export function bindFrame(){return 5}'
+    throw Error('unexpected load')
+  }})
+  const code="import {bindFrame} from './host-submit.js'; export function bindSubmission(){return bindFrame()}"
+  for(const list of [files,[host,part]]){
+    assert.equal(runInNewContext(build(code,list)+'\nbindSubmission()'),5)
+    assert.deepEqual(reads.splice(0),[host,part])
+  }
+  build('export function bindSubmission(){}')
+  assert.deepEqual(reads.splice(0),[host])
+  assert.throws(()=>build(code.replace('host-submit.js','unknown.js')),/unresolved import/)
+  assert.deepEqual(reads.splice(0),[host])
+  assert.throws(()=>build(code,[host,part,part]),/Duplicate/)
 })

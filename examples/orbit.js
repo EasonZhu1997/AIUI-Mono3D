@@ -40,16 +40,18 @@ export async function createOrbit(bytes){
     return {mesh,source:vertices,work:new Float32Array(memory.buffer,4096,vertices.length)};
   }));
   const lens=focalFor();
-  return {pixels:core.pixels,memory,triangles:detail.map(parts=>
+  return {get pixels(){return core.pixels},memory,triangles:detail.map(parts=>
     parts.reduce((n,p)=>n+p.mesh.length/3,0)),
     draw(seconds,lean=true,yaw=0){
       const view=transform(0,0,0,0,yaw);
       core.begin();
       let i=0;
-      for(const {mesh,work,source} of detail[lean?1:0]){
+      for(const part of detail[lean?1:0]){
+        const {mesh,source}=part;
+        if(part.work.buffer!==memory.buffer)part.work=new Float32Array(memory.buffer,mesh.vertices,source.length);
         // A projection overwrites its working vertices. Immutable object
         // coordinates and the output image stay allocated across frames.
-        work.set(source);
+        part.work.set(source);
         const local=pose(i,seconds);
         core.draw(mesh,product(view,local),lens);
         i++;

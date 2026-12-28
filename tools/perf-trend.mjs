@@ -10,6 +10,7 @@ import {median} from './bench-report.mjs'
 import {checkArchive} from './bench-all.mjs'
 
 const host=['platform','arch','release','cpu','node']
+const revision=/^(?!0{40}$)[a-f0-9]{40}$/
 const warnAbovePercent=10,failAbovePercent=20
 const minSamples=20,maxSpreadPercent=10
 const minimum=Object.freeze({horseRounds:3,reusePairs:6,pairedRounds:5,timerMs:5000})
@@ -32,6 +33,11 @@ function count(n,name){
 }
 function comparable(ok,name){
   if(!ok)throw Object.assign(Error('Mismatched '+name),{state:'incomparable'})
+}
+function distinctRevisions(base,head){
+  assert.match(base,revision,'Missing or invalid baseline revision')
+  assert.match(head,revision,'Missing or invalid current revision')
+  comparable(base!==head,'revisions (same commit on both sides)')
 }
 const matching=(a,b,name)=>comparable(isDeepStrictEqual(a,b),name)
 function identical(a,b,fields){
@@ -64,6 +70,11 @@ const horseKey=r=>typeof r.view==='string'&&typeof r.sample==='string'&&r.view&&
 export function trend(base,head){
   identical(base,head,['format','benchmark',...host])
   assert.equal(base.format,1,'Unknown benchmark format')
+  // The arithmetic API also accepts unlabelled, in-memory samples. Archives
+  // and both file-based entry points always require commit identities.
+  if(base.revision!==undefined||head.revision!==undefined)distinctRevisions(base.revision,head.revision)
+  for(const key of ['tier','profile','scale','workload','trace','kernels','width','height','hz','sourceHz'])
+    matching(base[key],head[key],key)
   const metrics=[]
   function compare(rows,other,key,check){
     const a=keyed(rows,key),b=keyed(other,key)
@@ -92,7 +103,6 @@ export function trend(base,head){
     })
   }else if(base.benchmark==='eye-playback'){
     identical(base,head,['width','height','hz','sourceHz','kernels'])
-    matching(head.trace,base.trace,'input trace')
     for(const mode of ['r2','b']){
       const a=base.wall[mode].stats,b=head.wall[mode].stats
       const rate=s=>{
@@ -253,7 +263,6 @@ function pairedMetrics(data){
   return metrics
 }
 
-const revision=/^[a-f0-9]{40}$/
 function source(dir){
   const stat=path=>lstatSync(path,{throwIfNoEntry:false})
   assert.ok(dir&&stat(dir)?.isDirectory(),'Expected an artifact directory')
@@ -285,9 +294,6 @@ function compareReports(head,base){
   const after=inspect(head)
   if(!base)return []
   const before=inspect(base)
-  assert.ok(base.revision!==head.revision||base.at!==head.at,'Same observation on both sides')
-  for(const key of ['tier','profile','scale','workload','trace','kernels','width','height','hz','sourceHz'])
-    matching(base[key],head[key],key)
   if(benchmark==='horse-cpu')matching(base.rounds.length,head.rounds.length,'rounds')
   if(benchmark==='eye-playback'){
     for(const name of Object.keys(base.fixed)){
@@ -330,7 +336,7 @@ export function performanceReport(dir,baseDir,enforce=false){
         if(benchmark==='paired-runtime'){
           result.baseline=data.baselineRevision
           if(data.baselineRevision!==null){
-            assert.match(data.baselineRevision,revision,'Missing or invalid BASELINE_SHA')
+            distinctRevisions(data.baselineRevision,data.revision)
             if(expectedBase)matching(expectedBase,data.baselineRevision,'paired baselineRevision')
           }
           const metrics=pairedMetrics(data)
@@ -349,10 +355,13 @@ export function performanceReport(dir,baseDir,enforce=false){
     }
   }catch(error){reports.push(problem(error))}
   const state=stateOf(reports)
-  const invalid=['invalid','incomparable','not-run'].includes(state)
   const blocking=reports.some(r=>r.metrics?.some(m=>m.status==='fail'))
-  const partial=reports.some(r=>!r.metrics?.length)
-  return {format:1,benchmark:'performance-trend',policy,state,partial,exitCode:invalid?2:blocking?1:0,reports}
+  const compared=reports.filter(r=>r.metrics?.length).length
+  const partial=compared!==series.length
+  const comparison=!compared?'not-compared':partial?'partial':'complete'
+  const invalid=['invalid','incomparable','not-run'].includes(state)||(enforce&&!compared)
+  return {format:1,benchmark:'performance-trend',policy,state,comparison,partial,
+    exitCode:invalid?2:blocking?1:0,reports}
 }
 
 // Early Node 22 lacks import.meta.main. argv keeps links that ESM resolves.
@@ -362,7 +371,7 @@ if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve
     enforce:{type:'boolean'},report:{type:'string'},base:{type:'string'}}})
   if(values.report!==undefined&&!positionals.length){
     const summary=performanceReport(values.report,values.base,values.enforce)
-    console.error('Node performance',summary.state,values.enforce?'enforced':'advisory',
+    console.error('Node performance',summary.comparison,summary.state,values.enforce?'enforced':'advisory',
       '(warn >'+warnAbovePercent+'%, stable failure >'+failAbovePercent+'%)')
     for(const r of summary.reports){
       console.error(r.file??'input',r.state,r.reason??(r.baseline&&r.current?r.baseline+' -> '+r.current:''))
@@ -374,8 +383,17 @@ if(import.meta.main??(entryURL&&(entryURL===import.meta.url||import.meta.resolve
   }else{
     if(positionals.length!==2||values.base!==undefined||values.report!==undefined)
       throw Error('node tools/perf-trend.mjs (BASE.json CURRENT.json | --report DIR [--base DIR]) [--enforce]')
-    const summary=trend(...positionals.map(file=>JSON.parse(readFileSync(file,'utf8'))))
-    console.log(JSON.stringify(summary,null,2))
-    if(values.enforce&&summary.status==='fail')process.exitCode=1
+    try{
+      const [base,head]=positionals.map(file=>JSON.parse(readFileSync(file,'utf8')))
+      distinctRevisions(base.revision,head.revision)
+      const summary=trend(base,head)
+      console.log(JSON.stringify(summary,null,2))
+      if(values.enforce&&summary.status==='fail')process.exitCode=1
+    }catch(error){
+      const result=problem(error)
+      console.error('Node performance not-compared',result.reason)
+      console.log(JSON.stringify({...result,comparison:'not-compared',status:null,metrics:[],exitCode:2}))
+      process.exitCode=2
+    }
   }
 }

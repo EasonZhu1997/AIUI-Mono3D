@@ -20,7 +20,8 @@ test('relative trends enforce only strictly over 20%, and only on request',t=>{
   assert.equal(trend(horse(1.5),horse(1.800001)).status,'fail')
   const dir=mkdtempSync(join(tmpdir(),'mono3d-trend-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  for(const n of [100,120,121])writeFileSync(join(dir,String(n)),JSON.stringify(horse(n)))
+  for(const n of [100,120,121])writeFileSync(join(dir,String(n)),
+    JSON.stringify({...horse(n),revision:(n===100?'a':'b').repeat(40)}))
   const run=(...args)=>spawnSync(process.execPath,[fileURLToPath(new URL('./perf-trend.mjs',import.meta.url)),
     '100',...args],{cwd:dir,encoding:'utf8'})
   const advisory=run('121')
@@ -109,6 +110,56 @@ function samples(p95){
   return {...horse(1),...meta,rows,rounds:[1,2,3].map(()=>structuredClone(rows))}
 }
 const current=data=>({...data,revision:'b'.repeat(40)})
+test('a capture with no baseline is explicitly unpaired and cannot satisfy --enforce',t=>{
+  const {head,write}=folders(t)
+  write(head,'horse.json',current(samples(1)))
+  const capture=run(head)
+  assert.equal(capture.status,0,capture.stderr)
+  const summary=JSON.parse(capture.stdout)
+  assert.equal(summary.state,'no-baseline')
+  assert.equal(summary.comparison,'not-compared')
+  assert.deepEqual(section(summary,'horse-cpu').metrics,[])
+  assert.equal(run(head,'--enforce').status,2)
+  write(head,'paired.json',{...read('paired.json'),...current(meta),baselineRevision:null})
+  assert.equal(performanceReport(head,undefined,true).exitCode,2)
+})
+test('timestamps, copied reports and zero SHAs cannot manufacture a revision comparison',t=>{
+  const {head,base,write}=folders(t)
+  const data=samples(1)
+  assert.throws(()=>trend(data,structuredClone(data)),/same commit/)
+  write(head,'horse.json',data)
+  write(base,'horse.json',{...data,at:'2026-02-01T00:00:00Z'})
+  const self=performanceReport(head,base)
+  assert.equal(self.exitCode,2)
+  assert.equal(self.comparison,'not-compared')
+  assert.deepEqual(section(self,'horse-cpu').metrics,[])
+  const pair=(a,b)=>spawnSync(process.execPath,[cli,join(a,'horse.json'),join(b,'horse.json'),'--enforce'],
+    {encoding:'utf8'})
+  assert.equal(pair(head,head).status,2)
+  assert.equal(pair(head,base).status,2)
+  write(base,'horse.json',{...data,revision:null})
+  assert.equal(pair(base,head).status,2)
+  write(base,'horse.json',{...current(data),profile:'other'})
+  assert.equal(pair(base,head).status,2)
+  write(head,'horse.json',read('horse.json'))
+  const paired=read('paired.json')
+  for(const baselineRevision of [paired.revision,'0'.repeat(40)]){
+    write(head,'paired.json',{...paired,baselineRevision})
+    const report=performanceReport(head)
+    assert.equal(report.exitCode,2)
+    assert.deepEqual(section(report,'paired-runtime').metrics,[])
+  }
+  write(head,'paired.json',paired)
+  assert.equal(performanceReport(head).comparison,'partial')
+})
+test('a labelled baseline cannot resolve to the current source directory',()=>{
+  const result=spawnSync(process.execPath,['tools/compare-runtime.mjs','.','--json'],{
+    cwd:new URL('../',import.meta.url),encoding:'utf8',
+    env:{...process.env,BASELINE_SHA:'a'.repeat(40),GITHUB_SHA:'b'.repeat(40)}})
+  assert.equal(result.status,1)
+  assert.match(result.stderr,/Baseline is the current checkout/)
+  assert.equal(result.stdout,'')
+})
 test('stable repeated reports apply strict boundaries only with explicit enforcement',t=>{
   const {base,head,write}=folders(t)
   write(base,'horse.json',samples(1))

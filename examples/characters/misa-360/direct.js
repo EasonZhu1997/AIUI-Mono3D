@@ -1,21 +1,33 @@
-import {Misa360} from './misa.js'
+import {Misa360,misaLayout} from './misa.js'
 
 // cpu.ts present(save) always leaves the complete color and depth planes.
 // save requests a packed crop. On extreme projections either call can return
 // a guarded band or zero (full frame). Keep both consumers on the same ABI.
-export const eyeLayout=Object.freeze({width:480,height:352,rgba:960000,depth:280000,
+export const eyeLayout=Object.freeze({...misaLayout,
   box:74000,packed:2540000,bandX:144,bandWidth:192})
 const eyeBand=Object.freeze({x:eyeLayout.bandX,y:0,w:eyeLayout.bandWidth,h:eyeLayout.height})
 const stripLimit=4*1024*1024
 const directLimit=32*1024*1024
 
-function eyeBounds(ptr,box,save,rect){
+// requestCrop only permits a rectangle. Either request can produce a band
+// or the full plane. No other return value is a pixel address.
+function presentEye(wasm,row,yaw,pitch,zoom,requestCrop){
+  const ptr=wasm.present(row,Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch),zoom,requestCrop)
+  if(ptr===0||ptr===eyeLayout.packed||(requestCrop&&ptr===eyeLayout.box))return ptr
+  throw RangeError('Unexpected eye present address')
+}
+
+function eyeBounds(ptr,box,rect){
+  if(box.length!==4)throw RangeError('Eye rectangle detached')
   if(ptr===0)return
-  if(ptr===eyeLayout.packed)return eyeBand
-  if(!save||ptr!==eyeLayout.box)throw RangeError('Unexpected eye present address')
+  if(ptr===eyeLayout.packed){
+    if(eyeLayout.packed+4*eyeBand.w*eyeBand.h>box.buffer.byteLength)throw RangeError('Eye band storage')
+    return eyeBand
+  }
   const x=box[0],y=box[1],w=box[2],h=box[3]
   if(x<0||y<0||w<1||h<1||x+w>eyeLayout.width||y+h>eyeLayout.height||w*h>eyeBand.w*eyeBand.h)
     throw RangeError('Invalid eye rectangle')
+  if(eyeLayout.packed+4*w*h>box.buffer.byteLength)throw RangeError('Eye rectangle storage')
   rect.x=x;rect.y=y;rect.w=w;rect.h=h
   return rect
 }
@@ -25,12 +37,13 @@ function eyeBounds(ptr,box,save,rect){
 // Retained mode requires exclusive planes AND a persistent canvas. Invalidate
 // on any outside write, context loss, or detour through another renderer.
 export class EyeRaster {
-  constructor(ctx,wasm,cache,{retained=false,ImageData=null}={}){
+  constructor(ctx,wasm,cache,{retained=false,ImageData=null,delayed=false}={}){
     this.ctx=ctx
     this.wasm=wasm
     this.cache=cache
     this.retained=retained===true
-    this.ImageData=ImageData
+    this.delayed=delayed===true
+    this.ImageData=this.delayed?null:ImageData
     this.camera=[0,0,1]
     // present(save) has already packed the color crop. Only this exact
     // descriptor lends its temporary output to the synchronous cache save.
@@ -75,24 +88,27 @@ export class EyeRaster {
     }
     this.render=()=>{
       const camera=this.camera,a=camera[0],p=camera[1],token=this.epoch
-      const ptr=this.wasm.present(this.row,Math.cos(a),Math.sin(a),Math.cos(p),Math.sin(p),camera[2],true)
+      const ptr=presentEye(this.wasm,this.row,a,p,camera[2],true)
       if(token!==this.epoch)return
-      const bounds=eyeBounds(ptr,this.box,true,this.rect)
+      const bounds=eyeBounds(ptr,this.box,this.rect)
       return bounds===eyeBand?Object.assign(this.rect,eyeBand):bounds
     }
   }
   set(frame,yaw,pitch,zoom){
     const id=frame?.clip?.id,row=frame?.row
     if(!Number.isInteger(id)||id<0||id>7||!Number.isInteger(row)||row<0||row>=(id===7?300:150)||
-       !Number.isFinite(zoom)||zoom<=0||zoom>4)return false
+       !Number.isFinite(yaw)||!Number.isFinite(pitch)||!Number.isFinite(zoom)||zoom<=0||zoom>4)return false
     const {wasm,ctx}=this,mem=wasm.memory.buffer
     const {width,height,rgba,depth,box}=eyeLayout
-    if(this.pixels?.buffer!==mem||this.state.geometry!==wasm||this.state.generation!==ctx){
-      this.pixels=new Uint8ClampedArray(mem,rgba,width*height*4)
-      this.box=new Int32Array(mem,box,4)
-      this.state={width,packedRect:this.rect,cropPicture:this.cropPicture,
+    if(this.pixels?.buffer!==mem||!this.pixels.byteLength||this.state.geometry!==wasm||this.state.generation!==ctx){
+      const pixels=new Uint8ClampedArray(mem,rgba,width*height*4)
+      const bounds=new Int32Array(mem,box,4)
+      const state={width,packedRect:this.rect,cropPicture:this.cropPicture,
         rgba:new Uint32Array(mem,rgba,width*height),depth:new Uint32Array(mem,depth,width*height),
         camera:this.camera,geometry:wasm,material:wasm,lighting:wasm,depthState:wasm,generation:ctx}
+      this.pixels=pixels
+      this.box=bounds
+      this.state=state
       this.picture=this.owners=this.uploadView=this.fullData=null
       this.cropped=false
       this.valid=false
@@ -119,12 +135,13 @@ export class EyeRaster {
     if(result.unchanged)this.skips++
     else{
       const saved=this.cache.front
-      // A new snapshot can replace a private retained surface only after
-      // a successful native hit and only if it covers all prior ink. No
-      // new clears or probes on zero-hit streams and public canvases.
+      // The adaptive live path already clears public surfaces and uploads a
+      // crop. Use the same policy for a newly admitted native color snapshot
+      // instead of also filling and submitting a second, full-size image.
+      // Legacy admission keeps its existing clear and upload policy.
       const covered=retained&&prior&&saved?.picture&&prior.x>=saved.x&&prior.y>=saved.y&&
         prior.x+prior.w<=saved.x+saved.w&&prior.y+prior.h<=saved.y+saved.h
-      const useCrop=result.hit?prior!==saved||result.distance||this.cropped:covered&&this.cropReady
+      const useCrop=this.cache.adaptive||(result.hit?prior!==saved||result.distance||this.cropped:covered&&this.cropReady)
       const native=useCrop&&saved?.picture?.data
       if(native&&native.buffer===saved.rgba.buffer&&native.byteLength===saved.rgba.byteLength&&
          typeof this.ctx.clearRect==='function'){
@@ -166,7 +183,8 @@ export class EyeRaster {
     const token=this.epoch
     this.ctx.putImageData(this.picture,0,0)
     if(token!==this.epoch)return
-    if(data.byteLength===0)this.picture=null
+    // Unlike immutable saved crops this full image is mutable scratch.
+    if(this.delayed||data.byteLength===0)this.picture=null
     this.fullData=this.picture?.data===data?data:null
   }
   upload(saved,partial){
@@ -243,6 +261,27 @@ export class EyeRaster {
   }
 }
 
+// Host methods may themselves be accessors. Check ownership after lookup
+// as well as after the call. A successor may already own this same canvas.
+function directPut(actor,token,ctx,pic,x,y){
+  const put=ctx.putImageData
+  if(token!==actor.epoch)return false
+  put.call(ctx,pic,x,y)
+  return token===actor.epoch
+}
+
+// Native ImageData access can synchronously replace the owner, including
+// on the post-upload check. Never debit the successor's cache.
+function validateStill(actor,row,rect,token){
+  const valid=rect.data.byteLength&&rect.pic.data===rect.data
+  if(token!==actor.epoch)return false
+  if(!valid){
+    actor.saved[row]=null
+    actor.used-=rect.w*rect.h*4
+  }
+  return true
+}
+
 // For a dedicated 480 × 352 stage, never for partially owned / shared surfaces.
 // Shrinking to the guarded band clears both old margins once. The band itself
 // includes transparent pixels from the full, freshly cleared render.
@@ -275,12 +314,12 @@ export class DirectMisa extends Misa360 {
   }
   dispose(){
     this.pressure()
-    this.wasm=null
+    this.wasm=this.liveView=null
   }
   invalidate(){
     // Misa360.resize calls this override during construction.
-    this.epoch=(this.epoch??0)+1
     super.invalidate()
+    this.liveView?.reset()
     this.direct=false
     this.saved=null
     this.clip=-1
@@ -386,20 +425,21 @@ export class DirectMisa extends Misa360 {
       return super.paint(ctx,index,seconds,yaw,pitch,zoom,x,y)
     }
     if(ctx!==this.canvas||!this.direct||this.pixels?.buffer!==this.wasm.memory.buffer){
-      if(ctx!==this.canvas)this.noStrips=false
+      if(ctx!==this.canvas)this.noStrips=this.noStills=false
       this.invalidate();this.canvas=ctx;this.direct=true
     }
     // A clear may already have presented a newer frame when it returns.
     const token=++this.epoch,k=this.sample(index,seconds,yaw,pitch,zoom),wasm=this.wasm
-    const canClear=typeof ctx.clearRect==='function'
-    const turning=canClear&&this.turnStrips===true&&this.clip===index&&this.scale===zoom&&this.camera!==yaw&&!this.blocked&&!this.noStrips
+    const clear=ctx.clearRect,canClear=typeof clear==='function'
+    if(token!==this.epoch)return false
+    const turning=canClear&&this.turnStrips===true&&!this.delayed&&this.clip===index&&this.scale===zoom&&this.camera!==yaw&&!this.blocked&&!this.noStrips
     // Live crops are upload scratch only. Never reuse a picture as evidence
     // of a pose or skip a render, including on repeated and turning rows.
     const live=canClear&&this.liveCrop&&!this.blocked&&!turning
     if(this.clip!==index||this.camera!==yaw||this.elevation!==pitch||this.scale!==zoom){
       this.clip=index;this.camera=yaw;this.elevation=pitch;this.scale=zoom
       this.runLength=0;this.saved=null;this.used=0
-    }else if(canClear&&!this.liveOnly&&!this.blocked&&++this.runLength===4&&index!==7){
+    }else if(canClear&&!this.liveOnly&&!this.blocked&&!this.noStills&&++this.runLength===4&&index!==7){
       // At most 150 exact camera + pose states. A 300-row clip uses the
       // live path to avoid a half-filled cache and irregular presentation.
       this.saved=new Array(150)
@@ -407,28 +447,53 @@ export class DirectMisa extends Misa360 {
     if(!turning&&this.strips)this.resetStrips()
     const row=k-index*150
     let rect=canClear&&this.saved&&this.saved[row],offset=0
+    if(rect){
+      if(!validateStill(this,row,rect,token))return false
+      rect=this.saved[row]
+    }
     this.recalled=!!rect
     if(!rect){
       const crop=turning||live||(canClear&&!!this.saved)
-      offset=wasm.present(k,Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch),zoom,crop)
+      offset=presentEye(wasm,k,yaw,pitch,zoom,crop)
+      if(token!==this.epoch)return false
       const mem=wasm.memory.buffer
-      if(!this.pixels||this.pixels.buffer!==mem||this.pixels.byteOffset!==eyeLayout.rgba){
-        this.pixels=new Uint8ClampedArray(mem,eyeLayout.rgba,480*352*4)
+      if(!this.pixels||this.pixels.buffer!==mem||this.pixels.byteOffset!==eyeLayout.rgba||this.box?.buffer!==mem){
+        const pixels=new Uint8ClampedArray(mem,eyeLayout.rgba,eyeLayout.width*eyeLayout.height*4)
         this.box=new Int32Array(mem,eyeLayout.box,4)
+        this.pixels=pixels
         this.rect={}
       }
-      const bounds=eyeBounds(offset,this.box,crop,this.rect)
+      const bounds=eyeBounds(offset,this.box,this.rect)
       // Even present(false) may return a band. Without a clear operation
       // only the complete, freshly rendered plane can replace old margins.
       if(!canClear)offset=0
-      else if(turning&&offset===eyeLayout.box){
+      // Saved entries outlive this call and must own their pixels. Only a
+      // live frame can borrow the guarded band, packed crop or full plane.
+      if(!this.saved&&!turning&&this.liveView?.active){
+        const w=offset?bounds.w:this.width,h=offset?bounds.h:this.height
+        if(offset&&(live||!this.narrow))clear.call(ctx,0,0,this.width,this.height)
+        if(token!==this.epoch)return false
+        const bytes=w*h*4,buffer=wasm.memory.buffer
+        if(offset){
+          if(this.region?.buffer!==buffer||this.region.length!==bytes)
+            this.region=new Uint8ClampedArray(buffer,eyeLayout.packed,bytes)
+        }else if(this.pixels.buffer!==buffer)this.pixels=new Uint8ClampedArray(buffer,eyeLayout.rgba,bytes)
+        if(this.liveView.put(offset?this.region:this.pixels,w,h,offset?bounds.x:0,offset?bounds.y:0,token)){
+          if(token!==this.epoch)return false
+          this.prev=null
+          this.narrow=offset===eyeLayout.packed
+          return true
+        }
+      }
+      if(turning&&offset===eyeLayout.box){
         if(this.paintStrip(ctx,mem,bounds))return true
         if(token!==this.epoch)return false
         offset=0
       }else if(offset===eyeLayout.box){
         const {x:left,y:top,w,h}=bounds,bytes=w*h*4
-        const prior=live&&this.prev
+        const prior=live&&!this.delayed&&this.prev
         let pic=prior?.w===w&&prior.h===h&&prior.pic.data?.byteLength===bytes?prior.pic:null
+        if(token!==this.epoch)return false
         try{pic??=ctx.createImageData(w,h)}
         catch(error){
           if(token!==this.epoch)throw error
@@ -442,11 +507,28 @@ export class DirectMisa extends Misa360 {
         }
         if(token!==this.epoch)return false
         if(!this.blocked){
+          const data=pic.data
+          if(token!==this.epoch)return false
+          const saved=this.saved
+          // Some hosts lend different views of the same native storage.
+          // One write can corrupt a previously saved row. Check only on
+          // admission, bounded by this clip's 150 slots, never on a hit.
+          const unsafe=saved&&(!ArrayBuffer.isView(data)||data.byteLength!==bytes||data.buffer.byteLength!==bytes||
+             data!==pic.data||saved.some(entry=>entry?.data.buffer===data.buffer))
+          if(token!==this.epoch)return false
+          if(unsafe){
+            this.noStills=true
+            this.saved=null
+            this.used=0
+          }
+          const copy=data.set
+          if(token!==this.epoch)return false
+          // A getter can renew the fixed heap without replacing the owner.
           if(!this.region||this.region.buffer!==wasm.memory.buffer||this.region.length!==bytes)
             this.region=new Uint8ClampedArray(wasm.memory.buffer,eyeLayout.packed,bytes)
-          pic.data.set(this.region)
+          copy.call(data,this.region)
           if(token!==this.epoch)return false
-          rect={left,top,w,h,pic}
+          rect={left,top,w,h,pic,data}
           if(this.saved&&this.used+bytes<=directLimit){
             this.saved[row]=rect
             this.used+=bytes
@@ -460,10 +542,10 @@ export class DirectMisa extends Misa360 {
     if(rect){
       const old=this.prev
       if((live&&!this.retained)||!old||old.left<rect.left||old.top<rect.top||old.left+old.w>rect.left+rect.w||old.top+old.h>rect.top+rect.h)
-        ctx.clearRect(0,0,480,352)
+        clear.call(ctx,0,0,480,352)
       if(token!==this.epoch)return false
-      ctx.putImageData(rect.pic,rect.left,rect.top)
-      if(token!==this.epoch)return false
+      if(!directPut(this,token,ctx,rect.pic,rect.left,rect.top))return false
+      if(this.saved?.[row]===rect&&!validateStill(this,row,rect,token))return false
       this.prev=rect
       this.pic=rect.pic
       this.narrow=false
@@ -471,27 +553,32 @@ export class DirectMisa extends Misa360 {
     }
     this.prev=null
     if(offset&&(!this.narrow||(this.liveCrop&&!this.retained))){
-      ctx.clearRect(0,0,480,352)
+      clear.call(ctx,0,0,480,352)
       if(token!==this.epoch)return false
     }
     const pic=offset?this.bandPic??ctx.createImageData(eyeBand.w,eyeBand.h):
       this.fullPic??ctx.createImageData(480,352)
+    if(token!==this.epoch)return false
+    const data=pic.data
+    if(token!==this.epoch)return false
+    const copy=data.set
     if(token!==this.epoch)return false
     const mem=wasm.memory.buffer
     if(offset){
       this.bandPic=pic
       if(!this.region||this.region.buffer!==mem||this.region.length!==eyeBand.w*eyeBand.h*4)
         this.region=new Uint8ClampedArray(mem,offset,eyeBand.w*eyeBand.h*4)
-      pic.data.set(this.region)
+      copy.call(data,this.region)
     }else{
       this.fullPic=pic
       if(this.pixels.buffer!==mem)this.pixels=new Uint8ClampedArray(mem,eyeLayout.rgba,480*352*4)
-      pic.data.set(this.pixels)
+      copy.call(data,this.pixels)
     }
     if(token!==this.epoch)return false
-    ctx.putImageData(pic,offset?eyeBand.x:0,0)
+    if(!directPut(this,token,ctx,pic,offset?eyeBand.x:0,0))return false
+    const consumed=this.delayed||pic.data.byteLength===0
     if(token!==this.epoch)return false
-    if(pic.data.byteLength===0){
+    if(consumed){
       if(offset)this.bandPic=null
       else this.fullPic=null
       this.pic=null

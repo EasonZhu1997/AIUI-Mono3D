@@ -4,23 +4,49 @@ import wx from 'wx'
 import model from '../../assets/misa360.wasm'
 // ENGINE
 const ui=/* LOCALE */null
+// A host can keep a cancelled callback or reuse its numeric handle. Give
+// the callback only a detachable ticket, never the page or its next wait.
+function delayedOpen(ticket){
+  return ()=>{
+    const page=ticket.page
+    if(!page||page.wait!==ticket)return
+    ticket.page=page.wait=null
+    page.open()
+  }
+}
+function cancelOpen(page){
+  const ticket=page.wait
+  if(!ticket)return
+  ticket.page=page.wait=null
+  if('id' in ticket)try{clearTimeout(ticket.id)}catch{}
+}
 export default {
   data:{name:'Misa eye-v3',angle:'0°',hint:ui.hint},
   onShow(){
+    if(this.dead||this.visible)return
     this.visible=true
+    this.point??=createPlaybackCheckpoint(wx,{profile:/* RESUME */null,durationMs:48000})
+    this.point.show()
+    if(!this.visible||this.dead)return
     if(this.loop)this.loop.show()
-    else if(!this.wait)this.wait=setTimeout(()=>this.open(),150)
+    else if(!this.wait&&!this.loading){
+      const ticket=this.wait={page:this}
+      try{ticket.id=setTimeout(delayedOpen(ticket),150)}
+      catch(e){if(this.wait===ticket)cancelOpen(this);throw e}
+      // A hide can re-enter setTimeout before it returns a handle.
+      if(!ticket.page&&this.wait?.id!==ticket.id)try{clearTimeout(ticket.id)}catch{}
+    }
   },
   onReady(){this.open()},
   async open(){
-    if(this.wait!=null)clearTimeout(this.wait)
-    this.wait=null
-    if(!this.visible||this.dead||this.loop||this.loading)return
+    cancelOpen(this)
+    if(!this.visible||this.dead||this.wait||this.loop||this.loading)return
     this.loading=true
     try{
       const result=await WebAssembly.instantiate(await model.arrayBuffer(),{})
       if(!this.visible||this.dead)return
       const ctx=wx.createCanvasContext('stage')
+      if(!this.visible||this.dead)return
       if(!ctx)throw Error('Canvas')
       this.yaw=0;this.spin=false;this.paused=false
       this.loop=createEyePlayback(ctx,(result.instance||result).exports,{
@@ -34,32 +60,59 @@ export default {
             this.setData({name:ui.names[this.last],angle:angle+'°'})
           }
         }})
-      this.loop.play(motions360.map((_,id)=>({id,durationMs:6000})))
+      if(this.dead||!this.visible){this.loop.dispose();this.loop=null;return}
+      const saved=this.point.take()
+      if(this.dead)return
+      if(saved?.paused)this.loop.setPaused(this.paused=true)
+      this.loop.play(motions360.map((_,id)=>({id,durationMs:6000})),{startMs:saved?.elapsedMs})
     }catch{
       this.loop?.dispose();this.loop=null
       if(!this.dead)this.setData({hint:ui.error})
     }finally{this.loading=false}
   },
-  onKeyUp(e){
-    if(!this.visible||this.dead||!this.loop||e.repeat)return
-    if(e.code==='KeyP')this.loop.setPaused(this.paused=!this.paused)
+  onKeyUp(event){
+    if(!this.visible||this.dead)return
+    // A host getter or redraw may hide, unload or complete a newer key.
+    const {loop,intent}=this
+    const current=(token=intent)=>this.intent===token&&this.loop===loop
+    if(event.repeat||!current())return
+    // The optional action layer also consumes this key and forwards cancellation.
+    const e={code:event.code,preventDefault:()=>event.preventDefault?.()}
+    if(!current())return
+    if(e.code==='Backspace'){this.intent={};this.point.discard();return}
+    if(!loop)return
+    if(e.code==='KeyP')loop.setPaused(this.paused=!this.paused)
     else if(e.code==='Enter'||e.code==='Space'){
       this.spin=!this.spin
-      this.loop.setView({turn:this.spin?Math.PI*24/180:0})
+      loop.setView({turn:this.spin?Math.PI*24/180:0})
     }else if(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(e.code)){
       this.spin=false
       const dir=e.code==='ArrowLeft'||e.code==='ArrowUp'?-1:1
-      this.loop.setView({turn:0,yaw:(Math.round(this.yaw*4/Math.PI)+dir)*Math.PI/4})
+      loop.setView({turn:0,yaw:(Math.round(this.yaw*4/Math.PI)+dir)*Math.PI/4})
     }else return
-    e.preventDefault()
+    if(!current())return
+    const done=this.intent={}
+    this.point.interact()
+    const cancel=event.preventDefault
+    if(current(done))current.call.call(cancel,event)
   },
+  onMemoryWarning(){this.loop?.pressure?.();this.actor?.pressure?.()},
   onHide(){
+    if(!this.visible)return
     this.visible=false
-    if(this.wait!=null)clearTimeout(this.wait)
-    this.wait=null
-    this.loop?.hide()
+    this.intent={}
+    cancelOpen(this)
+    if(this.visible||!this.loop)return
+    this.loop.hide()
+    if(this.visible||!this.loop)return
+    const state=this.loop.stats()
+    if(!state.stoppedByError&&state.submissions)this.point.hide(state.elapsedMs,state.paused)
   },
-  onUnload(){this.dead=true;this.onHide();this.loop?.dispose();this.loop=null}
+  onUnload(){
+    if(this.dead)return
+    this.dead=true
+    try{this.onHide()}finally{this.loop?.dispose();this.loop=this.point=null}
+  }
 }
 </script>
 <page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><image class="logo" src="/assets/icon.png"/><text class="name">{{name}}</text><text class="angle">{{angle}}</text><text class="hint">{{hint}}</text></view></page>

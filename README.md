@@ -290,6 +290,8 @@ export function start(ctx) {
 
 ## 三角形光栅器
 
+包入口 `aiui-mono3d/mono3d.wasm` 继续提供与 0.16.1 相同的原始字节。`aiui-mono3d/mono3d-2x.wasm` 对应本树 `assets/mono3d.wasm`，支持原 1× 与优化后的 2×。内置示例采用该文件。回退可用 `assets/mono3d-016.wasm`，两版接口和输出约束相同。重建与对照见[构建检查](tools/BUILD-CHECKS.md)。
+
 核心为固定分辨率单绿软件光栅器。运行时只需要 `assets/mono3d.wasm`、`lib/mono3d.js` 和 `lib/matrix.js`。可选的 `lib/orientation.js` 用于 3DoF 转头。1× 和 2× 指光栅化采样，最终都输出 480 × 352。
 
 ## 先画出一个立方体

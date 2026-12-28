@@ -10,7 +10,7 @@ import {gymProject} from '../examples/characters/misa-gym/generate.mjs'
 const read=file=>readFileSync(new URL('../'+file,import.meta.url))
 const {version}=JSON.parse(read('package.json'))
 export const runnerModules=Object.freeze(['skills/aiui-mono3d/assets/mono3d-runner.js'])
-const sources={static:runnerModules,cube:cubeModules}
+const sources={static:[...runnerModules,'lib/host-capabilities.js'],cube:cubeModules}
 
 export function starterInk(kind){
   if(!Object.hasOwn(sources,kind))throw Error('Unknown Ink starter: '+kind)

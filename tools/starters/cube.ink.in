@@ -13,7 +13,7 @@ export default {
       const bytes=await kernel.arrayBuffer()
       if(this.dead)return
       const ctx=wx.createCanvasContext('stage')
-      const player=await openCube(ctx,bytes,{scene,onError:()=>this.error()})
+      const player=await openCube(ctx,bytes,{scene,surface:{exclusive:true,retained:true},onError:()=>this.error()})
       if(this.dead)return player.dispose()
       this.player=player
       if(!this.hidden)player.show()

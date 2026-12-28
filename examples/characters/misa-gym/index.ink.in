@@ -30,7 +30,7 @@ export default {
     try{
       const ctx=wx.createCanvasContext('stage')
       if(!ctx)throw Error('Canvas')
-      this.gym=createGym(ctx,{meta:catalog,read:id=>assets[id].arrayBuffer(),onChange:s=>this.hud(s),
+      this.gym=createGym(ctx,{meta:catalog,cycleBytes:16*1024*1024,read:id=>assets[id].arrayBuffer(),onChange:s=>this.hud(s),
         surface:/* SURFACE */false})
       this.gym.show()
     }catch{this.setData({hint:ui.error})}

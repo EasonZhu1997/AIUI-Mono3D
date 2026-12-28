@@ -6,32 +6,88 @@ import wx from 'wx'
 
 const styles = __STYLES__
 const first = __FIRST__
-const clock = () => typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()
+
+function selectClock() {
+  let source, read
+  try { source = performance; read = source.now } catch {}
+  return typeof read === 'function' ? () => read.call(source) : Date.now
+}
+
+// A cancelled or delivered callback may outlive the page. Keep only its empty slot.
+function wake(slot) {
+  return () => {
+    const tick = slot.tick
+    slot.tick = null
+    if (tick) tick()
+  }
+}
 
 function stop(page) {
+  const id = page.frame
   page.playing = false
-  if (page.frame != null) cancelAnimationFrame(page.frame)
+  // Pending registration uses undefined. Only a delivery consumes that ticket.
+  if (page.slot?.tick) page.slot.tick = null
+  page.slot = null
   page.frame = null
+  if (id != null) cancelAnimationFrame(id)
 }
 
 function play(page) {
-  if (!page.runner || page.playing) return
+  if (page.dead || page.hidden || !page.runner || page.playing) return
   page.playing = true
   const TARGET_FPS = __FPS__
   const period = 1000 / TARGET_FPS
-  let previous = clock(), due = previous
+  let previous, due, clock
   const tick = () => {
-    if (!page.playing) return
-    const now = clock()
-    page.frame = requestAnimationFrame(tick)
-    if (now + 0.001 < due) return
-    // Keep phase across uneven refresh intervals; skip missed slots.
-    due += (1 + Math.floor((now + 0.001 - due) / period)) * period
-    page.seconds += Math.max(0, now - previous) / 1000
-    previous = now
-    page.ctx.clearRect(0, 0, 480, 352)
-    page.runner.draw(page.seconds, .05 * Math.sin(1.4 * page.seconds))
-    if (page.ctx.flush) page.ctx.flush()
+    const slot = page.slot = { tick: undefined }
+    page.frame = null
+    try {
+      if (!clock) {
+        clock = selectClock()
+        if (page.slot !== slot) return
+        previous = due = clock()
+        if (page.slot !== slot) return
+      }
+      const now = clock()
+      if (page.slot !== slot) return
+      if (!Number.isFinite(now) || !Number.isFinite(previous)) throw RangeError('Invalid frame clock')
+      const id = requestAnimationFrame(wake(slot))
+      if (slot.tick === null) {
+        if (page.slot === slot) throw Error('Synchronous animation frame')
+        return
+      }
+      if (page.slot !== slot) {
+        // A newer registration can already own the same handle.
+        if (id != null && id !== page.frame && !Object.is(id, page.frame)) cancelAnimationFrame(id)
+        return
+      }
+      page.frame = id
+      slot.tick = tick
+      if (now < previous) {
+        due += now - previous
+        previous = now
+      }
+      if (now + 0.001 < due) return
+      // Keep phase across uneven refresh intervals and skip missed slots.
+      due += (1 + Math.floor((now + 0.001 - due) / period)) * period
+      page.seconds += (now - previous) / 1000
+      previous = now
+      const ctx = page.ctx
+      ctx.clearRect(0, 0, 480, 352)
+      if (page.slot !== slot) return
+      page.runner.draw(page.seconds, .05 * Math.sin(1.4 * page.seconds))
+      if (page.slot !== slot) return
+      // This standalone skill has no package imports. An inaccessible hook
+      // is optional. An actual submission error must escape.
+      let flush
+      try { flush = ctx.flush } catch {}
+      // Borrow call from our own function. Reading flush.call can reenter the page.
+      if (page.slot === slot && typeof flush === 'function') play.call.call(flush, ctx)
+    } catch (error) {
+      // A failing callback may already have started a newer loop.
+      if (page.slot === slot) try { stop(page) } catch {}
+      throw error
+    }
   }
   tick()
 }
@@ -39,7 +95,10 @@ function play(page) {
 export default {
   data: { label: styles[first].name },
   onReady() {
-    this.ctx = wx.createCanvasContext('stage')
+    if (this.dead || this.runner) return
+    const ctx = wx.createCanvasContext('stage')
+    if (this.dead || this.runner) return
+    this.ctx = ctx
     this.index = first
     this.seconds = 0
     this.runner = createRunner(this.ctx, styles[first].id)
@@ -54,9 +113,10 @@ export default {
     stop(this)
   },
   onUnload() {
-    stop(this)
+    this.dead = true
     this.runner = null
     this.ctx = null
+    stop(this)
   },
   next() {
     if (!this.runner) return

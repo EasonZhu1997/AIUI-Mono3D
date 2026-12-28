@@ -28,17 +28,35 @@ export async function makeCube(bytes, scale = 1) {
   const pages = Math.ceil((out + pixelBytes)/65536);
   const memory = new WebAssembly.Memory({initial:pages, maximum:pages});
   const renderer = await loadMono3D(bytes, memory, scratch, out);
-  const vertices = new Float32Array(memory.buffer, mesh.vertices, source.length);
-  new Uint16Array(memory.buffer, mesh.indices, indices.length).set(indices);
+  let vertices, triangles;
+  function bind(){
+    if(vertices?.buffer===memory.buffer)return;
+    vertices=new Float32Array(memory.buffer,mesh.vertices,source.length);
+    triangles=new Uint16Array(memory.buffer,mesh.indices,indices.length);
+  }
   const lens = focalFor();
-  return function draw(seconds = 0, camera = null) {
+  function draw(seconds = 0, camera = null) {
     const model = transform(0,0,-3, .37, .55+seconds*.60, -.11);
+    bind();
+    triangles.set(indices);
     vertices.set(source); // draw() projects the working vertices in place.
     renderer.begin(scale);
     renderer.draw(mesh, camera ? product(camera,model) : model, lens);
     renderer.finish();
     return renderer.pixels; // Reused by the next call. Copy to retain the frame.
-  };
+  }
+  // The stock pass overwrites the vertices with the actual f32 projection.
+  // Its triangle bounds never overshoot the projected extrema. At 2x all
+  // four samples for every retained pixel must be inside the same band.
+  draw.inside = inset => {
+    if(!vertices?.byteLength)return false;
+    for(let i=1;i<vertices.length;i+=4){
+      const y=vertices[i]
+      if(!(vertices[i+1]>0&&y>=inset*scale&&y<(352-inset)*scale))return false
+    }
+    return true
+  }
+  return draw;
 }
 
 // Call once with a 480 × 352 2D context, then call paint(seconds) per update.

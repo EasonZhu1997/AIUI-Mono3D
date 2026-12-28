@@ -50,7 +50,7 @@ const page=template('examples/lab.html.in',{
   "'WASM'":"'"+kernel.toString('base64')+"'",'// BUNDLE':bundleModules(files)
 })
 const ink=template('examples/replay.ink.in',{
-  BINARY:JSON.stringify([...kernel]),'// BUNDLE':bundleModules([...files,'lib/host-capabilities.js','examples/replay.js'])
+  BINARY:JSON.stringify([...kernel]),'// BUNDLE':bundleModules([...files,'lib/host-capabilities.js','examples/scanout.js','examples/replay.js'])
 })
 script('recording.html',page,'<script type="module">')
 const def=ink.match(/<script def>([\s\S]*?)<\/script>/)

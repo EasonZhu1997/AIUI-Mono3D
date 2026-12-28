@@ -1,7 +1,7 @@
 import {bundleModules,parseJS} from '../bundle.mjs'
 import assert from 'node:assert/strict'
 import {parse} from '../vendor/acorn/acorn.mjs'
-import {gymEngine} from '../gym-bundle.mjs'
+import {gymInkEngine} from '../gym-bundle.mjs'
 import {clientPins} from './catalog.mjs'
 import {cacheOnly} from './offline.mjs'
 
@@ -26,7 +26,7 @@ export function bankSource(network=true){
 
 export function gymSources(network){
   const modules=[]
-  const offline=gymEngine(file=>modules.push(file))
+  const offline=gymInkEngine(file=>modules.push(file))
   const source='tools/aix-layers/source.js'
   const layered=network?bundleModules([...modules,source]):
     offline+'\n'+bundleModules([source],['lib/asset-io.js#openAssetStore'],{load:cacheOnly})
@@ -117,10 +117,26 @@ export function layeredPage(source,manifest,lang,options){
       engine+'\n'+bundleModules(['tools/aix-layers/controls.js'])+'\n')
     const attach=apply=>'this.actions=actionControls(this,(result.instance||result).exports,motionPins,motionOptions,i=>{'+apply+'},motionUi,loadBank)\n      '
     edit('hint:ui.hint','hint:motionUi.hint')
+    // A layered page starts on a local action, not the eight-motion
+    // playlist. It must neither consume nor publish that playlist's cursor.
+    if(manifest.kind!=='taichi')edit('createPlaybackCheckpoint(wx,','createPlaybackCheckpoint(null,')
     if(manifest.profile==='timed'){
-      edit('this.loop.play(motions360.map((_,id)=>({id,durationMs:6000})))',
+      edit('this.loop.play(motions360.map((_,id)=>({id,durationMs:6000})),{startMs:saved?.elapsedMs})',
         attach('this.loop.play(i)')+'this.loop.play(0)')
-      before("    if(e.code==='KeyP')",'    if(this.actions?.key(e))return\n')
+      // Only the timed page has a checkpoint and a visible-interval token.
+      // Read and invoke the host cancellation before handing off a plain key.
+      edit('const e={code:event.code,preventDefault:()=>event.preventDefault?.()}',
+        'const e={code:event.code}')
+      before("    if(e.code==='KeyP')",`    if(this.actions&&(e.code==='ArrowUp'||e.code==='ArrowDown'||e.code==='KeyR')){
+      const owner=this.actions,cancel=event.preventDefault
+      if(!current()||owner!==this.actions)return
+      if(cancel!=null)current.call.call(cancel,event)
+      if(!current()||owner!==this.actions)return
+      this.intent={}
+      owner.key(e)
+      return
+    }
+`)
     }else if(manifest.kind==='taichi'){
       edit('if(!this.paused)this.time=(this.time+Math.max(0,elapsed-this.previous))%taichiSeconds',
         'const clip=motionPins.clips[this.form]\n        if(!this.paused)this.phase+=Math.max(0,elapsed-this.previous)\n'+
@@ -133,11 +149,12 @@ export function layeredPage(source,manifest,lang,options){
         "}else if(code==='ArrowUp'||code==='ArrowDown')return this.actions.key(event)\n    else if(code==='KeyR'){\n      this.actions.key(event)")
     }else{
       edit('if(elapsed-this.start>=6){this.start=elapsed;this.mode=(this.mode+1)%8}','')
-      before('if(!this.hidden)this.loop.show()',attach(
+      before('if(!this.hidden)this.resume()',attach(
         'this.start=this.previous;this.mode=i;this.actor.invalidate();this.loop.invalidate()'))
       before("    if(code==='KeyP')",'    if(this.actions?.key(event))return\n')
     }
-    before('  onHide(){','  onMemoryWarning(){this.actions?.pressure();this.loop?.pressure?.();this.actor?.pressure?.()},\n')
+    if(manifest.kind==='taichi')before('  onHide(){','  onMemoryWarning(){this.actions?.pressure();this.loop?.pressure?.();this.actor?.pressure?.()},\n')
+    else after('  onMemoryWarning(){','this.actions?.pressure();')
     after('  onHide(){','this.actions?.pressure();')
     after('  onUnload(){','this.actions?.dispose();this.actions=null;')
   }

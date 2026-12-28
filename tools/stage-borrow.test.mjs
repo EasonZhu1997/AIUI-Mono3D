@@ -121,6 +121,44 @@ test('mid-frame pressure requires a fresh A, and a nested cut owns the only uplo
   assert.equal(p.stats().layers.find(l=>l.id==='2').row,13)
 })
 
+test('multiple cuts inside the actor publish only the newest complete surface',async t=>{
+  const {duringB}=observe(t)
+  const shared=await setup(t),control=await setup(t,true)
+  const {p,ctx,puts}=shared
+  duringB(()=>{
+    p.seek('2',4)
+    p.recenter()
+    p.seek('2',13)
+  })
+  assert(p.seek('0',0))
+  control.p.recenter()
+  assert(control.p.seek('2',13))
+  assert.equal(puts.length,2)
+  assert.equal(ctx.flushes,2)
+  assert.equal(p.stats().submissions,2)
+  assert.equal(p.stats().errors,0)
+  const rows=stage=>stage.stats().layers.map(({id,clip,row})=>({id,clip,row}))
+  assert.deepEqual(rows(p),rows(control.p))
+  assert.deepEqual(ctx.bytes,control.ctx.bytes)
+})
+
+test('a hide during the actor cancels the queued redraw and preserves the cursor',async t=>{
+  const {duringB}=observe(t)
+  const {p,ctx,puts}=await setup(t)
+  let hiding
+  duringB(()=>{
+    p.seek('2',13)
+    hiding=p.hide()
+  })
+  assert(p.seek('0',0))
+  await hiding
+  assert.equal(puts.length,1)
+  assert.equal(ctx.flushes,1)
+  assert(await p.show())
+  assert.equal(ctx.flushes,2)
+  assert.equal(p.stats().layers.find(l=>l.id==='2').row,13)
+})
+
 test('overlap, clips, pressure, plugin cuts and a reentrant projection match three independent instances',async t=>{
   const {memories}=observe(t)
   const shared=await setup(t),control=await setup(t,true)

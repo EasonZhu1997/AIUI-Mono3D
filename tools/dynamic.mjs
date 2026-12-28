@@ -29,7 +29,7 @@ const clips=motions.map(([id,count,x,y,width,height])=>{
   start+=count
   return c
 })
-const modules=['lib/host-capabilities.js','lib/pose-cache.js','lib/transition.js','lib/dynamic.js',
+const modules=['lib/host-capabilities.js','lib/pose-cache.js','lib/transition.js','lib/playback-jobs.js','lib/dynamic.js',
                'examples/motion/labels.js','examples/dynamic/player.js']
 if(spatial)modules.push('lib/mono3d.js','lib/spatial.js','lib/orientation.js',replay?'examples/dynamic/trajectory.js':'examples/dynamic/tracking.js')
 const engine=bundleModules(modules,spatial?[]:['lib/spatial.js#createSpatialLayer'])

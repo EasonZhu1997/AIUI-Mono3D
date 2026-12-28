@@ -201,26 +201,54 @@ pub fn resolve(scratch : Int32, scale : Int32, out : Int32) -> Int32 {
 /// into dst and return how many were written. Same integer math as pixel().
 extern "wasm" fn downsample(line : Int32, dst : Int32) -> Int32 =
   #|(func (param $line i32) (param $dst i32) (result i32)
-  #| (local $count i32) (local $end i32) (local $at i32) (local $stop i32) (local $v i32) (local $g i32)
+  #| (local $count i32) (local $end i32) (local $at i32) (local $stop i32)
+  #| (local $a i64) (local $b i64) (local $s i64) (local $four i32)
+  #| (local $v i32) (local $g i32) (local $pixel i32) (local $pair i64)
   #| (local.set $end (i32.add (local.get $line) (i32.const 675840)))
   #| (loop $lines
   #|  (local.set $at (local.get $line))
   #|  (local.set $stop (i32.add (local.get $line) (i32.const 960)))
-  #|  (loop $px
-  #|   (local.set $v (i32.add (i32.add (i32.add (i32.load8_u (local.get $at)) (i32.load8_u offset=1 (local.get $at)))
-  #|    (i32.load8_u offset=960 (local.get $at))) (i32.load8_u offset=961 (local.get $at))))
-  #|   (if (i32.gt_s (local.get $v) (i32.const 0))
-  #|    (then
-  #|     (local.set $g (i32.shr_s (i32.add (local.get $v) (i32.const 2)) (i32.const 2)))
-  #|     (if (i32.gt_s (local.get $g) (i32.const 255)) (then (local.set $g (i32.const 255))))
-  #|     (i32.store (local.get $dst) (i32.or (i32.or (i32.or (i32.const -16777216)
-  #|      (i32.div_s (i32.add (i32.mul (local.get $g) (i32.const 64)) (i32.const 127)) (i32.const 255)))
-  #|      (i32.shl (local.get $g) (i32.const 8)))
-  #|      (i32.shl (i32.div_s (i32.add (i32.mul (local.get $g) (i32.const 94)) (i32.const 127)) (i32.const 255)) (i32.const 16))))
-  #|     (local.set $count (i32.add (local.get $count) (i32.const 1)))))
-  #|   (local.set $at (i32.add (local.get $at) (i32.const 2)))
-  #|   (local.set $dst (i32.add (local.get $dst) (i32.const 4)))
-  #|   (br_if $px (i32.lt_s (local.get $at) (local.get $stop))))
+  #|  (loop $group
+  #|   (block $next
+  #|    (local.set $a (i64.load (local.get $at)))
+  #|    (local.set $b (i64.load offset=960 (local.get $at)))
+  #|    ;; Four output pixels, each with two samples on each row. At most
+  #|    ;; 4*255=1020 per unsigned 16-bit lane, so additions cannot carry.
+  #|    ;; Pinned moonc cannot parse inline i64.eqz or i64.rotl.
+  #|    (br_if $next (i64.eq (i64.or (local.get $a) (local.get $b)) (i64.const 0)))
+  #|    (local.set $s (i64.add
+  #|     (i64.add (i64.and (local.get $a) (i64.const 0x00ff00ff00ff00ff))
+  #|      (i64.and (local.get $b) (i64.const 0x00ff00ff00ff00ff)))
+  #|     (i64.add (i64.and (i64.shr_u (local.get $a) (i64.const 8)) (i64.const 0x00ff00ff00ff00ff))
+  #|      (i64.and (i64.shr_u (local.get $b) (i64.const 8)) (i64.const 0x00ff00ff00ff00ff)))))
+  #|    (local.set $four (i32.const 0))
+  #|    (loop $pixel_loop
+  #|     (local.set $v (i32.and (i32.wrap_i64 (local.get $s)) (i32.const 65535)))
+  #|     ;; Test v before rounding. A sum of one produces opaque black.
+  #|     (if (local.get $v)
+  #|      (then
+  #|       (local.set $g (i32.shr_u (i32.add (local.get $v) (i32.const 2)) (i32.const 2)))
+  #|       (local.set $pixel (i32.or (i32.or (i32.or (i32.const -16777216)
+  #|        (i32.div_u (i32.add (i32.mul (local.get $g) (i32.const 64)) (i32.const 127)) (i32.const 255)))
+  #|        (i32.shl (local.get $g) (i32.const 8)))
+  #|        (i32.shl (i32.div_u (i32.add (i32.mul (local.get $g) (i32.const 94)) (i32.const 127)) (i32.const 255)) (i32.const 16))))
+  #|       ;; After any right shift the high lane is zero. This fast case
+  #|       ;; is therefore possible only on the initial four nonzero sums.
+  #|       (if (i64.eq (local.get $s)
+  #|         (i64.or (i64.shl (local.get $s) (i64.const 16)) (i64.shr_u (local.get $s) (i64.const 48))))
+  #|        (then
+  #|         (local.set $pair (i64.mul (i64.extend_i32_u (local.get $pixel)) (i64.const 0x100000001)))
+  #|         (i64.store (local.get $dst) (local.get $pair))
+  #|         (i64.store offset=8 (local.get $dst) (local.get $pair))
+  #|         (local.set $count (i32.add (local.get $count) (i32.const 4)))
+  #|         (br $next)))
+  #|       (i32.store (i32.add (local.get $dst) (local.get $four)) (local.get $pixel))
+  #|       (local.set $count (i32.add (local.get $count) (i32.const 1)))))
+  #|     (local.set $four (i32.add (local.get $four) (i32.const 4)))
+  #|     (br_if $pixel_loop (i64.ne (local.tee $s (i64.shr_u (local.get $s) (i64.const 16))) (i64.const 0)))))
+  #|   (local.set $at (i32.add (local.get $at) (i32.const 8)))
+  #|   (local.set $dst (i32.add (local.get $dst) (i32.const 16)))
+  #|   (br_if $group (i32.lt_s (local.get $at) (local.get $stop))))
   #|  (local.set $line (i32.add (local.get $line) (i32.const 1920)))
   #|  (br_if $lines (i32.lt_s (local.get $line) (local.get $end))))
   #| (local.get $count))

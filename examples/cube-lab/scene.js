@@ -3,7 +3,7 @@
 import {makeCube} from '../cube.js'
 import {defineScene,createMono3DPlayer} from '../../lib/scene.js'
 import {createPlayback} from '../../lib/playback.js'
-import {submitContext} from '../../lib/host-capabilities.js'
+import {scanout} from '../scanout.js'
 
 export const cubeFaces=[
   {id:'+Z',name:'正面',green:222}, {id:'-Z',name:'背面',green:132},
@@ -31,25 +31,38 @@ export function pickFace(bytes,x,y){
 }
 
 export async function openCube(ctx,bytes,{scene=cubeScene,host,events,sensor,
-    onConfirm,onBack,onSubmit,onError}={}){
-  let draw=await makeCube(bytes,2),published=null
-  return createMono3DPlayer(ctx,{scene,host,events,sensor,onConfirm,onBack,
+    onConfirm,onBack,onSubmit,onError,scale=2,surface:ownership}={}){
+  let draw=await makeCube(bytes,scale),published=null,refresh
+  const player=createMono3DPlayer(ctx,{scene,host,events,sensor,onConfirm,onBack,
     pick:(x,y)=>pickFace(published,x,y),
     mount(surface,{camera,layer,host,onView}){
       if(layer.asset!=='cube'||layer.clip!=='turn')throw RangeError('Unknown cube layer')
-      const image=surface.createImageData(480,352)
-      const dst=new Uint8Array(image.data.buffer,image.data.byteOffset,image.data.byteLength)
-      let started=false,view
+      const inset=40,display=scanout(surface,{...ownership,host},inset)
+      let started=false,view,lost=true,revision=0,heldTime
+      const heldMatrix=new Float64Array(12)
+      function invalidate(){revision++;display.invalidate();lost=true}
       const loop=createPlayback({host,hz:40,continuous:true,onError,
         draw(frame){
           // Pausing on a tap must hold the exact selected surface.
-          if(camera.paused&&published)return {unchanged:true}
-          published=null
-          view=camera.view()
-          dst.set(draw(frame.elapsedMs/1000+view.yaw*Math.PI/108,view.matrix))
-          surface.putImageData(image,0,0)
-          submitContext(surface)
-          published=dst
+          const token=++revision
+          if(camera.paused&&published){
+            if(!lost&&published.byteLength)return {unchanged:true}
+            // A lost context can coincide with heap replacement or scribbles
+            // in scratch/output. Recreate the held instant, never the new time.
+            const next=draw(heldTime,heldMatrix)
+            if(!display.write(next,false)||token!==revision)return false
+            published=next
+          }else{
+            published=null
+            view=camera.view()
+            if(token!==revision)return false
+            heldTime=frame.elapsedMs/1000+view.yaw*Math.PI/108
+            heldMatrix.set(view.matrix)
+            const pixels=draw(heldTime,heldMatrix)
+            if(!display.write(pixels,draw.inside(inset))||token!==revision)return false
+            published=pixels
+          }
+          lost=false
         },
         onSubmit(frame,info){
           // A confirmation can synchronously pause, hide or dispose the scene.
@@ -57,6 +70,7 @@ export async function openCube(ctx,bytes,{scene=cubeScene,host,events,sensor,
           if(camera.visible&&!camera.disposed)onSubmit?.(frame,info)
         }
       })
+      refresh=()=>{invalidate();loop.invalidate({surfaceLost:true})}
       return {
         show(){
           if(camera.visible)return
@@ -64,13 +78,15 @@ export async function openCube(ctx,bytes,{scene=cubeScene,host,events,sensor,
           if(started)loop.show()
           else{started=true;loop.play({count:40,fps:40})}
         },
-        hide(){if(camera.visible){loop.hide();camera.hide()}},
+        hide(){if(camera.visible){invalidate();loop.hide();camera.hide()}},
         pause(value){camera.pause(value);loop.setPaused(value)},
         simulate:q=>camera.simulate(q),
         recenter(){camera.recenter();if(!camera.paused)loop.invalidate()},
         setLowPower:loop.setLowPower,stats:loop.stats,
-        dispose(){loop.dispose();camera.dispose();published=draw=null}
+        dispose(){invalidate();loop.dispose();camera.dispose();published=draw=refresh=null}
       }
     }
   })
+  player.invalidate=()=>refresh?.()
+  return player
 }

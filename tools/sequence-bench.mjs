@@ -66,7 +66,7 @@ if(process.argv.length===3&&process.argv[2]==='--json'){
   put('app.json',JSON.stringify({pages:['pages/index/index'],agentName:french
     ?(hybrid?'Mono3D Hybride':'Mono3D Lecture'):(hybrid?'Mono3D 混合渲染':'Mono3D 回放测试'),
     nativeVersion:'0.0.1',engine:'>=0.20.0'}));
-  for(const name of ['lib/host-capabilities.js','lib/matrix.js','lib/mono3d.js','lib/pacing.js','lib/sequence.js','examples/horse.js','LICENSE'])
+  for(const name of ['lib/host-submit.js','lib/host-capabilities.js','lib/matrix.js','lib/mono3d.js','lib/pacing.js','lib/sequence.js','examples/horse.js','LICENSE'])
     put(name,read(name));
   put('assets/scene.wasm',Buffer.from(scene,'base64'));
   put('assets/mono3d.wasm',wasm);

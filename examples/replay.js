@@ -1,16 +1,21 @@
 import {tubeOrbit} from './tubes.js';
 import {createOrbit} from './orbit.js';
 import {FramePacer} from '../lib/pacing.js';
-import {submitContext} from '../lib/host-capabilities.js';
+import {scanout} from './scanout.js';
+import {rings} from './orbit.js';
 
 // The caller owns the display loop and cancels it when the page is hidden.
 // Fixed 30 Hz for A/B tests. Omit rates in your own app for adaptive pacing.
-export async function orbitTest(bytes,ctx,clock,onStage=()=>{},pathTest=false){
+export async function orbitTest(bytes,ctx,clock,onStage=()=>{},pathTest=false,surface){
   const model=await createOrbit(bytes);
+  const valid=surface?.valid??(()=>true);
   const native=tubeOrbit(ctx);
   const pacer=new FramePacer({rates:[30]});
-  const frame=ctx.createImageData(480,352);
-  const dst=new Uint8Array(frame.data.buffer,frame.data.byteOffset,frame.data.byteLength);
+  const display=scanout(ctx,surface,16);
+  // Every vertex is within .602 of the common centre. Its closest
+  // centre depth is 4.45*cos(.05). The vertical tangent is <153px
+  // at the stock focal length, leaving >16 transparent rows per side.
+  const inside=rings.every(([r,tube])=>Math.abs(r)+Math.abs(tube)<.602);
   const order=[false,true,true,false];
   const workload=light=>pathTest?(light?'96 segments':'1536 triangles'):model.triangles[+light];
   let active=-1,start,previous,results=[];
@@ -35,16 +40,16 @@ export async function orbitTest(bytes,ctx,clock,onStage=()=>{},pathTest=false){
       active=stage;previous=null;pacer.reset();
       onStage(stage,workload(order[stage]));
     }
-    if(pacer.ready(now)){
+    if(valid()&&pacer.ready(now)){
       const t=(elapsed%10000)*.001;
       const yaw=.05*Math.sin(1.4*t);
-      if(pathTest&&order[stage])native(t,yaw);
-      else{
+      if(pathTest&&order[stage]){
+        native(t,yaw);
+        if(valid())display.flush();
+      }else{
         model.draw(t,pathTest||order[stage],yaw);
-        dst.set(model.pixels);
-        ctx.putImageData(frame,0,0);
+        if(valid())display.write(model.pixels,inside);
       }
-      submitContext(ctx);
       const cost=clock()-now;
       pacer.submit(cost);
       timings.push(cost);

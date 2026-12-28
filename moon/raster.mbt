@@ -199,6 +199,33 @@ extern "wasm" fn raster(
   #|        (br $advance)))
   #|      (if (i32.lt_s (local.get $out) (i32.const 0))
   #|       (then
+  #|        ;; For zero gradients, an accepted pixel's finite p and q
+  #|        ;; cannot change a valid intensity. Convert once per span.
+  #|        ;; Keep exceptional inputs on the original per-pixel path.
+  #|        (if (i32.and
+  #|          (i32.and (f32.eq (local.get $lb) (f32.const 0)) (f32.eq (local.get $lc) (f32.const 0)))
+  #|          (i32.and (f32.ge (local.get $l) (f32.const 0)) (f32.le (local.get $l) (f32.const 255))))
+  #|         (then
+  #|          (local.set $colour (i32.trunc_f32_s (local.get $l)))
+  #|          (loop $flat_px
+  #|           (br_if $skip (i32.or (f32.lt (local.get $p) (f32.const -0.00008)) (f32.lt (local.get $q) (f32.const -0.00008))))
+  #|           (if (f32.le (f32.add (local.get $p) (local.get $q)) (f32.const 1.00008))
+  #|            (then
+  #|             (if (f32.gt
+  #|               (local.tee $depth (f32.add (f32.add (local.get $z) (f32.mul (local.get $p) (local.get $dz1))) (f32.mul (local.get $q) (local.get $dz2))))
+  #|               (f32.load (local.get $off)))
+  #|              (then
+  #|               (f32.store (local.get $off) (local.get $depth))
+  #|               (i32.store8 (i32.add (local.get $gbase) (i32.shr_u (local.get $off) (i32.const 2)))
+  #|                (local.get $colour)))))
+  #|            (else
+  #|             (br_if $skip (f32.gt (local.get $sx) (f32.mul (f32.const 0.00000024)
+  #|              (f32.add (f32.add (f32.abs (local.get $p)) (f32.abs (local.get $q)))
+  #|               (f32.mul (f32.convert_i32_s (i32.sub (local.get $last) (local.get $off))) (local.get $step))))))))
+  #|           (local.set $p (f32.add (local.get $p) (local.get $bx)))
+  #|           (local.set $q (f32.add (local.get $q) (local.get $cx)))
+  #|           (br_if $flat_px (i32.le_u (local.tee $off (i32.add (local.get $off) (i32.const 4))) (local.get $last))))
+  #|          (br $skip)))
   #|        (loop $green_px
   #|         (br_if $skip (i32.or (f32.lt (local.get $p) (f32.const -0.00008)) (f32.lt (local.get $q) (f32.const -0.00008))))
   #|         (if (f32.le (f32.add (local.get $p) (local.get $q)) (f32.const 1.00008))

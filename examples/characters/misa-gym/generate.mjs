@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto'
 import {reviewHTML} from '../../../tools/inspect/review.mjs'
 import {misaSession} from '../../../tools/inspect/misa.mjs'
 import {sampleSession} from '../../../tools/inspect/sample.mjs'
-import {gymEngine} from '../../../tools/gym-bundle.mjs'
+import {gymEngine,gymInkEngine} from '../../../tools/gym-bundle.mjs'
 import {gymAssets} from './source.mjs'
 import {offline} from '../misa-taichi/preview.mjs'
 import {viewer} from '../misa-360/viewer.mjs'
@@ -15,21 +15,22 @@ const text=f=>read(f).toString().replaceAll('\r\n','\n')
 const {version}=JSON.parse(read('../../../package.json'))
 const labels=JSON.parse(read('ui.json'))
 const license=text('../../../LICENSE')+'\n'+text('../misa-taichi/ASSETS.md')
-function bundle(local){
+function bundle(local,engineSource=gymEngine){
   const rights=license+(local?'\nLocal review only. Do not redistribute imported assets.\n':'')
-  const engine='/*\n'+rights+'*/\n'+gymEngine()
+  const engine='/*\n'+rights+'*/\n'+engineSource()
   return {engine,rights}
 }
 
 export function gymProject(target,lang='zh',local,packActor,{retained=false}={}){
   if(!Object.hasOwn(labels,lang))throw Error('Gym locale')
   const {files,meta}=gymAssets(local,1,packActor)
-  const {rights,engine}=bundle(local)
+  const {rights,engine}=bundle(local,gymInkEngine)
   const uuid=randomUUID(),name=labels[lang].title+' '+lang.toUpperCase()+(local?' LOCAL':'')
   const page=stagePage(text('index.ink.in'),'gym').replace('// ENGINE',()=>engine)
     .replace('/* SURFACE */false',retained===true?'{exclusive:true,retained:true}':'false')
     .replace('/* META */null',()=>JSON.stringify(meta))
     .replace('/* LOCALE */null',()=>JSON.stringify(labels[lang]))
+  if(Buffer.byteLength(page)>131072)throw RangeError('Gym Ink exceeds 128 KiB')
   mkdirSync(target)
   for(const p of ['.aix','assets','pages/index'])mkdirSync(join(target,p),{recursive:true})
   const save=(path,bytes)=>writeFileSync(join(target,path),bytes,{flag:'wx'})

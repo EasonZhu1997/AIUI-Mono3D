@@ -139,12 +139,17 @@ function rewrite({file,source,tree,cuts},imports){
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
 export function bundleModules(files,optional=[],{load=read,onModule}={}){
+  const inputs=[...files]
   const modules=new Map(),visiting=new Set(),done=new Set(),parts=[],vars=new Map()
-  for(const file of files){
+  for(const file of inputs){
     if(!file||posix.normalize(file)!==file||file.startsWith('../')||posix.isAbsolute(file)||/[\\?#%\0]/.test(file))
       throw Error('Expected a repository-relative module path: '+file)
     if(modules.has(file))throw Error('Duplicate bundle input: '+file)
     const mod=analyze(file,load(file).replaceAll('\r\n','\n'))
+    // The standalone host owns one private fragment. Load it through the
+    // caller's reader only when this version declares that dependency.
+    if(file==='lib/host-capabilities.js'&&!inputs.includes('lib/host-submit.js')&&
+       mod.imports.some(it=>it.dependency==='lib/host-submit.js'))inputs.push('lib/host-submit.js')
     // Unlike let/const, two top-level var declarations can silently collapse
     // into a single binding when scripts are concatenated.
     for(const node of mod.tree.body){
@@ -192,4 +197,40 @@ export function bundleModules(files,optional=[],{load=read,onModule}={}){
   try{new Script(output,{filename})}
   catch(error){throw new SyntaxError(filename+': '+error.message,{cause:error})}
   return output
+}
+
+// For standalone modules close to a byte limit, intern repeated, uncomputed
+// field names only. Keep every property read, receiver and call in place.
+export function shareMemberKeys(source,needed){
+  const tree=parseJS(source,'Ink keys'),names=new Map(),used=new Set()
+  walk(tree,node=>{
+    if(node.type==='Identifier')used.add(node.name)
+    if(node.type!=='MemberExpression'||node.computed||node.optional||node.property.type!=='Identifier')return
+    const {start,end,name}=node.property
+    if(!/^[A-Za-z_$][\w$]*$/.test(name)||source.slice(start-1,end)!=='.'+name)return
+    if(!names.has(name))names.set(name,[])
+    names.get(name).push([start-1,end])
+  })
+  let next=0,head='const '
+  const patches=[]
+  let saved=-head.length
+  const cost=([key,sites])=>(key.length-3)*sites.length-key.length-6
+  for(const [name,sites] of [...names].sort((a,b)=>cost(b)-cost(a))){
+    let local
+    do{local='$'+(next++).toString(36)}while(used.has(local))
+    const value=local+'='+JSON.stringify(name)+','
+    const gain=(name.length-local.length-1)*sites.length-value.length
+    if(gain<=0)continue
+    head+=value
+    for(const [a,b] of sites)patches.push([a,b,'['+local+']'])
+    saved+=gain
+    if(saved>=needed)break
+  }
+  if(saved<needed)return source
+  let result=head.slice(0,-1)+';',pos=0
+  for(const [a,b,value] of patches.sort((a,b)=>a[0]-b[0])){
+    result+=source.slice(pos,a)+value
+    pos=b
+  }
+  return result+source.slice(pos)
 }

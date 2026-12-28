@@ -6,6 +6,7 @@ import {PlaybackMetrics} from '../../../lib/playback-metrics.js'
 import {blendRigidPose} from '../../../lib/rigid-blend.js'
 import {studioLines} from './studio.js'
 import {gymTracks} from './tracks.js'
+import {ropeCycle} from './rope-cache.js'
 
 export const gymSports=Object.freeze(['taichi','boxing','jog','rope'])
 export const gymModels=Object.freeze(['original','songfeng','boxing'])
@@ -21,7 +22,7 @@ function matchesGymInput(saved,values){
 // matrices, never the view, a wall clock or the number of Canvas flushes.
 export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,
   scene=studioLines(),onChange=()=>{},onSubmit,onError,onView,onHold,layer,capacity=2,host,assets,adaptive=false,hz=adaptive?40:44,
-  phaseMs,lowPowerHz,sustainedLoad,performance:policy,surface,blendMs=100,metrics=new PlaybackMetrics()}={}){
+  phaseMs,lowPowerHz,sustainedLoad,performance:policy,surface,cycleBytes=0,blendMs=100,metrics=new PlaybackMetrics()}={}){
   if(meta.cast.length!==gymModels.length||meta.cast.some((d,i)=>d.id!==gymModels[i])||
     meta.tracks.length!==gymSports.length||meta.tracks.some((d,i)=>d.id!==gymSports[i]))
     throw Error('Gym catalog')
@@ -36,15 +37,20 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
   let image=ctx.createImageData(width,height)
   if(image.data.length!==bytes)throw Error('Canvas size')
   const display=bindDisplay(ctx,host)
-  let submit=display.submit
+  let submit=display.capabilities?.flush===false?null:()=>display.submit?.()
   // Only the owner can promise that the canvas survives a draw. A separate
   // promise is required to lend the private Wasm output until put returns.
-  const exclusive=surface?.exclusive===true
-  const retain=exclusive&&surface.retained===true&&schedule===createPlayback
-  const lend=display.allowImageDataView!==false&&(!host?.bindContext||display.capabilities?.imageDataView!==false)
+  const exclusive=surface?.exclusive===true&&display.capabilities?.exclusive!==false
+  const retain=exclusive&&surface.retained===true&&display.capabilities?.retained!==false&&schedule===createPlayback
+  // An adapter that reads the ImageData after put returns cannot lend
+  // the actor heap or receive another frame through the same backing store.
+  const delayed=surface?.synchronous===false||display.capabilities?.synchronous===false
+  const outstanding=delayed?new WeakSet():null
+  const lend=!delayed&&display.allowImageDataView!==false&&(!host?.bindContext||display.capabilities?.imageDataView!==false)
   let View=exclusive&&lend&&surface.synchronous===true?surface.ImageData:null
   let borrowed=null,front=null,joints=null,matrix=null
-  function dirty(){front=borrowed=joints=matrix=null}
+  const cycle=cycleBytes!==0&&scale===1&&schedule===createPlayback?ropeCycle(cycleBytes):null
+  function dirty(){front=borrowed=joints=matrix=null;cycle?.clear()}
   let active=null,target=initial,request=0,visible=false,dead=false
   let session=0,paint=0,visit=0,source
   let retryOnShow=false,release,disposal
@@ -54,7 +60,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       visible,mode:camera.mode,view:camera.state,yaw:camera.yaw,time,frame:active?.frame}
   }
   const notify=()=>{if(!dead)onChange(status())}
-  function raster(actor,clip,pose,row,view){
+  function raster(actor,clip,pose,row,view,frame){
     const rope=clip.sport===3?row*2*Math.PI/clip.count:-1
     // One immutable room per Gym. Every other render input, including the
     // cord angle and all components of a borrowed camera, must match. Any
@@ -63,7 +69,14 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       front.pixels.byteLength===bytes&&Object.is(front.rope,rope)&&Object.is(front.yaw,view?.yaw)&&
       matchesGymInput(matrix,view.matrix)&&matchesGymInput(joints,pose))return front.pixels
     front=null
-    const pixels=actor.frame(pose,view,{scene,rope})
+    const cache=cycle&&frame&&!frame.from&&camera.mode==='fixed'&&clip.sport===3&&
+      clip.count===30&&pose instanceof Float32Array&&pose.length===336
+    if(!cache)cycle?.clear()
+    let pixels=cache&&cycle.get(actor,view,row,rope,pose)
+    if(!pixels){
+      pixels=actor.frame(pose,view,{scene,rope})
+      if(cache)cycle.save(actor,view,row,rope,pose,pixels)
+    }
     if(retain){
       joints??=new Float32Array(336)
       matrix??=new Float64Array(12)
@@ -87,8 +100,19 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       if(token!==paint)return
       View=borrowed=null
     }
+    if(!image?.data.byteLength){
+      const next=ctx.createImageData(width,height)
+      if(token!==paint)return
+      image=next
+    }
+    const buffer=image.data.buffer
+    if(image.data.byteLength!==bytes||buffer===pixels.buffer||outstanding?.has(buffer))throw Error('Canvas storage')
+    outstanding?.add(buffer)
     image.data.set(pixels)
-    return image
+    const frame=image
+    // Take the image out of circulation during reentrant put/flush.
+    image=null
+    return frame
   }
   function submitted(frame,info){
     // A trial raster, a failed flush or an interrupted callback cannot
@@ -111,7 +135,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
         if(!(e instanceof RangeError))throw e
       }
     }
-    const pixels=raster(rack.current,active,pose,frame.row,view)
+    const pixels=raster(rack.current,active,pose,frame.row,view,frame)
     const unchanged=front?.committed===true
     if(!unchanged){
       try{
@@ -121,6 +145,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
         if(token!==paint)return false
         submit?.()
         if(token!==paint)return false
+        if(!delayed&&data!==borrowed)image=data
         if(front)front.pending=frame
       }catch(err){
         // Preserve the original draw error. Retry through the copying path
@@ -146,7 +171,8 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       if(!dead&&visible&&active===frame.clip)return onHold(camera.view(),frame,source)
     }:undefined,
     metrics,onSubmit:retain&&(onSubmit==null||typeof onSubmit==='function')?submitted:onSubmit,
-    onError,draw,continuous:()=>camera.mode==='head'})
+    // Equal actor keys can still require a different cord angle.
+    onError,draw,continuous:f=>camera.mode==='head'||active?.sport===3&&active.frame!==f?.row})
   const now=()=>loop.now?.()??(host?host.now():performance.now())
   async function select(sport,model=wardrobe[sport]){
     if(dead)return false
@@ -213,13 +239,14 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
     report(){
       const runtime=loop.stats?.()
       return {playback:metrics?.report(now(),runtime),assets:poses?.stats()??null,runtime,
-        characters:rack.cache.size}
+        characters:rack.cache.size,...cycle&&{cycle:cycle.stats()}}
     },
     setLowPower:value=>loop.setLowPower?.(value),
     pressure(){
       if(dead)return
       dirty()
       const token=++request
+      cycle?.stop()
       rack.pressure()
       const done=poses.pressure()
       // A transport abort listener may already have chosen the next clip.

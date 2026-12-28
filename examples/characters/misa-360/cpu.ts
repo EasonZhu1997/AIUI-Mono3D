@@ -8,6 +8,7 @@ const vertices:i32=869,faces:i32=1000
 export function init():void{
   if(load<i32>(8192)!=vertices||load<i32>(8196)!=faces)unreachable()
   if(isDefined(MISA_MISS)&&(load<u32>(2818048)!=0x31584f42||load<u32>(2818052)!=32000))unreachable()
+  if(isDefined(MISA_ORBIT)&&load<u32>(141536)!=0x3142524f)unreachable()
   setup()
 }
 const idx:i32=220000,depth:i32=280000,rgba:i32=960000
@@ -20,8 +21,19 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
   // hidden faces. Other cameras keep both sides of every triangle.
   // A build-only ID pass collects winning face indices without any pruning.
   let mask=isDefined(MISA_CLASSIFY)?0:visible(a,b,c,d,zoom,w,h,frame)
-  if(!isDefined(MISA_CLASSIFY)&&!mask&&w==480&&h==352&&c==1&&d==0&&(zoom==<f32>.95||zoom==<f32>1.025)&&abs(a*a+b*b-1)<.000001)
+  if(!isDefined(MISA_CLASSIFY)&&!mask&&w==480&&h==352&&c==1&&d==0&&(zoom==<f32>.95||zoom==<f32>1.025)&&abs(a*a+b*b-1)<.000001){
     mask=sector(a,b,frame)
+    // Only refine a moving R2 sector. Keep the exact camera, pose,
+    // fixed-view masks, clipping, ties and 1.025x path unchanged.
+    if(isDefined(MISA_ORBIT)&&zoom==<f32>.95){
+      const row=frame-load<i32>(141540),count=load<i32>(141544)
+      if(u32(row)<u32(count)){
+        const groups=load<i32>(141548),part=row*groups/count
+        const block=groups==32?2818048+(part<<12):part==0?141568:248384+((part-1)<<12)
+        mask=block+((mask-load<i32>(141552))&4095)
+      }
+    }
+  }
   // Opt in only in the experimental B build. Keep the original mask as
   // an upper bound even when a 3-row union crosses a motion quarter.
   let extra=0
@@ -48,6 +60,22 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
 }
 // Projected vertex layout: x, y, inverse depth and intensity.
 @inline function f(p:i32):f32{return load<f32>(p)}
+// Optional alternative to trapping f32-to-i32 conversions inside the span.
+// Round exactly as before, THEN add 3*2^22 (f32 bits 0x4b400000). On
+// [2^23,2^24] adjacent integers have adjacent representations. Subtraction
+// recovers the integer exactly, including negative edges. The palette uses
+// only its low byte. Outliers and NaNs keep the original conversion/trap.
+@inline function spanEdge(x:f32):i32{
+ const v=Mathf.ceil(x)
+ if(isDefined(MISA_BIASED_CONVERSION)&&abs(v)<=4194304)
+   return reinterpret<i32>(v+12582912)-0x4b400000
+ return i32(v)
+}
+@inline function paletteIndex(light:f32):i32{
+ if(isDefined(MISA_BIASED_CONVERSION)&&abs(light)<4194304)
+   return reinterpret<i32>(Mathf.trunc(light)+12582912)&255
+ return i32(light)&255
+}
 @inline function face(a:i32,b:i32,c:i32,W:i32,H:i32,id:i32):void{
  let x=f(a),y=f(a+4),u=f(b),v=f(b+4),p=f(c),q=f(c+4)
  if(y>v){let o=a;a=b;b=o;let t=y;y=v;v=t;t=x;x=u;u=t}
@@ -65,7 +93,7 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
  const zs=dz/dy,ls=dl/dy,mid=load<i32>(b-108000)
  for(;line<end;line++){
    const la=f32(line)-y,ax=x+along*la,bx=line<mid?x+top*la:u+bottom*(f32(line)-v)
-   let lo=i32(Mathf.ceil(ax)),hi=i32(Mathf.ceil(bx))
+   let lo=spanEdge(ax),hi=spanEdge(bx)
    if(lo==hi)continue
    if(lo>hi){const swap=lo;lo=hi;hi=swap}
    if(wide){
@@ -79,7 +107,7 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
    if(hi-lo==1){
      if(z>load<f32>(at,depth)){
        store<f32>(at,z,depth)
-       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>((i32(l)&255)<<2,3072),rgba)
+       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>(paletteIndex(l)<<2,3072),rgba)
      }
      continue
    }
@@ -90,22 +118,22 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
    if(at<stop)do{
      if(z>load<f32>(at,depth)){
        store<f32>(at,z,depth)
-       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>((i32(l)&255)<<2,3072),rgba)
+       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>(paletteIndex(l)<<2,3072),rgba)
      }
      z+=zstep;l+=lstep
      if(z>load<f32>(at,depth+4)){
        store<f32>(at,z,depth+4)
-       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>((i32(l)&255)<<2,3072),rgba+4)
+       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>(paletteIndex(l)<<2,3072),rgba+4)
      }
      z+=zstep;l+=lstep
      if(z>load<f32>(at,depth+8)){
        store<f32>(at,z,depth+8)
-       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>((i32(l)&255)<<2,3072),rgba+8)
+       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>(paletteIndex(l)<<2,3072),rgba+8)
      }
      z+=zstep;l+=lstep
      if(z>load<f32>(at,depth+12)){
        store<f32>(at,z,depth+12)
-       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>((i32(l)&255)<<2,3072),rgba+12)
+       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>(paletteIndex(l)<<2,3072),rgba+12)
      }
      z+=zstep;l+=lstep
      at+=16
@@ -113,19 +141,19 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
    if(at+4<limit){
      if(z>load<f32>(at,depth)){
        store<f32>(at,z,depth)
-       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>((i32(l)&255)<<2,3072),rgba)
+       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>(paletteIndex(l)<<2,3072),rgba)
      }
      z+=zstep;l+=lstep
      if(z>load<f32>(at,depth+4)){
        store<f32>(at,z,depth+4)
-       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>((i32(l)&255)<<2,3072),rgba+4)
+       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>(paletteIndex(l)<<2,3072),rgba+4)
      }
      z+=zstep;l+=lstep;at+=8
    }
    if(at<limit){
      if(z>load<f32>(at,depth)){
        store<f32>(at,z,depth)
-       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>((i32(l)&255)<<2,3072),rgba)
+       store<u32>(at,isDefined(MISA_CLASSIFY)?id:load<u32>(paletteIndex(l)<<2,3072),rgba)
      }
    }
  }

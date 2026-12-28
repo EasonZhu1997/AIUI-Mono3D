@@ -10,7 +10,7 @@ const read=file=>readFileSync(new URL('../../'+file,import.meta.url))
 const text=file=>read(file).toString('utf8').replaceAll('\r\n','\n')
 const files=[
   ...['host-capabilities','pacing','raster-cache','playback-metrics','playback-power',
-    'playback','rigid-blend','asset-io','assets'].map(id=>'lib/'+id+'.js'),
+    'playback-jobs','playback-deadlines','playback','rigid-blend','asset-io','assets'].map(id=>'lib/'+id+'.js'),
   'examples/characters/misa-360/misa.js','examples/characters/misa-360/direct.js',
   'examples/characters/misa-eye-v3/playback.js','examples/debug-panel/panel.js','examples/debug-panel/demo.js'
 ]

@@ -175,3 +175,269 @@ for (const fps of [40, 30, 60]) test(`generated animation loops: ${fps} FPS`, t 
     assert.equal(loop.seconds(), before)
   }
 })
+
+// Exercise the generated script with a host that keeps old callbacks.
+function inkHost(t, reserve) {
+  const { generate, read } = demo(t)
+  const result = generate('demo')
+  assert.equal(result.status, 0, result.stderr)
+  const source = read('app/pages/index/index.ink').split('<script setup>')[1].split('</script>')[0]
+    .replace("import wx from 'wx'", '').replace('export default', 'const page =')
+  const ctx = canvas(), jobs = new Map(), callbacks = [], cancelled = []
+  const host = { ctx, jobs, callbacks, cancelled, now: 0 }
+  const performance = { now() { assert.equal(this, performance); return host.now } }
+  host.performance = performance
+  host.app = runInNewContext(source + '\npage', {
+    wx: { createCanvasContext() { host.mount?.(); return ctx } },
+    performance, Date: { now: () => host.now },
+    requestAnimationFrame(fn) {
+      if (reserve) return reserve(host, fn)
+      const handle = callbacks.length ? Object.freeze({ id: callbacks.length }) : 0
+      callbacks.push(fn)
+      host.register?.(fn)
+      jobs.set(handle, fn)
+      return handle
+    },
+    cancelAnimationFrame(handle) {
+      cancelled.push(handle)
+      jobs.delete(handle)
+      host.drop?.()
+    }
+  })
+  host.wake = now => {
+    host.now = now
+    assert.equal(jobs.size, 1)
+    const [id, wake] = jobs.entries().next().value
+    jobs.delete(id)
+    wake()
+  }
+  return host
+}
+
+test('generated Ink calls the current flush without reading properties on the callable', t => {
+  const h = inkHost(t), p = h.app, events = []
+  function submit() {
+    assert.equal(this, h.ctx)
+    assert.equal(arguments.length, 0)
+    events.push(p.hidden ? 'stale' : 'live')
+  }
+  for (const name of ['call', 'apply']) Object.defineProperty(submit, name, { get() {
+    events.push(name)
+    p.onHide()
+    return Function.prototype[name]
+  } })
+  function replacement() {
+    assert.equal(this, h.ctx)
+    assert.equal(arguments.length, 0)
+    events.push(p.hidden ? 'stale' : 'replacement')
+    p.onHide()
+  }
+  let reads = 0
+  Object.defineProperty(h.ctx, 'flush', { get() { return ++reads === 1 ? submit : replacement } })
+  p.onReady()
+  assert.deepEqual(events, ['live'])
+  h.wake(25)
+  for (const fn of h.callbacks) fn()
+  assert.deepEqual(events, ['live', 'replacement'])
+  assert.deepEqual([reads, h.jobs.size, p.hidden, p.playing], [2, 0, true, false])
+  p.onUnload()
+})
+
+test('generated Ink fences late and duplicate frames across reentrant cancellation and unload', t => {
+  const h = inkHost(t), p = h.app
+  p.onReady()
+  h.drop = () => { h.drop = null; h.now = 900; p.onShow() }
+  p.onHide()
+  assert.deepEqual(h.cancelled, [0])
+  h.now = 925
+  const n = h.ctx.ops.length
+  h.callbacks[0]()
+  assert.equal(h.jobs.size, 1)
+  assert.equal(h.ctx.ops.length, n)
+  h.wake(925)
+  assert.equal(p.seconds, .025)
+  const next = [...h.jobs.keys()][0]
+  h.callbacks[1]()
+  assert.deepEqual([...h.jobs.keys()], [next])
+  p.onUnload()
+  p.onReady(); p.onShow()
+  for (const fn of h.callbacks.slice()) fn()
+  assert.deepEqual(h.cancelled, [0, next])
+  assert.equal(h.jobs.size, 0)
+  assert.equal(p.runner, null)
+})
+
+test('generated Ink cancels a handle returned after synchronous hide and fences stale submission', t => {
+  const h = inkHost(t), p = h.app
+  h.register = () => { h.register = null; p.onHide() }
+  p.onReady()
+  assert.deepEqual(h.cancelled, [0])
+  assert.equal(h.jobs.size, 0)
+  assert.equal(h.ctx.ops.length, 0)
+  let calls = 0, reads = 0
+  Object.defineProperty(h.ctx, 'flush', { get() {
+    if (++reads === 1) { p.onHide(); p.onShow() }
+    return function() { assert.equal(this, h.ctx); calls++ }
+  } })
+  p.onShow()
+  assert.equal(calls, 1)
+  assert.equal(reads, 2)
+  assert.equal(h.jobs.size, 1)
+  p.onUnload()
+  assert.equal(h.jobs.size, 0)
+})
+
+test('generated Ink uses a missing optional clock fallback and rebases a rollback without a jump', t => {
+  const h = inkHost(t), p = h.app
+  let reads = 0
+  Object.defineProperty(h.performance, 'now', { get() { reads++; throw Error('denied') } })
+  p.onReady()
+  h.wake(50)
+  h.wake(5)
+  h.wake(30)
+  assert.equal(reads, 1)
+  assert(Math.abs(p.seconds - .075) < 1e-10)
+  assert.equal(h.ctx.ops.filter(x => x[0] === 'flush').length, 3)
+  p.onUnload()
+  assert.equal(h.jobs.size, 0)
+})
+
+test('generated Ink surfaces bad calls, drops their frames and can restart explicitly', t => {
+  const h = inkHost(t), p = h.app
+  const read = h.performance.now
+  h.performance.now = () => { throw Error('clock fault') }
+  assert.throws(() => p.onReady(), /clock fault/)
+  h.performance.now = () => NaN
+  assert.throws(() => p.onShow(), /clock/)
+  assert.equal(h.ctx.ops.length, 0)
+  h.performance.now = read
+  h.register = () => { throw Error('no pulse') }
+  assert.throws(() => p.onShow(), /no pulse/)
+  h.register = null
+  const submit = h.ctx.flush
+  h.ctx.flush = () => { throw Error('submit fault') }
+  assert.throws(() => p.onShow(), /submit fault/)
+  assert.equal(h.jobs.size, 0)
+  h.ctx.flush = submit
+  p.onShow()
+  h.wake(25)
+  assert.equal(h.ctx.ops.filter(x => x[0] === 'flush').length, 2)
+  h.drop = () => { throw Error('drop') }
+  assert.throws(() => p.onUnload(), /drop/)
+  for (const fn of h.callbacks) fn()
+  assert.equal(h.jobs.size, 0)
+  assert.equal(p.ctx, null)
+})
+
+test('generated Ink does not mount a context returned after unload', t => {
+  const h = inkHost(t), p = h.app
+  h.mount = () => p.onUnload()
+  p.onReady()
+  assert.equal(p.ctx, null)
+  assert.equal(p.runner, null)
+  assert.equal(h.jobs.size, 0)
+  assert.equal(h.ctx.ops.length, 0)
+})
+
+// Retire a registration before reusing its ID. No two live callbacks share it.
+function ticketHost(t, kind, beforeReturn) {
+  const shared = kind === 'zero' ? 0 : Object.freeze({})
+  return inkHost(t, (h, fn) => {
+    const id = kind === 'different' ? Object.freeze({}) : shared
+    assert.equal(h.jobs.size, 0)
+    h.jobs.set(id, Object.freeze(fn))
+    h.callbacks.push(fn)
+    beforeReturn?.(h, id, fn, h.callbacks.length)
+    return id
+  })
+}
+
+function staleTickets(h) {
+  const before = [h.ctx.ops.length, h.app.seconds, h.callbacks.length, h.cancelled.length]
+  const armed = [...h.jobs.entries()]
+  for (const fn of h.callbacks.slice()) if (fn !== armed[0]?.[1]) { fn(); fn() }
+  assert.deepEqual([h.ctx.ops.length, h.app.seconds, h.callbacks.length, h.cancelled.length], before)
+  assert.deepEqual([...h.jobs.entries()], armed)
+}
+
+for (const kind of ['zero', 'object', 'different']) for (const depth of [1, 2]) {
+  test('late Ink handle ' + kind + ' preserves the successor at reentry depth ' + depth, t => {
+    const h = ticketHost(t, kind, (h, id, fn, n) => {
+      if (n > depth) return
+      assert(h.jobs.delete(id))
+      h.app.onHide()
+      h.now += 500
+      h.app.onShow()
+    })
+    h.app.onReady()
+    assert.equal(h.cancelled.length, kind === 'different' ? depth : 0)
+    assert.equal(h.jobs.size, 1)
+    assert.equal(h.jobs.get(h.app.frame), h.callbacks[depth])
+    staleTickets(h)
+    h.wake(h.now + 25)
+    assert.equal(h.app.seconds, .025)
+    assert.equal(h.jobs.size, 1)
+    assert.equal(h.ctx.ops.filter(x => x[0] === 'flush').length, 2)
+    h.app.onUnload()
+    assert.equal(h.jobs.size, 0)
+    staleTickets(h)
+  })
+}
+
+for (const action of ['active', 'hide', 'reopen', 'unload']) {
+  test('synchronous Ink delivery never cancels a consumed handle on ' + action, t => {
+    const h = ticketHost(t, 'zero', (h, id, fn, n) => {
+      if (n > 1) return
+      if (action === 'hide') h.app.onHide()
+      assert(h.jobs.delete(id))
+      fn(); fn()
+      if (action === 'reopen') { h.app.onHide(); h.app.onShow() }
+      if (action === 'unload') h.app.onUnload()
+    })
+    if (action === 'active') assert.throws(() => h.app.onReady(), /Synchronous animation frame/)
+    else h.app.onReady()
+    assert.deepEqual(h.cancelled, [])
+    assert.equal(h.jobs.size, action === 'reopen' ? 1 : 0)
+    staleTickets(h)
+    h.app.onShow()
+    if (action !== 'unload') {
+      h.wake(25)
+      assert.equal(h.app.seconds, .025)
+    }
+    h.app.onUnload()
+    assert.equal(h.jobs.size, 0)
+    staleTickets(h)
+  })
+}
+
+test('late unconsumed Ink handle remains cancellable after unload', t => {
+  const h = ticketHost(t, 'object', h => h.app.onUnload())
+  h.app.onReady()
+  assert.equal(h.cancelled.length, 1)
+  assert.equal(h.jobs.size, 0)
+  assert.equal(h.app.ctx, null)
+  h.app.onShow()
+  staleTickets(h)
+  assert.equal(h.callbacks.length, 1)
+})
+
+test('Ink cancellation can reopen repeatedly with the same ID and archived callbacks', t => {
+  const h = ticketHost(t, 'zero', (h, id, fn, n) => {
+    if (n === 1) h.app.onHide()
+  })
+  h.drop = () => { h.now += 500; h.app.onShow() }
+  h.app.onReady()
+  for (let i = 0; i < 12; i++) {
+    assert.equal(h.jobs.size, 1)
+    staleTickets(h)
+    h.wake(h.now + 25)
+    assert.equal(h.jobs.size, 1)
+    assert(Math.abs(h.app.seconds - .025 * (i + 1)) < 1e-10)
+    h.app.onHide()
+  }
+  h.app.onUnload()
+  assert.equal(h.jobs.size, 0)
+  assert.equal(h.cancelled.length, 14)
+  assert.equal(h.app.slot, null)
+  staleTickets(h)
+})

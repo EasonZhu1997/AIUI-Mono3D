@@ -160,6 +160,9 @@ class Mono3D{
   }
   finish(){
     if(!this.scale)throw new Error('call begin before finish');
+    // Drawing callbacks can grow memory after begin(). Even grow(0)
+    // detaches the old output. Revalidate spans before resolving into it.
+    if(this.pixels.buffer!==this.memory.buffer||this.pixels.byteLength!==pixelBytes)this.storage(this.scale);
     return this.wasm.finish(this.scratch,this.scale,this.out);
   }
   // Cache complete passes only. 2x stays live unless cacheSamples is
@@ -275,6 +278,13 @@ function projectTiles(c,source,m,lens,width,height){
 
 // Render cadence and motion time are independent. Feed a monotonic clock (ms).
 // Use one instance per foreground scene. No dependency on wx or a browser.
+// Timer owners never see rejected display opportunities. Keep their
+// thresholds separate, including the recovery test for unused pulses.
+const timerFeedback={work:.78,late:.32,span:1.15,recovery:.15,holdMs:250,
+  countHolds:hz=>hz>15,hasSpare:()=>true}
+const pulseFeedback={work:.72,late:.25,span:1.1,recovery:.10,holdMs:0,
+  countHolds:()=>true,hasSpare:(spare,n)=>spare>=n*.4}
+
 class FramePacer {
   constructor({rates=[40,30,20,15,10], recoveryMs=4500}={}) {
     if (!Array.isArray(rates)||!rates.length||rates.some((h,i)=>
@@ -356,33 +366,33 @@ class FramePacer {
     // its normal budget. Two or more stalls restore the original span.
     const elapsed=this.span-(this.stalls===1?this.excess:0);
     const urgent=gap>=600||this.stalls>=3||(n>=5&&this.repeated===n);
-    const countHolds=!timed||this.hz>15
-    const workLimit=timed ? .78 : .72
-    const lateLimit=timed ? .32 : .25
-    const recoveryLate=timed ? .15 : .10
-    const busy=(countHolds&&n>=5&&(!timed||elapsed>=250)&&this.repeated>=n*.6)||(elapsed>=650&&(
-      elapsed>period*n*1.28||this.work>n*period*workLimit||
-      (this.late>=3&&this.late>n*lateLimit&&elapsed>period*n*(timed?1.15:1.1))||
+    const feedback=timed?timerFeedback:pulseFeedback
+    const countHolds=feedback.countHolds(this.hz)
+    const busy=(countHolds&&n>=5&&elapsed>=feedback.holdMs&&this.repeated>=n*.6)||(elapsed>=650&&(
+      elapsed>period*n*1.28||this.work>n*period*feedback.work||
+      (this.late>=3&&this.late>n*feedback.late&&elapsed>period*n*feedback.span)||
       (countHolds&&this.repeated>n*(elapsed<1200?.30:.15))));
-    const before=this.level;
+    if(!warm)this.stable=null;
+    // Only close a window when there is a decision or enough recovery data.
+    const complete=urgent||busy||this.span>=1500
+    if(complete)this.evaluateWindow(feedback,urgent,busy,warm)
+    return this.hz
+  }
+  evaluateWindow(feedback,urgent,busy,warm){
+    const {now,n}=this,before=this.level
     if(urgent||busy){
       this.level=Math.min(this.rates.length-1,urgent?this.rates.length-1:this.level+1);
       this.stable=null;
     }else{
-      if(!warm)this.stable=null;
-      // Keep collecting this window until recovery can be evaluated.
-      // Busy/urgent windows above can always step down earlier.
-      if(this.span<1500)return this.hz;
       const higher=this.rates[this.level-1];
-      if(higher&&warm&&this.stalls===0&&this.late<=n*recoveryLate&&
-         this.work<n*710/higher&&(timed||this.spare>=n*.4)&&this.repeated<=1){
+      if(higher&&warm&&this.stalls===0&&this.late<=n*feedback.recovery&&
+         this.work<n*710/higher&&feedback.hasSpare(this.spare,n)&&this.repeated<=1){
         if(this.stable==null)this.stable=now-this.span;
         if(now-this.stable>=this.recoveryMs){this.level--;this.stable=null}
       }else this.stable=null;
     }
     if(this.level!==before)this.due=now+1000/this.hz;
     this.clearWindow();
-    return this.hz;
   }
 }
 
@@ -501,16 +511,18 @@ async function createOrbit(bytes){
     return {mesh,source:vertices,work:new Float32Array(memory.buffer,4096,vertices.length)};
   }));
   const lens=focalFor();
-  return {pixels:core.pixels,memory,triangles:detail.map(parts=>
+  return {get pixels(){return core.pixels},memory,triangles:detail.map(parts=>
     parts.reduce((n,p)=>n+p.mesh.length/3,0)),
     draw(seconds,lean=true,yaw=0){
       const view=transform(0,0,0,0,yaw);
       core.begin();
       let i=0;
-      for(const {mesh,work,source} of detail[lean?1:0]){
+      for(const part of detail[lean?1:0]){
+        const {mesh,source}=part;
+        if(part.work.buffer!==memory.buffer)part.work=new Float32Array(memory.buffer,mesh.vertices,source.length);
         // A projection overwrites its working vertices. Immutable object
         // coordinates and the output image stay allocated across frames.
-        work.set(source);
+        part.work.set(source);
         const local=pose(i,seconds);
         core.draw(mesh,product(view,local),lens);
         i++;
@@ -548,7 +560,7 @@ function tubeOrbit(ctx,steps=24){
 const $=s=>document.querySelector(s);
 async function run(){
  const ctx=$('canvas').getContext('2d');
- const native=tubeOrbit(ctx), model=await createOrbit(Uint8Array.from(atob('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'),ch=>ch.charCodeAt(0)));
+ const native=tubeOrbit(ctx), model=await createOrbit(Uint8Array.from(atob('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'),ch=>ch.charCodeAt(0)));
  const frame=ctx.createImageData(480,352);
  let mode='tube',pacer=new FramePacer(),turn=false,paused=false,drag=null;
  let begin=performance.now(),base=0,prev=null,req,clock=0;
