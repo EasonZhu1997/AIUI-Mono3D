@@ -2,7 +2,7 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
-import {bundleModules} from './bundle.mjs'
+import {bundleModules,fitInkPage} from './bundle.mjs'
 import {parse} from './vendor/acorn/acorn.mjs'
 import {instrumentEye} from './rg-trace/eye-probe.mjs'
 const eye=process.argv[2]==='--eye-v3'
@@ -60,6 +60,7 @@ const page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index
 const variant=direct?(profile==='b'?'b':'r2'):'misa-eye-v3'
 const wasm=read(eye?'examples/characters/misa-eye-v3/'+variant+'.wasm':base+(buffered?'speed.wasm':'misa360.wasm'))
 if(!WebAssembly.validate(wasm))throw Error('Invalid Misa 360 kernel')
+const output=fitInkPage(trace?instrumentEye(page,timed):page,title+' '+lang+' '+profile)
 mkdirSync(target)
 for(const dir of ['assets','pages/index'])mkdirSync(join(target,dir),{recursive:true})
 const save=(file,data)=>writeFileSync(join(target,file),data,{flag:'wx'})
@@ -68,7 +69,7 @@ save('AGENTS.md',title+' '+version+' · '+profile+'\n\nKeep the generated page, 
 save('LICENSE',license)
 save('assets/icon.png',read('assets/brand/mark-128.png'))
 save('assets/misa360.wasm',wasm)
-save('pages/index/index.ink',trace?instrumentEye(page,timed):page)
+save('pages/index/index.ink',output)
 const uuid=randomUUID()
 mkdirSync(join(target,'.aix'))
 save('.aix/agent-id',uuid+'\n')

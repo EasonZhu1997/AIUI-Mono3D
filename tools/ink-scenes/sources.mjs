@@ -200,7 +200,7 @@ export async function source(name,options={}){
   if(name==='recording')return {page:options.measurement?
     mark(text('recording.ink'),name,options.measurement):probe(text('recording.ink'),name,options),kernel,info:{hz:30,module:hash(kernel)}}
   const scale=name==='cube-1x'?1:2
-  let page=starterInk('cube')
+  let page=starterInk('cube',{forProbe:true})
   page=change(page,"import kernel from '../../assets/mono3d.wasm'",
     'const kernel={arrayBuffer:()=>decodeInk('+json(pack(kernel))+')}')
   if(options.measurement&&page.includes('makeCube(bytes,2)')){

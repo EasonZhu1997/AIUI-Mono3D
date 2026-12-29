@@ -199,6 +199,32 @@ export function bundleModules(files,optional=[],{load=read,onModule}={}){
   return output
 }
 
+// Apply only to the final Ink page, after any source-anchored probes.
+// Keep every line break, token (including template text) and comment.
+// Removing leading space from raw lines would also edit multiline literals.
+export function fitInkPage(page,file){
+  const limit=128*1024
+  if(Buffer.byteLength(page)<=limit-2048)return page
+  const scripts=[...page.matchAll(/<script setup>([\s\S]*?)<\/script>/g)]
+  if(scripts.length!==1||page.match(/<\/?script\b/gi)?.length!==4)
+    throw Error(file+': invalid Ink script boundaries')
+  const [match]=scripts,source=match[1]
+  let code='',pos=0
+  parse(source,{sourceType:'module',ecmaVersion:'latest',onToken({start,end}){
+    const gap=source.slice(pos,start)
+    code+=/^\s*$/.test(gap)?gap.replace(/([\r\n\u2028\u2029])[ \t]+/g,'$1'):gap
+    code+=source.slice(start,end)
+    pos=end
+  }})
+  code+=source.slice(pos)
+  parseJS(code,file)
+  const from=match.index+'<script setup>'.length
+  const output=page.slice(0,from)+code+page.slice(from+source.length)
+  const size=Buffer.byteLength(output)
+  if(size>limit)throw RangeError(file+': '+size+' bytes exceeds 128 KiB ('+limit+')')
+  return output
+}
+
 // For standalone modules close to a byte limit, intern repeated, uncomputed
 // field names only. Keep every property read, receiver and call in place.
 // The optional goal can leave room for probes. Only 'needed' is mandatory.

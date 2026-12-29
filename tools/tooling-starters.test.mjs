@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {tmpdir} from 'node:os'
 import {runInNewContext} from 'node:vm'
 import {Clock,plane} from './playback-fixtures.mjs'
-import {bundleModules,checkOfflineScript} from './bundle.mjs'
+import {bundleModules,checkOfflineScript,fitInkPage} from './bundle.mjs'
 import {starterInk,runnerModules} from './starter-projects.mjs'
 import {checkStarterFiles,packDestination} from './starters/layout.mjs'
 import {makeCube} from '../examples/cube.js'
@@ -64,9 +64,14 @@ test('starter readback cannot re-enter a project through a linked destination',t
 test('--projects cube shares the browser scene graph and checks both power imports',()=>{
   const power='lib/playback-power.js',core=bundleModules(cubeModules)
   assert.ok(cubePage().includes(core))
-  const ink=setup(starterInk('cube')),imports=['wx','../../assets/mono3d.wasm']
-  assert.ok(ink.includes(core))
+  const raw=starterInk('cube',{forProbe:true}),page=starterInk('cube')
+  assert.ok(setup(raw).includes(core))
+  assert.equal(page,fitInkPage(raw,'cube'))
+  const ink=setup(page),imports=['wx','../../assets/mono3d.wasm']
   assert.doesNotMatch(ink,/function cubeLab\(/)
+  const syntax=code=>JSON.stringify(checkOfflineScript(code,'cube','module',imports),
+    (key,value)=>['start','end','loc'].includes(key)?undefined:value)
+  assert.equal(syntax(ink),syntax(setup(raw)))
   const {body}=checkOfflineScript(ink,'cube','module',imports)
   assert.deepEqual(body.filter(n=>n.type==='ImportDeclaration').map(n=>n.source.value),imports)
   assert.ok(setup(starterInk('static')).includes(bundleModules(runnerModules)))
