@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {tmpdir} from 'node:os'
 import {runInNewContext} from 'node:vm'
 import {Clock,plane} from './playback-fixtures.mjs'
-import {bundleModules,checkOfflineScript} from './bundle.mjs'
+import {bundleModules,checkOfflineScript,fitInkPage} from './bundle.mjs'
 import {starterInk,runnerModules} from './starter-projects.mjs'
 import {checkStarterFiles,packDestination} from './starters/layout.mjs'
 import {makeCube} from '../examples/cube.js'
@@ -64,9 +64,14 @@ test('starter readback cannot re-enter a project through a linked destination',t
 test('--projects cube shares the browser scene graph and checks both power imports',()=>{
   const power='lib/playback-power.js',core=bundleModules(cubeModules)
   assert.ok(cubePage().includes(core))
-  const ink=setup(starterInk('cube')),imports=['wx','../../assets/mono3d.wasm']
-  assert.ok(ink.includes(core))
+  const raw=starterInk('cube',{forProbe:true}),page=starterInk('cube')
+  assert.ok(setup(raw).includes(core))
+  assert.equal(page,fitInkPage(raw,'cube'))
+  const ink=setup(page),imports=['wx','../../assets/mono3d.wasm']
   assert.doesNotMatch(ink,/function cubeLab\(/)
+  const syntax=code=>JSON.stringify(checkOfflineScript(code,'cube','module',imports),
+    (key,value)=>['start','end','loc'].includes(key)?undefined:value)
+  assert.equal(syntax(ink),syntax(setup(raw)))
   const {body}=checkOfflineScript(ink,'cube','module',imports)
   assert.deepEqual(body.filter(n=>n.type==='ImportDeclaration').map(n=>n.source.value),imports)
   assert.ok(setup(starterInk('static')).includes(bundleModules(runnerModules)))
@@ -108,6 +113,79 @@ test('--projects cube renders stock without a sensor and forwards power hints',a
   assert.equal(clock.timer,null)
   assert.equal(clock.raf,null)
 })
+
+for(const mode of ['resume','manual','unload','invalid kernel']){
+  test('Cube context recovery: '+mode,async()=>{
+    const clock=new Clock(),ctx=plane(),bytes=readFileSync(new URL('../assets/mono3d.wasm',import.meta.url))
+    let requests=0,reads=0,handled=0,available=false
+    const wx={createCanvasContext(id){
+      assert.equal(id,'stage')
+      requests++
+      if(mode==='manual'&&!available)throw Error('context unavailable')
+      return available||mode==='invalid kernel'?ctx:null
+    }}
+    const app=inkCube(starterInk('cube'),wx,clock,async()=>{
+      reads++
+      return mode==='invalid kernel'?new Uint8Array(3):bytes
+    })
+    const enter=repeat=>app.onKeyUp({code:'Enter',repeat,preventDefault(){handled++}})
+    const idle=()=>assert(!clock.timer&&!clock.raf)
+    app.onShow()
+    assert.equal(reads,0)
+    await app.onReady()
+    assert.equal(app.data.hint,'Cube error')
+    await app.onReady()
+    app.onShow()
+    assert.equal(keyUp(app,'Backspace'),false)
+    assert.equal(keyUp(app,'KeyR'),false)
+    enter(true)
+    clock.advance(500)
+    idle()
+    assert.equal(requests,1)
+    assert.equal(ctx.flushes,0)
+    if(mode==='manual'){
+      await enter()
+      assert.equal(requests,2)
+      assert.equal(app.data.hint,'Cube error')
+      idle()
+    }else{
+      app.onHide()
+      enter()
+      assert.equal(handled,0)
+    }
+    available=true
+    const pending=mode==='manual'?enter():app.onShow()
+    app.onShow()
+    enter()
+    if(mode==='unload')app.onUnload()
+    await pending
+    assert.equal(handled,mode==='manual'?2:0)
+    if(mode==='unload'||mode==='invalid kernel'){
+      assert.equal(requests,1)
+      assert.equal(reads,mode==='unload'?2:1)
+      assert(!app.player)
+      assert.equal(ctx.flushes,0)
+    }else{
+      assert.equal(requests,mode==='manual'?3:2)
+      assert.equal(app.data.hint,'')
+      assert.equal(ctx.flushes,1)
+      assert.equal(app.player.stats().hz,40)
+      assert(Buffer.from(ctx.bytes).equals((await makeCube(bytes,2))(0)))
+      assert.equal(keyUp(app,'Enter'),true)
+      idle()
+      assert.equal(keyUp(app,'Enter'),true)
+      clock.advance(800)
+      assert(ctx.flushes>1)
+    }
+    const before=reads
+    app.onUnload()
+    app.onShow()
+    await app.onReady()
+    assert.equal(keyUp(app,'Enter'),false)
+    assert.equal(reads,before)
+    idle()
+  })
+}
 
 test('offline starters draw one still, preserve the canonical cube and gym, and refuse overwrites',t=>{
   const dir=mkdtempSync(join(tmpdir(),'mono3d starters-'))

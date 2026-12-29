@@ -3,12 +3,18 @@
 import {init as setup,pose} from './kernel'
 
 import {visible} from '../misa-eye-v3/sides'
+import {scan} from '../misa-live/turn'
 export {pose}
 const vertices:i32=869,faces:i32=1000
 export function init():void{
   if(load<i32>(8192)!=vertices||load<i32>(8196)!=faces)unreachable()
   if(isDefined(MISA_MISS)&&(load<u32>(2818048)!=0x31584f42||load<u32>(2818052)!=32000))unreachable()
   if(isDefined(MISA_ORBIT)&&load<u32>(141536)!=0x3142524f)unreachable()
+  if(isDefined(MISA_TURN_MASK)){
+    let h:u32=2166136261
+    for(let i=248384;i<262912;i++)h=(h^load<u8>(i))*16777619
+    if(h!=0x1f1554c4)unreachable()
+  }
   setup()
 }
 const idx:i32=220000,depth:i32=280000,rgba:i32=960000
@@ -20,9 +26,16 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
   // Walk set bits in the same order as the source mesh, without touching
   // hidden faces. Other cameras keep both sides of every triangle.
   // A build-only ID pass collects winning face indices without any pruning.
+  let codes=0,sectorWord=0
   let mask=isDefined(MISA_CLASSIFY)?0:visible(a,b,c,d,zoom,w,h,frame)
   if(!isDefined(MISA_CLASSIFY)&&!mask&&w==480&&h==352&&c==1&&d==0&&(zoom==<f32>.95||zoom==<f32>1.025)&&abs(a*a+b*b-1)<.000001){
     mask=sector(a,b,frame)
+    // The two-scale Jog proof only refines moving sectors. Never touch
+    // a fixed mask, another pose, or an arbitrary full-mesh camera.
+    if(isDefined(MISA_TURN_MASK)&&u32(frame-900)<150){
+      codes=248384+((frame-900)<<5)
+      sectorWord=253184+(((mask-202768)&4095)>>5)
+    }
     // Only refine a moving R2 sector. Keep the exact camera, pose,
     // fixed-view masks, clipping, ties and 1.025x path unchanged.
     if(isDefined(MISA_ORBIT)&&zoom==<f32>.95){
@@ -49,6 +62,8 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
   for(let group=0;group<32;group++){
     let bits=mask?load<u32>(mask+group*4):(group==31?255:0xffffffff)
     if(isDefined(MISA_MISS)&&extra)bits&=load<u32>(extra+group*4)
+    if(isDefined(MISA_TURN_MASK)&&codes)
+      bits&=load<u32>(sectorWord+(i32(load<u8>(codes+group))<<7))
     while(bits){
       const i=(group<<5)+i32(ctz(bits))
       bits&=bits-1
@@ -91,6 +106,12 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
  const top=(u-x)/(v-y),bottom=(p-u)/(q-v)
  // For an integer scanline, line < v iff line < ceil(v).
  const zs=dz/dy,ls=dl/dy,mid=load<i32>(b-108000)
+ if(isDefined(MISA_TURN)&&!wide&&x==x&&u==u&&p==p&&y>=1&&q<=352&&
+    abs(al)<=255&&abs(dl)<=255&&abs(lstep)<=1000){
+   if(w>0)scan(line,mid,end,x,y,u,v,along,top,bottom,az,zs,zstep,al,ls,lstep,true)
+   else scan(line,mid,end,x,y,u,v,along,top,bottom,az,zs,zstep,al,ls,lstep,false)
+   return
+ }
  for(;line<end;line++){
    const la=f32(line)-y,ax=x+along*la,bx=line<mid?x+top*la:u+bottom*(f32(line)-v)
    let lo=spanEdge(ax),hi=spanEdge(bx)

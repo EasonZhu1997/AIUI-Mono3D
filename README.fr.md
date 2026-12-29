@@ -7,7 +7,9 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français**
 
-**v0.20.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.21.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+Extrayez les [sources](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-source.zip) et ouvrez `index.html` à la racine. Dans l’[archive de démonstration](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip) proposée sur [GitHub](DOWNLOADS.md), ouvrez `index.html` ou directement `web/Misa-Gym.html`. La CLI Misa Live Mesh est distribuée séparément sur npm sous le nom `aiui-mono3d@0.14.0`.
 
 ## [Salle de sport Misa](index.html)
 
@@ -15,7 +17,7 @@ Choisissez le tai-chi, la boxe, le footing ou la corde à sauter. Changez de ten
 
 La [démo locale de régulation](index.html) ouverte avec le fragment `#mono3d-performance` ajuste par paliers la cadence de la salle selon la durée du rendu synchrone et des rappels. La vitesse des mouvements, les règles d’échantillonnage et la résolution restent inchangées. La page habituelle conserve son rythme. Lancez `npm run test:performance` pour tester la reprise et `npm run bench:performance` pour rejouer la charge avec une horloge virtuelle. La consommation des lunettes et l’affichage optique restent à mesurer.
 
-Passez `performance:true` à `createPlayback`. Dans un profil Eye, `adaptiveCache:true` limite les écritures quand le cache est peu réutilisé. `createResourceBudget` comptabilise les ressources détenues et les libère selon le budget. Consultez le [guide d’intégration et de retour arrière](docs/PERFORMANCE.md). Les téléchargements ci-dessous correspondent toujours à la version publiée v0.16.1.
+Passez `performance:true` à `createPlayback`. Dans un profil Eye, `adaptiveCache:true` limite les écritures quand le cache est peu réutilisé. `createResourceBudget` comptabilise les ressources détenues et les libère selon le budget. Consultez le [guide d’intégration et de retour arrière](docs/PERFORMANCE.md).
 
 Gardez la page de développement avec ses scripts et sa carte de sources. Créez un fichier autonome avec `npm run preview:gym -- ../Misa-Gym.html`. La [chronologie](tools/rg-trace/TIMELINE.md) détaille le coût par seconde. Vérifiez la construction et les interfaces avec `npm run check:release`. Les tendances de performance font l’objet d’un rapport distinct.
 
@@ -25,9 +27,9 @@ Gym et Dynamic utilisent les mêmes commandes par défaut. Pour retrouver les an
 
 La [scène de maillages](examples/stage-mesh/README.md) regroupe les personnages dans Wasm et permet de préparer une variante individuelle. Dans la [démo d’éclairage](examples/shading-lab/README.md), les maillages, segments et tubes partagent le tampon de profondeur. Le cache des échantillons 2× est facultatif. La scène et l’éclairage par défaut restent inchangés.
 
-**[Salle hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Télécharger les 32 paquets AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
+**[Salle hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym.html)** · [Télécharger les 32 paquets AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/SHA256SUMS)
 
-Cette branche de développement propose [trois modèles hors ligne et la vérification du canevas](docs/INTEGRATION.fr.md), les guides de la compétence en anglais et en japonais, les profils de qualité et le panneau de diagnostic autonome.
+Ces sources comprennent [trois modèles hors ligne et la vérification du canevas](docs/INTEGRATION.fr.md), les guides de la compétence en anglais et en japonais, les profils de qualité et le panneau de diagnostic autonome.
 
 La lecture suit le temps écoulé et compte séparément les envois à l’écran et les changements de posture. La salle fonctionne hors ligne et peut vérifier des segments de mouvement à la demande. Dans Autres démos, comparez les mêmes images et examinez les intersections. R2 reste la référence et B est expérimental. La cadence et le suivi de tête sur lunettes restent à vérifier.
 
@@ -40,15 +42,17 @@ npm run demo:gym -- ../Misa-Gym-fr fr
 
 ## Misa Songfeng · Tai-chi en 24 formes
 
-**[Télécharger le fichier HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [Démo complète](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [Extrait de 16 s](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [Téléchargements et 24 AIX](DOWNLOADS.md)
+**[Télécharger le fichier HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html)** · [Démo complète](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip) · [Extrait de 16 s · v0.15.2](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [Téléchargements et 32 AIX](DOWNLOADS.md)
 
 Une fois téléchargé, le fichier `Misa-TaiChi.html` s’ouvre hors ligne dans le navigateur.
+
+Dans l’application Ink complète de tai-chi, mettez la lecture en pause avant que l’hôte ferme la page. À la prochaine ouverture avec la même version, la même langue et les mêmes mouvements, la reprise rétablit une seule fois la position de pause, de face. Retour efface la position. Cette fonction nécessite un stockage privé par application.
 
 [Page locale](index.html) · [Code du modèle](examples/characters/misa-taichi/README.md) · [GLB animé](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [Logos](assets/brand/)
 
 Dans la salle, choisissez Songfeng dans le menu Autres démos. Misa enchaîne les 24 figures en 5 min 15 s, puis reprend au début. Faites glisser pour tourner ou choisissez une figure dans la liste. La barre d’espace met la lecture en pause. Les flèches permettent de passer d’une image à l’autre. Les menus en haut à droite donnent accès aux quatre langues, à Misa 360 et à eye-v3.
 
-[![Misa Songfeng · Tai-chi en 24 formes](examples/characters/misa-taichi/preview-fr.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+[![Misa Songfeng · Tai-chi en 24 formes](examples/characters/misa-taichi/preview-fr.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html)
 
 ```sh
 npm run preview:taichi -- ../Misa-TaiChi.html fr
@@ -67,7 +71,7 @@ La queue du cheval ne laisse plus de traînée. Les deux modèles Misa conserven
 
 ## [Misa 360 · 1 000 triangles](examples/characters/misa-360/README.md)
 
-[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3.html) · [AIX · v0.21.0](DOWNLOADS.md)
 
 Téléchargez l’[archive v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1) pour faire pivoter le modèle hors ligne. Le GLB et la démo pour lunettes partagent 27 articulations et huit animations en boucle. Exécutez ces commandes à la racine du dépôt.
 
@@ -85,7 +89,7 @@ npm run demo:misa-360 -- ../misa-360-fr fr
 Dans votre projet, utilisez Node.js 22 ou 24 pour installer [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d). Le paquet contient les modules JavaScript, trois noyaux WebAssembly et le générateur Misa Live Mesh. Il ne nécessite aucune dépendance à l’exécution.
 
 ```sh
-npm install aiui-mono3d
+npm install aiui-mono3d@0.14.0
 npx aiui-mono3d ./misa-live
 ```
 
@@ -147,9 +151,10 @@ npm run demo:fr -- ../mono3d-fr
 | Régler la cadence ou alléger un modèle | Consultez [le régulateur](lib/pacing.js) et [la simplification du maillage](lib/lod.js). |
 | Choisir une scène et un profil | [Stage](examples/stage-lab/README.md) et les [profils de qualité](examples/stage-lab/QUALITY.md) sont facultatifs. Gym accepte 1× et 2×, eye-v3 et 360 restent à 1×. Le rendu stock reste activé par défaut. Voir [éclairage et profondeur](examples/shading-lab/README.md). |
 
-À la racine du dépôt, les tests du moteur fonctionnent hors ligne sans installer de dépendances npm.
+Utilisez Node.js 22 ou 24 à la racine du dépôt. La commande `node check.mjs` vérifie le rendu hors ligne sans installation. Avant le premier test complet et après toute modification des fichiers de verrouillage, lancez `npm run setup:tests` pour installer les dépendances de test des pages Ink et de Misa Live depuis le cache npm ou le registre.
 
 ```sh
+npm run setup:tests
 npm test
 npm run bench
 ```
@@ -185,7 +190,7 @@ Consultez le [guide de cette branche](skills/aiui-mono3d/SKILL.fr.md). La comman
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-Pour installer la version publiée, demandez à Codex d’utiliser `$skill-installer` avec le [dossier de la version v0.16.1](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.16.1/skills/aiui-mono3d). Cette version contient les guides en chinois et en français et deux scripts seulement, `create.mjs` et `fr.mjs`. Essayez ensuite cette demande.
+Pour installer la version publiée, demandez à Codex d’utiliser `$skill-installer` avec le [dossier de la version v0.21.0](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.21.0/skills/aiui-mono3d). Cette version comprend les guides en quatre langues et les scripts `create.mjs`, `fr.mjs` et `check-page.mjs`. Essayez ensuite cette demande.
 
 > Avec $aiui-mono3d, crée un aperçu hors ligne des quatre personnages. Commence par le singe et conserve mon projet actuel tel quel.
 
@@ -317,6 +322,7 @@ Les [sources MoonBit](moon/) utilisent le [mode Wasm à mémoire linéaire](http
 moon -C moon build --target wasm --release
 node tools/kernel.mjs
 npm run demo
+npm run setup:tests
 npm test
 ```
 

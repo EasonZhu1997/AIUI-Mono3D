@@ -6,26 +6,50 @@ import kernel from '../../assets/mono3d.wasm'
 const scene=defineScene({camera:{mode:'head'},layers:[{asset:'cube',clip:'turn'}]})
 export default {
   data:{hint:''},
-  async onReady(){
+  onReady(){
+    if(this.ready||this.dead)return
+    this.ready=true
+    return this.open()
+  },
+  async open(){
     if(this.dead||this.loading||this.player)return
     this.loading=true
+    this.needCanvas=false
     try{
       const bytes=await kernel.arrayBuffer()
       if(this.dead)return
+      // Only a failed context request is retryable. Never poll for a canvas.
+      this.needCanvas=true
       const ctx=wx.createCanvasContext('stage')
+      if(!ctx)throw Error('Canvas')
+      this.needCanvas=false
+      if(this.dead)return
       const player=await openCube(ctx,bytes,{scene,surface:{exclusive:true,retained:true},onError:()=>this.error()})
       if(this.dead)return player.dispose()
       this.player=player
-      if(!this.hidden)player.show()
+      if(this.data.hint)this.setData({hint:''})
+      if(!this.dead&&!this.hidden)player.show()
     }catch{this.player?.dispose();this.player=null;this.error()}
     finally{this.loading=false}
   },
   error(){if(!this.dead)this.setData({hint:'Cube error'})},
-  onShow(){this.hidden=false;this.player?.show()},
+  onShow(){
+    if(this.dead)return
+    const resume=this.hidden
+    this.hidden=false
+    if(this.player)this.player.show()
+    else if(resume&&this.needCanvas)return this.open()
+  },
   onHide(){this.hidden=true;this.player?.hide()},
   onUnload(){this.dead=true;this.player?.dispose();this.player=null},
   onKeyUp(e){
-    if(!this.player||this.hidden||this.dead||e.repeat)return
+    if(this.hidden||this.dead||e.repeat)return
+    if(!this.player){
+      if(!this.needCanvas||this.loading||e.code!=='Enter')return
+      const pending=this.open()
+      e.preventDefault()
+      return pending
+    }
     if(e.code==='Enter'){
       this.paused=!this.paused
       this.player.setPaused(this.paused)

@@ -380,8 +380,8 @@ function createResourceLifecycle(resources,{events,onError,onLowPower,onThermal,
 
 // Calibrate once from a stable set of real samples. The only movement is rotation
 // about the wearer's eye, so the scene never gains artificial translation.
-function normalized(q){
-  if(!q||!Number.isFinite(q[0])||!Number.isFinite(q[1])||
+function unitQuaternion(q){
+  if(q?.length!==4||!Number.isFinite(q[0])||!Number.isFinite(q[1])||
      !Number.isFinite(q[2])||!Number.isFinite(q[3]))return null;
   const len=Math.hypot(q[0],q[1],q[2],q[3]);
   if(!Number.isFinite(len)||len<.2||len>3)return null;
@@ -390,7 +390,7 @@ function normalized(q){
 const dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2]+p[3]*q[3];
 function blend(p,q,amount){
   const s=dot(p,q)<0?-1:1;
-  return normalized(p.map((a,i)=>a*(1-amount)+s*amount*q[i]));
+  return unitQuaternion(p.map((a,i)=>a*(1-amount)+s*amount*q[i]));
 }
 function cameraMatrix([a,b,c,d],[u,v,r,t]){
   // Inverse current orientation composed with the orientation of the starting ray.
@@ -444,12 +444,14 @@ class Headset{
     }
   }
   recenter(){
-    this.origin=null;this.stableFrom=0;this.candidate=null;this.anchorCount=0;
+    this.origin=this.anchor=this.candidate=null;this.stableFrom=0;this.anchorCount=0;
   }
   read(q,timestamp,now=Date.now()){
-    q=normalized(q);
+    q=unitQuaternion(q);
     if(!q||!Number.isFinite(now)||(timestamp!=null&&!Number.isFinite(timestamp)))return;
-    if(typeof timestamp==='number' && this.stamp!=null && timestamp<=this.stamp && now-this.last<900)return;
+    // Source stamps order a session. Only stop/start may start a new epoch.
+    // Unstamped legacy streams still use the host clock throughout.
+    if(this.seq&&now<this.last||this.stamp!=null&&(timestamp==null||timestamp<=this.stamp))return;
     this.stamp=timestamp;
     const dt=now-this.last;
     this.last=now;this.seq++;
@@ -469,14 +471,16 @@ class Headset{
     }
     if(!this.origin){
       const stable=this.responsive ? .999997 : .9997;
-      if(!this.candidate||dt>172||Math.abs(dot(this.candidate,q))<stable){
-        this.stableFrom=now;this.candidate=q;this.anchorCount=1;
+      // A moving mean can follow a slow turn. Bound the excursion from
+      // the first sample too, with the same antipodal quaternion tolerance.
+      if(!this.candidate||dt>172||Math.abs(dot(this.anchor,q))<stable||Math.abs(dot(this.candidate,q))<stable){
+        this.stableFrom=now;this.anchor=this.candidate=q;this.anchorCount=1;
       }else this.candidate=blend(this.candidate,q,1/++this.anchorCount);
     }
   }
   lock(now=Date.now()){
-    if(!Number.isFinite(now)||now<this.last||!this.candidate||this.anchorCount<4||now-this.last>180||now-this.stableFrom<256)return false;
-    this.origin=this.candidate;this.pose=this.origin;
+    if(!Number.isFinite(now)||now<this.last||!this.candidate||this.anchorCount<4||now-this.last>180||this.last-this.stableFrom<256)return false;
+    if(!this.origin)this.pose=this.origin=this.candidate;
     return true;
   }
   view(now=Date.now()){
@@ -511,20 +515,14 @@ function orientationSensor(){
   if(typeof AbsoluteOrientationSensor!=='function')return null
   return new AbsoluteOrientationSensor({frequency:60})
 }
-function unit(q){
-  if(!q||q.length!==4||!Array.from(q).every(Number.isFinite))return null
-  const n=Math.hypot(...q)
-  if(n<.2||n>3)return null
-  return Array.from(q,x=>x/n)
-}
-
 // Submitted views must be rotations about one eye, in the current session.
 // A reflected basis, a scaled forward row or an injected translation cannot
 // qualify as a turn or as a gaze sample.
 function rotationView(camera,view,maxAge=250){
   if(!camera?.visible||camera.focused===false||camera.checkTracking?.(maxAge,view?.readAt)===false||camera.disposed||camera.paused||
-     view?.calibration!==camera.calibration||view?.state!==camera.state||
+     !view||view.calibration!==camera.calibration||view.state!==camera.state||
      view.state!=='tracking'&&view.state!=='simulate')return false
+  if(view.state==='tracking'&&(!Number.isFinite(view.readAt)||camera.head&&view.readAt!==camera.head.last))return false
   const m=view.matrix
   if(m?.length!==12||m[3]!==0||m[7]!==0||m[11]!==0)return false
   for(let i=0;i<12;i++)if(!Number.isFinite(m[i]))return false
@@ -572,11 +570,11 @@ class SceneCamera {
   // orientation read. Return the first qualifying declaration's index.
   createTurnTriggers(triggers){
     const states=Array.from(triggers,t=>({...turnTrigger(t),since:null,fired:false}))
-    let last=null,session=this.calibration
+    let last=null,read=null,session=this.calibration
     const reset=()=>{
-      last=null
+      last=read=null
       session=this.calibration
-      for(const s of states){s.since=null;s.fired=false}
+      for(const s of states){s.since=s.angle=null;s.fired=false}
     }
     // When an overlapping hotspot wins, a slower rule on the same held
     // heading must wait for an exit too.
@@ -589,18 +587,26 @@ class SceneCamera {
         for(const s of states)s.since=null
         return -1
       }
-      const gap=last!=null&&(now<last||now-last>250)
-      last=now
+      // A display callback can reuse a pose. Require the duration on both
+      // clocks, without assuming that display and sensor share an epoch.
+      const at=view.state==='tracking'?view.readAt:now
+      const gap=last!=null&&(now<last||now-last>250||at<read||at-read>250)
+      const repeat=read===at
+      last=now;read=at
       let winner=-1
       for(const [i,s] of states.entries()){
-        const angle=turnDegrees(s.axis,view.matrix)*Math.sign(s.degrees)
+        let angle=turnDegrees(s.axis,view.matrix)*Math.sign(s.degrees)
+        // Keep the side of entry in the rear hemisphere. atan2 changes
+        // sign at the seam even when the head moves by a fraction of a degree.
+        if(Math.abs(angle)>90&&Math.abs(s.angle)>90)angle=Math.sign(s.angle)*Math.abs(angle)
+        s.angle=angle
         const threshold=Math.abs(s.degrees)
         // A real exit (up to one degree of hysteresis) rearms a held turn.
         if(angle<threshold-Math.min(1,threshold/4))s.fired=false
         if(gap||!(angle+1e-9>=threshold))s.since=null
         if(s.fired||!(angle+1e-9>=threshold))continue
-        if(s.since==null)s.since=now
-        if(now-s.since<s.dwellMs)continue
+        if(s.since==null){s.since=now;s.start=at}
+        if(now-s.since<s.dwellMs||at-s.start<s.dwellMs||repeat&&s.dwellMs)continue
         s.fired=true
         if(winner<0)winner=i
       }
@@ -619,7 +625,7 @@ class SceneCamera {
     this.recenter()
   }
   simulate(q){
-    const pose=unit(q)
+    const pose=unitQuaternion(q)
     if(this.mode!=='simulate'||!pose||this.disposed||!this.focused)return false
     this.simulated=cameraMatrix([0,0,0,1],pose)
     return true
@@ -649,7 +655,8 @@ class SceneCamera {
     if(s){
       try{s.sensor.removeEventListener('reading',s.read)}catch{}
       try{s.sensor.removeEventListener('error',s.fail)}catch{}
-      try{s.sensor.stop()}catch{}
+      // Listener teardown can synchronously refocus a singleton sensor.
+      if(this.session?.sensor!==s.sensor)try{s.sensor.stop()}catch{}
     }
     return token
   }
@@ -665,19 +672,28 @@ class SceneCamera {
     this.session=s
     s.fail=()=>{
       if(this.session!==s)return
-      if(this.release()===this.calibration)this.state='unavailable'
+      if(this.release()===this.calibration){
+        this.state='unavailable'
+        this.failedCalibration=token
+      }
+    }
+    // Resolve the same deadline at every entry point. Neither a delayed
+    // frame nor a late reading can conceal a lost or uncalibrated session.
+    s.time=()=>{
+      let now
+      try{now=this.clock()}catch{}
+      if(this.session!==s)return
+      if(!Number.isFinite(now)||now<s.start||(this.head.origin?
+          now<this.head.last||now-this.head.last>=720:now-s.start>3200))return s.fail()
+      return now
     }
     s.read=e=>{
       if(this.session!==s)return
       try{
         const data=e&&(e.quaternion||e.x!=null)?e:s.sensor
-        const q=unit(data.quaternion||[data.x,data.y,data.z,data.w])
-        if(!q||data.timestamp!=null&&!Number.isFinite(data.timestamp))return
-        const now=this.clock()
-        if(this.session!==s)return
-        // A new reading must not conceal a timeout between display frames.
-        if(!Number.isFinite(now)||now<s.start||this.head.origin&&(now-this.head.last>=720||now<this.head.last))return s.fail()
-        this.head.read(q,data.timestamp,now)
+        const q=data.quaternion||[data.x,data.y,data.z,data.w],stamp=data.timestamp
+        const now=s.time()
+        if(now!=null)this.head.read(q,stamp,now)
       }catch{s.fail()}
     }
     try{
@@ -696,28 +712,22 @@ class SceneCamera {
   // Manual confirmation may arrive before the next display callback.
   checkTracking(maxAge=720,readAt){
     const s=this.session
-    if(this.state!=='tracking'||!s)return true
-    let now
-    try{now=this.clock()}catch{s.fail();return false}
-    const age=now-this.head.last
-    if(!(age>=0&&age<720))s.fail()
+    if(!s)return true
+    const now=s.time()
+    if(now==null)return false
+    if(!this.head.origin)return true
     // Keep rendering the held orientation up to the existing timeout,
     // without mistaking a frozen sensor for a deliberate continuous dwell.
-    return s===this.session&&age<=maxAge&&
+    return now-this.head.last<=maxAge&&
       (readAt==null||Number.isFinite(readAt)&&now>=readAt&&now-readAt<=maxAge)
   }
   view(){
     let matrix=this.state==='simulate'?this.simulated:forward
     if(this.session){
-      const s=this.session
-      let now
-      try{now=this.clock()}catch{}
-      if(!Number.isFinite(now)||now<s.start)s.fail()
-      if(this.session!==s)return {matrix:forward,yaw:this.yaw,state:'fixed',calibration:this.calibration}
-      if(!this.head.origin&&this.head.lock(now))this.state='tracking'
-      const tracked=now>=this.head.last&&this.head.view(now)
-      if(tracked)matrix=tracked
-      else if(this.head.origin||now-this.session.start>3200)this.session.fail()
+      const now=this.session.time()
+      if(now==null&&this.state!=='unavailable')return {matrix:forward,yaw:this.yaw,state:'fixed',calibration:this.calibration}
+      if(now!=null&&this.head.origin==null&&this.head.lock(now))this.state='tracking'
+      if(now!=null&&this.head.origin)matrix=this.head.view(now)
     }
     const view={matrix,yaw:this.yaw,state:this.state,calibration:this.calibration}
     if(this.state==='tracking')view.readAt=this.head.last
@@ -1861,6 +1871,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
      !['now','setTimeout','clearTimeout'].every(k=>typeof host[k]==='function'))
     throw RangeError('Invalid playback host, draw or rate')
   const pacer=adaptive?new FramePacer({rates:hz===40?[40,30,15]:[30,15,10],recoveryMs:1800}):null
+  const forecast=pacer&&warm&&warmMs?Object.create(FramePacer.prototype):null
   const load=createLoadBudget(sustainedLoad,hz)
   const budget=createPerformanceBudget(policy,hz,lowPowerHz)
   const settings=Object.freeze({adaptive,hz,phaseMs,warmMs,onDemand,lowPowerHz,
@@ -1988,7 +1999,13 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if(finished)interrupt()
     return
   }
-  function speculate(token,next,frame,result,near){
+  function keepsDeadline(frame,next,now,cost,position,fps,serial){
+    // Only the read-only rate table is shared. The live pacer must still
+    // sample once, after warming, with the actual cost of this tick.
+    const target=Object.assign(forecast,pacer).sample(now,cost,position,fps,true,serial)
+    return target===rate||target>=30&&sourceTarget(frame,target,false,false,now+1000/target)===next
+  }
+  function speculate(token,next,frame,result,near,now,position,fps,serial){
     try{
       if(near===undefined)near=!result.distance
       if(token!==epoch||!near||result.warmed||token!==epoch)return
@@ -2004,6 +2021,11 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if(begin+warmMs+6<=next){
       let candidate
       try{
+        // A tier change may replace this deadline. Check both ends of the
+        // warm budget: more work can trigger a drop or prevent recovery.
+        if(forecast&&(!keepsDeadline(frame,next,now,begin-now+warmMs,position,fps,serial)||
+           rate<hz&&!keepsDeadline(frame,next,now,begin-now,position,fps,serial)))return
+        if(token!==epoch||capped)return
         candidate=timeline.sample(next-base)
         if(token!==epoch)return
         if(!candidate.from&&!candidate.ended){
@@ -2036,10 +2058,13 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
         return Math.max(at,base+frame.elapsedMs+Math.min(frame.nextRowMs,frame.nextSegmentMs))
       return at
     }
-    let next=rescued&&now-origin<period*3?origin+period:Math.max(now-period*.45,origin)+period
+    const next=rescued&&now-origin<period*3?origin+period:Math.max(now-period*.45,origin)+period
+    return sourceTarget(frame,rate,moving,repeat,next)
+  }
+  function sourceTarget(frame,target,moving,repeat,next){
     if(base!=null&&!retry){
       const start=base+frame.elapsedMs
-      const wait=sourceDeadline(frame,rate,phaseMs,moving,repeat,!!pacer)
+      const wait=sourceDeadline(frame,target,phaseMs,moving,repeat,!!pacer)
       if(wait!=null)next=start+wait
       const noCut=single&&timeline.repeat&&!frame.clip.blendMs&&onDemand&&frame.clip.count===1
       if(!noCut)next=Math.min(next,start+frame.nextSegmentMs)
@@ -2204,17 +2229,25 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if((frame.ended&&!retry)||sleep)
       return finishFrame(frame,token,now,submittedBefore,errorsBefore,sleep)
     let next=deadline(frame,now,origin,rescued,moving,repeat)
-    if(!force&&!capped&&warm&&warmMs&&missMs<=warmMs&&!warmBlocked&&!moving&&!frame.from&&rate>=30&&
-       hit&&end-now<10){
-      speculate(token,next,frame,result,near)
-      if(token!==epoch)return
-    }
-    if(pacer&&!capped&&!retry&&(!force||pacer.last==null)){
+    const pacing=pacer&&!capped&&!retry&&(!force||pacer.last==null)
+    let position,fps,serial
+    if(pacing){
       const {clip,row}=frame
       const still=frame.from||clip.count===1||(clip.loop===false&&row===clip.count-1)
+      position=still?undefined:row
+      fps=clip.fps
+      serial=frame.serial
+      if(token!==epoch)return
+    }
+    if(!force&&!capped&&warm&&warmMs&&missMs<=warmMs&&!warmBlocked&&!moving&&!frame.from&&rate>=30&&
+       hit&&end-now<10){
+      speculate(token,next,frame,result,near,now,position,fps,serial)
+      if(token!==epoch)return
+    }
+    if(pacing&&!capped){
       const spent=clock()-now
       if(token!==epoch)return
-      const target=pacer.sample(now,spent,still?undefined:row,clip.fps,true,frame.serial)
+      const target=pacer.sample(now,spent,position,fps,true,serial)
       if(target!==rate){
         if(tracked&&target<rate)downs++
         rate=target
@@ -2507,6 +2540,30 @@ function checkScan(scan){
   if(scan?.cancelled)throw ioAbort()
 }
 
+// Drive a read with one detachable continuation, rather than a separate
+// abort race for every handle, snapshot, buffer and digest. A late native
+// promise can retain the callbacks, never the old iterator or its bytes.
+function runSnapshot(request,steps,finish){
+  request.stop=()=>{request=steps=finish=null}
+  function fail(error){
+    if(!finish)return
+    let missing=false
+    try{missing=error?.name==='NotFoundError'}catch{}
+    finish?.(missing,missing?null:error)
+  }
+  function advance(value){
+    if(!steps)return
+    try{
+      const step=steps.next(value)
+      // A synchronous host hook may already have cancelled this request.
+      // Still observe a returned promise so its rejection is handled.
+      if(step.done)finish?.(true,step.value)
+      else Promise.resolve(step.value).then(advance,fail)
+    }catch(error){fail(error)}
+  }
+  advance()
+}
+
 // One writer per namespace. Keep existing offline assets on a full volume.
 // Enumerate the namespace once on first write, including after a cold restart.
 function bounded(files,maxBytes){
@@ -2594,6 +2651,9 @@ function bounded(files,maxBytes){
       key(hash)
       if(!(data instanceof Uint8Array)||!data.byteLength)throw TypeError('expected nonempty chunk')
       return queue(async()=>{
+        // Even replacing the only existing entry cannot make this fit.
+        // Do not block a verified first use on an unnecessary cold scan.
+        if(data.byteLength>maxBytes)return false
         if(!sizes)await index()
         const next=used-(sizes.get(hash)||0)+data.byteLength
         if(next>maxBytes)return false
@@ -2626,6 +2686,15 @@ function memoryStore({maxBytes=4*1024*1024}={}){
   },maxBytes)
 }
 
+// Only the actual OPFS implementation can attest to a checked snapshot or
+// commit. A duck-typed adapter, changed method or different digest must still
+// go through the loader's independent checks. Never expose the registry.
+const verifiedStores=typeof WeakMap==='function'?new WeakMap():null
+function verifiedAssetStore(store,digest){
+  const entry=verifiedStores?.get(store)
+  if(entry&&entry.digest===digest&&entry.get===store.get&&entry.put===store.put)return entry.access
+}
+
 function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   digest=sha256,maxChunkBytes=512*1024,managedKeys}={}){
   if(typeof directory!=='string'||!/^[a-z0-9_-]{1,64}$/i.test(directory))throw RangeError('cache directory')
@@ -2635,7 +2704,7 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   // A manifest-scoped consumer can narrow that set, including for repairs.
   const allowed=managedKeys==null?null:new Set(Array.from(managedKeys,key))
   const managed=name=>typeof name==='string'&&hex.test(name)&&(!allowed||allowed.has(name))
-  const reads=new Set()
+  const reads=new Set(),shared=new Map()
   let pending,openingRead,closed=false,reading=0,readPeak=0
   function reserve(n){
     reading+=n
@@ -2658,20 +2727,34 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   // join that ticket: it must finish even if pressure retires all readers.
   // Publish before calling a host that can synchronously hide or reopen.
   function readRoot(request){
-    if(pending||openingRead)return scanStep(pending||openingRead,request)
-    let start
-    const task=openingRead=new Promise(resolve=>{start=resolve})
-    start((async()=>{
-      const top=await scanStep(storage.getDirectory(),request)
-      checkScan(request)
-      return scanStep(top.getDirectoryHandle(directory,{create:true}),request)
+    if(pending)return pending
+    let opening=openingRead,start
+    if(!opening){
+      opening=openingRead={users:0,task:new Promise(resolve=>{start=resolve})}
+      opening.task.then(()=>{
+        if(openingRead!==opening)return
+        openingRead=null
+        pending??=opening.task
+      },()=>{if(openingRead===opening)openingRead=null})
+    }
+    // No single file read owns the namespace. Its initiating subscriber may
+    // leave while a different key is still waiting for the same open.
+    request.opening=opening
+    opening.users++
+    if(start)start((async()=>{
+      const top=await scanStep(storage.getDirectory(),opening)
+      checkScan(opening)
+      return scanStep(top.getDirectoryHandle(directory,{create:true}),opening)
     })())
-    task.then(()=>{
-      if(openingRead!==task)return
+    return opening.task
+  }
+  function leaveRoot(request){
+    const opening=request.opening
+    if(opening&&--opening.users===0&&openingRead===opening){
       openingRead=null
-      pending??=task
-    },()=>{if(openingRead===task)openingRead=null})
-    return task
+      opening.cancelled=true
+      opening.stop?.()
+    }
   }
   async function snapshot(dir,name,scan){
     const file=await scanStep(dir.getFileHandle(name,{create:false}),scan)
@@ -2680,19 +2763,22 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   }
   // Missing crypto, unreadable snapshots and inconsistent metadata are not
   // evidence of damage. Never delete a file on any of those failures.
-  async function contents(file,hash,request,scan){
+  function snapshotBytes(buffer,size){
+    const data=binary(buffer)
+    if(data.length!==size)throw Error('OPFS read failed')
+    return data
+  }
+  async function contents(file,hash,scan){
     checkScan(scan)
     if(file.size===0)return null
     chunkLimit(file.size,maxChunkBytes)
     const size=file.size
-    if(!request)reserve(size)
+    reserve(size)
     try{
-      const data=binary(await scanStep(file.arrayBuffer(),scan))
+      const data=snapshotBytes(await scanStep(file.arrayBuffer(),scan),size)
       checkScan(scan)
-      if(request?.cancelled)throw ioAbort()
-      if(data.length!==size)throw Error('OPFS read failed')
       return key(await scanStep(digest(data),scan))===hash?data:null
-    }finally{if(!request)reading-=size}
+    }finally{reading-=size}
   }
   async function remove(dir,name,onlyInvalid,scan){
     if(!managed(name))throw Error('unmanaged OPFS key')
@@ -2700,31 +2786,92 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
       // A fresh file may have replaced a torn snapshot during enumeration.
       if(onlyInvalid){
         const file=await snapshot(dir,name,scan)
-        if(file.size>maxChunkBytes||await contents(file,name,null,scan))return false
+        if(file.size>maxChunkBytes||await contents(file,name,scan))return false
       }else{
         // removeEntry({recursive:false}) also accepts empty directories.
         // Confirm the entry is still a file before explicit removal.
         await dir.getFileHandle(name,{create:false})
       }
       checkScan(scan)
-      await dir.removeEntry(name,{recursive:false})
+      shared.delete(name)
+      try{await dir.removeEntry(name,{recursive:false})}
+      finally{shared.delete(name)}
     }
     catch(error){if(error.name!=='NotFoundError')throw error}
   }
-  async function read(hash,n,request){
-    try{
-      const dir=await readRoot(request)
-      if(request.cancelled)throw ioAbort()
-      const file=await snapshot(dir,hash,request)
-      if(request.cancelled)throw ioAbort()
-      if(file.size!==n)return null
-      const data=await contents(file,hash,request,request)
-      if(!data)throw digestMismatch(hash)
-      return data
-    }catch(error){
-      if(error.name==='NotFoundError')return null
-      throw error
+  function* read(hash,n,request){
+    const dir=yield readRoot(request)
+    const handle=yield dir.getFileHandle(hash,{create:false})
+    const file=yield handle.getFile()
+    if(file.size!==n)return null
+    checkScan(request)
+    let data=snapshotBytes(yield file.arrayBuffer(),n)
+    // Isolate a shared verification from a host retaining its ArrayBuffer.
+    if(request.shared)data=data.slice()
+    if(key(yield digest(data))!==hash)throw digestMismatch(hash)
+    return data
+  }
+  // Coalesce only live snapshots of the same key *and* length. Direct
+  // store.get() calls keep their own snapshots. No successful result is
+  // memoized across reads, even when a later file has the same metadata.
+  // Keep this scope independent of the first subscriber. A remaining
+  // reader may be parked on a host operation long after that caller left.
+  function startRead(hash,n,share){
+    const request={shared:share,waiters:new Set(),cancel(){
+      request.cancelled=true
+      request.stop?.()
+      finish(false,ioAbort())
+    }}
+    reads.add(request)
+    reserve(n)
+    if(share){
+      if(!shared.has(hash))shared.set(hash,new Map())
+      shared.get(hash).set(n,request)
     }
+    request.start=()=>runSnapshot(request,read(hash,n,request),finish)
+    function finish(ok,value){
+      if(!reads.delete(request))return
+      request.stop=null
+      const group=shared.get(hash)
+      if(group?.get(n)===request){
+        group.delete(n)
+        if(!group.size)shared.delete(hash)
+      }
+      leaveRoot(request)
+      reading-=n
+      for(const waiter of request.waiters){
+        request.waiters.delete(waiter)
+        try{waiter.signal?.removeEventListener('abort',waiter.stop)}catch{}
+        if(!ok)waiter.reject(value)
+        else if(value&&request.waiters.size){
+          try{waiter.resolve(value.slice())}catch(error){waiter.reject(error)}
+        }else waiter.resolve(value)
+      }
+    }
+    return request
+  }
+  function get(hash,n,signal){
+    return new Promise((resolve,reject)=>{
+      chunkLimit(n,maxChunkBytes)
+      if(!managed(hash))throw Error('unmanaged OPFS key')
+      if(signal?.aborted)throw ioAbort()
+      let request=signal&&shared.get(hash)?.get(n)
+      const fresh=!request
+      if(fresh)request=startRead(hash,n,!!signal)
+      function leave(error){
+        if(!request.waiters.delete(waiter))return
+        try{signal.removeEventListener('abort',waiter.stop)}catch{}
+        reject(error)
+        if(!request.waiters.size)request.cancel()
+      }
+      const waiter={resolve,reject,signal,stop:()=>leave(ioAbort())}
+      request.waiters.add(waiter)
+      try{
+        signal?.addEventListener('abort',waiter.stop)
+        if(signal?.aborted)waiter.stop()
+      }catch(error){leave(error)}
+      if(fresh&&!request.cancelled)request.start()
+    })
   }
   async function list(scan){
     const dir=await root(scan),sizes=new Map(),damaged=[]
@@ -2750,7 +2897,7 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
         // Keep larger legacy objects charged without buffering or removing
         // them. Only a verified mismatch in our own key space is disposable.
         if(!Number.isSafeInteger(file.size)||file.size<0)throw Error('invalid OPFS size')
-        if(file.size>maxChunkBytes||await contents(file,name,null,scan))sizes.set(name,file.size)
+        if(file.size>maxChunkBytes||await contents(file,name,scan))sizes.set(name,file.size)
         else damaged.push(name)
       }
     }finally{
@@ -2765,9 +2912,9 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
     return sizes
   }
   const store=bounded({
-    dispose(){closed=true;pending=storage=digest=null;allowed?.clear()},
+    dispose(){closed=true;pending=storage=digest=null;allowed?.clear();verifiedStores?.delete(store)},
     readStats:()=>({bytes:reading,peak:readPeak,active:reads.size}),
-    cancelReads(){openingRead=null;for(const request of reads)request.cancel()},
+    cancelReads(){for(const request of [...reads])request.cancel()},
     async list(interruptible){
       if(!interruptible)return list()
       const scan={opening:true,cancel(){
@@ -2781,26 +2928,7 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
         reads.delete(scan)
       }
     },
-    get(hash,n){
-      return new Promise((resolve,reject)=>{
-        chunkLimit(n,maxChunkBytes)
-        if(!managed(hash))throw Error('unmanaged OPFS key')
-        reserve(n)
-        const request={cancel(){
-          request.cancelled=true
-          request.stop?.()
-          finish(reject,ioAbort())
-        }}
-        reads.add(request)
-        function finish(fn,value){
-          if(!reads.delete(request))return
-          reading-=n
-          resolve=reject=null
-          fn(value)
-        }
-        read(hash,n,request).then(data=>finish(resolve,data),error=>finish(reject,error))
-      })
-    },
+    get,
     async put(hash,data){
       chunkLimit(data.byteLength,maxChunkBytes)
       if(!managed(hash))throw Error('unmanaged OPFS key')
@@ -2811,9 +2939,13 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
       let previous
       try{previous=await snapshot(dir,hash)}
       catch(error){if(error.name!=='NotFoundError')throw error}
-      if(previous&&await contents(previous,hash))return
+      if(previous&&await contents(previous,hash)){
+        if(previous.size!==data.byteLength)throw Error('OPFS size mismatch')
+        return
+      }
       let writer
       try{
+        shared.delete(hash)
         const file=await dir.getFileHandle(hash,{create:true})
         writer=await file.createWritable()
         await writer.write(data)
@@ -2828,12 +2960,21 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
         // verified mismatch permits removal. Preserve unreadable snapshots.
         try{await remove(dir,hash,!writer)}catch{}
         throw error
-      }
+      }finally{shared.delete(hash)}
     },
     async remove(hash,onlyInvalid){
       return remove(await root(),hash,onlyInvalid)
     }
   },maxBytes)
+  const status=store.resourceStats
+  const access=Object.freeze({
+    get(hash,n,signal){
+      if(status().disposed)throw Error('asset store disposed')
+      return get(key(hash),n,signal)
+    },
+    put:store.put
+  })
+  verifiedStores?.set(store,{get:store.get,put:store.put,digest,access})
   // Opening a namespace is much cheaper than enumerating and hashing it.
   // Do not expose the directory or weaken the normal per-file checks.
   store.ready=async()=>{
@@ -2880,15 +3021,14 @@ function check(signal){
 }
 // Keep observing late rejections, but release our waiter even when the host
 // ignores abort. A stale operation must not hold a slot or a queue permit.
-function observeAsset(task,signal,resolve,reject,release){
+function observeAsset(task,signal,resolve,reject){
   function finish(fn,value){
     if(!resolve)return
     // The observed promise may outlive this entire session. Do not keep
     // its former subscriber, cancellation signal or error graph attached.
-    const done=release,source=signal
-    resolve=reject=signal=release=null
+    const source=signal
+    resolve=reject=signal=null
     source?.removeEventListener('abort',stop)
-    done?.()
     fn(value)
   }
   const stop=()=>finish(reject,aborted())
@@ -2896,8 +3036,8 @@ function observeAsset(task,signal,resolve,reject,release){
   Promise.resolve(task).then(value=>finish(resolve,value),error=>finish(reject,error))
   if(signal?.aborted)stop()
 }
-function untilAssetAbort(task,signal,release){
-  return new Promise((resolve,reject)=>observeAsset(task,signal,resolve,reject,release))
+function untilAssetAbort(task,signal){
+  return new Promise((resolve,reject)=>observeAsset(task,signal,resolve,reject))
 }
 // Raw bytes and primitive results have no pending work. Detach asynchronous
 // host adapters so an ignored abort cannot hold the loader or a verified copy.
@@ -2940,18 +3080,53 @@ function assetCatalog(manifest,version,maxChunkBytes){
   return assets
 }
 
-// Subscribe independently. The last subscriber cancels queued or active I/O.
-function subscribe(job,signal){
-  job.users++
-  return untilAssetAbort(job.promise,signal,()=>{
-    job.users--
-    if(!job.users&&!job.settled)job.cancel()
+// Only a synchronous slot replacement may transfer work. No entry outlives
+// the select() stack. Explicit cancellation still aborts immediately.
+const assetSwitches=new Map()
+function subscribe(job,signal,owner){
+  return new Promise((resolve,reject)=>{
+    function leave(error){
+      if(!job.waiters.delete(waiter))return
+      try{signal.removeEventListener('abort',waiter.stop)}catch{}
+      reject(error)
+      if(job.waiters.size||job.settled)return
+      const next=owner&&assetSwitches.get(owner)
+      if(next&&job.transfer&&job.transfer===next.loader&&
+         next.loader.assets.get(next.id)?.chunks.some(part=>part.sha256===job.part.sha256)){
+        job.offered=true
+        next.jobs.push(job)
+      }else job.cancel()
+    }
+    const waiter={resolve,reject,signal,stop:()=>leave(aborted())}
+    // Remove each departing waiter instead of appending an unbounded number
+    // of promise reactions to a slow transfer that still has other owners.
+    job.waiters.add(waiter)
+    try{
+      signal?.addEventListener('abort',waiter.stop)
+      if(signal?.aborted)waiter.stop()
+    }catch(error){leave(error)}
   })
+}
+
+function* pendingParts(parts,jobs,offline){
+  // Join active work first, including any offer from the departing slot.
+  // Otherwise a later common chunk can finish before a one-permit loader
+  // reaches it, forcing a second transfer when the cache is full or absent.
+  for(const job of jobs.values()){
+    if(!job.started||job.controller.signal.aborted||!!job.offline!==!!offline)continue
+    const item=parts.get(job.part.sha256)
+    if(!item)continue
+    parts.delete(job.part.sha256)
+    yield item
+  }
+  yield* parts.values()
 }
 
 class AssetLoader {
   constructor(manifest,{version,read,digest=sha256,store,builtin={},concurrency=2,
-    maxBytes=8*1024*1024,maxChunkBytes=512*1024,maxCacheBytes,retries=1,encodings=['identity']}={}){
+    maxBytes=8*1024*1024,maxChunkBytes=512*1024,maxCacheBytes,retries=1,encodings=['identity'],
+    shareVerified=false}={}){
+    if(typeof shareVerified!=='boolean')throw TypeError('invalid shareVerified option')
     if(!size(concurrency)||concurrency>32||!size(maxBytes)||!size(maxChunkBytes)||
        !Number.isInteger(retries)||retries<0||retries>8)throw RangeError('invalid asset budget')
     if(!Array.isArray(encodings)||encodings[encodings.length-1]!=='identity'||
@@ -2982,6 +3157,7 @@ class AssetLoader {
     this.encodings=encodings.slice()
     this.retries=retries
     this.concurrency=concurrency
+    this.shareVerified=shareVerified
     this.maxBytes=maxBytes
     this.jobs=new Map()
     this.loads=new Set()
@@ -3025,8 +3201,10 @@ class AssetLoader {
     // Wait only for our cancelled jobs, never for a native task that
     // ignored its signal or for a new selection started by the host.
     const pending=[]
-    for(const job of this.jobs.values())
+    for(const job of [...this.jobs.values()]){
+      if(job.offered&&!job.waiters.size)job.cancel()
       if(job.controller.signal.aborted)pending.push(job.promise.catch(()=>{}))
+    }
     // A caller-provided store may be shared by several loaders.
     if(this.ownsStore)pending.push(this.disposed?this.store?.dispose():this.store?.pressure())
     await Promise.all(pending)
@@ -3057,7 +3235,7 @@ class AssetLoader {
     })
   }
 
-  async resolve(part,offline,signal){
+  async resolve(part,offline,signal,job=undefined){
     check(signal)
     const {store,stats}=this,hash=part.sha256
     const local=this.builtin.get(hash)
@@ -3070,16 +3248,21 @@ class AssetLoader {
       stats.invalid++
     }
     if(store){
-      let data
-      try{data=await adapterResult(store.get(hash,part.bytes),storeSignal)}
-      catch(error){
+      let data,access
+      try{
+        access=this.shareVerified&&verifiedAssetStore(store,this.digest)
+        if(access&&job)job.transfer=this
+        data=access?await access.get(hash,part.bytes,signal)
+          :await adapterResult(store.get(hash,part.bytes),storeSignal)
+      }catch(error){
         check(signal)
         if(error?.code==='ASSET_DIGEST')stats.invalid++
         else stats.storageErrors++
       }
       check(signal)
       if(data!=null){
-        const valid=await this.matches(data,part,signal)
+        const valid=access?data instanceof Uint8Array&&data.byteLength===part.bytes
+          :await this.matches(data,part,signal)
         check(signal)
         if(valid){stats.hits++;return data}
         stats.invalid++
@@ -3087,6 +3270,7 @@ class AssetLoader {
     }
     check(signal)
     if(offline||!this.read)throw Error('offline cache miss '+hash)
+    if(job&&this.shareVerified)job.transfer=this
     let error
     for(let round=0;round<=this.retries;round++)for(const encoding of this.encodings){
       check(signal)
@@ -3108,19 +3292,34 @@ class AssetLoader {
         error=e
         continue
       }
-      const valid=await this.matches(data,part,signal)
+      // Keep the checked bytes outside the adapter's reach while a write
+      // is pending. A partial-range successor has no whole-file fallback.
+      const exact=data instanceof Uint8Array&&data.byteLength===part.bytes
+      const candidate=this.shareVerified&&exact?new Uint8Array(data):data
+      data=null
+      const valid=await this.matches(candidate,part,signal)
       check(signal)
       if(!valid){
         stats.invalid++
         error=Error('chunk length or SHA-256 mismatch '+hash)
+        error.code=exact?'ASSET_DIGEST':'ASSET_LENGTH'
         continue
       }
       // A full, unavailable or failing cache does not invalidate verified RAM.
       if(store){
         try{
-          const written=await adapterResult(store.put(hash,data),storeSignal)
+          const access=this.shareVerified&&verifiedAssetStore(store,this.digest)
           check(signal)
+          // The source may have changed during the digest. Write only the
+          // verified bytes, without lending our private copy to the writer.
+          const written=await adapterResult((access||store).put(hash,
+            this.shareVerified?candidate.slice():candidate),storeSignal)
+          check(signal)
+          // Never transfer an opaque adapter's possibly stale readback.
+          // OPFS already read the committed file and checked this exact pin.
+          if(job)job.transfer=null
           if(written===false)stats.skipped++
+          else if(access)stats.writes++
           else{
             const copy=await adapterResult(store.get(hash,part.bytes),storeSignal)
             check(signal)
@@ -3138,7 +3337,7 @@ class AssetLoader {
           }
         }catch{check(signal);stats.storageErrors++}
       }
-      return data
+      return candidate
     }
     check(signal)
     throw error
@@ -3152,25 +3351,27 @@ class AssetLoader {
       this.stats.peakActive=Math.max(this.stats.peakActive,this.active)
       // The job promise already races the last subscriber's cancellation.
       // Observe both late outcomes even if the adapter ignores its signal.
-      const task=this.resolve(job.part,job.offline,job.controller.signal)
+      const task=this.resolve(job.part,job.offline,job.controller.signal,job)
       Promise.resolve(task).then(job.resolve,job.reject)
     }
   }
 
-  chunk(part,offline,signal){
+  chunk(part,offline,signal,owner=undefined){
     check(signal)
     // An offline reader must never depend on an in-flight network request.
     const key=(offline?'local/':'')+part.sha256
     let job=this.jobs.get(key)
     if(job&&!job.controller.signal.aborted){
       this.stats.shared++
-      return subscribe(job,signal)
+      job.offered=false
+      return subscribe(job,signal,owner)
     }
-    job={key,part,offline,controller:new AbortController(),users:0,cancel:()=>{
+    job={key,part,offline,controller:new AbortController(),waiters:new Set(),cancel:()=>{
+      if(job.settled||job.controller.signal.aborted)return
       const index=this.queue.indexOf(job)
       if(index>=0){
         this.queue.splice(index,1)
-        this.jobs.delete(key)
+        if(this.jobs.get(key)===job)this.jobs.delete(key)
       }
       job.reject(aborted())
       job.controller.abort()
@@ -3178,15 +3379,21 @@ class AssetLoader {
     job.promise=new Promise((resolve,reject)=>{job.resolve=resolve;job.reject=reject})
     // Release a permit exactly once, before waking subscribers. A cancelled
     // job may already have been replaced under the same key.
-    const finish=()=>{
+    const finish=(ok,value)=>{
       job.settled=true
       if(this.jobs.get(key)===job)this.jobs.delete(key)
       if(job.started){this.active--;this.pump()}
+      for(const waiter of job.waiters){
+        job.waiters.delete(waiter)
+        try{waiter.signal?.removeEventListener('abort',waiter.stop)}catch{}
+        if(ok)waiter.resolve(value)
+        else waiter.reject(value)
+      }
     }
-    job.promise.then(finish,finish)
+    job.promise.then(value=>finish(true,value),error=>finish(false,error))
     this.jobs.set(key,job)
     this.queue.push(job)
-    const result=subscribe(job,signal)
+    const result=subscribe(job,signal,owner)
     this.pump()
     return result
   }
@@ -3218,6 +3425,8 @@ class AssetLoader {
     try{
       signal.addEventListener('abort',release)
       external?.addEventListener('abort',cancel)
+      if(external?.aborted)cancel()
+      check(signal)
       out=new Uint8Array(length)
       const unique=new Map()
       let start=0
@@ -3231,12 +3440,12 @@ class AssetLoader {
         start=end
       }
       let copied=0,failure
-      const pending=unique.values()
+      const pending=this.shareVerified?pendingParts(unique,this.jobs,offline):unique.values()
       const next=async()=>{
         for(const {part,starts} of pending){
           check(signal)
           try{
-            const chunk=await this.chunk(part,offline,signal)
+            const chunk=await this.chunk(part,offline,signal,this.shareVerified?external:undefined)
             check(signal)
             for(const at of starts){
               const view=chunk.subarray(Math.max(0,-at),Math.min(part.bytes,length-at))
@@ -3308,23 +3517,36 @@ class AssetSlot {
   select(loader,id,options={}){
     if(options.signal?.aborted)return Promise.reject(aborted())
     if(this.disposed)return Promise.reject(Error('asset slot disposed'))
-    const request=new AbortController()
-    replaceSelection(this,request)
-    if(this.pending!==request||options.signal?.aborted){
-      if(this.pending===request)this.cancel()
-      const stale=Promise.reject(aborted())
-      stale.catch(()=>{})
-      return stale
+    const request=new AbortController(),old=this.pending
+    const next=old&&{loader,id,jobs:[]}
+    if(old)assetSwitches.set(old.signal,next)
+    try{
+      replaceSelection(this,request)
+      if(this.pending!==request||options.signal?.aborted){
+        if(this.pending===request)this.cancel()
+        const stale=Promise.reject(aborted())
+        stale.catch(()=>{})
+        return stale
+      }
+      const result=this.prepareAsset(request,loader,id,options)
+      if(this.pending===request)this.selection=result
+      else if(request.signal.aborted)result.catch(()=>{})
+      return result
+    }finally{
+      if(old){
+        assetSwitches.delete(old.signal)
+        // A version, range or budget error, or reentrant selection, can
+        // leave an offer unclaimed. Never let it survive this call stack.
+        for(const job of next.jobs)if(!job.waiters.size)job.cancel()
+      }
     }
-    const result=this.prepareAsset(request,loader,id,options)
-    if(this.pending===request)this.selection=result
-    else if(request.signal.aborted)result.catch(()=>{})
-    return result
   }
   async prepareAsset(request,loader,id,{prepare=bytes=>bytes,signal,...options}){
     const stop=()=>{if(this.pending===request)this.cancel()}
-    signal?.addEventListener('abort',stop)
     try{
+      signal?.addEventListener('abort',stop)
+      if(signal?.aborted)stop()
+      check(request.signal)
       const task=loader.load(id,{...options,signal:request.signal})
       const loading=untilAssetAbort(task,request.signal)
       if(this.pending===request)this.loading=loading
@@ -3341,8 +3563,8 @@ class AssetSlot {
       this.lastError=String(error?.message??error)
       throw error
     }finally{
-      signal?.removeEventListener('abort',stop)
       if(this.pending===request)this.pending=this.loading=this.selection=null
+      signal?.removeEventListener('abort',stop)
     }
   }
 }
@@ -3713,7 +3935,7 @@ function matchesGymInput(saved,values){
 
 // A single timeline drives both hosts. Pose identity comes from world
 // matrices, never the view, a wall clock or the number of Canvas flushes.
-function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,
+function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,startMs=0,
   scene=studioLines(),onChange=()=>{},onSubmit,onError,onView,onHold,layer,capacity=2,host,assets,adaptive=false,hz=adaptive?40:44,
   phaseMs,lowPowerHz,sustainedLoad,performance:policy,surface,cycleBytes=0,blendMs=100,metrics=new PlaybackMetrics()}={}){
   if(meta.cast.length!==gymModels.length||meta.cast.some((d,i)=>d.id!==gymModels[i])||
@@ -3721,6 +3943,8 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
     throw Error('Gym catalog')
   const initial=layer?{sport:gymSports.indexOf(layer.clip),model:gymModels.indexOf(layer.asset)}:{sport:0,model:1}
   if(initial.sport<0||initial.model<0)throw RangeError('Gym scene')
+  const first=meta.tracks[initial.sport]
+  if(!Number.isFinite(startMs)||startMs<0||startMs>=first.frames*1000/first.fps)throw RangeError('Gym start')
   const rack=new CharacterRack(meta.cast,d=>read(d.id),{capacity})
   let poses=gymTracks(meta,read,assets)
   const scale=meta.scale
@@ -3745,14 +3969,14 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
   const cycle=cycleBytes!==0&&scale===1&&schedule===createPlayback?ropeCycle(cycleBytes):null
   function dirty(){front=borrowed=joints=matrix=null;cycle?.clear()}
   let active=null,target=initial,request=0,visible=false,dead=false
-  let session=0,paint=0,visit=0,source
+  let session=0,paint=0,visit=0,source,originMs=0
   let retryOnShow=false,release,disposal
   let paused=false,loading=false,error=false,time=0,viewState='fixed'
   function status(){
     return {sport:active?.sport,model:active?.model,target:{...target},loading,error,paused,
       visible,mode:camera.mode,view:camera.state,yaw:camera.yaw,time,frame:active?.frame}
   }
-  const notify=()=>{if(!dead)onChange(status())}
+  const notify=()=>{if(!dead&&visible)onChange(status())}
   function raster(actor,clip,pose,row,view,frame){
     const rope=clip.sport===3?row*2*Math.PI/clip.count:-1
     // One immutable room per Gym. Every other render input, including the
@@ -3867,19 +4091,27 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
     // Equal actor keys can still require a different cord angle.
     onError,draw,continuous:f=>camera.mode==='head'||active?.sport===3&&active.frame!==f?.row})
   const now=()=>loop.now?.()??(host?host.now():performance.now())
+  // Only the latest request can reveal a hidden timeline. A cancelled
+  // retry may settle before its replacement has loaded the new actor.
+  function reveal(){
+    if(!visible||!retryOnShow)return
+    retryOnShow=false
+    loop.show()
+  }
   async function select(sport,model=wardrobe[sport]){
     if(dead)return false
     if(!Number.isInteger(sport)||!gymSports[sport]||!Number.isInteger(model)||!gymModels[model])
       throw RangeError('Gym selection')
-    const token=++request,inputAt=now()
-    if(token!==request)return false
-    rack.cancel()
-    target={sport,model}
-    retryOnShow=!visible
-    loading=visible;error=false;notify()
+    const token=++request
     const valid=()=>token===request&&visible&&!dead
-    if(!valid())return false
     try{
+      const inputAt=now()
+      if(token!==request)return false
+      rack.cancel()
+      target={sport,model}
+      if(!visible)retryOnShow=true
+      loading=visible;error=false;notify()
+      if(!valid())return false
       const track=meta.tracks[sport]
       // An outfit change needs only the currently displayed track. It
       // remains playable offline after optional caches have been trimmed.
@@ -3888,17 +4120,24 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
       const poseKey=await (keep?active.poseKey:poses.select(track))
       if(!valid())return false
       const next={sport,model,poseKey,count:track.frames,fps:track.fps}
+      // A first upload can fail after publication but before active.frame
+      // exists. A retry of that track still starts at its published origin.
+      const start=keep?originMs:!active&&sport===initial.sport&&model===initial.model?startMs:0
+      let offsetMs
       const accepted=await rack.select(gymModels[model],actor=>{
-        const row=keep?active.frame??0:0,view=camera.view()
+        const row=keep&&active.frame!=null?active.frame:Math.floor(start*next.fps/1000+1e-6)%next.count
+        const view=camera.view()
         if(valid())raster(actor,next,poseKey(row),row,view)
       },()=>{
         borrowed=null
         active=next
-        if(onView)source={clip:track.id,visit:++visit,offsetMs:keep?time*1000:0,seek:keep}
+        originMs=offsetMs
+        if(onView)source={clip:track.id,visit:++visit,offsetMs,seek:keep||start>0}
         loading=false
       },publish=>{
         const fade=active&&!keep&&!paused?Math.min(blendMs,next.count*1000/next.fps):0
-        const settings={inputAt,offsetMs:keep?time*1000:0,blendMs:fade}
+        offsetMs=keep&&active.frame!=null?time*1000:start
+        const settings={inputAt,offsetMs,blendMs:fade}
         if(schedule!==createPlayback){
           // External adapters keep the original synchronous two-argument API.
           publish()
@@ -3912,12 +4151,14 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
       })
       if(!valid())return false
       loading=false
-      notify()
+      reveal()
+      if(valid())notify()
       return accepted&&valid()
     }catch(err){
       if(!valid())return false
       error=true;loading=false
-      notify()
+      reveal()
+      if(valid())notify()
       return false
     }finally{
       // A cancelled trial can belong to an evicted or unpublished actor.
@@ -3926,6 +4167,15 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
   }
   return {
     status,select,pulse:loop.pulse,stats:loop.stats,
+    // The stopped clock includes time since the last display wake. Keep
+    // the actual selection, never an uncommitted request or camera data.
+    checkpoint(){
+      if(visible||active?.frame==null||schedule!==createPlayback)return null
+      const state=loop.stats()
+      if(state.stoppedByError||!state.submissions)return null
+      const {sport,model,count,fps}=active
+      return {sport,model,paused,startMs:(originMs+state.elapsedMs)%(count*1000/fps)}
+    },
     // A scene cut retains the actor selected by the application.
     tracks:meta.tracks,
     selectClip:id=>select(gymSports.indexOf(id),target.model),
@@ -3946,26 +4196,26 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
       if(token!==request)return done
       // Cancel a pending change without discarding the active frame.
       if(active)target={sport:active.sport,model:active.model}
-      loading=retryOnShow=false
-      notify()
+      loading=false
+      if(visible)reveal()
+      else retryOnShow=false
+      if(token===request)notify()
       return done
     },
     show(){
       if(dead||visible)return
       const owner=++session,token=request
       visible=true
+      // show() can arrive inside hide()'s timer cancellation, before
+      // the old head-tracking subscription has been retired.
+      if(owner>1&&camera.visible)camera.hide()
+      if(owner!==session)return false
       camera.show()
       if(owner!==session)return false
       // Retry while the old timeline is still hidden. Showing it first
       // would paint the old clip once, or even against the new wardrobe.
-      if(retryOnShow&&token===request){
-        return select(target.sport,target.model).then(ok=>{
-          if(owner!==session)return false
-          const selected=request
-          loop.show()
-          return ok&&owner===session&&selected===request
-        })
-      }
+      if(token!==request&&loading){retryOnShow=true;return false}
+      if(retryOnShow&&token===request)return select(target.sport,target.model)
       loop.show()
       if(owner!==session||token!==request)return false
       if(!active)return select(target.sport,target.model)
@@ -4006,8 +4256,13 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
     simulate(q){if(!dead&&camera.simulate(q)&&active)loop.invalidate()},
     seek(seconds){
       if(!active||!Number.isFinite(seconds)||seconds<0)return
-      if(onView)source={clip:gymSports[active.sport],visit:++visit,offsetMs:seconds*1000,seek:true}
-      loop.play(active,{offsetMs:seconds*1000})
+      const offsetMs=seconds*1000
+      const publish=()=>{
+        originMs=offsetMs
+        if(onView)source={clip:gymSports[active.sport],visit:++visit,offsetMs,seek:true}
+      }
+      if(schedule===createPlayback)loop.play(active,{offsetMs},publish)
+      else{publish();loop.play(active,{offsetMs})}
       notify()
     },
     dispose(){

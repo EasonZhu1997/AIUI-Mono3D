@@ -1,5 +1,6 @@
-import {bundleModules,parseJS} from '../bundle.mjs'
+import {bundleModules,checkOfflineScript,fitInkPage,parseJS} from '../bundle.mjs'
 import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
 import {parse} from '../vendor/acorn/acorn.mjs'
 import {gymInkEngine} from '../gym-bundle.mjs'
 import {clientPins} from './catalog.mjs'
@@ -10,6 +11,49 @@ const text={
   en:['↑/↓ Action · ←/→ Turn','Loading action','Unavailable · R for built-in action'],
   ja:['↑/↓ 動作 · ←/→ 回転','読み込み中','利用できません · R で初期動作へ'],
   fr:['↑/↓ Action · ←/→ Tourner','Chargement','Indisponible · R pour revenir']
+}
+
+// The layered projects have a second engine in addition to the public
+// player. Reuse the locked build tool only for oversized configurations.
+// Keep top-level bindings, function/class names, fields and all branches.
+// No minifier, additional import or decoder is needed on the device.
+const loadTool=createRequire(new URL('../ink-scenes/package.json',import.meta.url))
+const compacted=new Map()
+function compactEngine(source){
+  if(compacted.has(source))return compacted.get(source)
+  const expected=loadTool('./package.json').devDependencies.terser
+  let minify,code
+  try{
+    assert.equal(loadTool('./node_modules/terser/package.json').version,expected)
+    minify=loadTool('terser').minify_sync
+    assert.equal(typeof minify,'function')
+  }catch(cause){
+    throw Error('Layered Ink needs Terser '+expected+'. Run npm ci --prefix tools/ink-scenes --ignore-scripts',{cause})
+  }
+  try{
+    code=minify(source,{
+      ecma:2020,compress:false,mangle:{toplevel:false,properties:false},keep_fnames:true,keep_classnames:true,
+      format:{comments:/^!|license|copyright|SPDX/i}
+    }).code
+  }catch(cause){
+    throw Error('Layered Ink engine compilation failed: '+cause.message,{cause})
+  }
+  checkOfflineScript(code,'layered engine','module')
+  compacted.set(source,code)
+  return code
+}
+
+// Leave the actual imports, license, localized JSON, hooks and page object
+// untouched. Only the timed player plus an inline bank needs both passes.
+function compactPlayer(source){
+  const script=source.match(/<script setup>([\s\S]*?)<\/script>/)?.[1]
+  if(!script)throw Error('Missing Ink setup')
+  const {body}=parseJS(script,'timed Ink')
+  const first=body.find(n=>n.type!=='ImportDeclaration')
+  const ui=body.filter(n=>n.declarations?.some(d=>d.id.name==='ui'))
+  assert(ui.length===1&&first.start<ui[0].start,'Expected one timed engine')
+  const engine=script.slice(first.start,ui[0].start)
+  return source.replace(engine,()=>compactEngine(engine)+'\n')
 }
 
 export function usesNetwork(base){
@@ -29,13 +73,16 @@ export function gymSources(network){
   const offline=gymInkEngine(file=>modules.push(file))
   const source='tools/aix-layers/source.js'
   const layered=network?bundleModules([...modules,source]):
-    offline+'\n'+bundleModules([source],['lib/asset-io.js#openAssetStore'],{load:cacheOnly})
-  return {offline,layered}
+    gymInkEngine(undefined,{storage:true})+'\n'+
+      bundleModules([source],['lib/asset-io.js#openAssetStore'],{load:cacheOnly})
+  return {offline,layered:compactEngine(layered)}
 }
 
-export function bankLoader(defer,network){
-  return defer?deferredBank:
-    'const loadBank=(()=>{\n'+bankSource(network)+'\nreturn ()=>({actionBank})\n})()'
+export function bankLoader(defer,network,profile){
+  if(defer)return deferredBank
+  const bank=bankSource(network)
+  const compact=profile==='timed'||network&&['r2','r2-zoom','b'].includes(profile)
+  return 'const loadBank=(()=>{\n'+(compact?compactEngine(bank):bank)+'\nreturn ()=>({actionBank})\n})()'
 }
 export const bankPath='lib/actions.js'
 export const deferredBank="const loadBank=()=>import('../../"+bankPath+"')"
@@ -47,11 +94,15 @@ const moduleBytes=new Map()
 export function bankModule(network=true){
   if(moduleBytes.has(network))return Buffer.from(moduleBytes.get(network))
   const source=bankSource(network)+'\nexport {actionBank}'
-  const tokens=[],products=new Map()
+  const tokens=[],products=new Map(),afterStar=new Set()
   const options={ecmaVersion:'latest',sourceType:'module'}
   function normalize(node,record=false){
     if(!node||typeof node!=='object'||node instanceof RegExp)return node
     const {start,end}=node
+    // CLI 1.0.0 joins function*name and yield*value. Record just these
+    // operands before stripping locations. Never rewrite text or products.
+    if(record&&node.type==='FunctionDeclaration'&&node.generator)afterStar.add(node.id.start)
+    if(record&&node.type==='YieldExpression'&&node.delegate)afterStar.add(node.argument.start)
     delete node.start
     delete node.end
     for(const key in node)node[key]=normalize(node[key],record)
@@ -70,7 +121,8 @@ export function bankModule(network=true){
     if(token.start<end||token.type.label==='eof')continue
     const fold=products.get(token.start),gap=source.slice(end,token.start)
     const body=fold?.text??source.slice(token.start,token.end)
-    if(code&&gap)code+=gap.includes('\n')?'\n':/^[{[(]/.test(body)||/[\]}]$/.test(code)?'':' '
+    const joined=afterStar.has(token.start)&&code.endsWith('*')
+    if(code&&gap)code+=gap.includes('\n')?'\n':joined||/^[{[(]/.test(body)||/[\]}]$/.test(code)?'':' '
     code+=body
     end=fold?.end??token.end
   }
@@ -82,6 +134,7 @@ export function bankModule(network=true){
 // Adapt *only* fresh outputs of the official project builders. Fail at
 // build time if a page contract changes, including duplicate matches.
 export function layeredPage(source,manifest,lang,options){
+  if(manifest.profile==='timed'&&!manifest.runtime)source=compactPlayer(source)
   function edit(needle,replacement){
     const at=source.indexOf(needle)
     if(at<0||at!==source.lastIndexOf(needle))throw Error('Expected one Ink anchor: '+needle.slice(0,72))
@@ -111,7 +164,7 @@ export function layeredPage(source,manifest,lang,options){
       "    if(!s.loading&&(s.sport>0||s.error))traceAction(s.error?'failed':'ready',{...this.gym.report().assets,...this.actions.stats(),current:s.sport},this.actions.usage)\n")
   }else{
     const [hint,loading,error]=text[lang]
-    const engine=bankLoader(!!manifest.runtime,network)
+    const engine=bankLoader(!!manifest.runtime,network,manifest.profile)
     before('export default {',setup+'const motionPins='+JSON.stringify(clientPins(manifest))+'\n'+
       'const motionUi='+JSON.stringify({hint,loading,error})+'\n'+
       engine+'\n'+bundleModules(['tools/aix-layers/controls.js'])+'\n')
@@ -161,5 +214,10 @@ export function layeredPage(source,manifest,lang,options){
   const script=source.match(/<script setup>([\s\S]*?)<\/script>/)
   if(!script)throw Error('Missing Ink setup')
   parseJS(script[1],manifest.profile+'.ink')
+  // Deferred timed builds can reclaim indentation without touching the
+  // pinned module or its import. Inline banks are checked byte for byte.
+  if(manifest.profile==='timed'&&manifest.runtime)return fitInkPage(source,'layered timed '+lang)
+  const size=Buffer.byteLength(source)
+  if(size>131072)throw RangeError('Layered '+manifest.profile+' '+lang+': '+size+' bytes exceeds 128 KiB')
   return source
 }

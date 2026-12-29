@@ -25,7 +25,7 @@ function nativeSurface(){
 
 // Separate the registered page from lifecycle delivery so tests can model
 // a missing, delayed or reentrant host callback without editing the page.
-export function registerPage({page,kernel,selected},legacy=false,{epoch,onLog,storage}={}){
+export function registerPage({page,kernel,selected},legacy=false,{epoch,onLog,storage,noDataView}={}){
   const source=page.match(/<script setup>(.*?)<\/script>/s)[1]
   const tree=checkOfflineScript(source,'generated page','module',['wx'])
   const dependency=tree.body.find(n=>n.type==='ImportDeclaration')
@@ -47,6 +47,7 @@ export function registerPage({page,kernel,selected},legacy=false,{epoch,onLog,st
   for(const fn of ['setTimeout','clearTimeout','requestAnimationFrame','cancelAnimationFrame'])
     globals[fn]=host[fn].bind(host)
   if(legacy)Object.assign(globals,{crypto:undefined,AbortController:undefined,cancelAnimationFrame:undefined})
+  if(noDataView)globals.DataView=undefined
   const app=Function(...Object.keys(globals),'"use strict";\n'+code)(...Object.values(globals))
   app.setData=values=>Object.assign(app.data,values)
   return {app,host,ctx,calls,log}

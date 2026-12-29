@@ -10,6 +10,7 @@ import {verifyAix} from './aix-readback.mjs'
 import {writeAssets} from './assets.mjs'
 import {readProfiles,projectArgs,languages} from './profiles.mjs'
 import {checkPlayer,compareFiles,inventory} from './dist-check.mjs'
+import {bindReleaseId,identitySha256,releaseIds} from './dist-identity.mjs'
 import {checkInlinePage} from './bundle.mjs'
 import {gymAssets} from '../examples/characters/misa-gym/source.mjs'
 import {report} from './bench-report.mjs'
@@ -23,18 +24,21 @@ if(verify)args.pop()
 const skipPreview=args.at(-1)==='--no-preview'
 if(skipPreview)args.pop()
 const [dest,filter='all',...rest]=args
-const usage='npm run dist:local -- <directory> [all|legacy|taichi|gym] [--no-preview] [--check]'
+const usage='npm run dist:local -- <directory> [all|legacy|taichi|gym] [--identity-from AIX.json] [--no-preview] [--check]'
 if(dest==='--help'&&process.argv.length===3){
   console.log(usage+'\nRequires local aix and Reader 1.0.0 (AIX_CLI or PATH). Default group is all.\n'+
+    'Only for public Mono3D updates: all --identity-from <v0.16.1 AIX.json> retains the pinned agent IDs.\n'+
     'Build in a new directory. Use --no-preview to skip the SDK registry lookup.\n'+
     'Append --check with the same options to verify an existing build offline without replacing it.')
   process.exit(0)
 }
-if(!dest?.trim()||dest.startsWith('-')||rest.length||!['all','legacy','taichi','gym'].includes(filter))
+if(!dest?.trim()||dest.startsWith('-')||!['all','legacy','taichi','gym'].includes(filter)||
+   rest.length&&(rest.length!==2||rest[0]!=='--identity-from'||filter!=='all'||!rest[1].trim()))
   throw Error(usage)
 const profiles=readProfiles()
 const local=process.env.MONO3D_LOCAL_GYM
 if(local&&filter!=='gym')throw Error('Local inputs require the isolated gym build')
+const ids=rest.length?releaseIds(rest[1],profiles):null
 const out=resolve(dest)
 const include=key=>filter==='all'||filter===key
 const node=(...args)=>execFileSync(process.execPath,args,{cwd:root})
@@ -48,6 +52,7 @@ function release(work,stem,profile,kernel,lang,assets){
   const pkg=join(out,'aix',name+'.aix'),preview=join(out,'previews',name+'.html')
   const generated=join(work,'projects',name),check=join(out,'checks',name+'.json')
   node(...projectArgs(stem,profile,generated,lang))
+  if(ids&&!verify)bindReleaseId(generated,ids.get(name+'.aix'))
   if(verify)compareFiles(generated,app,true)
   const page=readFileSync(join(app,'pages/index/index.ink'),'utf8')
   checkPlayer(page,profile,lang,gym?Object.keys(assets.files):[tai?'taichi':'misa360'])
@@ -71,6 +76,7 @@ function release(work,stem,profile,kernel,lang,assets){
     for(const f of state.files)assert(Buffer.from(f.base64,'base64').equals(files[f.path]),'Preview mismatch: '+f.path)
   }
   const agent=JSON.parse(files['agent.json'])
+  if(ids)assert.equal(agent.id,ids.get(name+'.aix'),'Unexpected release identity: '+name)
   assert.equal(agent.version,version)
   assert.equal(agent.id,'develop.rokid.agent.'+readFileSync(join(app,'.aix/agent-id'),'utf8').trim())
   assert.equal(agent.id,'develop.rokid.agent.'+manifest.agent_id)
@@ -128,10 +134,10 @@ function distribute(work){
   // Keep AIX.json's array contract. Host and timestamp describe the original
   // build, so only compare its reproducible fields during a read-only check.
   const summary={filter,local:!!local,packages:records.length,aixOnly:!!process.env.AIX_ONLY,
-    previews:!skipPreview,manifestSha256:sha(join(out,'AIX.json'))}
+    previews:!skipPreview,manifestSha256:sha(join(out,'AIX.json')),identitySha256:ids?identitySha256:null}
   if(verify){
     // Older builds always included previews and omitted this field.
-    const saved={previews:true,...JSON.parse(readFileSync(join(out,'build.json')))}
+    const saved={previews:true,identitySha256:null,...JSON.parse(readFileSync(join(out,'build.json')))}
     for(const [key,value] of Object.entries({format:1,benchmark:'dist-local',version,...summary}))
       assert.equal(saved[key],value,'build.json '+key)
     console.log('Verified',records.length,'local packages and',web.length,'standalone page'+(web.length===1?'':'s'))

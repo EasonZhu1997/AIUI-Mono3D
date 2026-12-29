@@ -1,7 +1,7 @@
 import {stagePage,browserInput} from '../../../tools/quality-input.mjs'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {reviewHTML} from '../../../tools/inspect/review.mjs'
 import {misaSession} from '../../../tools/inspect/misa.mjs'
 import {sampleSession} from '../../../tools/inspect/sample.mjs'
@@ -26,7 +26,11 @@ export function gymProject(target,lang='zh',local,packActor,{retained=false}={})
   const {files,meta}=gymAssets(local,1,packActor)
   const {rights,engine}=bundle(local,gymInkEngine)
   const uuid=randomUUID(),name=labels[lang].title+' '+lang.toUpperCase()+(local?' LOCAL':'')
+  // Pin the ordered catalog, rates, application version and packaged resource
+  // digests. Nothing from a local review or single-action page is persisted.
+  const profile='gym-1.'+createHash('sha256').update(JSON.stringify(meta)).digest('hex')
   const page=stagePage(text('index.ink.in'),'gym').replace('// ENGINE',()=>engine)
+    .replace('/* RECOVERY */null',local?'null':'createGymCheckpoint(wx,catalog,"'+profile+'")')
     .replace('/* SURFACE */false',retained===true?'{exclusive:true,retained:true}':'false')
     .replace('/* META */null',()=>JSON.stringify(meta))
     .replace('/* LOCALE */null',()=>JSON.stringify(labels[lang]))

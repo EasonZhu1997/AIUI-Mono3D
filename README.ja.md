@@ -7,7 +7,9 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
-**v0.20.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.21.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+[ソース ZIP](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-source.zip) を展開し、ルートの `index.html` を開きます。[GitHub リリース](DOWNLOADS.md)の[デモ一式](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip)は `index.html` から、運動館だけなら `web/Misa-Gym.html` から開けます。Misa Live Mesh の CLI は npm で `aiui-mono3d@0.14.0` として別に配布しています。
 
 ## [Misa スポーツジム](index.html)
 
@@ -15,7 +17,7 @@
 
 ローカルの[負荷制御デモ](index.html#mono3d-performance)では、ジムの同期描画とコールバックにかかる時間に応じて描画頻度を段階的に調整します。動作の速さ、姿勢のサンプリング規則、解像度は変わりません。通常の入口では従来のタイミングを維持します。`npm run test:performance` で復帰を検証し、`npm run bench:performance` で仮想時計による負荷を再現できます。実機の消費電力とレンズ上の表示は未測定です。
 
-`createPlayback` に `performance:true` を渡すと有効になります。Eye の画質設定で `adaptiveCache:true` を使うと、ヒット率が低いときの書き込みを抑えられます。`createResourceBudget` は所有するリソースを集計し、予算に応じて解放します。[導入と切り戻し](docs/PERFORMANCE.md)も参照してください。以下のダウンロード先は公開済みの v0.16.1 です。
+`createPlayback` に `performance:true` を渡すと有効になります。Eye の画質設定で `adaptiveCache:true` を使うと、ヒット率が低いときの書き込みを抑えられます。`createResourceBudget` は所有するリソースを集計し、予算に応じて解放します。[導入と切り戻し](docs/PERFORMANCE.md)も参照してください。
 
 開発ページはスクリプトとソースマップを同じフォルダーに置いてください。配布用の単一ファイルは `npm run preview:gym -- ../Misa-Gym.html` で生成します。[タイムライン](tools/rg-trace/TIMELINE.md)で秒ごとの処理時間を確認できます。`npm run check:release` はビルドと API を検証します。性能の傾向は別に報告します。
 
@@ -25,9 +27,9 @@ Gym と Dynamic は標準で共通の入力処理を使います。以前のキ�
 
 [メッシュステージ](examples/stage-mesh/README.md)で複数のキャラクターを Wasm で一括描画できます。単体のバリアントは事前準備も可能です。[照明の例](examples/shading-lab/README.md)ではメッシュ、線分、チューブが深度バッファを共有します。2× サンプルの再利用は明示的に有効にします。既存のステージと標準の照明は変わりません。
 
-**[オフライン版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [AIX 全 32 本](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
+**[オフライン版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym.html)** · [AIX 全 32 本](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/SHA256SUMS)
 
-この開発ブランチには[オフライン用の 3 つのテンプレートと Canvas の検査手順](docs/INTEGRATION.ja.md)、英語と日本語のスキルガイド、画質設定、単体のデバッグパネルが含まれます。
+ソース一式には[オフライン用の 3 つのテンプレートと Canvas の検査手順](docs/INTEGRATION.ja.md)、英語と日本語のスキルガイド、画質設定、単体のデバッグパネルが含まれます。
 
 経過時間で姿勢を選び、描画の送信と姿勢の変化を別々に記録します。ジムはオフラインで動作し、必要に応じて分割した動作データを読み込んで検証できます。従来のデモから同一フレームの比較と交差の検査を開けます。 比較基準は R2 で、B は実験用です。実機でのフレームレートと頭部追跡は未検証です。
 
@@ -40,15 +42,17 @@ npm run demo:gym -- ../Misa-Gym-ja ja
 
 ## Misa 松風 · 二十四式太極拳
 
-**[HTML をダウンロード](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [デモ一式](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [16 秒の映像](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [4 言語のダウンロードと 24 本の AIX](DOWNLOADS.md)
+**[HTML をダウンロード](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html)** · [デモ一式](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip) · [16 秒の映像 · v0.15.2](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [4 言語のダウンロードと 32 本の AIX](DOWNLOADS.md)
 
 ダウンロードした `Misa-TaiChi.html` はオフラインで開けます。
+
+太極拳の完全版 Ink アプリでは、手動で一時停止した後にホストがページを閉じると、同じバージョン・言語・動作データで次回開いたときに一度だけ停止位置を復元できます。視点は正面に戻ります。戻る操作で記録を消去します。アプリ専用ストレージが必要です。
 
 [ローカル版](index.html) · [サンプルのソース](examples/characters/misa-taichi/README.md) · [アニメーション付き GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [ロゴ素材](assets/brand/)
 
 ジムの「従来のデモ」から松風の二十四式を選んでください。 起勢から収勢までの 5 分 15 秒を繰り返し再生します。ドラッグで視点を変え、型の名前から各動作に移動できます。スペースキーで一時停止、左右キーでコマ送り。右上で言語を変更したり、Misa 360 と eye-v3 を開いたりできます。
 
-[![Misa 松風 · 二十四式太極拳](examples/characters/misa-taichi/preview-ja.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+[![Misa 松風 · 二十四式太極拳](examples/characters/misa-taichi/preview-ja.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html)
 
 ```sh
 npm run preview:taichi -- ../Misa-TaiChi.html ja
@@ -67,7 +71,7 @@ Mono3D は、Rokid の AIUI 搭載グラスで 3D シーンを描画するため
 
 ## [Misa 360 · 1,000 三角形](examples/characters/misa-360/README.md)
 
-[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3.html) · [AIX · v0.21.0](DOWNLOADS.md)
 
 [旧版 v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)からダウンロードするとオフラインで全方向から確認できます。GLB とグラス用デモは 27 個のジョイントと 8 種類の動作を共有します。以下はリポジトリのルートで実行します。
 
@@ -85,7 +89,7 @@ npm run demo:misa-360 -- ../misa-360-ja ja
 Node.js 22 または 24 を使い、自分のプロジェクトで [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d) をインストールします。新しいディレクトリに日本語の AIUI プロジェクトを生成します。
 
 ```sh
-npm install aiui-mono3d
+npm install aiui-mono3d@0.14.0
 npx aiui-mono3d ./misa-live ja
 ```
 
@@ -136,9 +140,10 @@ npm 版 `0.14.0` は `zh`、`en`、`ja` に対応しています。言語を省�
 | 描画の頻度やポリゴン数を調整する | [フレーム制御](lib/pacing.js)と[メッシュの簡略化](lib/lod.js)を使います。 |
 | ステージと画質の選択 | [ステージ](examples/stage-lab/README.md)と[画質設定](examples/stage-lab/QUALITY.md)は任意です。Gym は 1× と 2×、eye-v3 と 360 は 1× に対応します。既定は stock です。[照明と遮蔽](examples/shading-lab/README.md)も選べます。 |
 
-以下のコマンドはリポジトリのルートで実行します。基本テストはオフラインで動作し、npm パッケージの追加インストールは不要です。
+Node.js 22 または 24 を使い、リポジトリのルートで実行します。描画の確認だけなら、パッケージを追加せずに `node check.mjs` をオフラインで実行できます。全テストを初めて実行するときとロックファイルの更新後は、`npm run setup:tests` で Ink 単一ページと Misa Live のテスト用パッケージをキャッシュまたはレジストリからインストールしてください。
 
 ```sh
+npm run setup:tests
 npm test
 npm run bench
 ```
@@ -174,7 +179,7 @@ npm run bench
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-リリース版を使う場合は、Codex に `$skill-installer` で [v0.16.1 のスキル](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.16.1/skills/aiui-mono3d)をインストールするよう依頼します。この版のガイドは中国語とフランス語のみで、スクリプトは `create.mjs` と `fr.mjs` の 2 本です。インストール後の依頼例です。
+リリース版を使う場合は、Codex に `$skill-installer` で [v0.21.0 のスキル](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.21.0/skills/aiui-mono3d)をインストールするよう依頼します。この版には 4 言語のガイドと `create.mjs`、`fr.mjs`、`check-page.mjs` が含まれます。インストール後の依頼例です。
 
 > $aiui-mono3d を使って、4 種類のキャラクターを切り替えられるオフラインプレビューを作ってください。最初にサルを表示し、既存のプロジェクトはそのままにしてください。
 
@@ -306,6 +311,7 @@ async function initCube(ctx) {
 moon -C moon build --target wasm --release
 node tools/kernel.mjs
 npm run demo
+npm run setup:tests
 npm test
 ```
 

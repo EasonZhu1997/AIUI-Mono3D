@@ -19,7 +19,12 @@ using namespace std;
 // Optional R2 build for one complete clip, with the normal 0.95x camera.
 constexpr int ROWS=MISA_ORBIT_ROWS,SECTORS=32,FIRST=0;
 static_assert(ROWS==150||ROWS==300);
-constexpr float ZOOM=.95f,MIN_WIDTH=.001f;
+#ifdef MISA_ORBIT_ZOOM_1025
+constexpr float ZOOM=1.025f;
+#else
+constexpr float ZOOM=.95f;
+#endif
+constexpr float MIN_WIDTH=.001f;
 #else
 constexpr int ROWS=150,SECTORS=3,FIRST=7;
 constexpr float ZOOM=1.025f,MIN_WIDTH=.000001f;

@@ -20,7 +20,7 @@ function matchesGymInput(saved,values){
 
 // A single timeline drives both hosts. Pose identity comes from world
 // matrices, never the view, a wall clock or the number of Canvas flushes.
-export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,
+export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,startMs=0,
   scene=studioLines(),onChange=()=>{},onSubmit,onError,onView,onHold,layer,capacity=2,host,assets,adaptive=false,hz=adaptive?40:44,
   phaseMs,lowPowerHz,sustainedLoad,performance:policy,surface,cycleBytes=0,blendMs=100,metrics=new PlaybackMetrics()}={}){
   if(meta.cast.length!==gymModels.length||meta.cast.some((d,i)=>d.id!==gymModels[i])||
@@ -28,6 +28,8 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
     throw Error('Gym catalog')
   const initial=layer?{sport:gymSports.indexOf(layer.clip),model:gymModels.indexOf(layer.asset)}:{sport:0,model:1}
   if(initial.sport<0||initial.model<0)throw RangeError('Gym scene')
+  const first=meta.tracks[initial.sport]
+  if(!Number.isFinite(startMs)||startMs<0||startMs>=first.frames*1000/first.fps)throw RangeError('Gym start')
   const rack=new CharacterRack(meta.cast,d=>read(d.id),{capacity})
   let poses=gymTracks(meta,read,assets)
   const scale=meta.scale
@@ -52,14 +54,14 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
   const cycle=cycleBytes!==0&&scale===1&&schedule===createPlayback?ropeCycle(cycleBytes):null
   function dirty(){front=borrowed=joints=matrix=null;cycle?.clear()}
   let active=null,target=initial,request=0,visible=false,dead=false
-  let session=0,paint=0,visit=0,source
+  let session=0,paint=0,visit=0,source,originMs=0
   let retryOnShow=false,release,disposal
   let paused=false,loading=false,error=false,time=0,viewState='fixed'
   function status(){
     return {sport:active?.sport,model:active?.model,target:{...target},loading,error,paused,
       visible,mode:camera.mode,view:camera.state,yaw:camera.yaw,time,frame:active?.frame}
   }
-  const notify=()=>{if(!dead)onChange(status())}
+  const notify=()=>{if(!dead&&visible)onChange(status())}
   function raster(actor,clip,pose,row,view,frame){
     const rope=clip.sport===3?row*2*Math.PI/clip.count:-1
     // One immutable room per Gym. Every other render input, including the
@@ -174,19 +176,27 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
     // Equal actor keys can still require a different cord angle.
     onError,draw,continuous:f=>camera.mode==='head'||active?.sport===3&&active.frame!==f?.row})
   const now=()=>loop.now?.()??(host?host.now():performance.now())
+  // Only the latest request can reveal a hidden timeline. A cancelled
+  // retry may settle before its replacement has loaded the new actor.
+  function reveal(){
+    if(!visible||!retryOnShow)return
+    retryOnShow=false
+    loop.show()
+  }
   async function select(sport,model=wardrobe[sport]){
     if(dead)return false
     if(!Number.isInteger(sport)||!gymSports[sport]||!Number.isInteger(model)||!gymModels[model])
       throw RangeError('Gym selection')
-    const token=++request,inputAt=now()
-    if(token!==request)return false
-    rack.cancel()
-    target={sport,model}
-    retryOnShow=!visible
-    loading=visible;error=false;notify()
+    const token=++request
     const valid=()=>token===request&&visible&&!dead
-    if(!valid())return false
     try{
+      const inputAt=now()
+      if(token!==request)return false
+      rack.cancel()
+      target={sport,model}
+      if(!visible)retryOnShow=true
+      loading=visible;error=false;notify()
+      if(!valid())return false
       const track=meta.tracks[sport]
       // An outfit change needs only the currently displayed track. It
       // remains playable offline after optional caches have been trimmed.
@@ -195,17 +205,24 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       const poseKey=await (keep?active.poseKey:poses.select(track))
       if(!valid())return false
       const next={sport,model,poseKey,count:track.frames,fps:track.fps}
+      // A first upload can fail after publication but before active.frame
+      // exists. A retry of that track still starts at its published origin.
+      const start=keep?originMs:!active&&sport===initial.sport&&model===initial.model?startMs:0
+      let offsetMs
       const accepted=await rack.select(gymModels[model],actor=>{
-        const row=keep?active.frame??0:0,view=camera.view()
+        const row=keep&&active.frame!=null?active.frame:Math.floor(start*next.fps/1000+1e-6)%next.count
+        const view=camera.view()
         if(valid())raster(actor,next,poseKey(row),row,view)
       },()=>{
         borrowed=null
         active=next
-        if(onView)source={clip:track.id,visit:++visit,offsetMs:keep?time*1000:0,seek:keep}
+        originMs=offsetMs
+        if(onView)source={clip:track.id,visit:++visit,offsetMs,seek:keep||start>0}
         loading=false
       },publish=>{
         const fade=active&&!keep&&!paused?Math.min(blendMs,next.count*1000/next.fps):0
-        const settings={inputAt,offsetMs:keep?time*1000:0,blendMs:fade}
+        offsetMs=keep&&active.frame!=null?time*1000:start
+        const settings={inputAt,offsetMs,blendMs:fade}
         if(schedule!==createPlayback){
           // External adapters keep the original synchronous two-argument API.
           publish()
@@ -219,12 +236,14 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       })
       if(!valid())return false
       loading=false
-      notify()
+      reveal()
+      if(valid())notify()
       return accepted&&valid()
     }catch(err){
       if(!valid())return false
       error=true;loading=false
-      notify()
+      reveal()
+      if(valid())notify()
       return false
     }finally{
       // A cancelled trial can belong to an evicted or unpublished actor.
@@ -233,6 +252,15 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
   }
   return {
     status,select,pulse:loop.pulse,stats:loop.stats,
+    // The stopped clock includes time since the last display wake. Keep
+    // the actual selection, never an uncommitted request or camera data.
+    checkpoint(){
+      if(visible||active?.frame==null||schedule!==createPlayback)return null
+      const state=loop.stats()
+      if(state.stoppedByError||!state.submissions)return null
+      const {sport,model,count,fps}=active
+      return {sport,model,paused,startMs:(originMs+state.elapsedMs)%(count*1000/fps)}
+    },
     // A scene cut retains the actor selected by the application.
     tracks:meta.tracks,
     selectClip:id=>select(gymSports.indexOf(id),target.model),
@@ -253,26 +281,26 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
       if(token!==request)return done
       // Cancel a pending change without discarding the active frame.
       if(active)target={sport:active.sport,model:active.model}
-      loading=retryOnShow=false
-      notify()
+      loading=false
+      if(visible)reveal()
+      else retryOnShow=false
+      if(token===request)notify()
       return done
     },
     show(){
       if(dead||visible)return
       const owner=++session,token=request
       visible=true
+      // show() can arrive inside hide()'s timer cancellation, before
+      // the old head-tracking subscription has been retired.
+      if(owner>1&&camera.visible)camera.hide()
+      if(owner!==session)return false
       camera.show()
       if(owner!==session)return false
       // Retry while the old timeline is still hidden. Showing it first
       // would paint the old clip once, or even against the new wardrobe.
-      if(retryOnShow&&token===request){
-        return select(target.sport,target.model).then(ok=>{
-          if(owner!==session)return false
-          const selected=request
-          loop.show()
-          return ok&&owner===session&&selected===request
-        })
-      }
+      if(token!==request&&loading){retryOnShow=true;return false}
+      if(retryOnShow&&token===request)return select(target.sport,target.model)
       loop.show()
       if(owner!==session||token!==request)return false
       if(!active)return select(target.sport,target.model)
@@ -313,8 +341,13 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
     simulate(q){if(!dead&&camera.simulate(q)&&active)loop.invalidate()},
     seek(seconds){
       if(!active||!Number.isFinite(seconds)||seconds<0)return
-      if(onView)source={clip:gymSports[active.sport],visit:++visit,offsetMs:seconds*1000,seek:true}
-      loop.play(active,{offsetMs:seconds*1000})
+      const offsetMs=seconds*1000
+      const publish=()=>{
+        originMs=offsetMs
+        if(onView)source={clip:gymSports[active.sport],visit:++visit,offsetMs,seek:true}
+      }
+      if(schedule===createPlayback)loop.play(active,{offsetMs},publish)
+      else{publish();loop.play(active,{offsetMs})}
       notify()
     },
     dispose(){

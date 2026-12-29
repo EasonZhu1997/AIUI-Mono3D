@@ -8,7 +8,7 @@
 
 ## 新页面
 
-以下命令需要本开发分支的完整源码。生成和检查文件无需预装 npm 包、AIX CLI 或浏览器。发布版 `v0.16.1` 没有 `check-page.mjs`、这三个模板、[画质档位](../examples/stage-lab/QUALITY.md)和[独立调试面板](../examples/debug-panel/README.md)。
+以下命令使用 `v0.21.0` 的完整源码。单独安装技能只包含技能目录，运行仓库工具前请解压源码包。生成和检查文件无需预装 npm 包、AIX CLI 或浏览器。发布版 `v0.16.1` 没有 `check-page.mjs`、这三个模板、[画质档位](../examples/stage-lab/QUALITY.md)和[独立调试面板](../examples/debug-panel/README.md)。
 
 ```sh
 node tools/create-starters.mjs ./starters zh --projects

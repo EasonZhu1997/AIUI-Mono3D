@@ -56,6 +56,45 @@ export function eyeSlice(profile){
   return {original,kernel,prefix,track}
 }
 
+// In the stock Gym mesh the six float fields come from signed words
+// (see misa-eye-v3/model.mjs). The slot and tone fit in one byte each.
+// Recreate the original 28-byte records without DataView on the host.
+function expandVertices(data){
+  const words=new Int16Array(data.buffer,data.byteOffset,data.length/2)
+  const floats=new Float32Array(words.length),fields=new Uint16Array(floats.buffer)
+  for(let i=0;i<words.length;i+=7){
+    for(let j=0;j<6;j++)floats[i+j]=words[i+j]/(j<3?16000:16384)
+    fields[2*i+12]=data[2*i+12]
+    fields[2*i+13]=data[2*i+13]
+  }
+  return new Uint8Array(floats.buffer)
+}
+function packedVertices(bytes){
+  const data=Buffer.alloc(bytes.length/2)
+  for(let i=0;i<bytes.length;i+=28){
+    for(let j=0;j<6;j++)data.writeInt16LE(Math.round(bytes.readFloatLE(i+4*j)*(j<3?16000:16384)),i/2+2*j)
+    data.writeUInt8(bytes.readUInt16LE(i+24),i/2+12)
+    data.writeUInt8(bytes.readUInt16LE(i+26),i/2+13)
+  }
+  // Reject any changed bit, including a negative zero or nonzero padding.
+  assert(bytes.equals(expandVertices(data)),'Inexact Gym vertex expansion')
+  return pack(data,14,14,2,true)
+}
+
+function joinMesh(parts,expand){
+  // Only the second block doubles in size. Write directly into the
+  // original layout and let the normal module tag cover the whole file.
+  const bytes=new Uint8Array(parts.reduce((size,p)=>size+p[2],parts[1][2]))
+  let start=0
+  for(const part of parts){
+    const data=decodeInk(part)
+    const block=part===parts[1]?expand(data):data
+    bytes.set(block,start)
+    start+=block.length
+  }
+  return bytes
+}
+
 function joinParts(parts){
   const bytes=new Uint8Array(parts.reduce((size,p)=>size+p[2],0))
   let start=0
@@ -68,11 +107,13 @@ function joinParts(parts){
 
 // Reversible field interleaving on the original byte ranges. Keep even
 // the Wasm data headers, unused alignment bytes and mesh lookup tables.
-function packedModule(bytes,mesh,extras=[],tail=[],faceStride=6){
+function packedModule(bytes,mesh,{extras=[],tail=[],faceStride=6,compactMesh=false}={}){
   const vertices=mesh.readUInt32LE(0),faces=mesh.readUInt32LE(4)
   const first=bytes.indexOf(mesh),v=first+16,f=v+vertices*28
   assert(first>0&&vertices&&faces&&f+faces*6<=first+mesh.length,'Unknown mesh layout')
-  const parts=[pack(bytes.subarray(0,v)),pack(bytes.subarray(v,f),28,4),pack(bytes.subarray(f,f+faces*6),faceStride,1,1)]
+  const data=bytes.subarray(v,f)
+  const parts=[pack(bytes.subarray(0,v)),compactMesh?packedVertices(data):pack(data,28,4),
+    pack(bytes.subarray(f,f+faces*6),faceStride,1,1)]
   let pos=f+faces*6
   for(const [data,group] of extras){
     const at=bytes.indexOf(data,pos)
@@ -82,7 +123,9 @@ function packedModule(bytes,mesh,extras=[],tail=[],faceStride=6){
     pos=at+data.length
   }
   if(pos<bytes.length)parts.push(pack(bytes.subarray(pos)))
-  return '('+joinParts.toString()+')('+json([...parts,...tail])+')'
+  const input=json([...parts,...tail])
+  if(compactMesh)return '('+joinMesh.toString()+')('+input+','+expandVertices.toString()+')'
+  return '('+joinParts.toString()+')('+input+')'
 }
 
 async function eyePage(profile,{measurement}={}){
@@ -98,7 +141,8 @@ async function eyePage(profile,{measurement}={}){
   // B includes a second visibility table. Delta-code its triangle indices
   // per uint16 instead of per face, without changing a single Wasm byte.
   const dense=profile==='b'
-  const code='const model={arrayBuffer:()=>'+packedModule(prefix,model(),extras,[pack(track,step,1,3,dense)],dense?2:6)+'}'
+  const code='const model={arrayBuffer:()=>'+packedModule(prefix,model(),{
+    extras,tail:[pack(track,step,1,3,dense)],faceStride:dense?2:6})+'}'
   page=change(page,"import model from '../../assets/misa360.wasm'",code)
   page=change(page,'// ENGINE',bundleModules(modules))
   page=change(page,'/* LOCALE */null',json(JSON.parse(text(base+'ui.json')).zh))
@@ -157,7 +201,7 @@ async function gymPage(action,options){
   if(action==='jog'){
     const source=clips().subarray(row*step,(row+count)*step)
     assert(motion.equals(expandJog(source,misaSlots)),'Inexact Jog expansion')
-    decode='('+expandJog.toString()+')(decodeInk('+json(pack(source,step,1,3))+'),misaSlots)'
+    decode='('+expandJog.toString()+')(decodeInk('+json(pack(source,step,1,3,true))+'),misaSlots)'
   }
   const length=meta.tracks.slice(1).reduce((n,t)=>n+t.frames*1344,0)
   const prefix=files.motion.subarray(0,-length)
@@ -170,7 +214,8 @@ async function gymPage(action,options){
   const w=new WebAssembly.Instance(new WebAssembly.Module(kernel)).exports
   const mesh=Buffer.from(w.memory.buffer,8192,d.meshBytes)
   assert.equal(hash(mesh),d.meshSha256)
-  const code='const assets={'+actor+':{arrayBuffer:()=>'+packedModule(kernel,mesh)+'},'+
+  const layout=action==='jog'?{compactMesh:true,faceStride:2}:undefined
+  const code='const assets={'+actor+':{arrayBuffer:()=>'+packedModule(kernel,mesh,layout)+'},'+
     'motion:{arrayBuffer:()=>('+motionFile.toString()+')('+json([...prefix])+','+selected.length+','+start+','+decode+')}}'
   let page=stagePage(text(gym+'index.ink.in'),'gym',true)
   for(const id of Object.keys(files))page=change(page,"import "+id+" from '../../assets/"+id+".wasm'\n",'')
@@ -200,7 +245,7 @@ export async function source(name,options={}){
   if(name==='recording')return {page:options.measurement?
     mark(text('recording.ink'),name,options.measurement):probe(text('recording.ink'),name,options),kernel,info:{hz:30,module:hash(kernel)}}
   const scale=name==='cube-1x'?1:2
-  let page=starterInk('cube')
+  let page=starterInk('cube',{forProbe:true})
   page=change(page,"import kernel from '../../assets/mono3d.wasm'",
     'const kernel={arrayBuffer:()=>decodeInk('+json(pack(kernel))+')}')
   if(options.measurement&&page.includes('makeCube(bytes,2)')){

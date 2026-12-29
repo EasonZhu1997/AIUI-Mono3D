@@ -22,15 +22,46 @@ export function gymEngine(onModule,extra=[]){
   return bundleModules([...files,...extra],[],{load:offline,onModule})
 }
 
-// Keep the public HTML, source maps and license block intact. Only omit
-// comments and redundant space from the engine embedded in an Ink project.
+// Packaged poses still use AssetLoader, the memory store and the same
+// digest checks. Only layered builds can open a persistent action cache.
+// Drop standalone function declarations only, never initializers. A new
+// import of a removed export will fail bundleModules' dependency check.
+const storageFunctions=new Set(['chunkLimit','binary','digestMismatch','scanStep','checkScan',
+  'runSnapshot','opfsStore','openAssetStore'])
+function memoryOnly(source){
+  const unused=new Set(storageFunctions)
+  const {body}=parse(source,{sourceType:'module',ecmaVersion:'latest'})
+  for(const node of body.reverse()){
+    const fn=node.declaration??node
+    if(fn.type==='FunctionDeclaration'&&unused.delete(fn.id.name))
+      source=source.slice(0,node.start)+source.slice(node.end)
+  }
+  if(unused.size)throw Error('Unexpected Gym storage declarations: '+[...unused])
+  return source
+}
+
+// Only the full Ink project uses private progress. Its display adapter
+// never opens a browser canvas or binds the optional host event bridge.
+// Keep the public HTML, source maps and license block intact.
+function inkModule(file,storage){
+  const source=offline(file)
+  if(file==='lib/asset-io.js'&&!storage)return memoryOnly(source)
+  if(file!=='lib/host-capabilities.js')return source
+  const [display,rest,extra]=source.split('export function openContext(')
+  if(!rest||extra!==undefined)throw Error(file+': expected one display boundary')
+  return display
+}
+
 // Use the parser's token boundaries (including regex and template literals).
-export function gymInkEngine(onModule){
-  const original=gymEngine(onModule),tokens=[]
+export function gymInkEngine(onModule,{storage=false}={}){
+  const modules=[...files,'lib/playback-checkpoint.js','examples/characters/misa-gym/checkpoint.js']
+  const original=bundleModules(modules,[],{load:file=>inkModule(file,storage),onModule}),tokens=[]
   const before=parse(original,{ecmaVersion:'latest',onToken:tokens})
   let output='',pos=0
   const punctuation='()[]{};,:'
-  for(const {start,end} of tokens){
+  for(const {start,end,type,value} of tokens){
+    if(!storage&&type.label==='name'&&storageFunctions.has(value))
+      throw Error('Gym Ink still references removed storage function: '+value)
     if(start>pos){
       const gap=original.slice(pos,start)
       if(/[\r\n\u2028\u2029]/.test(gap))output+='\n'

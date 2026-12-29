@@ -32,7 +32,8 @@ export default {
           this.setData({name:ui.names[m],angle:a+'°'})
           if(this.dead||this.hidden)return
         }
-        this.actor.paint(screen,m,elapsed-this.start,this.yaw*Math.PI/180,0,__ZOOM__)
+        const painted=this.actor.paint(screen,m,elapsed-this.start,this.yaw*Math.PI/180,0,__ZOOM__)
+        if(painted===false&&!this.actor?.reuse)return {discarded:true}
       },{buffered:__BUFFERED__})
       if(!this.hidden)this.resume()
     }catch(e){

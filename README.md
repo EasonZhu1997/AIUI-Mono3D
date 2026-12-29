@@ -7,7 +7,9 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.20.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+**v0.21.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+
+解压[源码包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-source.zip)后，打开根目录的 `index.html`。只想看演示，可从 [GitHub Release](DOWNLOADS.md) 下载[演示包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip)，打开首页 `index.html` 或直接打开 `web/Misa-Gym.html`。npm 上的 `aiui-mono3d@0.14.0` 单独发布，提供 Misa Live Mesh 命令行工具。
 
 ## [Misa 运动馆](index.html)
 
@@ -15,7 +17,7 @@
 
 本地源码提供[动态限速演示](index.html#mono3d-performance)。打开它时，运动馆会按同步绘制和回调耗时逐档限速，保留动作原速、姿态采样规则和分辨率。普通入口沿用原节拍。`npm run test:performance` 验证限速与恢复，`npm run bench:performance` 用虚拟时钟重放负载。设备功耗和光学呈现尚未测量。
 
-应用可向 `createPlayback` 传 `performance:true`。Eye 的画质档可用 `adaptiveCache:true` 减少低命中写入，`createResourceBudget` 汇总私有资源并按预算释放。见[接入和回退](docs/PERFORMANCE.md)。下方下载仍指向已发布的 v0.16.1。
+应用可向 `createPlayback` 传 `performance:true`。Eye 的画质档可用 `adaptiveCache:true` 减少低命中写入，`createResourceBudget` 汇总私有资源并按预算释放。见[接入和回退](docs/PERFORMANCE.md)。
 
 开发首页保留同目录脚本和源码映射。分发时用 `npm run preview:gym -- ../Misa-Gym.html` 生成独立网页。[分段时间线](tools/rg-trace/TIMELINE.md)可查看逐秒开销。`npm run check:release` 检查构建和接口，性能趋势另作报告。
 
@@ -25,9 +27,9 @@ Gym 和 Dynamic 默认启用共用输入。重建时传入 `MONO3D_STAGE_INPUT=0
 
 用 [网格舞台](examples/stage-mesh/README.md) 将多个角色交给 Wasm 合批绘制，或预热单个角色变体。[深度与光照示例](examples/shading-lab/README.md)让网格、线段和圆管共用深度面。2× 采样缓存需显式开启。原舞台和默认光照保持不变。
 
-**[离线运动馆](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [下载 32 个 AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
+**[离线运动馆](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym.html)** · [下载 32 个 AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/SHA256SUMS)
 
-从本开发分支的根目录按[接入指南](docs/INTEGRATION.md)运行三个离线模板和画布检查。英日技能指南、画质档位与独立调试面板也随这份源码提供。
+从源码根目录按[接入指南](docs/INTEGRATION.md)运行三个离线模板和画布检查。英日技能指南、画质档位与独立调试面板也随这份源码提供。
 
 按经过时间播放动作，分别记录画面提交与实际换姿。运动馆默认离线运行，支持按需读取并校验动作分片。经典演示菜单新增同帧对照与相交检查。 R2 仍是对照，B 为实验配置。实机帧率与头动效果待验证。
 
@@ -40,15 +42,17 @@ npm run demo:gym -- ../Misa-Gym-zh zh
 
 ## Misa 松风 · 二十四式太极拳
 
-**[下载离线单页](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [完整演示包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [16 秒实录](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [四语下载与 24 个 AIX](DOWNLOADS.md)
+**[下载离线单页](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html)** · [完整演示包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip) · [16 秒实录 · v0.15.2](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [四语下载与 32 个 AIX](DOWNLOADS.md)
 
 下载后用浏览器直接打开 `Misa-TaiChi.html`，无需联网。
+
+完整太极 Ink 应用中，主动暂停后若宿主关闭页面，下次打开同一版本、语言和动作包时可恢复一次暂停时间，视角回到正面。主动返回会清除进度。此功能需要应用私有存储。
 
 [本地入口](index.html) · [源码模板](examples/characters/misa-taichi/README.md) · [动画 GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [品牌图标](assets/brand/)
 
 在运动馆右上角的经典演示中选择松风二十四式。 Misa 会从起势开始，5 分 15 秒后收势并自然回环。拖动旋转，点招式名跳转，空格暂停，左右键逐帧查看。右上角可切换四种语言，也能进入 Misa 360 和 eye-v3。
 
-[![Misa 松风 · 二十四式太极拳](examples/characters/misa-taichi/preview-zh.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+[![Misa 松风 · 二十四式太极拳](examples/characters/misa-taichi/preview-zh.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html)
 
 ```sh
 npm run preview:taichi -- ../Misa-TaiChi.html zh
@@ -65,7 +69,7 @@ npm run demo:taichi -- ../Misa-TaiChi-zh zh
 
 ## [Misa 360 · 1,000 面全视角模型](examples/characters/misa-360/README.md)
 
-[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3.html) · [AIX · v0.21.0](DOWNLOADS.md)
 
 下载 [历史版 v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)即可离线旋转查看角色。GLB 和眼镜示例共用 27 个关节、8 组循环动作。下列命令从源码根目录运行。
 
@@ -83,7 +87,7 @@ npm run demo:misa-360 -- ../misa-360-zh zh
 在你的项目目录中使用 Node.js 22 或 24。运行以下命令安装 [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d)，并在新目录里生成中文 AIUI 工程。
 
 ```sh
-npm install aiui-mono3d
+npm install aiui-mono3d@0.14.0
 npx aiui-mono3d ./misa-live zh
 ```
 
@@ -154,7 +158,7 @@ npm `0.14.0` 支持 `zh`、`en`、`ja`。省略语言参数会在目标目录下
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-要安装发布版，可请 Codex 用 `$skill-installer` 安装 [v0.16.1 技能目录](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.16.1/skills/aiui-mono3d)。该版仅有中法指南，脚本只有 `create.mjs` 和 `fr.mjs`。
+要安装发布版，可请 Codex 用 `$skill-installer` 安装 [v0.21.0 技能目录](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.21.0/skills/aiui-mono3d)。该版含四语指南及 `create.mjs`、`fr.mjs` 和 `check-page.mjs`。
 
 **安装后试一句**
 
@@ -232,9 +236,10 @@ node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey
 
 ## 运行和修改
 
-需要 Node.js 22 或 24。基础检查不联网，无需安装 npm 依赖。
+用 Node.js 22 或 24 在仓库根目录执行。`node check.mjs` 可直接离线检查渲染。首次跑完整测试或更新锁文件后，先用 `npm run setup:tests` 安装 Ink 单页和 Misa Live 的测试依赖。安装需要本机缓存或可用的软件源。
 
 ```sh
+npm run setup:tests
 npm test
 npm run bench
 ```
@@ -337,6 +342,7 @@ AIUI 页面通过相对路径导入 wasm 资源，用 `await asset.arrayBuffer()
 moon -C moon build --target wasm --release
 node tools/kernel.mjs
 npm run demo
+npm run setup:tests
 npm test
 ```
 

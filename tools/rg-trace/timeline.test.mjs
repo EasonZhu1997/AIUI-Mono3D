@@ -203,6 +203,10 @@ test('diagnostic build preserves the public Gym, Wasm pixels, schedule and pose 
   assert.ok(!page.includes('stopGymCapture'))
   assert.throws(()=>instrumentGym(measured),/measurement boundary/)
   assert.throws(()=>instrumentGym(page.replace('result=draw(frame)','result=draw (frame)')),/measurement boundary/)
+  assert.throws(()=>instrumentGym(page.replace('const inputAt=now()','const inputAt=now ()')),/measurement boundary/)
+  assert.throws(()=>instrumentGym(page.replace('active=next','active = next')),/measurement boundary/)
+  assert.equal(measured.split('recording.select(inputAt)').length,2)
+  assert.equal(measured.split('recording.loaded(inputAt)').length,2)
   async function play(html,capture,hash=''){
     const held=!!hash
     const clock=new Clock(),nodes=new Map(),frames=[]

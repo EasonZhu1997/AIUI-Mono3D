@@ -5,7 +5,10 @@ import {createHash} from 'node:crypto'
 import {deflateRawSync} from 'node:zlib'
 import {deflateSync} from 'fflate'
 import {minify} from 'terser'
-import {checkOfflineScript,shareMemberKeys} from '../bundle.mjs'
+// pairs.mjs also loads this adapter against the pinned older checkout.
+// That bundle has the offline guard but predates the optional key pass.
+import * as bundle from '../bundle.mjs'
+const {checkOfflineScript,shareMemberKeys}=bundle
 
 export const limit=128*1024
 export const hash=b=>createHash('sha256').update(b).digest('hex')
@@ -128,9 +131,14 @@ function decoder(){
     alphabet.toString()+'\n'+decode.toString()+'\n'+checksum.toString()+'\n'+unpack.toString()+'\nreturn b=>unpack(b,inflateSync)})()\n'
 }
 
-export function inspectPage(page,name){
+function pageSize(page,name){
   const size=Buffer.byteLength(page)
   if(size>limit)throw RangeError(name+': '+size+' bytes exceeds 128 KiB ('+limit+')')
+  return size
+}
+
+export function inspectPage(page,name){
+  const size=pageSize(page,name)
   const def=page.match(/<script def>(.*?)<\/script>/s),setup=page.match(/<script setup>(.*?)<\/script>/s)
   if(!setup||!def||page.match(/<\/?script\b/gi)?.length!==4||/src="\/assets\//.test(page))
     throw Error('Invalid offline page '+name)
@@ -147,9 +155,15 @@ export async function compact(page,packed=true){
   const result=await minify(code,{module:true,ecma:2020,compress:{passes:2},format:{comments:false,quote_style:2}})
   const rights=text('LICENSE')+(packed?'\n'+fflate('LICENSE'):'')
   const build=code=>change(page,setup,'\n/*\n'+rights+'*/\n'+code+'\n')
-  const output=build(result.code),overflow=Buffer.byteLength(output)-limit
-  if(overflow<=0)return output
-  const shorter=shareMemberKeys(result.code,overflow)
-  checkOfflineScript(shorter,'debug output','module',['wx'])
-  return build(shorter)
+  let output=build(result.code)
+  const overflow=Buffer.byteLength(output)-limit,goal=overflow+2048
+  // Do not perturb smaller pages. Reuse only profitable keys, even when
+  // the remaining savings cannot buy the entire 2 KiB margin.
+  if(goal>0&&shareMemberKeys){
+    const shorter=shareMemberKeys(result.code,Math.max(1,overflow),goal)
+    checkOfflineScript(shorter,'debug output','module',['wx'])
+    output=build(shorter)
+  }
+  pageSize(output,'debug output')
+  return output
 }

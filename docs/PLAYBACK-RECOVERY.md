@@ -4,7 +4,9 @@
 
 ## 页面退出时保留什么
 
-[八动作入口](../examples/characters/misa-360/index.ink.in)和[定时入口](../examples/characters/misa-eye-v3/timed.ink.in)在本机私有存储中保留一次性进度。运动馆、分片单动作页、浏览器示例和普通库调用没有接入这份记录。无需上传或后台运行。
+完整太极 Ink 应用中，主动暂停后若宿主关闭页面，下次打开同一版本、语言和动作包时可恢复一次暂停时间，视角回到正面。主动返回会清除进度。此功能需要应用私有存储。恢复后继续保持暂停。只转动视角不会再次保存。分层单式和网页不使用这份记录。可运行 `node --test tools/taichi-resume.test.mjs` 核对四语页面的首次画面、315 秒回环和异常回退。
+
+[八动作入口](../examples/characters/misa-360/index.ink.in)和[定时入口](../examples/characters/misa-eye-v3/timed.ink.in)在本机私有存储中保留一次性进度。[完整运动馆](#运动馆的首次画布提交)使用单独的记录。单动作调试页、浏览器示例和普通库调用不自动读写进度。无需上传或后台运行。
 
 | 事件 | 处理 |
 | --- | --- |
@@ -13,12 +15,56 @@
 | 用户返回 | 识别到 Backspace 键释放后立即清理，并把按键交给系统。若宿主拒绝本次返回，此后用户主动操作播放器才重新允许保存。不能从单独的隐藏通知推断用户意图。 |
 | 记录损坏或宿主能力不足 | 无同步存储、版本不匹配、校验失败、时钟倒退、超过默认 30 分钟、删除后无法确认等情况均从头播放。宿主未发送隐藏和卸载事件就终止进程时，无法保存最后进度。 |
 
+### 第三方宿主怎样隔离进度
+
+公开 AIX 每个工程有独立的应用标识，[发布检查](../tools/distribute.mjs)要求各包标识互异。请给页面提供对应应用的私有同步存储。原生私有存储沿用原键和记录，无需迁移。
+
+[R2-zoom 和 B](../examples/characters/RENDERING.md) 是一组对照。同语言两页使用不同的 Wasm，八动作顺序、48 秒周期、机位和调度一致。[回归测试](../tools/rg-cpu.test.mjs)要求生成的 Ink 逐字节相同。两者都使用 `mono3d.progress.eye-zoom-<版本>`，键中也没有语言。若适配器把多个包直接接到同一张表，另一包可以读走暂停位置，按返回还可能清掉原包的记录。记录校验无法分辨这些来源。
+
+第三方宿主应在读、写、删除三个方法上使用同一分区。每个包独占一个应用时按应用分区即可。若在同一应用内切换示例，另按实际配置（如 `r2-zoom` 和 `b`）、语言和动作版本分区。下例给已有的应用私有存储再分区，传给页面时只替换这三个方法。动作顺序、时长或内容变化时更新 `motionVersion`。
+
+```js
+function scopedProgress(storage, profile, lang, motionVersion) {
+  const parts = [profile, lang, motionVersion]
+  if (!parts.every(s => typeof s === 'string' && s.trim())) {
+    return {getStorageSync() {}, setStorageSync() {}, removeStorageSync() {}}
+  }
+  const prefix = JSON.stringify(parts) + '/'
+  return {
+    getStorageSync: key => storage.getStorageSync(prefix + key),
+    setStorageSync: (key, value) => storage.setStorageSync(prefix + key, value),
+    removeStorageSync: key => storage.removeStorageSync(prefix + key)
+  }
+}
+```
+
+分区不明时禁用恢复。历史共享表里的旧记录无法可靠判断归属，不回读、搬迁或删除这些记录。
+
+可用同一张空表验证隔离效果。在中文 R2-zoom 播到 6250 毫秒时暂停并卸载，依次冷开中文 B、英文 R2-zoom 并主动返回。两者都应从头播放。再开原中文 R2-zoom，首次提交应是第二个动作的第 250 毫秒且处于暂停，原记录仅消费一次。
+
+### 进度和播放接口
+
 `createPlaybackCheckpoint(storage,{profile,durationMs,maxAgeMs,now})` 由根入口和 `aiui-mono3d/playback-checkpoint` 导出。传入具有 `getStorageSync`、`setStorageSync`、`removeStorageSync` 的私有存储，删除后读取该键应返回 `undefined`。同一应用与配置应只有一个活动页面。配置名须区分内容版本，时长或动作顺序改变时更换配置名。默认时钟为 `Date.now`，只用于检查记录年龄。
 
 - `take()` 每个页面只尝试一次。先确认删除，再返回 `{elapsedMs,paused}` 或 `null`。同步删除失败时尽力覆盖为无效值。存储完全拒绝更改时不续播，也无法保证旧值已清除。
 - `hide(elapsedMs,paused)` 保存循环内位置并回读校验。活页再次显示时调用 `show()`。主动返回调用 `discard()`，用户后来恢复操作时调用 `interact()`。
 - 版本 1 记录只含保存时间、循环内毫秒、暂停位和检错值。校验覆盖配置、时长与正文，用于发现截断和误改。它没有身份认证功能。不保存头部方向、相机、按键、设备或中断原因。没有心跳写盘。进度独立于 OPFS 资源缓存，避免依赖宿主退出后的异步文件关闭。资源断写仍由版本、长度、摘要和回读校验处理。
 - `createPlayback({draw,...})` 的 `play(source,{startMs})` 从原时间线内部采样，支持小数毫秒。必须满足 `0 <= startMs < durationMs`，与 `preserveTime` 互斥。旧会话时长不计入本次 `runtimeMs`。不传该项时行为不变。暂停恢复应在首次播放前调用 `setPaused(true)`。宿主内存告警回收可选缓存，单纯重新获得焦点不表示内存已恢复。
+
+## 运动馆的首次画布提交
+
+用 `node tools/gym.mjs 新目录 zh` 生成完整 Ink 工程。普通和 `--retained` 两种画布模式都支持恢复。请在同一应用中重新打开页面。每次生成工程都会创建新的应用标识，不能用另装一份工程验证原应用的私有存储。分层动作工程、单动作调试页和导入本地素材的审阅工程不读写这份记录。
+
+- 临时隐藏后，原实例保留播放时钟，释放头部传感器和调度。若正在换动作或换装，重显时先重试，只有最后一次选择可以恢复绘制。失败时保留上一个可播放动作。
+- 页面被销毁后，再次打开会按已生效的动作、衣装、周期内毫秒和暂停位恢复。进度包括末次回调到隐藏之间的播放时间。未生效的切换请求、过渡混合的旧姿态、朝向和传感器校准均不保存。新实例使用默认固定视角，在目标时间直接提交源姿态。
+- 记录把每个动作的每套衣装各排一个周期，沿用上面的一次性校验格式。作用域包括构建时完整资源目录的 SHA-256，覆盖版本、动作顺序、帧率及文件摘要。旧版运动馆没有可迁移的记录。不同资源版本互不读取，旧键可能留在原应用内。主动返回、过期、时钟倒退和读写失败的处理同上。
+- 自行接入时，在内置调度器的 `gym.hide()` 后、`dispose()` 前调用 `gym.checkpoint()`。有效时返回 `{sport,model,startMs,paused}`，索引对应当前目录。外部调度器、可见状态、没有成功提交或发生致命错误时返回 `null`。传给新实例的 `layer` 应为 `{clip:meta.tracks[sport].id,asset:meta.cast[model].id}`，同时传 `startMs`，范围为当前动作的半开区间 `[0, frames * 1000 / fps)`。需要暂停时先调用 `gym.pause(true)` 再调用 `show()`。先显示再 `seek()` 会多提交一幅起始画面。
+
+在仓库根目录用 Node 22 或 24 运行以下测试。脚本使用打包的 Wasm、模拟时钟、同步存储和画布替身，比较首个 480 × 352 RGBA 上传及提交次数。它不能验证真实存储在进程退出后的持久性，也不能证明眼镜图层已经显示。
+
+```sh
+node --test --test-concurrency=1 tools/gym-resume.test.mjs tools/gym-ink-resume.test.mjs tools/scene-unsubscribe.test.mjs
+```
 
 ## 定位一次停顿
 

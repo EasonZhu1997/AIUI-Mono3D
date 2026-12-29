@@ -1,5 +1,6 @@
 // Single-channel 3D mesh rasterizer for Misa. One mutable colour plane, one z-buffer.
 // All addresses are byte offsets in the module's fixed heap.
+import {scan} from './turn'
 const rig:i32=4096,cam:i32=5400,base:i32=8192
 const vert:i32=153600,idx:i32=220000,depth:i32=280000,rgba:i32=isDefined(MISA_RETINA)?3000000:960000
 @inline function f(p:i32):f32{return load<f32>(p)}
@@ -82,6 +83,13 @@ export function skin(cx:f32,cy:f32,zoom:f32,eye:f32,dist:f32,angle:f32):void{
  const zstep=(f(b+8)-az-dz*rel)/w,lstep=(f(b+12)-al-dl*rel)/w
  const top=(u-x)/(v-y),bottom=(p-u)/(q-v)
  const zs=dz/dy,ls=dl/dy
+ if(isDefined(MISA_TURN)&&W==480&&H==352&&x>=1&&x<=479&&u>=1&&u<=479&&p>=1&&p<=479&&
+    y>=1&&q<=352&&v==v&&abs(al)<=255&&abs(dl)<=255&&abs(lstep)<=1000){
+   const mid=i32(Mathf.ceil(v))
+   if(w>0)scan(line,mid,end,x,y,u,v,along,top,bottom,az,zs,zstep,al,ls,lstep,true)
+   else scan(line,mid,end,x,y,u,v,along,top,bottom,az,zs,zstep,al,ls,lstep,false)
+   return
+ }
  for(;line<end;line++){
    const la=f32(line)-y,lb=f32(line)-v,ax=x+along*la,bx=lb<0?x+top*la:u+bottom*lb
    const left=i32(Mathf.ceil(min(ax,bx))),right=i32(Mathf.ceil(max(ax,bx)))

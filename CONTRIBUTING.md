@@ -2,7 +2,7 @@
 
 **简体中文** · [English](CONTRIBUTING.en.md) · [日本語](CONTRIBUTING.ja.md) · [Français](CONTRIBUTING.fr.md)
 
-无需眼镜也可以参与。先解压，在根目录运行 `npm test`，再打开 `recording.html`。代码采用 MIT 许可，提交前请确认拥有分享权限。
+无需眼镜也可以参与。解压后，在根目录用 Node.js 22 或 24 先运行 `npm run setup:tests`，再运行 `npm test`。打开 [recording.html](recording.html) 即可体验录屏实验室。代码采用 MIT 许可，提交前请确认拥有分享权限。
 
 ## 第一次提 PR
 
@@ -23,7 +23,7 @@
 ## 提交前
 
 - 从当前版本建分支，一次提交解决一个问题。优先提交小而可复现的测试。
-- 修改 JS 后运行 `npm run demo`、`npm test` 和 `npm run bench`。模板在 `examples/`，生成的两个 recording 文件要同步提交。直接改生成物将在 CI 失败。
+- 修改 JS 后运行 `npm run demo`、`npm test` 和 `npm run bench`。模板在 `examples/`，生成的两个 recording 文件要同步提交。用 `npm run check:offline` 核对生成物与源码。
 - 可用 `npm run bench:compare -- ../baseline` 与可信的本地源码快照交替计时，逐帧比较 RGBA 和发光像素数，逐字节核对自动关键帧编码。两份源码均已具备 `tools/glb` 的依赖时，追加 `--glb` 检查三组模型。结果只反映本机 CPU 耗时。
 - 修改 MoonBit 后按 README 编译，运行 `node tools/kernel.mjs` 更新 `assets/mono3d.wasm`，然后运行 `npm run demo` 和 `npm test`，同时提交源代码。观马演示会同步打包后的共享内存内核。请一并提交更新过的 `demo.html`。
 - 说明测试机型、采样和录屏状态。浏览器、普通录屏和带相机混录的数据分别写。性能比较用同一设备、相同场景、前后交换顺序。没有真机时直接说明本机结果。

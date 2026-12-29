@@ -2,6 +2,15 @@
 
 简体中文 · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
+## 在同一秒里比对提交、换姿和图层
+
+在仓库根目录用 Node 22 或 24 运行下面的[合成示例](data/same-window.json)。去掉 `--table` 可查看完整 JSON。示例的最低换姿数在 10 毫秒网格上为 1，精确扫描为 0。同一秒仍有 2 次提交和 7 次图层呈现。缺少逐帧姿态绑定，上屏换姿数未知。详见[输入约定、时钟校验和负例](SAME-WINDOW.md)。
+
+```sh
+node tools/rg-trace/same-window.mjs --table tools/rg-trace/data/same-window.json
+node --test --test-concurrency=1 tools/rg-trace/same-window.test.mjs
+```
+
 ## RG 短测 · 离线交互报告
 
 将 `RG_SHORT_ZIP` 设为本地 2026-12-27 短测 ZIP 的路径。需要 Node 22 或 24 与 Info-ZIP 的 `unzip`，浏览器检查另需本机 Chrome。命令从仓库根目录运行，拒绝覆盖。单独打开 `rg.html` 即可。工具复算原始行并逐窗核对汇总，只写相对时间、固定标签与聚合数据。28 个应用阶段和 4 个仅含系统记录的阶段分别显示。分位数按短测原口径取从零起的 floor((N−1)×p) 项。图层与进程采样各自计时，不能推算镜片出光、端到端延迟或佩戴效果。原始 ZIP 留在本地。

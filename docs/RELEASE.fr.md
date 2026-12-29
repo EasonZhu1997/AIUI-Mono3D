@@ -27,7 +27,7 @@ L’option `--projects` crée aussi trois projets Ink dans `projects/static`, `p
 
 ```sh
 unset MONO3D_LOCAL_GYM AIX_ONLY
-npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run setup:tests
 npm run demo
 npm run check:offline
 npm run build:gym -- --check
@@ -40,10 +40,13 @@ node tools/gym.mjs --html "$out/single.html"
 node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
 node tools/check-gym-entry.mjs "$out/single.html" . --development
 npm run check:release
+npm run check:ink-budget -- --all --layers
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-`npm run demo` actualise les fichiers générés. La première installation du compilateur nécessite un cache ou un accès au registre. Si `Stale` apparaît, vérifiez la révision et régénérez l’ensemble. Gardez `index.html`, `index.js`, `engine.js` et `engine.js.map` ensemble pour la version fractionnée. Pour livrer un seul fichier, utilisez `single.html`. Hors ligne, vérifiez la pause, la reprise, les vues et le retour depuis l’ancien lecteur. Comparez les mesures sur la même machine avec `node tools/perf-trend.mjs base.json current.json`. Distinguez les soumissions de l’affichage réel. [Index des rapports](../reports/README.md)
+Pour vérifier 35 pages prioritaires, exécutez `npm run check:ink-budget`. Le contrôle complet couvre 42 pages de projet, 60 pages autonomes et 240 pages à chargement fractionné. Il donne pour chacune la taille UTF-8 en octets, la marge sous 128 Kio et le SHA-256.
+
+`npm run demo` actualise les fichiers générés. La première installation des dépendances de test nécessite un cache ou un accès au registre. Si `Stale` apparaît, vérifiez la révision et régénérez l’ensemble. Gardez `index.html`, `index.js`, `engine.js` et `engine.js.map` ensemble pour la version fractionnée. Pour livrer un seul fichier, utilisez `single.html`. Hors ligne, vérifiez la pause, la reprise, les vues et le retour depuis l’ancien lecteur. Comparez les mesures sur la même machine avec `node tools/perf-trend.mjs base.json current.json`. Distinguez les soumissions de l’affichage réel. [Index des rapports](../reports/README.md)
 
 ## Paquets locaux
 
@@ -64,6 +67,12 @@ node tools/check-gym-offline.mjs --single "$out/dist/web/Misa-Gym.html"
 Gardez la page source avec les cinq fichiers gym-*.js et gym-engine.js.map. Le HTML de distribution est autonome. --no-preview évite les aperçus du SDK et la requête au registre. Ajoutez --check pour vérifier les sources, la relecture par le Reader officiel, les pages et les manifestes dans un dossier temporaire sans modifier les originaux.
 
 Les 8 profils × 4 langues produisent 32 AIX, 4 pages autonomes, les projets, les fragments de mouvement et `AIX.json`. Vérifiez que chaque diagnostic `aix check` de `checks/` est vide. Contrôlez la relecture, `aix/SHA256SUMS` et les droits des ressources. Les UUID peuvent changer à chaque création. En cas d’échec, vérifiez CLI, Reader et langue, puis réessayez dans un nouveau répertoire.
+
+### Conserver les identifiants des applications publiées
+
+Une compilation locale ordinaire attribue un identifiant distinct à chaque nouveau projet. Pour une mise à jour publique de Mono3D uniquement, enregistrez [v0.16.1 AIX.json](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/AIX.json) sans modification dans `$out/v0.16.1-AIX.json`. Son empreinte SHA-256 doit être `3aea10c1ca14cd7e4a4c05260118538851011d0f99bd6ec488596a85cdacb8ac`. Utilisez le même nouveau répertoire pour les deux commandes `dist:local` ci-dessus. Insérez `--identity-from "$out/v0.16.1-AIX.json"` entre `all` et `--no-preview` dans les deux commandes. Gardez `--check` à la fin de la seconde.
+
+Après vérification du manifeste complet, l’outil réutilise `agent.id` si le nom de fichier, la langue, le profil et le noyau correspondent. Vérifiez séparément la nouvelle version, l’UUID interne, l’identifiant du paquet et son empreinte. La création du paquet et sa relecture par le Reader confirment l’identité enregistrée. La conservation de l’état après installation de la mise à jour nécessite un essai sur l’appareil.
 
 ## Rapports et calculs locaux
 

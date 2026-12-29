@@ -2,6 +2,17 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.21.0 · 2026-12-29
+
+- L’application Ink complète de tai-chi peut [reprendre une pause manuelle](docs/PLAYBACK-RECOVERY.md) une seule fois, de face au redémarrage.
+- La salle de sport Ink peut reprendre une fois avec [la même version et le même catalogue](docs/PLAYBACK-RECOVERY.md). La lecture adaptative évite de préparer une pose décalée lors du ralentissement. Le [transfert de fragments](docs/asset-handoff.md) et le [cache des premières couches](examples/stage-mesh/MIXED.md) sont facultatifs. Une écriture lente ou un mouvement continu peut en augmenter le coût.
+- Si le cube ne peut pas obtenir son canevas, affichez à nouveau la page ou appuyez sur Entrée. La [relecture sur trois axes](examples/interaction-lab/HEAD-REPLAY.md) couvre la sélection par le regard et le changement manuel. Le rendu direct évite les envois en double et retarde l’effacement. Le tai-chi recrée les tampons de transfert invalidés.
+- Les versions de diffusion peuvent reprendre [les identifiants de la v0.16.1](docs/RELEASE.fr.md) à profil et langue identiques. Les builds ordinaires gardent des identifiants distincts. Vérifiez les données conservées après installation.
+- L’étalonnage 3DoF et la durée du regard utilisent de nouvelles mesures valides. Avec `dwellConfirm:false`, visez puis confirmez manuellement. Les commandes manuelles restent disponibles en cas de perte du suivi.
+- [Comparez les envois terminés, les changements de pose et les présentations de la couche](tools/rg-trace/SAME-WINDOW.md) sur un intervalle commun. Les minima par seconde fixe, par pas de 10 ms et par fenêtre glissante exacte restent distincts. Les correspondances temporelles ou les poses manquantes restent inconnues.
+- La fermeture d’une scène détache le personnage et les commandes avant tout rappel pendant la désinscription. Les pages de débogage Ink réutilisent les noms de propriétés répétés et respectent la limite de 128 Kio en UTF-8.
+- Avant le premier test complet, exécutez `npm run setup:tests`. Le nouveau [test de compatibilité](docs/COMPATIBILITY.md) charge le catalogue de la version v0.16.1 et vérifie les personnages et chaque pose en lecture intégrale et par segments.
+
 ## 0.20.0 · 2026-12-27
 
 - Gardez la page de développement avec ses scripts et sa carte de sources. Créez un fichier autonome avec `npm run preview:gym -- ../Misa-Gym.html`. La [chronologie](tools/rg-trace/TIMELINE.md) détaille le coût par seconde. Vérifiez la construction et les interfaces avec `npm run check:release`. Les tendances de performance font l’objet d’un rapport distinct.

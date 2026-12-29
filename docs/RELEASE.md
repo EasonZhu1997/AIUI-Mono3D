@@ -27,7 +27,7 @@ node tools/check-starter-projects.mjs "$out/start/projects"
 
 ```sh
 unset MONO3D_LOCAL_GYM AIX_ONLY
-npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run setup:tests
 npm run demo
 npm run check:offline
 npm run build:gym -- --check
@@ -40,10 +40,13 @@ node tools/gym.mjs --html "$out/single.html"
 node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
 node tools/check-gym-entry.mjs "$out/single.html" . --development
 npm run check:release
+npm run check:ink-budget -- --all --layers
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-`npm run demo` 会更新生成文件。首次安装锁定的编译依赖需要可用的缓存或软件源。出现 `Stale` 时核对版本，重新生成整套产物。拆分目录应一起复制 `index.html`、`index.js`、`engine.js`、`engine.js.map`。只交付一个文件时用 `single.html`。断网打开，验证暂停、恢复、切换视角和旧版返回。比较同机数据可运行 `node tools/perf-trend.mjs base.json current.json`。提交率与屏幕实际呈现分开记录。[报告索引](../reports/README.md)
+常规检查可运行 `npm run check:ink-budget` 查看 35 个重点页。正式检查覆盖 42 个工程页、60 个自包含页和 240 个分层页，逐页记录 UTF-8 字节数、128 KiB 内的余量及 SHA-256。
+
+`npm run demo` 会更新生成文件。首次安装锁定的测试依赖需要可用的缓存或软件源。出现 `Stale` 时核对版本，重新生成整套产物。拆分目录应一起复制 `index.html`、`index.js`、`engine.js`、`engine.js.map`。只交付一个文件时用 `single.html`。断网打开，验证暂停、恢复、切换视角和旧版返回。比较同机数据可运行 `node tools/perf-trend.mjs base.json current.json`。提交率与屏幕实际呈现分开记录。[报告索引](../reports/README.md)
 
 ## 本地封装
 
@@ -64,6 +67,12 @@ node tools/check-gym-offline.mjs --single "$out/dist/web/Misa-Gym.html"
 源码首页与五个 gym-*.js 和 gym-engine.js.map 放在同一目录。发行网页可独立携带。打包使用 --no-preview，跳过 SDK 预览和版本查询。追加 --check 在临时目录复验源码、官方 Reader 回读、网页和清单，保留原件。
 
 应有 8 个配置 × 4 种语言，共 32 个 AIX、4 个独立网页、工程、动作分片和 `AIX.json`。逐份检查 `checks/` 中的 `aix check` 诊断为空，核对回读、`aix/SHA256SUMS` 和素材权限。重打包后 UUID 可能变化。失败时检查 CLI、Reader 和语言，换新目录复跑。
+
+### 保留已发布的应用身份
+
+普通本地构建会为新工程单独生成身份。仅维护 Mono3D 公开版时，把 [v0.16.1 AIX.json](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/AIX.json) 原样保存到 `$out/v0.16.1-AIX.json`，文件的 SHA-256 应为 `3aea10c1ca14cd7e4a4c05260118538851011d0f99bd6ec488596a85cdacb8ac`。不要重排或重新保存 JSON。将上面的两条 `dist:local` 命令都改用同一个新目录，并在 `all` 和 `--no-preview` 之间加入 `--identity-from "$out/v0.16.1-AIX.json"`。第二条仍以 `--check` 结尾。
+
+工具会校验整份旧清单，为同名、同语言、同配置和同内核的工程沿用原有的 `agent.id`。新包的版本、内部 UUID、包 ID 和摘要另行核对。封装与 Reader 回读只能验证包内身份。升级安装后能否保留实际状态，需要另做设备测试。
 
 ## 本地报告与复算
 

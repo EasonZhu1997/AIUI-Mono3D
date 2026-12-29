@@ -32,6 +32,8 @@ npm ci --ignore-scripts --prefix examples/characters/misa-live
 npm run build:gym -- --check
 ```
 
+安装上述依赖后，运行 `npm run check:ink-budget`（即 `node tools/ink-scenes/budget.mjs`）检查 35 个重点页。运行 `npm run check:ink-budget -- --all`，串行重建 42 个工程页和 60 个自包含页，包括四语工程、手势与保留画布、44/48 Hz 对照和 16 字符测量标记。发布前用 `npm run check:ink-budget -- --all --layers` 加测 240 个[分层页](aix-layers/README.md)，共 342 页。需要纯 JSON 时用 `node tools/ink-scenes/budget.mjs --all --layers`。逐页保留 UTF-8 字节数、相对 128 KiB 上限的余量及 SHA-256。构建失败或超限时按页名修复并重测。调试页的标记仅用于离线检查。
+
 十万帧专项可单独运行。每次使用新目录，保留正常组 `release.json`、泄漏负控 `retained.json` 和每轮观测。
 
 ```sh
@@ -48,6 +50,56 @@ MONO3D_SOAK_DIR="$out" node --expose-gc --test tools/tooling-soak.test.mjs
 - `bundleModules` 接受显式仓库相对路径，解析静态相对 named import、多行、别名、局部 `export {x as y}`、函数、类、`const/let/var`。别名按引用重写，可读到更新后的值。模板直接调用模块原声明名。平铺到共享作用域时拒绝别名遮蔽、循环、声明冲突、缺失导出及未支持的默认导入导出、命名空间、裸导入、跨文件直接再导出、动态导入、`import.meta` 和顶层 await。固定视角的可选导入只可指向未打包的精确依赖。
 - 构建期使用仓库内 `tools/vendor/acorn/acorn.mjs`，来自本机 npm 缓存 `acorn@8.19.0` 的 `dist/acorn.mjs` 原文件，234,658 字节，附 MIT 许可。SHA-256 为 `76254fc76529713b4dfd2532972d17a991ffd9aafeebb1f977445b5506b9fb0b`。升级时从核准的包中同步该文件及 LICENSE，再复跑上述检查。解析器不会进入 HTML、Ink 或设备运行时。
 - 专项测试覆盖旧版误判、坏输入不覆盖输出、重建哈希、八种发行配置、固定视角与模拟 3DoF、资源清单、四语文档、技能链接及 10 万帧虚拟调度。显式 GC 才检查预热后保留的内存，缓存字节、队列、任务和句柄始终检查。虚拟帧测试使用小型 RGBA 与深度面，实际内核另由基准和浏览器覆盖。
+
+## 两个 Node 版本的本地复验
+
+按 [Test 的命令清单](../.github/workflows/test.yml)在 Node 22 和 24 下分别复验。下面的 Bash 示例需要 Git、tar、timeout、本地完整历史和锁定依赖的下载源或缓存。每次用独立的临时目录，记录提交、树、工具版本及原始日志。超时或任一步失败都保留现场，本地结果与托管 CI 状态分开报告。源码 ZIP 用户可直接运行上面的日常检查。
+
+```sh
+set -e -o pipefail
+unset MONO3D_LOCAL_GYM AIX_ONLY MONO3D_STAGE_INPUT MONO3D_SOAK_DIR
+out=$(mktemp -d)
+echo "$out"
+mkdir "$out/src" "$out/reference" "$out/main" "$out/tooling"
+git rev-parse HEAD 'HEAD^{tree}' > "$out/revision"
+git archive HEAD | tar -xf - -C "$out/src"
+git archive 6d6919168ed7eb78b1426135b55c9d828fea77f6 | tar -xf - -C "$out/reference"
+(
+  cd "$out/src"
+  node -v
+  npm -v
+  npm run setup:tests
+  MONO3D_SOAK_DIR="$out/main" timeout 1800 npm test
+  npm run test:quality
+  node tools/performance-replay.mjs --four-hours
+  for mode in 0 1
+  do
+    MONO3D_STAGE_INPUT="$mode" node --test --test-concurrency=1 tools/gym.test.mjs tools/dynamic.test.mjs
+  done
+  MONO3D_SOAK_DIR="$out/tooling" timeout 900 npm run test:tooling
+  npm run check:release
+  node --test --test-concurrency=1 tools/aix-layers/*.test.mjs
+  node --expose-gc tools/resource-stalls.mjs
+  npm run soak:playback
+  npm run soak:resources
+  npm ci --ignore-scripts --prefix tools/glb
+  npm run test:glb
+  (cd examples/characters/misa-live && node build.mjs --check)
+  node examples/characters/misa-360/build.mjs --check
+  npm run test:misa-360
+  npm run build:misa-eye-v3 -- --check
+  npm run test:misa-eye-v3
+  npm run build:misa-render -- --check
+  npm run build:taichi -- --check
+  npm run test:taichi
+  npm run build:gym -- --check
+  node tools/ink-scenes/rebuild.mjs "$out/reference" --check
+  node tools/ink-scenes/compare.mjs "$out/reference"
+  timeout 900 node tools/ink-scenes/budget.mjs --all --layers > "$out/pages.json"
+) > "$out/checks.log" 2>&1
+```
+
+升级 MoonBit 版本后，先用上面固定的参考源码和 `node tools/ink-scenes/rebuild.mjs "$out/reference" "$out/mono3d.wasm"` 生成待审文件。核对模块名、指令和资源摘要，再更新 `assets/mono3d.wasm`、核验摘要与 `npm run demo` 生成物。保留 `assets/mono3d-016.wasm` 的旧导出。回退时按同一提交整组恢复。
 
 ## 断网浏览器和拆分调试
 

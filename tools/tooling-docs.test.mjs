@@ -5,12 +5,34 @@ import {tmpdir} from 'node:os'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {indexReports,metadata} from './report-index.mjs'
+import {languages,readProfiles} from './profiles.mjs'
+import {identitySha256} from './dist-identity.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const read=file=>readFileSync(resolve(root,file),'utf8')
 const pkg=JSON.parse(read('package.json'))
 const releases=text=>[...text.matchAll(/^## (\d+\.\d+\.\d+.*)$/gm)].map(m=>m[1])
 const headings=releases(read('CHANGELOG.md'))
+
+test('a fresh source archive has the setup step before the full suite in every language',()=>{
+  const firstRun=file=>{
+    const text=read(file),setup=text.indexOf('npm run setup:tests')
+    assert.ok(setup>=0&&setup<text.indexOf('npm test'),file)
+  }
+  firstRun('先看这里.txt')
+  for(const suffix of ['','.en','.ja','.fr']){
+    firstRun('CONTRIBUTING'+suffix+'.md')
+    for(const file of ['README'+suffix+'.md','docs/RELEASE'+suffix+'.md']){
+      const blocks=[...read(file).matchAll(/^```(?:sh|powershell)\n([\s\S]*?)^```/gm)]
+        .map(match=>match[1].trim().split('\n')).filter(lines=>lines.includes('npm test'))
+      assert.ok(blocks.length>0,file)
+      for(const lines of blocks){
+        const setup=lines.indexOf('npm run setup:tests')
+        assert.ok(setup>=0&&setup<lines.indexOf('npm test'),file+' → '+lines.join(', '))
+      }
+    }
+  }
+})
 
 test('every report has a header, local links and an up-to-date index including raw attachments',()=>{
   const {text,expected,reports}=indexReports()
@@ -85,6 +107,27 @@ test('release metadata and the performance entry points agree',()=>{
   links('docs/resource-budget.md')
 })
 
+test('release links cover every artifact and keep the separate npm CLI pinned',()=>{
+  const version='v'+pkg.version
+  const base='https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/'+version+'/'
+  const archives=['source','showcase'].map(kind=>'Mono3D-'+version+'-'+kind+'.zip')
+  const pages=['Misa-Gym.html','Misa-TaiChi.html','Misa-360.html','Misa-eye-v3.html']
+  const packages=Object.keys(readProfiles()).flatMap(stem=>languages.map(lang=>stem+'-'+lang+'.aix'))
+  const expected=[...archives,...pages,...packages,'AIX.json','SHA256SUMS']
+  const downloads=links('DOWNLOADS.md').split('\n---\n')[0]
+  const urls=[...downloads.matchAll(/\]\((https:[^)]+)\)/g)].map(match=>match[1])
+  assert.deepEqual(urls.sort(),expected.map(name=>base+name).sort())
+  for(const suffix of ['','.en','.ja','.fr']){
+    const guide=read('README'+suffix+'.md')
+    for(const name of [...archives,...pages,'SHA256SUMS'])
+      assert.ok(guide.includes(']('+base+name+')'),suffix+' '+name)
+    assert.ok(guide.includes('/tree/'+version+'/skills/aiui-mono3d)'),suffix+' skill')
+    assert.ok(read('docs/RELEASE'+suffix+'.md').includes('npm run check:ink-budget -- --all --layers'))
+    for(const key of ['`index.html`','`web/Misa-Gym.html`','npm install aiui-mono3d@0.14.0'])
+      assert.ok(guide.includes(key),suffix+' '+key)
+  }
+})
+
 test('the four gym stats guides link to working tools and the same replay checks',()=>{
   const entry=links('tools/BUILD-CHECKS.md')
   links('reports/gym-stats.md')
@@ -124,6 +167,7 @@ test('all four build guides share executable starter, validation and local packa
       'npm run inspect:all','npm run trace:analyze','npm run bench:all','--help','--report','--sample','--misa',
       'node tools/create-starters.mjs','node tools/check-starters.mjs','node tools/perf-trend.mjs',
       '--projects','projects/cube','agent.json','app.json','node tools/check-starter-projects.mjs','--pack',
+      '--identity-from "$out/v0.16.1-AIX.json"',identitySha256,'agent.id','/releases/download/v0.16.1/AIX.json',
       'node tools/report-index.mjs --check','GYM-STATS'+suffix+'.md'])
       assert.ok(doc.includes(key),file+' → '+key)
     const shell=[...doc.matchAll(/```sh\n([\s\S]*?)\n```/g)].map(m=>m[1])

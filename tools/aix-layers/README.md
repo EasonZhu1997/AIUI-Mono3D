@@ -4,6 +4,16 @@
 
 ## 构建与检查
 
+从净仓检查页面可先运行以下命令。第二条串行重建四语的 240 个分层页，输出 UTF-8 字节数、距 131072 B 的余量及 SHA-256。检查只生成临时工程，不启动 HTTP 服务或调用 AIX CLI。与普通 102 项合验可用 `node tools/ink-scenes/budget.mjs --all --layers`。
+
+```sh
+npm ci --prefix tools/ink-scenes --ignore-scripts --no-audit --no-fund
+node tools/aix-layers/budget.mjs
+node --test --test-concurrency=1 tools/aix-layers/*.test.mjs
+```
+
+每个配置覆盖只查缓存和回环 HTTP 两种来源，并对照默认页与同时开启浏览器缓存和跟踪的页面。七个可切换加载器的配置各检查内联和延迟加载。运动馆始终复用自身加载器。分层变体中超限的运动馆、内联 timed 和内联 HTTP 直绘页复用上面锁定的 Terser，只缩短局部名并排版，保留属性名、函数名、顶层入口和所有分支。延迟加载的 timed 只移除脚本行首缩进。常规发行工程无需此开发依赖。
+
 使用现有 Node、官方 `@yodaos-pkg/aix-cli` 1.0.0、`@yodaos-pkg/ink` Web 0.21.1。设置 `AIX_CLI` 为可执行文件路径，`INK_WEB` 为含 `index.js` 和 `pkg/` 的本地 Web SDK 目录。以下命令都在仓库根目录执行。
 
 ```sh

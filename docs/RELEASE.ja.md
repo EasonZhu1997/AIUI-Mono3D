@@ -27,7 +27,7 @@ node tools/check-starter-projects.mjs "$out/start/projects"
 
 ```sh
 unset MONO3D_LOCAL_GYM AIX_ONLY
-npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run setup:tests
 npm run demo
 npm run check:offline
 npm run build:gym -- --check
@@ -40,10 +40,13 @@ node tools/gym.mjs --html "$out/single.html"
 node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
 node tools/check-gym-entry.mjs "$out/single.html" . --development
 npm run check:release
+npm run check:ink-budget -- --all --layers
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-`npm run demo` は生成ファイルを更新します。初回のコンパイラ導入にはキャッシュかレジストリへの接続が必要です。`Stale` が出たらリビジョンを確認し、一式を再生成します。分割版は `index.html`、`index.js`、`engine.js`、`engine.js.map` を同じ場所に置きます。単一ファイルで渡す場合は `single.html` を使います。オフラインで一時停止、再開、視点切替、旧ビューアからの復帰を確認します。同一環境の結果を `node tools/perf-trend.mjs base.json current.json` で比較します。描画の送信頻度と実際の画面表示は別々に記録します。[レポート一覧](../reports/README.md)
+通常は `npm run check:ink-budget` で主要 35 ページを確認できます。全件検査ではプロジェクト版 42 ページ、単体版 60 ページ、分割読み込み版 240 ページの UTF-8 バイト数、128 KiB までの残り容量、SHA-256 を出力します。
+
+`npm run demo` は生成ファイルを更新します。初回のテスト用パッケージの導入にはキャッシュかレジストリへの接続が必要です。`Stale` が出たらリビジョンを確認し、一式を再生成します。分割版は `index.html`、`index.js`、`engine.js`、`engine.js.map` を同じ場所に置きます。単一ファイルで渡す場合は `single.html` を使います。オフラインで一時停止、再開、視点切替、旧ビューアからの復帰を確認します。同一環境の結果を `node tools/perf-trend.mjs base.json current.json` で比較します。描画の送信頻度と実際の画面表示は別々に記録します。[レポート一覧](../reports/README.md)
 
 ## ローカルでのパッケージ作成
 
@@ -64,6 +67,12 @@ node tools/check-gym-offline.mjs --single "$out/dist/web/Misa-Gym.html"
 開発時はトップページ、5 個の gym-*.js と gym-engine.js.map を同じフォルダーに置きます。配布用の HTML は単独で動作します。--no-preview は SDK のプレビューとバージョン照会を省きます。--check を追加すると元データを変えずに一時領域でソース、公式 Reader の結果、HTML とマニフェストを検証できます。
 
 8 構成 × 4 言語で 32 個の AIX、4 個の独立した HTML、プロジェクト、動作データの分割ファイル、`AIX.json` が生成されます。`checks/` の各 `aix check` の診断が空であること、読み戻し、`aix/SHA256SUMS`、素材の使用権を確認します。再作成時に UUID が変わる場合があります。失敗したら CLI、Reader、言語を確認して新しいディレクトリで再試行します。
+
+### 公開済みアプリの識別子を引き継ぐ
+
+通常のローカルビルドでは、新規プロジェクトごとに識別子を生成します。Mono3D の公開版を更新する場合に限り、[v0.16.1 AIX.json](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/AIX.json) を変更せずに `$out/v0.16.1-AIX.json` として保存します。SHA-256 は `3aea10c1ca14cd7e4a4c05260118538851011d0f99bd6ec488596a85cdacb8ac` です。上記の 2 つの `dist:local` コマンドには同じ新規ディレクトリを指定し、どちらも `all` と `--no-preview` の間に `--identity-from "$out/v0.16.1-AIX.json"` を追加します。2 番目の末尾は `--check` のままにします。
+
+ツールはマニフェスト全体を検証し、ファイル名、言語、構成、カーネルが一致するプロジェクトに元の `agent.id` を適用します。新版のバージョン、内部 UUID、パッケージ ID、ハッシュ値は別々に確認します。パッケージ作成と Reader による検査で確認できるのはパッケージ内の識別子です。更新後の状態保持は実機で別途検証してください。
 
 ## ローカルレポートと再計算
 

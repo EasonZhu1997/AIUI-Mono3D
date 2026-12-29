@@ -2,6 +2,17 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
+## 0.21.0 · 2026-12-29
+
+- The full Tai Chi Ink app can [restore a manual pause once](docs/PLAYBACK-RECOVERY.md) with the camera facing forward on cold start.
+- The full Ink Gym can resume once with the [same version and catalog](docs/PLAYBACK-RECOVERY.md). Adaptive playback cancels misaligned warmups before a rate change. Optional [chunk handoff](docs/asset-handoff.md) and [mesh layer caching](examples/stage-mesh/MIXED.md) can add overhead during slow writes or continuous motion.
+- If the cube cannot acquire its canvas, show the page again or press Enter to retry. [Three-axis replay](examples/interaction-lab/HEAD-REPLAY.md) covers dwell and manual switching. Direct rendering avoids duplicate submissions and defers clearing until upload preparation finishes. Tai Chi recreates invalidated upload buffers.
+- Release builders can preserve [v0.16.1 app identities](docs/RELEASE.en.md) for matching profiles and languages. Regular builds keep independent identities. Check saved state after installation.
+- 3DoF calibration and gaze dwell use fresh readings. Set `dwellConfirm:false` to aim and confirm manually. Manual controls remain available after tracking loss.
+- [Compare submissions, pose changes and layer events](tools/rg-trace/SAME-WINDOW.md) over a common interval. Fixed seconds, a 10 ms grid and exact sliding windows are reported separately. Missing clock anchors and pose associations remain unknown.
+- Disposing a scene now detaches the actor and input before the host can call back during unsubscription. Ink debug pages share repeated property names and still enforce the 128 KiB limit in UTF-8.
+- Run `npm run setup:tests` before the first full suite. A new [compatibility check](docs/COMPATIBILITY.md) loads the released v0.16.1 Gym catalog and verifies the characters and every pose through both packaged and chunked reads.
+
 ## 0.20.0 · 2026-12-27
 
 - Keep the development page beside its scripts and source map. Build a standalone file with `npm run preview:gym -- ../Misa-Gym.html`. The [timeline](tools/rg-trace/TIMELINE.md) shows costs per second. Run `npm run check:release` to check the build and API. Performance trends are reported separately.

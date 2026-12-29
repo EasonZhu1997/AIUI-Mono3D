@@ -19,6 +19,15 @@ function scratch(t){
   return root
 }
 
+test('deferred action modules match the CLI 1.0.0 generator spelling before pinning',()=>{
+  for(const network of [false,true]){
+    const code=bankModule(network).toString()
+    assert.match(code,/function\*read\(/)
+    assert.match(code,/function\*pendingParts\(/)
+    assert.match(code,/yield\*parts\.values\(\)/)
+  }
+})
+
 test('cache-only bank keeps real pins, avoids transport and never reuses online module bytes',async t=>{
   const plan=planFor('Misa-360'),pins=clientPins({...plan.pack.manifest,kind:plan.kind,clips:plan.clips})
   const online=bankModule(true),offline=bankModule(false)

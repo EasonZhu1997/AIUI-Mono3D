@@ -9,6 +9,7 @@ import {createGym} from 'aiui-mono3d/misa-gym'
 import {gymAssets} from 'aiui-mono3d/misa-gym/build'
 import {createEyePlayback} from 'aiui-mono3d/misa-eye-v3/playback'
 import {gymOffline} from '../../examples/characters/misa-gym/generate.mjs'
+import {parseExpressionAt} from '../vendor/acorn/acorn.mjs'
 import {Clock,plane,eyeKernel} from '../playback-fixtures.mjs'
 import {inspectActors,mount,Borrowed,retained,synchronous} from './demand.mjs'
 
@@ -26,8 +27,19 @@ function ink(t,enable){
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   execFileSync(process.execPath,['tools/gym.mjs',...enable?['--retained']:[],join(dir,'app'),'zh'])
   const page=readFileSync(join(dir,'app/pages/index/index.ink'),'utf8')
-  const [,value]=page.match(/this\.gym=createGym\(ctx,\{meta:catalog,[^\n]*\n\s*surface:(.*)\}\)/)
-  return Function('return '+value)()
+  // Recovery callbacks can span several lines. Read the actual call and
+  // require a single final surface option, after any restored state.
+  const calls=[...page.matchAll(/this\.gym=(?=createGym\(ctx,\{meta:catalog,)/g)]
+  assert.equal(calls.length,1)
+  const call=parseExpressionAt(page,calls[0].index+calls[0][0].length,{ecmaVersion:'latest'})
+  assert.equal(call.type,'CallExpression')
+  assert.equal(call.arguments.length,2)
+  const options=call.arguments[1].properties
+  const surfaces=options.filter(p=>p.key?.name==='surface'||p.key?.value==='surface')
+  assert.equal(surfaces.length,1)
+  assert.equal(surfaces[0],options.at(-1))
+  const {start,end}=surfaces[0].value
+  return Function('return '+page.slice(start,end))()
 }
 function web(page,hash){
   const [,value]=page.match(/const gym=createGym\(surface,\{meta:catalog,[^\n]*\n\s*surface:([\s\S]+?),\n\s*performance:/)

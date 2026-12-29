@@ -66,6 +66,7 @@ Gym 和 Dynamic 默认构建时把原有 Ink 按键动作表保留为 `applyKey`
 - 裸相机可调用 `camera.createTurnTriggers([{axis:'yaw',degrees:3,dwellMs:450}])`，再用返回对象的 `update(nowMs,view)` 获取首个命中的索引，未命中返回 `-1`。支持 `yaw/pitch/roll`，正偏航向左，正俯仰向上，绝对阈值大于 0 且不超过 90°。
 - 角度触发后，回到阈值以内超过 `min(1°, |阈值| / 4)` 才重新计时。已命中的区域或角度连续保持时只触发一次。同一采样同时达到条件时热点优先，已覆盖的角度要退出后才能重触发。
 - 模拟输入使用四元数。真实朝向使用 `Headset` 稳定校准。默认停留 650 毫秒，采样间隔超过 250 毫秒或计时回退会打断未完成的停留。旧读数不能靠重复刷新积满停留。满 720 毫秒未更新即降级，回正可重新校准。长时漂移仍可能改变命中位置，保留手动回正、按键与点选。
+- 需要手动确认时，在 `new GazeController(options)` 或 `createStageInput(scene, camera, options)` 的 `options` 中传入 `dwellConfirm:false`。瞄准后用 `dispatch('confirm')` 确认。默认值为 `true`。真实跟踪下，刷新同一条传感器读数不会增加停留时间，也不会让已确认的目标因短暂缺帧而重复触发。
 - 生命周期使用 `show()`、`hide()`、`setPaused(bool)`、`recenter()`、`dispose()`。隐藏、暂停或重新定位会清除累计停留。回调里切换所有者或销毁实例后，原动作不能继续执行。
 
 ## 动作时间和画面提交

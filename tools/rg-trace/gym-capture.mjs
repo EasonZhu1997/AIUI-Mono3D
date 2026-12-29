@@ -23,7 +23,10 @@ export function instrumentGym(page){
   // whether an already committed surface is unchanged.
   if(page.includes('function matchesGymInput('))
     replace('return front.pixels','return recording.reuse(front.pixels)')
-  replace('const token=++request,inputAt=now()','const token=++request,inputAt=now()\n    recording.select(inputAt)')
+  // Read the same selection clock as the Gym. The request can be superseded
+  // synchronously by the host. Only the publication below records a load.
+  replace('const inputAt=now()\n      if(token!==request)return false',
+    'const inputAt=now()\n      recording.select(inputAt)\n      if(token!==request)return false')
   replace('active=next','active=next\n        recording.loaded(inputAt)')
   replace('let actor=this.cache.get(id)','let actor=this.cache.get(id)\n    recording.character(!!actor)')
   replace('read:id=>decode(files[id])',"read:id=>recording.time('read',()=>decode(files[id]))")

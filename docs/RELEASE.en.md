@@ -27,7 +27,7 @@ The optional `--projects` also creates Ink projects in `projects/static`, `proje
 
 ```sh
 unset MONO3D_LOCAL_GYM AIX_ONLY
-npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run setup:tests
 npm run demo
 npm run check:offline
 npm run build:gym -- --check
@@ -40,10 +40,13 @@ node tools/gym.mjs --html "$out/single.html"
 node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
 node tools/check-gym-entry.mjs "$out/single.html" . --development
 npm run check:release
+npm run check:ink-budget -- --all --layers
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-`npm run demo` refreshes generated files. The first compiler install needs cached packages or registry access. For `Stale`, verify the revision and regenerate the set. Keep `index.html`, `index.js`, `engine.js` and `engine.js.map` together for split previews. Use `single.html` for one-file delivery. Open offline and test pause, resume, view switches and return from the legacy viewer. Compare same-host results with `node tools/perf-trend.mjs base.json current.json`. Record submission rate separately from display presentation. [Report index](../reports/README.md)
+Run `npm run check:ink-budget` for 35 selected pages. The full check covers 42 project pages, 60 self-contained pages and 240 layered pages. It reports UTF-8 bytes, space left under 128 KiB and SHA-256 for each page.
+
+`npm run demo` refreshes generated files. The initial test dependency installation needs cached packages or registry access. For `Stale`, verify the revision and regenerate the set. Keep `index.html`, `index.js`, `engine.js` and `engine.js.map` together for split previews. Use `single.html` for one-file delivery. Open offline and test pause, resume, view switches and return from the legacy viewer. Compare same-host results with `node tools/perf-trend.mjs base.json current.json`. Record submission rate separately from display presentation. [Report index](../reports/README.md)
 
 ## Package locally
 
@@ -64,6 +67,12 @@ node tools/check-gym-offline.mjs --single "$out/dist/web/Misa-Gym.html"
 Keep the source entry beside five gym-*.js files and gym-engine.js.map. Release HTML is self-contained. Use --no-preview to skip SDK previews and the registry lookup. Append --check to verify sources, official Reader output, HTML and manifests in a temporary directory without changing the package.
 
 Expect 8 profiles × 4 languages, 32 AIX packages, 4 standalone web pages, projects, motion chunks and `AIX.json`. Verify empty `aix check` diagnostics in `checks/`, package readback, `aix/SHA256SUMS` and asset permissions. Repackaging may change UUIDs. On failure verify the CLI, Reader and language, then retry in a new directory.
+
+### Preserve the published app identities
+
+A normal local build gives each new project its own identity. For public Mono3D updates only, save [v0.16.1 AIX.json](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/AIX.json) unchanged as `$out/v0.16.1-AIX.json`. Its SHA-256 must be `3aea10c1ca14cd7e4a4c05260118538851011d0f99bd6ec488596a85cdacb8ac`. Use the same new directory for both `dist:local` commands above. Insert `--identity-from "$out/v0.16.1-AIX.json"` between `all` and `--no-preview` in both commands. Keep `--check` last on the second command.
+
+The tool validates the full manifest before reusing `agent.id` for the same filename, language, profile and kernel. Verify the new version, internal UUID, package ID and digest separately. Packing and Reader checks verify the identity in the package. State retention after an installed upgrade requires a separate device test.
 
 ## Local reports and replay
 

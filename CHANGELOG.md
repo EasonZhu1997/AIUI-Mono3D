@@ -2,6 +2,17 @@
 
 # 版本记录
 
+## 0.21.0 · 2026-12-29
+
+- 完整太极 Ink 应用可[恢复一次主动暂停的时间](docs/PLAYBACK-RECOVERY.md)，冷启动时视角回到正面。
+- 完整 Ink 运动馆可在[同版本、同资源](docs/PLAYBACK-RECOVERY.md)下恢复一次进度。自适应播放预判降档时取消错位预热。可选用[分片交接](docs/asset-handoff.md)和[网格前几层缓存](examples/stage-mesh/MIXED.md)。持续运动或存储写入较慢时，启用这些选项可能增加等待。
+- 立方体首次未取得画布时，重新显示或再次按 Enter 可重试。[三轴回放](examples/interaction-lab/HEAD-REPLAY.md)覆盖停留和手动切换。直接绘制修复重复提交及清屏时机，太极在上传缓冲失效后重建图像。
+- 正式构建可沿用同配置、同语言的 [v0.16.1 应用身份](docs/RELEASE.md)。普通构建继续生成独立身份。安装后仍需核对用户状态。
+- 3DoF 校准与注视停留只累计有效的新读数。选用 `dwellConfirm:false` 后可瞄准并手动确认。传感器失效时保留手动控制。
+- [同窗复算](tools/rg-trace/SAME-WINDOW.md)把提交返回、换姿和图层呈现放在同一时间段比较，同时列出固定秒、10 毫秒网格和精确滑窗的最低计数。缺少时钟锚点或姿态对应关系时保留未知项。
+- 修复宿主退订时再次调用播放器可能重启已销毁场景的问题。调试单页压缩重复属性名，仍按 UTF-8 检查 128 KiB 上限。
+- 首次完整测试前运行 `npm run setup:tests`。新增[兼容性检查](docs/COMPATIBILITY.md)，用 v0.16.1 的运动馆清单复核角色、整包和分片解码的全部姿态。
+
 ## 0.20.0 · 2026-12-27
 
 - 开发首页保留同目录脚本和源码映射。分发时用 `npm run preview:gym -- ../Misa-Gym.html` 生成独立网页。[分段时间线](tools/rg-trace/TIMELINE.md)可查看逐秒开销。`npm run check:release` 检查构建和接口，性能趋势另作报告。

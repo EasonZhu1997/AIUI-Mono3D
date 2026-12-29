@@ -8,7 +8,7 @@ Dans Ink, utilisez `createPlaybackCheckpoint` pour reprendre la lecture une seul
 
 ## Nouvelle page
 
-Utilisez les sources complètes de cette branche de développement. La génération et la vérification des fichiers ne nécessitent ni paquet npm préinstallé, ni CLI AIX, ni navigateur. La version `v0.16.1` ne contient pas `check-page.mjs`, les trois modèles, les [profils de qualité](../examples/stage-lab/QUALITY.md) ni le [panneau de diagnostic autonome](../examples/debug-panel/README.md).
+Exécutez ces commandes dans les sources complètes de la version `v0.21.0`. L’installation du skill fournit uniquement son dossier. Extrayez les sources pour utiliser les outils du dépôt. La génération et la vérification des fichiers ne nécessitent ni paquet npm préinstallé, ni CLI AIX, ni navigateur. La version `v0.16.1` ne contient pas `check-page.mjs`, les trois modèles, les [profils de qualité](../examples/stage-lab/QUALITY.md) ni le [panneau de diagnostic autonome](../examples/debug-panel/README.md).
 
 ```sh
 node tools/create-starters.mjs ./starters fr --projects

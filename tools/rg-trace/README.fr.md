@@ -2,6 +2,15 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · Français
 
+## Comparer les soumissions terminées, les changements de pose et les présentations de la couche
+
+À la racine du dépôt, exécutez [cet exemple synthétique](data/same-window.json) avec Node 22 ou 24. Retirez `--table` pour obtenir le JSON. Avec un pas de 10 ms, le minimum est d’un changement de pose. Le calcul exact trouve une seconde sans changement, avec deux soumissions terminées et sept présentations de la couche. Sans lien direct entre chaque image et sa pose, le nombre de changements affichés reste inconnu. Consultez le [format d’entrée et les cas de rejet](SAME-WINDOW.md#english).
+
+```sh
+node tools/rg-trace/same-window.mjs --table tools/rg-trace/data/same-window.json
+node --test --test-concurrency=1 tools/rg-trace/same-window.test.mjs
+```
+
 ## Rapport interactif hors ligne des mesures RG courtes
 
 Définissez `RG_SHORT_ZIP` avec le chemin local du ZIP des mesures courtes du 2026-12-27. À la racine du dépôt, utilisez Node 22 ou 24 et `unzip` d’Info-ZIP. Le contrôle du navigateur exige aussi Chrome en local. La commande refuse tout écrasement. Ouvrez `rg.html` seul. L’outil recalcule les 28 phases applicatives et les 4 fenêtres système, puis les compare aux résumés d’origine. Seuls les temps relatifs, libellés fixes et agrégats sont exportés. Les quantiles utilisent l’indice floor((N−1)×p) à partir de zéro. Les horloges indépendantes de la couche et du processus ne permettent de déduire ni sortie optique, ni latence totale, ni résultat au porté. Conservez le ZIP brut en local.
