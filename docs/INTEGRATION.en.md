@@ -8,7 +8,7 @@ In Ink, use `createPlaybackCheckpoint` for one-time recovery. Pass `startMs` to 
 
 ## New page
 
-Use the full source of this development branch. Generating and checking files requires no installed npm package, AIX CLI or browser. The `v0.16.1` release lacks `check-page.mjs`, the three starters, [quality profiles](../examples/stage-lab/QUALITY.md) and the [standalone debug panel](../examples/debug-panel/README.md).
+Run these commands from the full `v0.21.0` source tree. Installing the skill alone gives you only the skill directory. Extract the source ZIP to use the repository tools. Generating and checking files requires no installed npm package, AIX CLI or browser. The `v0.16.1` release lacks `check-page.mjs`, the three starters, [quality profiles](../examples/stage-lab/QUALITY.md) and the [standalone debug panel](../examples/debug-panel/README.md).
 
 ```sh
 node tools/create-starters.mjs ./starters en --projects

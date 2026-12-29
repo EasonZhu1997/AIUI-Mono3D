@@ -40,11 +40,11 @@ node tools/gym.mjs --html "$out/single.html"
 node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
 node tools/check-gym-entry.mjs "$out/single.html" . --development
 npm run check:release
-npm run check:ink-budget -- --all
+npm run check:ink-budget -- --all --layers
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-常规检查可运行 `npm run check:ink-budget` 查看 35 个重点页。正式检查覆盖 42 个工程页和 60 个自包含页，逐页记录 UTF-8 字节数、128 KiB 内的余量及 SHA-256。
+常规检查可运行 `npm run check:ink-budget` 查看 35 个重点页。正式检查覆盖 42 个工程页、60 个自包含页和 240 个分层页，逐页记录 UTF-8 字节数、128 KiB 内的余量及 SHA-256。
 
 `npm run demo` 会更新生成文件。首次安装锁定的测试依赖需要可用的缓存或软件源。出现 `Stale` 时核对版本，重新生成整套产物。拆分目录应一起复制 `index.html`、`index.js`、`engine.js`、`engine.js.map`。只交付一个文件时用 `single.html`。断网打开，验证暂停、恢复、切换视角和旧版返回。比较同机数据可运行 `node tools/perf-trend.mjs base.json current.json`。提交率与屏幕实际呈现分开记录。[报告索引](../reports/README.md)
 

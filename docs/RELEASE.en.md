@@ -40,11 +40,11 @@ node tools/gym.mjs --html "$out/single.html"
 node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
 node tools/check-gym-entry.mjs "$out/single.html" . --development
 npm run check:release
-npm run check:ink-budget -- --all
+npm run check:ink-budget -- --all --layers
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-Run `npm run check:ink-budget` for 35 selected pages. The full check covers 42 project pages and 60 self-contained pages. It reports UTF-8 bytes, space left under 128 KiB and SHA-256 for each page.
+Run `npm run check:ink-budget` for 35 selected pages. The full check covers 42 project pages, 60 self-contained pages and 240 layered pages. It reports UTF-8 bytes, space left under 128 KiB and SHA-256 for each page.
 
 `npm run demo` refreshes generated files. The initial test dependency installation needs cached packages or registry access. For `Stale`, verify the revision and regenerate the set. Keep `index.html`, `index.js`, `engine.js` and `engine.js.map` together for split previews. Use `single.html` for one-file delivery. Open offline and test pause, resume, view switches and return from the legacy viewer. Compare same-host results with `node tools/perf-trend.mjs base.json current.json`. Record submission rate separately from display presentation. [Report index](../reports/README.md)
 

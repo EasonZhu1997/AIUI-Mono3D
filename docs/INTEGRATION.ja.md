@@ -8,7 +8,7 @@ Ink では `createPlaybackCheckpoint` で再開位置を一度だけ保存し、
 
 ## 新しいページ
 
-この開発ブランチのソース一式を使います。ファイルの生成と検査には npm パッケージの事前インストール、AIX CLI、ブラウザーは不要です。リリース版 `v0.16.1` には `check-page.mjs`、3 つのテンプレート、[画質設定](../examples/stage-lab/QUALITY.md)、[単体のデバッグパネル](../examples/debug-panel/README.md)は含まれません。
+以下のコマンドは `v0.21.0` のソース一式から実行します。スキル単体のインストールにはリポジトリのツールが含まれないため、ソース ZIP を展開してください。ファイルの生成と検査には npm パッケージの事前インストール、AIX CLI、ブラウザーは不要です。リリース版 `v0.16.1` には `check-page.mjs`、3 つのテンプレート、[画質設定](../examples/stage-lab/QUALITY.md)、[単体のデバッグパネル](../examples/debug-panel/README.md)は含まれません。
 
 ```sh
 node tools/create-starters.mjs ./starters ja --projects

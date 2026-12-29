@@ -122,7 +122,7 @@ test('release links cover every artifact and keep the separate npm CLI pinned',(
     for(const name of [...archives,...pages,'SHA256SUMS'])
       assert.ok(guide.includes(']('+base+name+')'),suffix+' '+name)
     assert.ok(guide.includes('/tree/'+version+'/skills/aiui-mono3d)'),suffix+' skill')
-    assert.ok(read('docs/RELEASE'+suffix+'.md').includes('npm run check:ink-budget -- --all'))
+    assert.ok(read('docs/RELEASE'+suffix+'.md').includes('npm run check:ink-budget -- --all --layers'))
     for(const key of ['`index.html`','`web/Misa-Gym.html`','npm install aiui-mono3d@0.14.0'])
       assert.ok(guide.includes(key),suffix+' '+key)
   }

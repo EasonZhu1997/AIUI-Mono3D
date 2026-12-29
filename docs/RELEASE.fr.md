@@ -40,11 +40,11 @@ node tools/gym.mjs --html "$out/single.html"
 node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
 node tools/check-gym-entry.mjs "$out/single.html" . --development
 npm run check:release
-npm run check:ink-budget -- --all
+npm run check:ink-budget -- --all --layers
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-Pour vérifier 35 pages prioritaires, exécutez `npm run check:ink-budget`. Le contrôle complet couvre 42 pages de projet et 60 pages autonomes. Il donne pour chacune la taille UTF-8 en octets, la marge sous 128 Kio et le SHA-256.
+Pour vérifier 35 pages prioritaires, exécutez `npm run check:ink-budget`. Le contrôle complet couvre 42 pages de projet, 60 pages autonomes et 240 pages à chargement fractionné. Il donne pour chacune la taille UTF-8 en octets, la marge sous 128 Kio et le SHA-256.
 
 `npm run demo` actualise les fichiers générés. La première installation des dépendances de test nécessite un cache ou un accès au registre. Si `Stale` apparaît, vérifiez la révision et régénérez l’ensemble. Gardez `index.html`, `index.js`, `engine.js` et `engine.js.map` ensemble pour la version fractionnée. Pour livrer un seul fichier, utilisez `single.html`. Hors ligne, vérifiez la pause, la reprise, les vues et le retour depuis l’ancien lecteur. Comparez les mesures sur la même machine avec `node tools/perf-trend.mjs base.json current.json`. Distinguez les soumissions de l’affichage réel. [Index des rapports](../reports/README.md)
 
