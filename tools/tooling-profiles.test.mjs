@@ -7,6 +7,7 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {languages,projectArgs,readProfiles} from './profiles.mjs'
 import {checkPlayer,compareFiles,inventory} from './dist-check.mjs'
+import {bindReleaseId,indexIdentities,releaseIds} from './dist-identity.mjs'
 import {parseJS} from './bundle.mjs'
 import {gymInkEngine} from './gym-bundle.mjs'
 import {gymAssets} from '../examples/characters/misa-gym/source.mjs'
@@ -14,6 +15,48 @@ import {gymAssets} from '../examples/characters/misa-gym/source.mjs'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const {version}=JSON.parse(readFileSync(join(root,'package.json')))
 const profiles=readProfiles()
+
+test('release identity selection is one-to-one by name, language, profile and kernel',()=>{
+  const records=Object.entries(profiles).flatMap(([stem,[profile,kernel]],i)=>
+    languages.map((lang,j)=>({name:stem+'-'+lang+'.aix',profile,kernel,lang,version:'0.16.1',
+      agent:'develop.rokid.agent.10000000-0000-4000-8000-'+String(i*languages.length+j).padStart(12,'0')})))
+  const ids=indexIdentities(records.slice().reverse(),profiles)
+  assert.equal(ids.size,32)
+  for(const {name,agent} of records)assert.equal(ids.get(name),agent)
+  assert.throws(()=>indexIdentities(records.slice(1),profiles),/complete release/)
+  assert.throws(()=>indexIdentities([...records,records[0]],profiles),/complete release/)
+  for(const patch of [records[1],{name:'Other-zh.aix'},{lang:'ja'},{version:'0.15.1'},
+    {profile:'gym'},{kernel:'other.wasm'},{agent:records[1].agent},{agent:'other.app'}])
+    assert.throws(()=>indexIdentities([{...records[0],...patch},...records.slice(1)],profiles),
+      /mismatched release target|invalid agent identity/)
+})
+
+test('only an explicitly pinned complete public build can retain identities',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mono3d-identity-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const file=join(dir,'AIX.json'),out=join(dir,'out')
+  writeFileSync(file,'[]')
+  assert.throws(()=>releaseIds(file,profiles),/SHA-256 mismatch/)
+  for(const [group,local,reason] of [['all','','SHA-256 mismatch'],['gym','','dist:local'],['all','local','Local inputs']]){
+    assert.throws(()=>execFileSync(process.execPath,['tools/distribute.mjs',out,group,'--identity-from',file,'--no-preview'],
+      {cwd:root,env:{...process.env,MONO3D_LOCAL_GYM:local},stdio:'pipe'}),new RegExp(reason))
+    assert.deepEqual(inventory(dir),['AIX.json'])
+  }
+  const project=join(dir,'test'),generate=path=>execFileSync(process.execPath,
+    projectArgs('Misa-360','stock',path,'en'),{cwd:root})
+  generate(project)
+  const original=JSON.parse(readFileSync(join(project,'agent.json')))
+  const agent='develop.rokid.agent.10000000-0000-4000-8000-000000000000'
+  bindReleaseId(project,agent)
+  assert.deepEqual(JSON.parse(readFileSync(join(project,'agent.json'))),{...original,id:agent})
+  assert.equal(readFileSync(join(project,'.aix/agent-id'),'utf8').trim(),agent.slice('develop.rokid.agent.'.length))
+  const isolated=join(dir,'isolated')
+  generate(isolated)
+  compareFiles(project,isolated,true)
+  const fresh=JSON.parse(readFileSync(join(isolated,'agent.json'))).id
+  assert.notEqual(fresh,agent)
+  assert.notEqual(fresh,original.id)
+})
 
 function build(t,name,args){
   const dir=mkdtempSync(join(tmpdir(),'mono3d-profile-'))
