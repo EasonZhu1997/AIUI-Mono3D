@@ -94,11 +94,15 @@ const moduleBytes=new Map()
 export function bankModule(network=true){
   if(moduleBytes.has(network))return Buffer.from(moduleBytes.get(network))
   const source=bankSource(network)+'\nexport {actionBank}'
-  const tokens=[],products=new Map()
+  const tokens=[],products=new Map(),afterStar=new Set()
   const options={ecmaVersion:'latest',sourceType:'module'}
   function normalize(node,record=false){
     if(!node||typeof node!=='object'||node instanceof RegExp)return node
     const {start,end}=node
+    // CLI 1.0.0 joins function*name and yield*value. Record just these
+    // operands before stripping locations. Never rewrite text or products.
+    if(record&&node.type==='FunctionDeclaration'&&node.generator)afterStar.add(node.id.start)
+    if(record&&node.type==='YieldExpression'&&node.delegate)afterStar.add(node.argument.start)
     delete node.start
     delete node.end
     for(const key in node)node[key]=normalize(node[key],record)
@@ -117,7 +121,8 @@ export function bankModule(network=true){
     if(token.start<end||token.type.label==='eof')continue
     const fold=products.get(token.start),gap=source.slice(end,token.start)
     const body=fold?.text??source.slice(token.start,token.end)
-    if(code&&gap)code+=gap.includes('\n')?'\n':/^[{[(]/.test(body)||/[\]}]$/.test(code)?'':' '
+    const joined=afterStar.has(token.start)&&code.endsWith('*')
+    if(code&&gap)code+=gap.includes('\n')?'\n':joined||/^[{[(]/.test(body)||/[\]}]$/.test(code)?'':' '
     code+=body
     end=fold?.end??token.end
   }
