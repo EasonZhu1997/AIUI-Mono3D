@@ -169,6 +169,13 @@ for(const profile of ['r2','stock','b'])test(profile+' exact frames, full orbit,
       const yaw=Math.PI/2+i/hz*(Math.PI*24/180)
       compare(900+Math.floor(i*60/hz+1e-6)%150,Math.cos(yaw),Math.sin(yaw),zoom)
     }
+    // Every dictionary lookup, including pose/sector pairs never visited
+    // by a constant-rate turn. Stay just inside alternate sector edges so
+    // an axis-aligned pose cannot accidentally exercise the fixed mask.
+    if(full&&profile==='r2')for(let k=0;k<32;k++)for(let i=0;i<150;i++){
+      const yaw=(k+(i%2?.4999:-.4999))*Math.PI/16
+      compare(900+i,Math.cos(yaw),Math.sin(yaw),zoom)
+    }
     for(let j=0;j<8;j++)for(const ratio of [0,.09849140335716425,.3033466836073424,.5345111359507916,.8206787908286602,1])
       for(const i of [-1,0,1]){
         const r=ratio?near(ratio,i):0

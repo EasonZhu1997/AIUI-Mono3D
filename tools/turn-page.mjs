@@ -163,12 +163,23 @@ export async function turnPair(build,hz,first=21,trace=false){
 
 async function main(){
   const [out,profile,hz,first='21',flag,...extra]=process.argv.slice(2)
-  if(!out||!hz||extra.length||flag!==undefined&&flag!=='--trace')
-    throw Error('node tools/turn-page.mjs NEW_DIRECTORY r2|stock|b 44|48 [FIRST [--trace]]')
+  const both=hz==='both'
+  if(!out||!hz||extra.length||flag!==undefined&&flag!=='--trace'||both&&(profile==='b'||Number(first)>9992))
+    throw Error('node tools/turn-page.mjs NEW_DIRECTORY r2|stock|b 44|48|both [FIRST [--trace]]')
   const git=(...args)=>execFileSync('git',args,{cwd:new URL('../',import.meta.url),encoding:'utf8'}).trim()
   const commit=git('rev-parse','HEAD')
   assert.equal(git('status','--porcelain'),'','Commit sources before generating paired pages')
-  const {files,pages,scenes,proof}=await turnPair(await buildTurn(profile),Number(hz),Number(first),!!flag)
+  const build=await buildTurn(profile)
+  const pair=await turnPair(build,both?48:Number(hz),Number(first),!!flag)
+  const {files,pages,scenes}=pair
+  let proof=pair.proof
+  if(both){
+    const second=await turnPair(build,44,Number(first)+4,!!flag)
+    for(const [key,body] of second.files){assert(!files.has(key));files.set(key,body)}
+    Object.assign(pages,second.pages)
+    Object.assign(scenes,second.scenes)
+    proof={48:proof,44:second.proof}
+  }
   assert.equal(git('rev-parse','HEAD'),commit)
   assert.equal(git('status','--porcelain'),'')
   const manifest={debugOnly:true,limit,B:{commit},C:{commit},tagPrefix:'M3RG1_',syntheticEpochMs:epoch,
@@ -178,6 +189,6 @@ async function main(){
   for(const arm of ['B','C'])mkdirSync(join(out,arm))
   for(const [file,body] of files)writeFileSync(join(out,file),body,{flag:'wx'})
   writeFileSync(join(out,'manifest.json'),json,{flag:'wx'})
-  console.log(JSON.stringify({profile,hz:Number(hz),manifest:hash(json),proof,pages}))
+  console.log(JSON.stringify({profile,hz:both?[48,44]:Number(hz),manifest:hash(json),proof,pages}))
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await main()
