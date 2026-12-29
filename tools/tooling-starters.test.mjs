@@ -114,6 +114,79 @@ test('--projects cube renders stock without a sensor and forwards power hints',a
   assert.equal(clock.raf,null)
 })
 
+for(const mode of ['resume','manual','unload','invalid kernel']){
+  test('Cube context recovery: '+mode,async()=>{
+    const clock=new Clock(),ctx=plane(),bytes=readFileSync(new URL('../assets/mono3d.wasm',import.meta.url))
+    let requests=0,reads=0,handled=0,available=false
+    const wx={createCanvasContext(id){
+      assert.equal(id,'stage')
+      requests++
+      if(mode==='manual'&&!available)throw Error('context unavailable')
+      return available||mode==='invalid kernel'?ctx:null
+    }}
+    const app=inkCube(starterInk('cube'),wx,clock,async()=>{
+      reads++
+      return mode==='invalid kernel'?new Uint8Array(3):bytes
+    })
+    const enter=repeat=>app.onKeyUp({code:'Enter',repeat,preventDefault(){handled++}})
+    const idle=()=>assert(!clock.timer&&!clock.raf)
+    app.onShow()
+    assert.equal(reads,0)
+    await app.onReady()
+    assert.equal(app.data.hint,'Cube error')
+    await app.onReady()
+    app.onShow()
+    assert.equal(keyUp(app,'Backspace'),false)
+    assert.equal(keyUp(app,'KeyR'),false)
+    enter(true)
+    clock.advance(500)
+    idle()
+    assert.equal(requests,1)
+    assert.equal(ctx.flushes,0)
+    if(mode==='manual'){
+      await enter()
+      assert.equal(requests,2)
+      assert.equal(app.data.hint,'Cube error')
+      idle()
+    }else{
+      app.onHide()
+      enter()
+      assert.equal(handled,0)
+    }
+    available=true
+    const pending=mode==='manual'?enter():app.onShow()
+    app.onShow()
+    enter()
+    if(mode==='unload')app.onUnload()
+    await pending
+    assert.equal(handled,mode==='manual'?2:0)
+    if(mode==='unload'||mode==='invalid kernel'){
+      assert.equal(requests,1)
+      assert.equal(reads,mode==='unload'?2:1)
+      assert(!app.player)
+      assert.equal(ctx.flushes,0)
+    }else{
+      assert.equal(requests,mode==='manual'?3:2)
+      assert.equal(app.data.hint,'')
+      assert.equal(ctx.flushes,1)
+      assert.equal(app.player.stats().hz,40)
+      assert(Buffer.from(ctx.bytes).equals((await makeCube(bytes,2))(0)))
+      assert.equal(keyUp(app,'Enter'),true)
+      idle()
+      assert.equal(keyUp(app,'Enter'),true)
+      clock.advance(800)
+      assert(ctx.flushes>1)
+    }
+    const before=reads
+    app.onUnload()
+    app.onShow()
+    await app.onReady()
+    assert.equal(keyUp(app,'Enter'),false)
+    assert.equal(reads,before)
+    idle()
+  })
+}
+
 test('offline starters draw one still, preserve the canonical cube and gym, and refuse overwrites',t=>{
   const dir=mkdtempSync(join(tmpdir(),'mono3d starters-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
