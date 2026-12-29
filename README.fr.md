@@ -46,6 +46,8 @@ npm run demo:gym -- ../Misa-Gym-fr fr
 
 Une fois téléchargé, le fichier `Misa-TaiChi.html` s’ouvre hors ligne dans le navigateur.
 
+Dans l’application Ink complète de tai-chi, mettez la lecture en pause avant que l’hôte ferme la page. À la prochaine ouverture avec la même version, la même langue et les mêmes mouvements, la reprise rétablit une seule fois la position de pause, de face. Retour efface la position. Cette fonction nécessite un stockage privé par application.
+
 [Page locale](index.html) · [Code du modèle](examples/characters/misa-taichi/README.md) · [GLB animé](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [Logos](assets/brand/)
 
 Dans la salle, choisissez Songfeng dans le menu Autres démos. Misa enchaîne les 24 figures en 5 min 15 s, puis reprend au début. Faites glisser pour tourner ou choisissez une figure dans la liste. La barre d’espace met la lecture en pause. Les flèches permettent de passer d’une image à l’autre. Les menus en haut à droite donnent accès aux quatre langues, à Misa 360 et à eye-v3.

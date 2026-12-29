@@ -46,6 +46,8 @@ npm run demo:gym -- ../Misa-Gym-en en
 
 Open the downloaded `Misa-TaiChi.html` in a browser without a network connection.
 
+In the full Tai Chi Ink app, pause before the host closes the page. Reopening the same version, language and motion pack can restore the paused time once, facing forward. Back clears the saved position. This requires private app storage.
+
 [Local page](index.html) · [Source template](examples/characters/misa-taichi/README.md) · [Animated GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [Brand assets](assets/brand/)
 
 Choose Songfeng from Classic demos in the gym. Misa moves from Opening to Closing in 5:15, then loops. Drag to orbit, choose a form to jump to it, press Space to pause and use the arrow keys to step. The top menus switch languages and open Misa 360 or eye-v3.

@@ -46,6 +46,8 @@ npm run demo:gym -- ../Misa-Gym-zh zh
 
 下载后用浏览器直接打开 `Misa-TaiChi.html`，无需联网。
 
+完整太极 Ink 应用中，主动暂停后若宿主关闭页面，下次打开同一版本、语言和动作包时可恢复一次暂停时间，视角回到正面。主动返回会清除进度。此功能需要应用私有存储。
+
 [本地入口](index.html) · [源码模板](examples/characters/misa-taichi/README.md) · [动画 GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [品牌图标](assets/brand/)
 
 在运动馆右上角的经典演示中选择松风二十四式。 Misa 会从起势开始，5 分 15 秒后收势并自然回环。拖动旋转，点招式名跳转，空格暂停，左右键逐帧查看。右上角可切换四种语言，也能进入 Misa 360 和 eye-v3。

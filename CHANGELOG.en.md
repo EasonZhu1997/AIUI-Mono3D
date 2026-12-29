@@ -4,6 +4,7 @@
 
 ## 0.21.0 · 2026-12-29
 
+- The full Tai Chi Ink app can [restore a manual pause once](docs/PLAYBACK-RECOVERY.md) with the camera facing forward on cold start.
 - The full Ink Gym can resume once with the [same version and catalog](docs/PLAYBACK-RECOVERY.md). Adaptive playback cancels misaligned warmups before a rate change. Optional [chunk handoff](docs/asset-handoff.md) and [mesh layer caching](examples/stage-mesh/MIXED.md) can add overhead during slow writes or continuous motion.
 - If the cube cannot acquire its canvas, show the page again or press Enter to retry. [Three-axis replay](examples/interaction-lab/HEAD-REPLAY.md) covers dwell and manual switching. Direct rendering avoids duplicate submissions and defers clearing until upload preparation finishes. Tai Chi recreates invalidated upload buffers.
 - Release builders can preserve [v0.16.1 app identities](docs/RELEASE.en.md) for matching profiles and languages. Regular builds keep independent identities. Check saved state after installation.

@@ -46,6 +46,8 @@ npm run demo:gym -- ../Misa-Gym-ja ja
 
 ダウンロードした `Misa-TaiChi.html` はオフラインで開けます。
 
+太極拳の完全版 Ink アプリでは、手動で一時停止した後にホストがページを閉じると、同じバージョン・言語・動作データで次回開いたときに一度だけ停止位置を復元できます。視点は正面に戻ります。戻る操作で記録を消去します。アプリ専用ストレージが必要です。
+
 [ローカル版](index.html) · [サンプルのソース](examples/characters/misa-taichi/README.md) · [アニメーション付き GLB](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.glb) · [ロゴ素材](assets/brand/)
 
 ジムの「従来のデモ」から松風の二十四式を選んでください。 起勢から収勢までの 5 分 15 秒を繰り返し再生します。ドラッグで視点を変え、型の名前から各動作に移動できます。スペースキーで一時停止、左右キーでコマ送り。右上で言語を変更したり、Misa 360 と eye-v3 を開いたりできます。
