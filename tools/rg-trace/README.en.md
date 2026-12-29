@@ -2,6 +2,15 @@
 
 [简体中文](README.md) · English · [日本語](README.ja.md) · [Français](README.fr.md)
 
+## Compare returns, adjacent pose changes and layer events in the same second
+
+Run the [synthetic example](data/same-window.json) from the repository root with Node 22 or 24. Omit `--table` for JSON. The 10 ms grid finds a minimum of one change. The exact sweep finds zero in a second with two returns and seven layer events. Displayed pose changes remain unknown without direct frame bindings. See the [input contract and failure cases](SAME-WINDOW.md#english).
+
+```sh
+node tools/rg-trace/same-window.mjs --table tools/rg-trace/data/same-window.json
+node --test --test-concurrency=1 tools/rg-trace/same-window.test.mjs
+```
+
 ## Offline interactive report for short RG captures
 
 Set `RG_SHORT_ZIP` to the local 2026-12-27 short capture ZIP. Use Node 22 or 24 and Info-ZIP `unzip` from the repository root. The browser check also needs local Chrome. Output must be new. Open `rg.html` on its own. The tool recomputes and checks the original summaries for 28 app phases and 4 system-only windows. It exports only relative times, fixed labels and aggregates. Short-capture percentiles use zero-based floor((N−1)×p). Independent layer and process clocks cannot establish optical output, end-to-end latency or behavior while worn. Keep the raw ZIP local.

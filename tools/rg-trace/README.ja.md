@@ -2,6 +2,15 @@
 
 [简体中文](README.md) · [English](README.en.md) · 日本語 · [Français](README.fr.md)
 
+## 同じ 1 秒間の送信完了、姿勢変化、レイヤー表示を比べる
+
+リポジトリのルートで Node 22 または 24 を使い、[合成データ](data/same-window.json)を集計します。`--table` を外すと JSON で出力します。姿勢変化の最小回数は 10 ミリ秒刻みでは 1 回ですが、全開始時刻を調べると 0 回です。その 1 秒間に送信完了は 2 回、レイヤー表示は 7 回あります。フレームと姿勢の直接の対応がないため、実際に表示された姿勢の変化回数は不明です。[入力形式と検証例](SAME-WINDOW.md#english)も参照してください。
+
+```sh
+node tools/rg-trace/same-window.mjs --table tools/rg-trace/data/same-window.json
+node --test --test-concurrency=1 tools/rg-trace/same-window.test.mjs
+```
+
 ## RG 短時間計測のオフラインレポート
 
 `RG_SHORT_ZIP` に 2026-12-27 の短時間計測 ZIP のローカルパスを設定します。リポジトリのルートで Node 22 または 24 と Info-ZIP の `unzip` を使用します。ブラウザ検証にはローカルの Chrome も必要です。出力は上書きしません。`rg.html` 単体で開けます。アプリ 28 区間とシステムのみの 4 区間を再計算して元の集計と照合し、相対時刻、固定ラベル、集計値だけを出力します。短時間計測の分位数はゼロ始まりの floor((N−1)×p) です。レイヤーとプロセスの時計は独立しており、光学出力、総遅延、装着時の挙動は判定できません。生の ZIP はローカルに保管してください。

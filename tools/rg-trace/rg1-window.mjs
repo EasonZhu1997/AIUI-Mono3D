@@ -108,9 +108,11 @@ export function decodeCapture(text,binding){
 
 export function cadence(times,from,to){
   check(int(from)&&int(to)&&to-from>=us&&to<=end,'window')
-  const x=shortSeries(times,from,to),bins=timeBuckets(times,to,from,us).bins
+  const x=shortSeries(times,from,to),{bins,rolling}=timeBuckets(times,to,from,us)
   const min=Math.min(...bins)
-  return {...x,bins,fixedMin:min,fixedFromUs:from+bins.indexOf(min)*us,partialUs:to-from-bins.length*us,
+  // Keep worstSliding/fromUs on the collector's 10 ms grid for independent-count.
+  return {...x,exactSliding:{fromUs:rolling.from,count:rolling.count},
+    bins,fixedMin:min,fixedFromUs:from+bins.indexOf(min)*us,partialUs:to-from-bins.length*us,
     lowFixedUs:bins.flatMap((n,i)=>n<40?[from+i*us]:[])}
 }
 
