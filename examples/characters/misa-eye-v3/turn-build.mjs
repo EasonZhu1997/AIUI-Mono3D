@@ -1,0 +1,96 @@
+// Explicit experimental build only. Both the complete model and the stock
+// Jog-only data section are pinned. Never compile from an arbitrary slice.
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath,pathToFileURL} from 'node:url'
+import {leb,segment} from '../misa-360/compile.mjs'
+
+const input={
+  stock:['misa-eye-v3',39,'6206ac67b4e342d140710b2bc30365404bbadb2eacc68af5da354e0ab4d0fb1e',
+    '70bfde0db3b36fd86f053e02158686952d2e00aaeeb2d20ad3ba3f73cf2934f4'],
+  r2:['r2',43,'5bb6049e28b71df0780952058571de844a4c8fd0a31c249c03c6c586c5cef2cb',
+    '6584adc51a4067eaeb8d5e4af604be0f8bca09fdc3842d9eeca7b3042f4634fe'],
+  b:['b',44,'7330906a817a6277ae3d3f91baaf8d6ea8a977f08a9e9e6f6dc353e374f54212',
+    '7399208e5c0a86960350f83fe92f26b759ad64c25a79757e45a0d79d9330b0a6']
+}
+const hash=b=>createHash('sha256').update(b).digest('hex')
+const read=file=>readFileSync(new URL(file,import.meta.url))
+
+// Trusted modules above end with one active data section, with fewer
+// than 128 segments. Prepending our segment keeps all existing offsets,
+// mesh bytes, full motion rows and selected page chunks unchanged.
+function data(bytes,extra){
+  let p=8
+  while(p<bytes.length){
+    const id=bytes[p++]
+    let size=0,shift=0
+    do{size|=(bytes[p]&127)<<shift;shift+=7}while(bytes[p++]&128)
+    if(id===11){
+      assert(p+size===bytes.length&&bytes[p]<127)
+      const body=extra?Buffer.concat([leb(bytes[p]+1),extra,bytes.subarray(p+1)]):bytes.subarray(p)
+      return Buffer.concat([Buffer.from([11]),leb(body.length),body])
+    }
+    p+=size
+  }
+  throw Error('Missing eye-v3 data section')
+}
+
+export async function buildTurn(profile,{scan=true,mask=profile==='r2'}={}){
+  if(!Object.hasOwn(input,profile)||typeof scan!=='boolean'||typeof mask!=='boolean'||
+     mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
+  const [name,pages,full,jog]=input[profile]
+  const original=read(name+'.wasm')
+  assert.equal(hash(original),full,'Unexpected eye-v3 model or kernel')
+  const flags=profile==='stock'?['--use','MISA_DOUBLE_SIDED=1']:['--disable','nontrapping-f2i']
+  if(profile==='b')flags.push('--use','MISA_MISS=1')
+  if(scan)flags.push('--use','MISA_TURN=1')
+  let extra
+  if(mask){
+    const table=read('turn.bin')
+    assert.equal(hash(table),'d7b47b06a860b5e285ed665379d8f3496eaf6b02339ee18bbddd5d4c84359a76')
+    assert.equal(table.length,4800+76*128)
+    extra=segment(248384,table)
+    flags.push('--use','MISA_TURN_MASK=1')
+  }
+  const asc=await import('../misa-live/node_modules/assemblyscript/dist/asc.js')
+  assert.equal(asc.version,'0.27.31')
+  let core
+  const dir=fileURLToPath(new URL('../misa-360/',import.meta.url))
+  const result=await asc.main([profile==='stock'?'kernel.ts':'cpu.ts','--baseDir',dir,...flags,
+    '--runtime','stub','--initialMemory',String(pages),'--maximumMemory',String(pages),
+    '--noAssert','-O3','--outFile','turn.wasm'],{
+    writeFile(name,data){assert.equal(name,'turn.wasm');core=Buffer.from(data)}
+  })
+  if(result.error)throw Error(result.stderr.toString())
+  function assemble(bytes){
+    const result=Buffer.concat([core,data(bytes,extra)])
+    const module=new WebAssembly.Module(result)
+    assert.equal(WebAssembly.Module.imports(module).length,0)
+    const w=new WebAssembly.Instance(module).exports
+    w.init()
+    assert.equal(w.memory.buffer.byteLength,pages*65536)
+    return result
+  }
+  return {profile,scan,mask,bytes:assemble(original),replaceJog(kernel){
+    assert.equal(hash(kernel),jog,'Unexpected Jog module')
+    return assemble(kernel)
+  }}
+}
+
+async function main(){
+  const [dir,only,...rest]=process.argv.slice(2)
+  if(!dir||rest.length||only!==undefined&&!Object.hasOwn(input,only))
+    throw Error('node turn-build.mjs NEW_DIRECTORY [r2|b|stock]')
+  const {eyeSlice}=await import('../../../tools/ink-scenes/sources.mjs')
+  mkdirSync(dir)
+  for(const profile of only?[only]:Object.keys(input)){
+    const build=await buildTurn(profile),{kernel}=eyeSlice(profile)
+    for(const [name,b] of [[profile+'.wasm',build.bytes],[profile+'-jog.wasm',build.replaceJog(kernel)]]){
+      writeFileSync(join(dir,name),b,{flag:'wx'})
+      console.log(JSON.stringify({profile,name,scan:build.scan,mask:build.mask,bytes:b.length,sha256:hash(b)}))
+    }
+  }
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await main()

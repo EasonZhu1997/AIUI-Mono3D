@@ -7,7 +7,8 @@ import {tmpdir,endianness} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-export function orbitMasks(mesh,clips,sectors,{clip,threads,subdivisions}){
+export function orbitSamples(mesh,clips,sectors,{clip,threads,subdivisions,zoom=.95}){
+  if(zoom!==.95&&zoom!==1.025)throw RangeError('Invalid orbit scale')
   if(endianness()!=='LE')throw Error('Orbit sweep needs little-endian floats')
   const start=clip*150,count=clip===7?300:150
   const original=sectors.subarray(clip*16384,(clip+1)*16384)
@@ -19,11 +20,18 @@ export function orbitMasks(mesh,clips,sectors,{clip,threads,subdivisions}){
     writeFileSync(input,Buffer.concat([mesh.subarray(16,16+869*28+6000),
       clips.subarray(start*648,(start+count)*648),original]))
     execFileSync(process.env.CXX||'clang++',['-std=c++17','-O3','-fno-fast-math','-ffp-contract=off',
-      '-pthread','-DMISA_ORBIT_ROWS='+count,file,'-o',bin])
+      '-pthread','-DMISA_ORBIT_ROWS='+count,...(zoom===1.025?['-DMISA_ORBIT_ZOOM_1025']:[]),file,'-o',bin])
     execFileSync(bin,[input,output,String(subdivisions),String(threads)])
     samples=readFileSync(output)
     assert.equal(samples.length,32*count*128)
   }finally{rmSync(dir,{recursive:true,force:true})}
+  return samples
+}
+
+export function orbitMasks(mesh,clips,sectors,{clip,threads,subdivisions}){
+  const start=clip*150,count=clip===7?300:150
+  const original=sectors.subarray(clip*16384,(clip+1)*16384)
+  const samples=orbitSamples(mesh,clips,sectors,{clip,threads,subdivisions})
   // A source row never crosses a quarter. Unioning rows can only bring
   // back work. Every block remains a subset of the original R2 sector.
   return [4,8,32].map(groups=>{
