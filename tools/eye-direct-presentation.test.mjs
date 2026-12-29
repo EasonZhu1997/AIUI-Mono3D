@@ -10,6 +10,7 @@ import test from 'node:test'
 import {createDirectShowcase} from '../lib/rg-direct.js'
 import {DirectMisa} from '../examples/characters/misa-360/direct.js'
 import {Misa360} from '../examples/characters/misa-360/misa.js'
+import {MisaTaiChi} from '../examples/characters/misa-taichi/actor.js'
 import {Clock,eyeKernel} from './playback-fixtures.mjs'
 import {depth,transferStage,view} from './raster-transfer-fixtures.mjs'
 
@@ -245,4 +246,93 @@ for(const raf of [false,true])test('Tai Chi pause, restore and camera each submi
   assert.equal(traffic.puts,5)
   assert.equal(traffic.fullSets,5)
   assert.equal(page.time,0)
+})
+
+function taiChi(options){
+  const bytes=readFileSync(new URL('../examples/characters/misa-taichi/taichi.wasm',import.meta.url))
+  return new MisaTaiChi(new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports,options)
+}
+
+test('Tai Chi page retries a failed allocation and recovers from transfer and Wasm renewal',async t=>{
+  const {page,ctx,host,traffic}=await mount(t,'taichi')
+  const make=ctx.createImageData,put=ctx.putImageData,ref=taiChi()
+  ctx.createImageData=(...args)=>{
+    ctx.createImageData=make
+    throw RangeError('allocation')
+  }
+  ctx.putImageData=(pic,...xy)=>{
+    put(pic,...xy)
+    if(traffic.puts===1)structuredClone(pic.data.buffer,{transfer:[pic.data.buffer]})
+    if(traffic.puts===2)page.actor.wasm.memory.grow(0)
+  }
+  host.wake()
+  assert.equal(page.loop.stats().consecutiveFailures,1)
+  assert.equal(traffic.flushes,0)
+  for(let i=1;i<=4;i++){
+    host.pulse(i*40)
+    host.wake()
+    assert.equal(traffic.flushes,i)
+    assert.equal(page.loop.stats().consecutiveFailures,0)
+    assert(view(ctx.pixels).equals(view(ref.frame(page.time,0,121))))
+  }
+  assert.equal(traffic.alloc,2)
+})
+
+test('Tai Chi keeps queued uploads intact across the final source row and loop boundary',()=>{
+  const actor=taiChi({retainsUploads:true}),ref=taiChi(),ctx=transferStage(),pending=[]
+  ctx.putImageData=image=>pending.push(image)
+  const times=[314.94,314.98,315,315.04,315.08,315.12]
+  for(const time of times)actor.paint(ctx,time,0,121)
+  assert.equal(pending.length,times.length)
+  for(const [i,pic] of pending.entries())
+    assert(view(pic.data).equals(view(ref.frame(times[i],0,121))),'held image '+i)
+})
+
+test('a rejected Tai Chi upload cannot be mutated by the next frame',()=>{
+  const actor=taiChi(),ctx=transferStage(),put=ctx.putImageData
+  let pending
+  ctx.putImageData=pic=>{pending=pic;throw Error('rejected upload')}
+  assert.throws(()=>actor.paint(ctx,0),/rejected upload/)
+  const first=Buffer.from(pending.data)
+  ctx.putImageData=put
+  actor.paint(ctx,.3)
+  assert(view(pending.data).equals(first))
+  assert(!view(ctx.pixels).equals(first))
+})
+
+test('Tai Chi refuses pooled native storage still held by the host',()=>{
+  const actor=taiChi({retainsUploads:true}),ctx=transferStage()
+  const initial=ctx.createImageData(480,352)
+  ctx.createImageData=()=>({...initial,data:new Uint8ClampedArray(initial.data.buffer)})
+  actor.paint(ctx,0)
+  const first=Buffer.from(initial.data)
+  assert.throws(()=>actor.paint(ctx,.2),/Reused Tai Chi/)
+  assert.equal(ctx.traffic.puts,1)
+  assert(view(initial.data).equals(first))
+})
+
+test('Tai Chi retires native writes on hide or unload and restores once',async t=>{
+  const {page,ctx,host,traffic}=await mount(t,'taichi')
+  const make=ctx.createImageData,put=ctx.putImageData
+  ctx.createImageData=(...args)=>{
+    ctx.createImageData=make
+    page.onHide()
+    return make(...args)
+  }
+  host.wake()
+  assert.equal(traffic.puts,0)
+  assert(!host.timer&&!host.raf)
+  page.onShow()
+  host.wake()
+  assert.equal(traffic.puts,1)
+  assert.equal(traffic.flushes,1)
+  Object.defineProperty(ctx,'putImageData',{get(){
+    page.onUnload()
+    return put
+  }})
+  host.pulse(40)
+  host.wake()
+  assert.equal(traffic.puts,1)
+  assert.equal(traffic.flushes,1)
+  assert(!host.timer&&!host.raf&&!page.loop)
 })
