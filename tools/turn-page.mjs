@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {buildTurn} from '../examples/characters/misa-eye-v3/turn-build.mjs'
+import {buildTurn,turnProfiles} from '../examples/characters/misa-eye-v3/turn-build.mjs'
 import {model} from '../examples/characters/misa-eye-v3/model.mjs'
 import {change,hash,inspectPage,limit,pack} from './ink-scenes/codec.mjs'
 import {source} from './ink-scenes/sources.mjs'
@@ -15,6 +15,7 @@ import {color,depth,view} from './raster-transfer-fixtures.mjs'
 
 export function replaceTurn(spec,build){
   const {info,kernel,page}=spec
+  assert(turnProfiles.includes(build.profile),'Unsupported turn page profile')
   assert.equal(info.profile,build.profile)
   assert.equal(hash(kernel),info.module)
   const next=build.replaceJog(kernel),mesh=model()
@@ -136,16 +137,16 @@ export async function replayTurn(specs,tags){
 
 export async function turnPair(build,hz,first=21,trace=false){
   const {profile}=build
-  if(![44,48].includes(hz)||profile==='b'&&hz!==44||!Number.isInteger(first)||first<1||first>9996||
+  if(![44,48].includes(hz)||!turnProfiles.includes(profile)||!Number.isInteger(first)||first<1||first>9996||
      typeof trace!=='boolean')throw RangeError('Invalid turn measurement')
-  const id=profile==='b'?'BMASK':profile.toUpperCase()+(hz===48?'48':'')
+  const id=profile.toUpperCase()+(hz===48?'48':'')
   const tag=(arm,i)=>id+arm+(first+i)+(trace?'T':'')
   const tags=[tag('B',0),tag('C',1),tag('C',2),tag('B',3)]
   const control=await source('eye-'+profile,{measurement:{reference48:hz===48,tag:tags[0],trace}})
   const candidate=replaceTurn(control,build)
   const specs=[control,relabel(candidate,tags[0],tags[1])]
   const proof=await replayTurn(specs,tags)
-  const scenes={[id]:{profile:(profile==='b'?'bmask':profile)+'-84',seconds:84,actor:true,
+  const scenes={[id]:{profile:profile+'-84',seconds:84,actor:true,
     yaw:90,turnAt:42,degPerSec:24,zoom:hz===48?.95:1.025,long:false,prepareSeconds:0,
     windowsSeconds:[[10,40],[52,82]],B:{input:control.info,...proof},C:{input:candidate.info,...proof}}}
   const files=new Map(),pages={}
@@ -164,8 +165,8 @@ export async function turnPair(build,hz,first=21,trace=false){
 async function main(){
   const [out,profile,hz,first='21',flag,...extra]=process.argv.slice(2)
   const both=hz==='both'
-  if(!out||!hz||extra.length||flag!==undefined&&flag!=='--trace'||both&&(profile==='b'||Number(first)>9992))
-    throw Error('node tools/turn-page.mjs NEW_DIRECTORY r2|stock|b 44|48|both [FIRST [--trace]]')
+  if(!out||!hz||extra.length||flag!==undefined&&flag!=='--trace'||!turnProfiles.includes(profile)||both&&Number(first)>9992)
+    throw Error('node tools/turn-page.mjs NEW_DIRECTORY r2|stock 44|48|both [FIRST [--trace]]')
   const git=(...args)=>execFileSync('git',args,{cwd:new URL('../',import.meta.url),encoding:'utf8'}).trim()
   const commit=git('rev-parse','HEAD')
   assert.equal(git('status','--porcelain'),'','Commit sources before generating paired pages')

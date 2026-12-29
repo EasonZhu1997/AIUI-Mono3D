@@ -14,13 +14,13 @@ MONO3D_ALL=1 node --test --test-concurrency=1 tools/turn-kernel.test.mjs
 node tools/turn-work.mjs ../turn-wasm
 ```
 
-生成 stock、r2、b 各自的完整模块和 `-jog.wasm`。内存仍固定为 39、43、44 页，导出名称不变。仅 R2 增加 14,528 B 的遮挡表，位于已有内存的 [248384, 262912)。它不占用上载矩形、投影点、颜色、深度或姿态区域。R2 与 B 仍要求原始只读模型和动作。融合姿态继续使用独立的 stock 实例。
+仅生成 stock 和 r2 各自的完整模块和 `-jog.wasm`。内存仍固定为 39 和 43 页，导出名称不变。仅 R2 增加 14,528 B 的遮挡表，位于已有内存的 [248384, 262912)。它不占用上载矩形、投影点、颜色、深度或姿态区域。R2 与 B 仍要求原始只读模型和动作。融合姿态继续使用独立的 stock 实例。
 
-`await buildTurn('r2')` 返回 `bytes` 和 `replaceJog(kernel)`，后者只接受已有工具裁出的原版 Jog。传 `{mask:false}` 可单测扫描，传 `{scan:false}` 可单测 R2 遮挡表。stock 和 b 只使用扫描。构建前校验固定输入摘要，实例初始化另查表内容。
+`await buildTurn('r2')` 返回 `bytes` 和 `replaceJog(kernel)`，后者只接受已有工具裁出的原版 Jog。传 `{mask:false}` 可单测扫描，传 `{scan:false}` 可单测 R2 遮挡表。stock 只使用扫描。B 在固定侧跑时有尾延时风险，保留原内核。本文的 B 数据来自前期对照。B 扫描只在内存回归测试中复算，构建及生成页面的命令均拒绝该变体。构建前校验固定输入摘要，实例初始化另查表内容。
 
 ## 同壳对照页
 
-在干净的提交上运行。末位数字是本组起始序号，追加 `--trace` 生成带阶段时刻的单独一组。B 模型须使用已为紧凑页留足空间的构建器。页过大时 `inspectPage` 会拒绝写出，原版继续可用。
+在干净的提交上运行。末位数字是本组起始序号，追加 `--trace` 生成带阶段时刻的单独一组。同组的 B 臂指对照页，与模型名称 B 无关。页过大时 `inspectPage` 会拒绝写出，原版继续可用。
 
 ```sh
 node tools/turn-page.mjs ../turn-48 r2 48 21
@@ -28,7 +28,6 @@ node tools/turn-page.mjs ../turn-44 r2 44 25
 node tools/turn-page.mjs ../turn-8s4 r2 both 21
 node tools/turn-page.mjs ../stock-48 stock 48 29
 node tools/turn-page.mjs ../stock-44 stock 44 33
-node tools/turn-page.mjs ../b-44 b 44 37 --trace
 ```
 
 同组 B、C、C、B 共用一个已压缩的脚本。只替换日志标签和包含 Wasm 指令的首个压缩数组。R2 把新增表放在这个数组内，原网格、动作、掩码和后续压缩块不变。独立页面可在构建时调用 `replaceTurn(spec, build)`，要求原包摘要、首段边界和后续全部字节匹配。

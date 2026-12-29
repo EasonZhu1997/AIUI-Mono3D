@@ -2,6 +2,7 @@
 // and real eye playback provide the same inputs to both sides, even under
 // preemption. Use the uninstrumented output of turn-build.mjs only.
 import assert from 'node:assert/strict'
+import {turnProfiles} from '../examples/characters/misa-eye-v3/turn-build.mjs'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {cpus,loadavg} from 'node:os'
@@ -13,8 +14,8 @@ import {transferStage} from './raster-transfer-fixtures.mjs'
 
 const [dir,profile,rate,cycles='2',...extra]=process.argv.slice(2)
 const hz=Number(rate),count=Number(cycles)
-if(!dir||!['stock','r2','b'].includes(profile)||![44,48].includes(hz)||!Number.isInteger(count)||count<1||count>10||extra.length)
-  throw Error('node tools/turn-bench.mjs TURN_BUILD_DIRECTORY r2|stock|b 44|48 [CYCLES]')
+if(!dir||!turnProfiles.includes(profile)||![44,48].includes(hz)||!Number.isInteger(count)||count<1||count>10||extra.length)
+  throw Error('node tools/turn-bench.mjs TURN_BUILD_DIRECTORY r2|stock 44|48 [CYCLES]')
 if(!process.threadCpuUsage)throw Error('Requires thread CPU timings')
 const files=[eyeSlice(profile).kernel,readFileSync(join(dir,profile+'-jog.wasm'))]
 assert.notEqual(hash(files[0]),hash(files[1]),'Expected a different trial module')

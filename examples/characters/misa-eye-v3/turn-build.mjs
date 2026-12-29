@@ -7,6 +7,8 @@ import {join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {leb,segment} from '../misa-360/compile.mjs'
 
+// The B scan remains an in-memory regression comparison only.
+export const turnProfiles=Object.freeze(['stock','r2'])
 const input={
   stock:['misa-eye-v3',39,'6206ac67b4e342d140710b2bc30365404bbadb2eacc68af5da354e0ab4d0fb1e',
     '70bfde0db3b36fd86f053e02158686952d2e00aaeeb2d20ad3ba3f73cf2934f4'],
@@ -37,8 +39,8 @@ function data(bytes,extra){
   throw Error('Missing eye-v3 data section')
 }
 
-export async function buildTurn(profile,{scan=true,mask=profile==='r2'}={}){
-  if(typeof profile!=='string'||!Object.hasOwn(input,profile)||typeof scan!=='boolean'||typeof mask!=='boolean'||
+export async function buildTurn(profile,{scan=true,mask=profile==='r2',comparisonOnly=false}={}){
+  if(!(turnProfiles.includes(profile)||profile==='b'&&comparisonOnly===true)||typeof scan!=='boolean'||typeof mask!=='boolean'||
      mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
   const [name,pages,full,jog]=input[profile]
   const original=read(name+'.wasm')
@@ -81,11 +83,11 @@ export async function buildTurn(profile,{scan=true,mask=profile==='r2'}={}){
 
 async function main(){
   const [dir,only,...rest]=process.argv.slice(2)
-  if(!dir||rest.length||only!==undefined&&!Object.hasOwn(input,only))
-    throw Error('node turn-build.mjs NEW_DIRECTORY [r2|b|stock]')
+  if(!dir||rest.length||only!==undefined&&!turnProfiles.includes(only))
+    throw Error('node turn-build.mjs NEW_DIRECTORY [r2|stock]')
   const {eyeSlice}=await import('../../../tools/ink-scenes/sources.mjs')
   mkdirSync(dir)
-  for(const profile of only?[only]:Object.keys(input)){
+  for(const profile of only?[only]:turnProfiles){
     const build=await buildTurn(profile),{kernel}=eyeSlice(profile)
     for(const [name,b] of [[profile+'.wasm',build.bytes],[profile+'-jog.wasm',build.replaceJog(kernel)]]){
       writeFileSync(join(dir,name),b,{flag:'wx'})

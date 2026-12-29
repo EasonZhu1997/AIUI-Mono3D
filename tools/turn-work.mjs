@@ -1,6 +1,7 @@
 // Offline instrumentation of the actual selected Wasm. Counters are added
 // to a separate copy, never linked into either measurement page.
 import assert from 'node:assert/strict'
+import {turnProfiles} from '../examples/characters/misa-eye-v3/turn-build.mjs'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import wabtFactory from './ink-scenes/node_modules/wabt/index.js'
@@ -9,8 +10,8 @@ import {eyeSlice} from './ink-scenes/sources.mjs'
 import {color,depth} from './raster-transfer-fixtures.mjs'
 
 const [dir,name,...extra]=process.argv.slice(2)
-if(!dir||extra.length||name!==undefined&&!['r2','stock','b'].includes(name))
-  throw Error('node tools/turn-work.mjs TURN_BUILD_DIRECTORY [r2|stock|b]')
+if(!dir||extra.length||name!==undefined&&!turnProfiles.includes(name))
+  throw Error('node tools/turn-work.mjs TURN_BUILD_DIRECTORY [r2|stock]')
 const wabt=await wabtFactory()
 const open=b=>new WebAssembly.Instance(new WebAssembly.Module(b)).exports
 const counters=['indices','zTests','paletteReads','casts','floatTrunc','ceil']
@@ -81,7 +82,7 @@ function run(before,after,hz,side){
   assert(trial.casts<base.casts&&trial.floatTrunc>0)
   return {hz,scene:side?'cold fixed':'turn',frames:n,base,trial}
 }
-for(const profile of name?[name]:['r2','stock','b']){
+for(const profile of name?[name]:turnProfiles){
   const {kernel}=eyeSlice(profile),trial=readFileSync(join(dir,profile+'-jog.wasm'))
   for(const hz of [44,48])for(const fixed of [true,false]){
     const result=run(kernel,trial,hz,fixed)

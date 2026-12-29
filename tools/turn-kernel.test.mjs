@@ -32,12 +32,12 @@ test('one dictionary covers both scales, rejects corruption and leaves the origi
 })
 
 test('full-model and selected-module builders reject unknown profiles and incompatible flags',async()=>{
-  for(const profile of [null,'toString','original','ids','buffered','r2-zoom',1,['r2']])
+  for(const profile of [null,'b','toString','original','ids','buffered','r2-zoom',1,['r2']])
     await assert.rejects(buildTurn(profile),RangeError)
   for(const [name,opts] of [['b',{mask:true}],['stock',{mask:true}],['r2',{scan:1}],
     ['r2',{mask:'true'}],['r2',{mask:false,scan:false}]])
     await assert.rejects(buildTurn(name,opts),RangeError)
-  for(const [profile,hz,first,trace] of [['b',48],['r2',45],['r2',44,0],['r2',48,1,'true']])
+  for(const [profile,hz,first,trace] of [['b',44],['b',48],['r2',45],['r2',44,0],['r2',48,1,'true']])
     await assert.rejects(turnPair({profile},hz,first,trace),RangeError)
 })
 
@@ -112,7 +112,7 @@ function triangles(a,b){
 }
 
 for(const profile of ['r2','stock','b'])test(profile+' exact frames, full orbit, fallback cameras, heap and traps',async t=>{
-  const original=raw(profile),build=await buildTurn(profile)
+  const original=raw(profile),build=await buildTurn(profile,{comparisonOnly:profile==='b'})
   const a=open(original),b=open(build.bytes),stock=open(raw('stock'))
   assert.deepEqual(Object.keys(b),Object.keys(a))
   assert.equal(b.memory.buffer.byteLength,a.memory.buffer.byteLength)
