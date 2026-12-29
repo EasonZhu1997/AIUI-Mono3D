@@ -201,7 +201,8 @@ export function bundleModules(files,optional=[],{load=read,onModule}={}){
 
 // For standalone modules close to a byte limit, intern repeated, uncomputed
 // field names only. Keep every property read, receiver and call in place.
-export function shareMemberKeys(source,needed){
+// The optional goal can leave room for probes. Only 'needed' is mandatory.
+export function shareMemberKeys(source,needed,goal=needed){
   const tree=parseJS(source,'Ink keys'),names=new Map(),used=new Set()
   walk(tree,node=>{
     if(node.type==='Identifier')used.add(node.name)
@@ -224,9 +225,9 @@ export function shareMemberKeys(source,needed){
     head+=value
     for(const [a,b] of sites)patches.push([a,b,'['+local+']'])
     saved+=gain
-    if(saved>=needed)break
+    if(saved>=needed&&saved>=goal)break
   }
-  if(saved<needed)return source
+  if(saved<=0||saved<needed)return source
   let result=head.slice(0,-1)+';',pos=0
   for(const [a,b,value] of patches.sort((a,b)=>a[0]-b[0])){
     result+=source.slice(pos,a)+value
