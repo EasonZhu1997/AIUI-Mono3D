@@ -13,6 +13,35 @@
 | 用户返回 | 识别到 Backspace 键释放后立即清理，并把按键交给系统。若宿主拒绝本次返回，此后用户主动操作播放器才重新允许保存。不能从单独的隐藏通知推断用户意图。 |
 | 记录损坏或宿主能力不足 | 无同步存储、版本不匹配、校验失败、时钟倒退、超过默认 30 分钟、删除后无法确认等情况均从头播放。宿主未发送隐藏和卸载事件就终止进程时，无法保存最后进度。 |
 
+### 第三方宿主怎样隔离进度
+
+公开 AIX 每个工程有独立的应用标识，[发布检查](../tools/distribute.mjs)要求各包标识互异。请给页面提供对应应用的私有同步存储。原生私有存储沿用原键和记录，无需迁移。
+
+[R2-zoom 和 B](../examples/characters/RENDERING.md) 是一组对照。同语言两页使用不同的 Wasm，八动作顺序、48 秒周期、机位和调度一致。[回归测试](../tools/rg-cpu.test.mjs)要求生成的 Ink 逐字节相同。两者都使用 `mono3d.progress.eye-zoom-<版本>`，键中也没有语言。若适配器把多个包直接接到同一张表，另一包可以读走暂停位置，按返回还可能清掉原包的记录。记录校验无法分辨这些来源。
+
+第三方宿主应在读、写、删除三个方法上使用同一分区。每个包独占一个应用时按应用分区即可。若在同一应用内切换示例，另按实际配置（如 `r2-zoom` 和 `b`）、语言和动作版本分区。下例给已有的应用私有存储再分区，传给页面时只替换这三个方法。动作顺序、时长或内容变化时更新 `motionVersion`。
+
+```js
+function scopedProgress(storage, profile, lang, motionVersion) {
+  const parts = [profile, lang, motionVersion]
+  if (!parts.every(s => typeof s === 'string' && s.trim())) {
+    return {getStorageSync() {}, setStorageSync() {}, removeStorageSync() {}}
+  }
+  const prefix = JSON.stringify(parts) + '/'
+  return {
+    getStorageSync: key => storage.getStorageSync(prefix + key),
+    setStorageSync: (key, value) => storage.setStorageSync(prefix + key, value),
+    removeStorageSync: key => storage.removeStorageSync(prefix + key)
+  }
+}
+```
+
+分区不明时禁用恢复。历史共享表里的旧记录无法可靠判断归属，不回读、搬迁或删除这些记录。
+
+可用同一张空表验证隔离效果。在中文 R2-zoom 播到 6250 毫秒时暂停并卸载，依次冷开中文 B、英文 R2-zoom 并主动返回。两者都应从头播放。再开原中文 R2-zoom，首次提交应是第二个动作的第 250 毫秒且处于暂停，原记录仅消费一次。
+
+### 进度和播放接口
+
 `createPlaybackCheckpoint(storage,{profile,durationMs,maxAgeMs,now})` 由根入口和 `aiui-mono3d/playback-checkpoint` 导出。传入具有 `getStorageSync`、`setStorageSync`、`removeStorageSync` 的私有存储，删除后读取该键应返回 `undefined`。同一应用与配置应只有一个活动页面。配置名须区分内容版本，时长或动作顺序改变时更换配置名。默认时钟为 `Date.now`，只用于检查记录年龄。
 
 - `take()` 每个页面只尝试一次。先确认删除，再返回 `{elapsedMs,paused}` 或 `null`。同步删除失败时尽力覆盖为无效值。存储完全拒绝更改时不续播，也无法保证旧值已清除。
