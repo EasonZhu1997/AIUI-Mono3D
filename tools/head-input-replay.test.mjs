@@ -168,6 +168,31 @@ test('short dwell requires fresh readings for gaze and each signed turn',t=>{
   }
 })
 
+test('zero delay still needs a second reading in head mode, while simulate stays immediate',t=>{
+  const {camera,read,anchor,set}=rig(t)
+  const targets=[{...hotspots[0],dwellMs:0}]
+  const g=new GazeController({camera,hotspots:targets})
+  anchor()
+  const view=read(300)
+  assert.equal(g.update(300,view),null)
+  assert.equal(g.focus,0)
+  assert.equal(g.dwellProgress,0)
+  set(400)
+  assert.equal(g.update(400,view),null)
+  assert.equal(g.update(410,read(410,center,300)),null)
+  assert.equal(g.update(420,read(420)),0)
+  assert.equal(g.dwellProgress,1)
+  assert.equal(g.update(430,read(430)),null)
+  g.dispose()
+  const sim=new SceneCamera({simulation:true})
+  sim.setMode('simulate')
+  sim.show()
+  const preview=new GazeController({camera:sim,hotspots:targets})
+  assert.equal(preview.update(0),0)
+  preview.dispose()
+  sim.dispose()
+})
+
 test('a stale pose, missing read time or concealed reading gap breaks unfinished dwell',t=>{
   const {camera,anchor,read,set}=rig(t)
   anchor()
