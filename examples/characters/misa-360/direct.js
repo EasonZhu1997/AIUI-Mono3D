@@ -266,6 +266,10 @@ export class EyeRaster {
 function directPut(actor,token,ctx,pic,x,y){
   const put=ctx.putImageData
   if(token!==actor.epoch)return false
+  // A host may write beyond the old footprint before reporting failure.
+  // Only a completed put can establish bounds for the next partial clear.
+  actor.prev=null
+  actor.narrow=false
   put.call(ctx,pic,x,y)
   return token===actor.epoch
 }
@@ -548,25 +552,26 @@ export class DirectMisa extends Misa360 {
       if(this.saved?.[row]===rect&&!validateStill(this,row,rect,token))return false
       this.prev=rect
       this.pic=rect.pic
-      this.narrow=false
       return true
     }
-    this.prev=null
     const pic=offset?this.bandPic??ctx.createImageData(eyeBand.w,eyeBand.h):
       this.fullPic??ctx.createImageData(480,352)
     if(token!==this.epoch)return false
+    // The host can take the image and still throw. Lend this slot again
+    // only after the native call returns with its storage intact.
+    if(offset)this.bandPic=null
+    else this.fullPic=null
+    this.pic=null
     const data=pic.data
     if(token!==this.epoch)return false
     const copy=data.set
     if(token!==this.epoch)return false
     const mem=wasm.memory.buffer
     if(offset){
-      this.bandPic=pic
       if(!this.region||this.region.buffer!==mem||this.region.length!==eyeBand.w*eyeBand.h*4)
         this.region=new Uint8ClampedArray(mem,offset,eyeBand.w*eyeBand.h*4)
       copy.call(data,this.region)
     }else{
-      this.fullPic=pic
       if(this.pixels.buffer!==mem)this.pixels=new Uint8ClampedArray(mem,eyeLayout.rgba,480*352*4)
       copy.call(data,this.pixels)
     }
@@ -578,11 +583,11 @@ export class DirectMisa extends Misa360 {
     if(!directPut(this,token,ctx,pic,offset?eyeBand.x:0,0))return false
     const consumed=this.delayed||pic.data.byteLength===0
     if(token!==this.epoch)return false
-    if(consumed){
-      if(offset)this.bandPic=null
-      else this.fullPic=null
-      this.pic=null
-    }else this.pic=pic
+    if(!consumed){
+      if(offset)this.bandPic=pic
+      else this.fullPic=pic
+      this.pic=pic
+    }
     this.narrow=!!offset
     return true
   }

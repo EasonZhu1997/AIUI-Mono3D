@@ -246,6 +246,79 @@ for(const profile of ['r2','b'])test(profile+' keeps the last animation image wh
   assert.equal(traffic.flushes,2)
 })
 
+for(const profile of ['r2','b'])for(const full of [false,true]){
+  test(profile+' recovers when the host rejects a borrowed '+(full?'full':'band')+' image',async t=>{
+    const {page,ctx,host,traffic}=await mount(t,profile)
+    const ref=new Misa360(eyeKernel('misa-eye-v3')),put=ctx.putImageData
+    if(full)delete ctx.clearRect
+    host.wake()
+    const held=page.actor.pic
+    assert.equal(held.w,full?480:192)
+    const failure=Error('upload rejected')
+    let expected
+    ctx.putImageData=pic=>{
+      assert.equal(pic,held)
+      expected=Buffer.from(pic.data)
+      if(profile==='b')structuredClone(pic.data.buffer,{transfer:[pic.data.buffer]})
+      throw failure
+    }
+    host.pulse(40)
+    host.wake()
+    assert.equal(page.loop.stats().lastError,failure)
+    assert.equal(traffic.flushes,1)
+    ctx.putImageData=put
+    // The B kernel can switch from a guarded band to a full projection.
+    const repaired=new Set()
+    for(const at of [80,120]){
+      host.pulse(at)
+      host.wake()
+      assert.equal(page.loop.stats().consecutiveFailures,0)
+      assert.notEqual(page.actor.pic,held)
+      repaired.add(page.actor.pic.w)
+      if(profile==='r2')assert(view(held.data).equals(expected))
+      const frame=ref.frame(0,page.previous,page.yaw*Math.PI/180,0,profile==='b'?1.025:.95)
+      assert(view(ctx.pixels).equals(view(frame)))
+      assert(depth(page.actor.wasm).equals(depth(ref.wasm)))
+    }
+    assert.deepEqual([traffic.alloc,traffic.puts,traffic.flushes],[1+repaired.size,3,3])
+  })
+}
+
+test('a failed full put cannot leave pixels outside the next guarded band',()=>{
+  const actor=new DirectMisa(eyeKernel('b')),ctx=transferStage(),put=ctx.putImageData
+  const ref=new Misa360(eyeKernel('misa-eye-v3')),first=[0,0,0,0,1.025]
+  try{
+    assert(actor.paint(ctx,...first)&&actor.narrow)
+    ctx.putImageData=(pic,...xy)=>{
+      assert.equal(pic.w,480)
+      put(pic,...xy)
+      throw Error('failure after native write')
+    }
+    assert.throws(()=>actor.paint(ctx,0,.12,0,0,1.025),/after native write/)
+    ctx.putImageData=put
+    assert(actor.paint(ctx,...first))
+    assert(view(ctx.pixels).equals(view(ref.frame(...first))))
+    assert.equal(ctx.traffic.clears,2)
+  }finally{actor.dispose()}
+})
+
+test('a nested direct turn cannot borrow the image still inside the native put',()=>{
+  const actor=new DirectMisa(eyeKernel()),ctx=transferStage(),put=ctx.putImageData
+  const ref=new Misa360(eyeKernel('misa-eye-v3'))
+  const turn=[6,.2,Math.PI/2,0,.95]
+  ctx.putImageData=pic=>{
+    ctx.putImageData=put
+    const held=Buffer.from(pic.data)
+    assert(actor.paint(ctx,...turn))
+    assert(view(pic.data).equals(held))
+  }
+  try{
+    assert.equal(actor.paint(ctx,6,0),false)
+    assert(view(ctx.pixels).equals(view(ref.frame(...turn))))
+    assert.equal(ctx.traffic.puts,1)
+  }finally{actor.dispose()}
+})
+
 for(const raf of [false,true])test('Tai Chi pause, restore and camera each submit a single full image, RAF='+raf,async t=>{
   const {page,ctx,host,traffic}=await mount(t,'taichi',{raf})
   if(raf)host.wake()
