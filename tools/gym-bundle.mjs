@@ -22,11 +22,21 @@ export function gymEngine(onModule,extra=[]){
   return bundleModules([...files,...extra],[],{load:offline,onModule})
 }
 
-// Keep the public HTML, source maps and license block intact. Only omit
-// comments and redundant space from the engine embedded in an Ink project.
+// Only the full Ink project uses private progress. Its display adapter
+// never opens a browser canvas or binds the optional host event bridge.
+// Keep the public HTML, source maps and license block intact.
+function inkModule(file){
+  const source=offline(file)
+  if(file!=='lib/host-capabilities.js')return source
+  const [display,rest,extra]=source.split('export function openContext(')
+  if(!rest||extra!==undefined)throw Error(file+': expected one display boundary')
+  return display
+}
+
 // Use the parser's token boundaries (including regex and template literals).
 export function gymInkEngine(onModule){
-  const original=gymEngine(onModule),tokens=[]
+  const modules=[...files,'lib/playback-checkpoint.js','examples/characters/misa-gym/checkpoint.js']
+  const original=bundleModules(modules,[],{load:inkModule,onModule}),tokens=[]
   const before=parse(original,{ecmaVersion:'latest',onToken:tokens})
   let output='',pos=0
   const punctuation='()[]{};,:'

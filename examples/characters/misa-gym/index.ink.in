@@ -10,59 +10,132 @@ import motion from '../../assets/motion.wasm'
 const ui=/* LOCALE */null
 const catalog=/* META */null
 const assets={songfeng,original,boxing,taichi,motion}
+function gymWake(ticket){
+  return ()=>{
+    const page=ticket.page
+    if(!page||page.wait!==ticket)return
+    ticket.page=page.wait=null
+    page.boot()
+  }
+}
 export default {
   data:{title:ui.title,sport:'',outfit:'',view:'',turn:'0°',action:'',hint:ui.loading,focus:0,info:''},
-  onLoad(){this.focus=0;this.ready=false;this.visible=false},
-  onReady(){this.ready=true;this.boot()},
+  onLoad(){
+    this.focus=0;this.ready=false;this.visible=false
+    this.point=assets.motion?/* RECOVERY */null:null
+  },
+  onReady(){if(!this.dead){this.ready=true;return this.boot()}},
   onShow(){
+    if(this.dead||this.visible)return
+    const visit=this.visit={}
     this.visible=true
-    if(this.gym)this.gym.show()
-    else if(this.ready)this.boot()
+    this.point?.show()
+    if(this.visit!==visit)return
+    if(this.gym)return this.gym.show()
+    else if(this.ready)return this.boot()
     else this.defer()
   },
   defer(){
-    if(this.wait!=null)return
-    this.wait=setTimeout(()=>{this.wait=null;this.boot()},150)
+    if(this.wait||this.starting)return
+    const ticket=this.wait={page:this}
+    try{ticket.id=setTimeout(gymWake(ticket),150)}
+    catch{if(this.wait===ticket)this.clear();return}
+    if(!ticket.page&&this.wait?.id!==ticket.id)try{clearTimeout(ticket.id)}catch{}
+  },
+  clear(){
+    const ticket=this.wait
+    if(!ticket)return
+    ticket.page=this.wait=null
+    if('id' in ticket)try{clearTimeout(ticket.id)}catch{}
   },
   boot(){
-    if(this.dead||!this.visible||this.gym)return
-    this.clear()
+    if(this.dead||!this.visible||this.gym||this.starting)return
+    const visit=this.visit
+    this.starting=true
     try{
+      this.clear()
+      if(this.visit!==visit)return
       const ctx=wx.createCanvasContext('stage')
+      if(this.visit!==visit)return
       if(!ctx)throw Error('Canvas')
-      this.gym=createGym(ctx,{meta:catalog,cycleBytes:16*1024*1024,read:id=>assets[id].arrayBuffer(),onChange:s=>this.hud(s),
+      const saved=this.resume??this.point?.take()
+      if(this.dead)return
+      this.resume=saved
+      if(this.visit!==visit)return
+      this.gym=createGym(ctx,{meta:catalog,...saved,cycleBytes:16*1024*1024,read:id=>assets[id].arrayBuffer(),onChange:s=>this.hud(s),
+        onError:(_,{fatal})=>{
+          if(!fatal||this.dead)return
+          this.failed=true
+          this.hud(this.gym.status())
+        },
         surface:/* SURFACE */false})
-      this.gym.show()
-    }catch{this.setData({hint:ui.error})}
+      if(this.visit!==visit){this.release();return}
+      if(saved?.paused)this.gym.pause(true)
+      if(this.visible)return this.gym.show()
+    }catch{if(this.visit===visit)this.setData({hint:ui.error})}
+    finally{
+      this.starting=false
+      if(this.visible&&!this.gym&&this.visit!==visit)this.defer()
+    }
   },
   hud(s){
     if(!this.visible||this.dead)return
+    if(s.loading)this.failed=false
+    else this.resume=null
     const mode=s.view==='unavailable'?'fixed':s.mode
     const info=s.view==='tracking'||s.view==='calibrating'||s.view==='unavailable'?ui[s.view]:
       s.paused?ui.paused:ui.live
     this.setData({focus:this.focus,sport:ui.sports[s.sport]||ui.loading,outfit:s.model===2?(catalog.local?ui.models[2]+' V2':ui.training):ui.models[s.model]||'',
       view:ui[mode],turn:s.yaw+'°',action:s.paused?ui.play:ui.pause,
-      hint:s.error?ui.error:s.loading?ui.loading:ui.menu[this.focus]+' · '+ui.hint,info})
+      hint:s.error||this.failed?ui.error:s.loading?ui.loading:ui.menu[this.focus]+' · '+ui.hint,
+      info:s.error||this.failed?'':info})
   },
-  clear(){if(this.wait!=null)clearTimeout(this.wait);this.wait=null},
-  onHide(){this.visible=false;this.clear();this.gym?.hide()},
-  onUnload(){this.onHide();this.dead=true;this.gym?.dispose();this.gym=null},
+  onHide(){
+    if(!this.visible)return
+    this.visible=false;this.visit=null
+    this.clear()
+    if(this.visible)return
+    this.gym?.hide()
+    if(!this.visible)this.save()
+  },
+  save(){this.point?.hide(this.gym?.checkpoint?.()??this.resume)},
+  release(){this.gym?.dispose();this.gym=null},
+  onUnload(){
+    if(this.dead)return
+    this.dead=true
+    try{if(this.visible)this.onHide();else this.save()}
+    finally{this.release();this.point=this.resume=null}
+  },
+  onBack(){this.resume=null;this.point?.discard();return false},
   onKeyUp(e){
-    if(!this.visible||this.dead||e.repeat)return
-    const key=e.code
+    const visit=this.visit
+    if(!this.visible||this.dead||!e||e.repeat||this.visit!==visit)return false
+    const code=e.code
+    if(this.visit!==visit)return false
+    return this.routeKey({code,preventDefault:()=>{
+      if(this.visit!==visit)return
+      const cancel=e.preventDefault
+      if(this.visit===visit)cancel?.call(e)
+    }})
+  },
+  routeKey(e){
+    const visit=this.visit,key=e.code
+    if(key==='Backspace')return this.onBack()
     if(!this.gym){
-      if(key==='Enter'){e.preventDefault();this.boot()}
+      if(key==='Enter'){this.point?.interact();e.preventDefault();this.boot()}
       return
     }
     const g=this.gym,s=g.status()
+    if(this.visit!==visit)return
+    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyR','KeyP','Space','Enter'].includes(key))this.point?.interact()
     if(key==='ArrowUp'||key==='ArrowDown'){
       this.focus=(this.focus+(key==='ArrowUp'?4:1))%5
       this.hud(s)
     }else if(key==='ArrowLeft'||key==='ArrowRight')g.rotate(s.yaw+(key==='ArrowLeft'?-45:45))
-    else if(key==='KeyR'){g.rotate(0);g.recenter()}
+    else if(key==='KeyR'){g.rotate(0);if(this.visit===visit)g.recenter()}
     else if(key==='KeyP'||key==='Space')g.pause()
     else if(key==='Enter'){
-      if(s.error)g.select(s.target.sport,s.target.model)
+      if(s.error||this.failed)g.select(s.target.sport,s.target.model)
       else if(this.focus===0)g.select((s.target.sport+1)%4)
       else if(this.focus===1)g.select(s.target.sport,(s.target.model+1)%3)
       else if(this.focus===2)g.view(s.mode==='fixed'?'head':'fixed')

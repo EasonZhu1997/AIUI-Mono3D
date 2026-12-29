@@ -10,7 +10,9 @@ export function browserInput(onModule){
 // as the single implementation of the page's actions. Fail on template drift.
 export function stagePage(page,kind,enabled=process.env.MONO3D_STAGE_INPUT!=='0'){
   if(!enabled)return page
-  const gym=kind==='gym',header='  onKeyUp(e){'
+  const gym=kind==='gym'
+  // Gym snapshots native keys within one visible visit before dispatch.
+  const header=gym&&page.includes('this.routeKey(')?'  routeKey(e){':'  onKeyUp(e){'
   if(!['gym','dynamic'].includes(kind)||page.split(header).length!==2||
      page.split('export default {').length!==2||/  (applyKey|dispatch)\(/.test(page))
     throw Error('Unexpected Ink input template')
@@ -21,7 +23,7 @@ export function stagePage(page,kind,enabled=process.env.MONO3D_STAGE_INPUT!=='0'
     ?"\n  onHeadGesture(e){return this.dispatch('gesture',e?.gesture)},":''
   return page.replace('export default {',()=>keys+'\nexport default {')
     .replace(header,`  dispatch(type,value){return stagePageInput(this,${gym},type,value${gym?'':',scene.clips'})},${gesture}
-  onKeyUp(e){
+${header}
     return stageKeyUp((t,v)=>this.dispatch(t,v),e,'${kind}')
   },
   applyKey(e){`)
