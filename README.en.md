@@ -42,7 +42,7 @@ npm run demo:gym -- ../Misa-Gym-en en
 
 ## Misa Songfeng · Tai Chi in 24 forms
 
-**[Download offline HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [Showcase ZIP](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [16 s recording](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [Downloads and 24 AIX files](DOWNLOADS.md)
+**[Download offline HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html)** · [Showcase ZIP](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip) · [16 s recording · v0.15.2](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [Downloads and 32 AIX files](DOWNLOADS.md)
 
 Open the downloaded `Misa-TaiChi.html` in a browser without a network connection.
 
@@ -50,7 +50,7 @@ Open the downloaded `Misa-TaiChi.html` in a browser without a network connection
 
 Choose Songfeng from Classic demos in the gym. Misa moves from Opening to Closing in 5:15, then loops. Drag to orbit, choose a form to jump to it, press Space to pause and use the arrow keys to step. The top menus switch languages and open Misa 360 or eye-v3.
 
-[![Misa Songfeng · Tai Chi in 24 forms](examples/characters/misa-taichi/preview-en.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+[![Misa Songfeng · Tai Chi in 24 forms](examples/characters/misa-taichi/preview-en.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html)
 
 ```sh
 npm run preview:taichi -- ../Misa-TaiChi.html en
@@ -69,7 +69,7 @@ The horse demo now renders the tail correctly. Both Misa examples keep their ori
 
 ## [Misa 360 · 1,000 triangles](examples/characters/misa-360/README.md)
 
-[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3.html) · [AIX · v0.21.0](DOWNLOADS.md)
 
 Orbit the model offline with the [archived v0.15.1 release](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1). The GLB and glasses demo share 27 joints and eight loops. Run these commands from the repository root.
 
@@ -177,7 +177,7 @@ Read the [English guide for this checkout](skills/aiui-mono3d/SKILL.en.md). The 
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-For a pinned release, ask Codex to use `$skill-installer` with the [v0.16.1 skill directory](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.16.1/skills/aiui-mono3d). That tag includes Chinese and French guides and only two scripts, `create.mjs` and `fr.mjs`. Try this prompt after installation.
+For a pinned release, ask Codex to use `$skill-installer` with the [v0.21.0 skill directory](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.21.0/skills/aiui-mono3d). This version includes four language guides and the scripts `create.mjs`, `fr.mjs` and `check-page.mjs`. Try this prompt after installation.
 
 > Use $aiui-mono3d to make an offline preview of all four characters. Start with the monkey. Leave my existing project unchanged.
 

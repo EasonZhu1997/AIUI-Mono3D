@@ -14,6 +14,10 @@
 
 ## 从 0.20.0 迁移
 
+普通 Ink 运动馆可在同一应用内[恢复一次进度](PLAYBACK-RECOVERY.md)，只读取版本和有序资源摘要均匹配的记录。0.20.0 没有可迁移的运动馆记录。正式封包的[应用标识](RELEASE.md)可按同名、同语种继承，安装后的状态仍需单独确认。网页及单动作调试页不自动读写这份记录。
+
+[分片交接](asset-handoff.md)的 `shareVerified` 和[网格舞台](../examples/stage-mesh/MIXED.md)的 `prefixCache` 默认关闭。省略二者可恢复原来的读取和逐层绘制方式。双人分屏可传 `splitCopy: false` 使用原合成路径。切换时核对姿态、色深和耗时分布，频繁变化或存在异步写入的场景可能增加开销。
+
 现有调用保留原用法。升级源码时将根目录的 `index.html`、五个 `gym-*.js` 和 `gym-engine.js.map` 一起更新。继续使用外部动作分片时保留对应版本的清单和字节。回退到 0.20.0 可恢复 `5c9950b9` 的源码和完整生成物，然后运行 `npm run setup:tests`、`npm run check:offline` 和 `npm test`。
 
 ## 从 0.19.0 迁移

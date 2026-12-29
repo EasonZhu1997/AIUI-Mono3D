@@ -32,7 +32,7 @@ npm ci --ignore-scripts --prefix examples/characters/misa-live
 npm run build:gym -- --check
 ```
 
-安装上述依赖后，运行 `npm run check:ink-budget`（即 `node tools/ink-scenes/budget.mjs`）检查 35 个重点页。发布前运行 `npm run check:ink-budget -- --all`，串行重建 42 个工程页和 60 个自包含页，包括四语工程、手势与保留画布、44/48 Hz 对照和 16 字符测量标记。需要纯 JSON 时改用 `npm run --silent check:ink-budget -- --all`。逐页保留 UTF-8 字节数、相对 128 KiB 上限的余量及 SHA-256。构建失败或超限时按页名修复并重测。调试页的标记仅用于离线检查。
+安装上述依赖后，运行 `npm run check:ink-budget`（即 `node tools/ink-scenes/budget.mjs`）检查 35 个重点页。发布前运行 `npm run check:ink-budget -- --all`，串行重建 42 个工程页和 60 个自包含页，包括四语工程、手势与保留画布、44/48 Hz 对照和 16 字符测量标记。需要纯 JSON 时改用 `node tools/ink-scenes/budget.mjs --all`。逐页保留 UTF-8 字节数、相对 128 KiB 上限的余量及 SHA-256。构建失败或超限时按页名修复并重测。调试页的标记仅用于离线检查。
 
 十万帧专项可单独运行。每次使用新目录，保留正常组 `release.json`、泄漏负控 `retained.json` 和每轮观测。
 

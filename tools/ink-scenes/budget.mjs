@@ -96,5 +96,11 @@ for(const name of targets){
 }
 
 const keys=Object.keys(pages)
+// A lost target or locale must not turn a partial run into a passing one.
+assert.equal(keys.filter(k=>k.startsWith('project/')).length,all?42:22,'project page count')
+assert.equal(keys.filter(k=>k.startsWith('standalone/')).length,all?60:13,'standalone page count')
+for(const key of ['project/cube','project/gym-retained-gesture-ja','project/performance-trace-ja',
+  'standalone/eye-b/short-T','standalone/eye-r2/short-48-T','standalone/gym-jog/short'])
+  assert(Object.hasOwn(pages,key),'missing budget check for '+key)
 const tightest=keys.reduce((a,b)=>pages[a].free<=pages[b].free?a:b)
 console.log(JSON.stringify({limit,count:keys.length,tightest,free:pages[tightest].free,pages},null,2))

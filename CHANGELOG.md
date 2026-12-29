@@ -4,6 +4,7 @@
 
 ## 0.21.0 · 2026-12-29
 
+- 完整 Ink 运动馆可在[同版本、同资源](docs/PLAYBACK-RECOVERY.md)下恢复一次进度。自适应播放预判降档时取消错位预热。可选用[分片交接](docs/asset-handoff.md)和[网格前几层缓存](examples/stage-mesh/MIXED.md)。持续运动或存储写入较慢时，启用这些选项可能增加等待。
 - 立方体首次未取得画布时，重新显示或再次按 Enter 可重试。[三轴回放](examples/interaction-lab/HEAD-REPLAY.md)覆盖停留和手动切换。直接绘制修复重复提交及清屏时机，太极在上传缓冲失效后重建图像。
 - 正式构建可沿用同配置、同语言的 [v0.16.1 应用身份](docs/RELEASE.md)。普通构建继续生成独立身份。安装后仍需核对用户状态。
 - 3DoF 校准与注视停留只累计有效的新读数。选用 `dwellConfirm:false` 后可瞄准并手动确认。传感器失效时保留手动控制。

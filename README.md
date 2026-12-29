@@ -42,7 +42,7 @@ npm run demo:gym -- ../Misa-Gym-zh zh
 
 ## Misa 松风 · 二十四式太极拳
 
-**[下载离线单页](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)** · [完整演示包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Mono3D-v0.15.2-showcase.zip) · [16 秒实录](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [四语下载与 24 个 AIX](DOWNLOADS.md)
+**[下载离线单页](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html)** · [完整演示包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip) · [16 秒实录 · v0.15.2](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.mp4) · [四语下载与 32 个 AIX](DOWNLOADS.md)
 
 下载后用浏览器直接打开 `Misa-TaiChi.html`，无需联网。
 
@@ -50,7 +50,7 @@ npm run demo:gym -- ../Misa-Gym-zh zh
 
 在运动馆右上角的经典演示中选择松风二十四式。 Misa 会从起势开始，5 分 15 秒后收势并自然回环。拖动旋转，点招式名跳转，空格暂停，左右键逐帧查看。右上角可切换四种语言，也能进入 Misa 360 和 eye-v3。
 
-[![Misa 松风 · 二十四式太极拳](examples/characters/misa-taichi/preview-zh.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-TaiChi.html)
+[![Misa 松风 · 二十四式太极拳](examples/characters/misa-taichi/preview-zh.png)](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html)
 
 ```sh
 npm run preview:taichi -- ../Misa-TaiChi.html zh
@@ -67,7 +67,7 @@ npm run demo:taichi -- ../Misa-TaiChi-zh zh
 
 ## [Misa 360 · 1,000 面全视角模型](examples/characters/misa-360/README.md)
 
-[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.15.2/Misa-eye-v3.html) · [AIX · v0.15.2](DOWNLOADS.md)
+[Misa 360 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360.html) · [eye-v3 · HTML](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3.html) · [AIX · v0.21.0](DOWNLOADS.md)
 
 下载 [历史版 v0.15.1](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/tag/v0.15.1)即可离线旋转查看角色。GLB 和眼镜示例共用 27 个关节、8 组循环动作。下列命令从源码根目录运行。
 
@@ -156,7 +156,7 @@ npm `0.14.0` 支持 `zh`、`en`、`ja`。省略语言参数会在目标目录下
 npx skills add EasonZhu1997/AIUI-Mono3D --skill aiui-mono3d
 ```
 
-要安装发布版，可请 Codex 用 `$skill-installer` 安装 [v0.16.1 技能目录](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.16.1/skills/aiui-mono3d)。该版仅有中法指南，脚本只有 `create.mjs` 和 `fr.mjs`。
+要安装发布版，可请 Codex 用 `$skill-installer` 安装 [v0.21.0 技能目录](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/v0.21.0/skills/aiui-mono3d)。该版含四语指南及 `create.mjs`、`fr.mjs` 和 `check-page.mjs`。
 
 **安装后试一句**
 
