@@ -33,6 +33,43 @@ test('cross-edge holds, in-flight work and right-edge returns use the original s
   assert.deepEqual(w.changes.gapsUs.longestPairUs,[201000,1206000])
 })
 
+test('2:1 totals cannot identify presented poses or guarantee the same ratio every second',t=>{
+  const start=10e6,edgesUs=[start,start+2e6]
+  const times=Array.from({length:25},(_,i)=>start+i*83334)
+  const layer={evidence:example.layer.evidence,clockErrMs:1,anchorOffsetUs:times.map(()=>0),
+    intervalsUs:times.slice(1).map(()=>83334)}
+  for(const phase of [4000,23000]){
+    // Include a preceding pose and a closing return outside the measured span.
+    const rows=Array.from({length:50},(_,i)=>{
+      const at=start+phase+(i-1)*41667
+      return [i,at-2000,at,i%2]
+    })
+    const app={rows,expectedRows:50,complete:true}
+    function measure(projection){
+      const r=sameWindow({schema:example.schema,edgesUs,app,layer:{...layer,...projection}})
+      assert.equal(r.status,'covered')
+      assert.equal(r.presentedPoseChanges,null)
+      const x=r.common
+      assert.deepEqual([x.submit.count,x.layer.count,x.submit.hz,x.layer.hz],[48,24,24,12])
+      return x
+    }
+    const precise=measure({presentRelUs:times})
+    const rounded=measure({presentRelMs:times.map(v=>Math.round(v/1000))})
+    assert.deepEqual([precise.changes.count,precise.held,precise.submit.exact.fromUs],[48,0,start+phase+1])
+    assert.deepEqual([precise.layer.grid10ms.count,rounded.layer.exact.count],[12,12])
+    assert.deepEqual(precise.layer.exact,{count:11,fromUs:start+1,sameSecond:{submit:24,changes:24,layer:11}})
+    // Native durations are stable. Their endpoint labels use each projection.
+    assert.deepEqual(precise.layer.gapsUs.longestPairUs,[start,start+83334])
+    assert.deepEqual(rounded.layer.gapsUs,{...precise.layer.gapsUs,longestPairUs:[start,start+83000]})
+    for(const row of rows)row[3]=Math.floor(row[0]/2)%2
+    const held=measure({presentRelUs:times})
+    assert.deepEqual([held.changes.count,held.held],[24,24])
+    t.diagnostic(JSON.stringify({phaseUs:phase,returns:precise.submit.count,layer:precise.layer.count,
+      changes:[precise.changes.count,held.changes.count],worst:precise.layer.exact.sameSecond,
+      roundedWorst:rounded.layer.exact.count}))
+  }
+})
+
 test('a 3.640 ms minimum can be missed after widening the 10 ms grid, without changing the exact minimum',()=>{
   const times=[10891755,11895395]
   const observed=cadence(times,10155000,12e6),expanded=cadence(times,10e6,12e6)

@@ -18,6 +18,14 @@ node --test --test-concurrency=1 tools/rg-trace/same-window.test.mjs
 
 两次换姿在 201000 和 1206000 µs。`[201001,1201001)` 内没有换姿，但仍有 2 次提交和 7 次图层呈现。查看 `common.changes.exact.sameSecond` 即可核对同一秒的三个计数。图层最低秒从另一个时刻开始。三条流没有逐帧姿态绑定，`presentedPoseChanges` 始终为 `null`。这些记录也不能测量镜片出光和端到端延迟。
 
+### 两倍提交能说明什么
+
+```sh
+node --test --test-concurrency=1 --test-name-pattern="2:1 totals" tools/rg-trace/same-window.test.mjs
+```
+
+这个合成测试移动提交起点，再把每个姿态连续提交两次。两秒内始终有 48 次提交和 24 次图层呈现，换姿却可以是 48 次或 24 次。图层间隔固定为 83334 µs，12 个间隔比一秒多 8 µs。微秒投影的最低秒内有 24 次提交、11 次图层呈现。改用毫秒投影或仅检查 10 ms 网格，最低图层计数均为 12。原生间隔保持不变。单看总量比无法推断隔帧丢失或哪一姿态已显示。
+
 ## 输入和证据
 
 每个 `mono3d-same-window/1` 文件只放一场连续观测。暂停、跳转、读环中断和不同场次须分开。只使用脱敏后的相对时间和数字键。文件上限 16 MiB，每条流最多 200000 个事件，时间范围为 0 至 24 小时。旧版 [RG1 短窗](RG1-WINDOW.md)与 `mono3d-cadence/1` 继续使用各自的采集和核验规则。
@@ -55,6 +63,8 @@ node --test --test-concurrency=1 tools/rg-trace/same-window.test.mjs
 ## English
 
 Run the commands at the top with Node 22 or 24. The [synthetic JSON](data/same-window.json) is the input template. Use one uninterrupted capture with relative integer times. Keep private identifiers and logs out. The CLI reads up to 16 MiB, 200,000 events per stream and 24 hours of relative timestamps.
+
+Run the `2:1 totals` test above to compare two submission phases and repeated poses. The same 48 returns and 24 layer events can accompany 48 or 24 changes. Twelve 83,334 µs intervals exceed one second by 8 µs. The worst second has 11 layer events on the µs projection. Rounding to ms or using the 10 ms grid gives 12. Aggregate counts cannot identify dropped frames.
 
 - Set `edgesUs` to the observed probe interval. Keep the complete `app.rows` sequence of `[zeroBasedIndex,entryUs,successfulReturnUs,poseKey]`. Compare full adjacent poses before clipping. A key may alternate between 0 and 1 on change. Use `null` for missing keys. Verify `complete` and obtain `expectedRows` from the independent finish record.
 - Supply mapped `layer.presentRelMs` or `presentRelUs` and independently measured `intervalsUs`, each native gap floored to microseconds. Supply the recorded `clockErrMs` and one `anchorOffsetUs` per event, page minus layer, relative to a common offset. Missing anchors remain `null`. Never derive them from adjacent gaps. Confirm the actual presentation column, sentinel removal, ring continuity, full tail, mapping and capture identity independently before setting `evidence`.
