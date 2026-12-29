@@ -81,9 +81,33 @@ function archived(folder,hz){
     '8604ac1ce5312651c473af340c1a66265be60e2ee2fbdc916a7326ac657454cc')
   return (row,k,g)=>b.readUInt32LE(4800+b[row*32+g]*128+4*k)
 }
-function sweep(zoom){
-  const b=orbitSamples(model(),clips(),sectors,{clip:6,threads:1,subdivisions:64,zoom})
+function sweep(zoom,input=sectors){
+  const b=orbitSamples(model(),clips(),input,{clip:6,threads:1,subdivisions:64,zoom})
   return (row,k,g)=>b.readUInt32LE((k*150+row)*128+4*g)
+}
+// Bounded independent audit for machines shared with other builds. Each
+// chosen sector is swept over its complete continuous angle interval and
+// every row of the corresponding motion quarter. No output masks are made.
+function audit(table){
+  const selected=[0,8,20,27],input=Buffer.alloc(sectors.length)
+  for(let q=0;q<4;q++){
+    const at=(6*4+q)*4096+128*selected[q]
+    sectors.copy(input,at,at,at+128)
+  }
+  for(const zoom of [.95,1.025]){
+    const word=sweep(zoom,input)
+    let words=0,removed=0
+    eachWord((row,k,g,upper)=>{
+      if(k!==selected[Math.floor(row*4/150)])return
+      const kept=upper&table.readUInt32LE(4800+table[row*32+g]*128+4*k)
+      assert.equal(word(row,k,g)&~kept,0,'Missing face '+[row,k,g,zoom])
+      removed+=bitCount(upper&~kept)
+      words++
+    })
+    assert.equal(words,150*32)
+    assert(removed>0)
+    console.log({zoom,selected,words,removed})
+  }
 }
 function generate(folder){
   assert.equal(hash(model()),'63efe1face829ba8483569f109062f494bfc7c684a4b4a44563995e074ae2037')
@@ -105,9 +129,10 @@ function generate(folder){
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const [mode,arg,...extra]=process.argv.slice(2)
-  if(extra.length||mode==='--from'&&!arg||mode!=='--from'&&arg||!['--from','--sweep',undefined].includes(mode))
-    throw Error('node turn-table.mjs [--from FOLDER | --sweep]')
-  const table=mode?generate(arg):read('turn.bin')
+  if(extra.length||mode==='--from'&&!arg||mode!=='--from'&&arg||!['--from','--sweep','--audit',undefined].includes(mode))
+    throw Error('node turn-table.mjs [--from FOLDER | --sweep | --audit]')
+  const table=mode==='--from'||mode==='--sweep'?generate(arg):read('turn.bin')
   console.log(checkTurnTable(table))
   assert(table.equals(read('turn.bin')))
+  if(mode==='--audit')audit(table)
 }

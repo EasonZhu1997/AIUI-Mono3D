@@ -38,7 +38,7 @@ function data(bytes,extra){
 }
 
 export async function buildTurn(profile,{scan=true,mask=profile==='r2'}={}){
-  if(!Object.hasOwn(input,profile)||typeof scan!=='boolean'||typeof mask!=='boolean'||
+  if(typeof profile!=='string'||!Object.hasOwn(input,profile)||typeof scan!=='boolean'||typeof mask!=='boolean'||
      mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
   const [name,pages,full,jog]=input[profile]
   const original=read(name+'.wasm')
