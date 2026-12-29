@@ -380,8 +380,8 @@ function createResourceLifecycle(resources,{events,onError,onLowPower,onThermal,
 
 // Calibrate once from a stable set of real samples. The only movement is rotation
 // about the wearer's eye, so the scene never gains artificial translation.
-function normalized(q){
-  if(!q||!Number.isFinite(q[0])||!Number.isFinite(q[1])||
+function unitQuaternion(q){
+  if(q?.length!==4||!Number.isFinite(q[0])||!Number.isFinite(q[1])||
      !Number.isFinite(q[2])||!Number.isFinite(q[3]))return null;
   const len=Math.hypot(q[0],q[1],q[2],q[3]);
   if(!Number.isFinite(len)||len<.2||len>3)return null;
@@ -390,7 +390,7 @@ function normalized(q){
 const dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2]+p[3]*q[3];
 function blend(p,q,amount){
   const s=dot(p,q)<0?-1:1;
-  return normalized(p.map((a,i)=>a*(1-amount)+s*amount*q[i]));
+  return unitQuaternion(p.map((a,i)=>a*(1-amount)+s*amount*q[i]));
 }
 function cameraMatrix([a,b,c,d],[u,v,r,t]){
   // Inverse current orientation composed with the orientation of the starting ray.
@@ -444,12 +444,14 @@ class Headset{
     }
   }
   recenter(){
-    this.origin=null;this.stableFrom=0;this.candidate=null;this.anchorCount=0;
+    this.origin=this.anchor=this.candidate=null;this.stableFrom=0;this.anchorCount=0;
   }
   read(q,timestamp,now=Date.now()){
-    q=normalized(q);
+    q=unitQuaternion(q);
     if(!q||!Number.isFinite(now)||(timestamp!=null&&!Number.isFinite(timestamp)))return;
-    if(typeof timestamp==='number' && this.stamp!=null && timestamp<=this.stamp && now-this.last<900)return;
+    // Source stamps order a session. Only stop/start may start a new epoch.
+    // Unstamped legacy streams still use the host clock throughout.
+    if(this.seq&&now<this.last||this.stamp!=null&&(timestamp==null||timestamp<=this.stamp))return;
     this.stamp=timestamp;
     const dt=now-this.last;
     this.last=now;this.seq++;
@@ -469,14 +471,16 @@ class Headset{
     }
     if(!this.origin){
       const stable=this.responsive ? .999997 : .9997;
-      if(!this.candidate||dt>172||Math.abs(dot(this.candidate,q))<stable){
-        this.stableFrom=now;this.candidate=q;this.anchorCount=1;
+      // A moving mean can follow a slow turn. Bound the excursion from
+      // the first sample too, with the same antipodal quaternion tolerance.
+      if(!this.candidate||dt>172||Math.abs(dot(this.anchor,q))<stable||Math.abs(dot(this.candidate,q))<stable){
+        this.stableFrom=now;this.anchor=this.candidate=q;this.anchorCount=1;
       }else this.candidate=blend(this.candidate,q,1/++this.anchorCount);
     }
   }
   lock(now=Date.now()){
-    if(!Number.isFinite(now)||now<this.last||!this.candidate||this.anchorCount<4||now-this.last>180||now-this.stableFrom<256)return false;
-    this.origin=this.candidate;this.pose=this.origin;
+    if(!Number.isFinite(now)||now<this.last||!this.candidate||this.anchorCount<4||now-this.last>180||this.last-this.stableFrom<256)return false;
+    if(!this.origin)this.pose=this.origin=this.candidate;
     return true;
   }
   view(now=Date.now()){
@@ -511,20 +515,14 @@ function orientationSensor(){
   if(typeof AbsoluteOrientationSensor!=='function')return null
   return new AbsoluteOrientationSensor({frequency:60})
 }
-function unit(q){
-  if(!q||q.length!==4||!Array.from(q).every(Number.isFinite))return null
-  const n=Math.hypot(...q)
-  if(n<.2||n>3)return null
-  return Array.from(q,x=>x/n)
-}
-
 // Submitted views must be rotations about one eye, in the current session.
 // A reflected basis, a scaled forward row or an injected translation cannot
 // qualify as a turn or as a gaze sample.
 function rotationView(camera,view,maxAge=250){
   if(!camera?.visible||camera.focused===false||camera.checkTracking?.(maxAge,view?.readAt)===false||camera.disposed||camera.paused||
-     view?.calibration!==camera.calibration||view?.state!==camera.state||
+     !view||view.calibration!==camera.calibration||view.state!==camera.state||
      view.state!=='tracking'&&view.state!=='simulate')return false
+  if(view.state==='tracking'&&(!Number.isFinite(view.readAt)||camera.head&&view.readAt!==camera.head.last))return false
   const m=view.matrix
   if(m?.length!==12||m[3]!==0||m[7]!==0||m[11]!==0)return false
   for(let i=0;i<12;i++)if(!Number.isFinite(m[i]))return false
@@ -572,11 +570,11 @@ class SceneCamera {
   // orientation read. Return the first qualifying declaration's index.
   createTurnTriggers(triggers){
     const states=Array.from(triggers,t=>({...turnTrigger(t),since:null,fired:false}))
-    let last=null,session=this.calibration
+    let last=null,read=null,session=this.calibration
     const reset=()=>{
-      last=null
+      last=read=null
       session=this.calibration
-      for(const s of states){s.since=null;s.fired=false}
+      for(const s of states){s.since=s.angle=null;s.fired=false}
     }
     // When an overlapping hotspot wins, a slower rule on the same held
     // heading must wait for an exit too.
@@ -589,18 +587,26 @@ class SceneCamera {
         for(const s of states)s.since=null
         return -1
       }
-      const gap=last!=null&&(now<last||now-last>250)
-      last=now
+      // A display callback can reuse a pose. Require the duration on both
+      // clocks, without assuming that display and sensor share an epoch.
+      const at=view.state==='tracking'?view.readAt:now
+      const gap=last!=null&&(now<last||now-last>250||at<read||at-read>250)
+      const repeat=read===at
+      last=now;read=at
       let winner=-1
       for(const [i,s] of states.entries()){
-        const angle=turnDegrees(s.axis,view.matrix)*Math.sign(s.degrees)
+        let angle=turnDegrees(s.axis,view.matrix)*Math.sign(s.degrees)
+        // Keep the side of entry in the rear hemisphere. atan2 changes
+        // sign at the seam even when the head moves by a fraction of a degree.
+        if(Math.abs(angle)>90&&Math.abs(s.angle)>90)angle=Math.sign(s.angle)*Math.abs(angle)
+        s.angle=angle
         const threshold=Math.abs(s.degrees)
         // A real exit (up to one degree of hysteresis) rearms a held turn.
         if(angle<threshold-Math.min(1,threshold/4))s.fired=false
         if(gap||!(angle+1e-9>=threshold))s.since=null
         if(s.fired||!(angle+1e-9>=threshold))continue
-        if(s.since==null)s.since=now
-        if(now-s.since<s.dwellMs)continue
+        if(s.since==null){s.since=now;s.start=at}
+        if(now-s.since<s.dwellMs||at-s.start<s.dwellMs||repeat&&s.dwellMs)continue
         s.fired=true
         if(winner<0)winner=i
       }
@@ -619,7 +625,7 @@ class SceneCamera {
     this.recenter()
   }
   simulate(q){
-    const pose=unit(q)
+    const pose=unitQuaternion(q)
     if(this.mode!=='simulate'||!pose||this.disposed||!this.focused)return false
     this.simulated=cameraMatrix([0,0,0,1],pose)
     return true
@@ -649,7 +655,8 @@ class SceneCamera {
     if(s){
       try{s.sensor.removeEventListener('reading',s.read)}catch{}
       try{s.sensor.removeEventListener('error',s.fail)}catch{}
-      try{s.sensor.stop()}catch{}
+      // Listener teardown can synchronously refocus a singleton sensor.
+      if(this.session?.sensor!==s.sensor)try{s.sensor.stop()}catch{}
     }
     return token
   }
@@ -665,19 +672,28 @@ class SceneCamera {
     this.session=s
     s.fail=()=>{
       if(this.session!==s)return
-      if(this.release()===this.calibration)this.state='unavailable'
+      if(this.release()===this.calibration){
+        this.state='unavailable'
+        this.failedCalibration=token
+      }
+    }
+    // Resolve the same deadline at every entry point. Neither a delayed
+    // frame nor a late reading can conceal a lost or uncalibrated session.
+    s.time=()=>{
+      let now
+      try{now=this.clock()}catch{}
+      if(this.session!==s)return
+      if(!Number.isFinite(now)||now<s.start||(this.head.origin?
+          now<this.head.last||now-this.head.last>=720:now-s.start>3200))return s.fail()
+      return now
     }
     s.read=e=>{
       if(this.session!==s)return
       try{
         const data=e&&(e.quaternion||e.x!=null)?e:s.sensor
-        const q=unit(data.quaternion||[data.x,data.y,data.z,data.w])
-        if(!q||data.timestamp!=null&&!Number.isFinite(data.timestamp))return
-        const now=this.clock()
-        if(this.session!==s)return
-        // A new reading must not conceal a timeout between display frames.
-        if(!Number.isFinite(now)||now<s.start||this.head.origin&&(now-this.head.last>=720||now<this.head.last))return s.fail()
-        this.head.read(q,data.timestamp,now)
+        const q=data.quaternion||[data.x,data.y,data.z,data.w],stamp=data.timestamp
+        const now=s.time()
+        if(now!=null)this.head.read(q,stamp,now)
       }catch{s.fail()}
     }
     try{
@@ -696,28 +712,22 @@ class SceneCamera {
   // Manual confirmation may arrive before the next display callback.
   checkTracking(maxAge=720,readAt){
     const s=this.session
-    if(this.state!=='tracking'||!s)return true
-    let now
-    try{now=this.clock()}catch{s.fail();return false}
-    const age=now-this.head.last
-    if(!(age>=0&&age<720))s.fail()
+    if(!s)return true
+    const now=s.time()
+    if(now==null)return false
+    if(!this.head.origin)return true
     // Keep rendering the held orientation up to the existing timeout,
     // without mistaking a frozen sensor for a deliberate continuous dwell.
-    return s===this.session&&age<=maxAge&&
+    return now-this.head.last<=maxAge&&
       (readAt==null||Number.isFinite(readAt)&&now>=readAt&&now-readAt<=maxAge)
   }
   view(){
     let matrix=this.state==='simulate'?this.simulated:forward
     if(this.session){
-      const s=this.session
-      let now
-      try{now=this.clock()}catch{}
-      if(!Number.isFinite(now)||now<s.start)s.fail()
-      if(this.session!==s)return {matrix:forward,yaw:this.yaw,state:'fixed',calibration:this.calibration}
-      if(!this.head.origin&&this.head.lock(now))this.state='tracking'
-      const tracked=now>=this.head.last&&this.head.view(now)
-      if(tracked)matrix=tracked
-      else if(this.head.origin||now-this.session.start>3200)this.session.fail()
+      const now=this.session.time()
+      if(now==null&&this.state!=='unavailable')return {matrix:forward,yaw:this.yaw,state:'fixed',calibration:this.calibration}
+      if(now!=null&&this.head.origin==null&&this.head.lock(now))this.state='tracking'
+      if(now!=null&&this.head.origin)matrix=this.head.view(now)
     }
     const view={matrix,yaw:this.yaw,state:this.state,calibration:this.calibration}
     if(this.state==='tracking')view.readAt=this.head.last
