@@ -29,7 +29,8 @@ export function gymSources(network){
   const offline=gymInkEngine(file=>modules.push(file))
   const source='tools/aix-layers/source.js'
   const layered=network?bundleModules([...modules,source]):
-    offline+'\n'+bundleModules([source],['lib/asset-io.js#openAssetStore'],{load:cacheOnly})
+    gymInkEngine(undefined,{storage:true})+'\n'+
+      bundleModules([source],['lib/asset-io.js#openAssetStore'],{load:cacheOnly})
   return {offline,layered}
 }
 
