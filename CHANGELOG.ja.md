@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · **日本語** · [Français](CHANGELOG.fr.md) · [プロジェクト概要](README.ja.md)
 
+## 0.21.0 · 2026-12-29
+
+- 全テストの初回実行前に `npm run setup:tests` を実行します。新しい[互換性テスト](docs/COMPATIBILITY.md)では、公開済みの v0.16.1 のカタログを読み込み、キャラクターと全フレームの姿勢を一括読み込みと分割読み込みの両方で照合します。
+
 ## 0.20.0 · 2026-12-27
 
 - 開発ページはスクリプトとソースマップを同じフォルダーに置いてください。配布用の単一ファイルは `npm run preview:gym -- ../Misa-Gym.html` で生成します。[タイムライン](tools/rg-trace/TIMELINE.md)で秒ごとの処理時間を確認できます。`npm run check:release` はビルドと API を検証します。性能の傾向は別に報告します。

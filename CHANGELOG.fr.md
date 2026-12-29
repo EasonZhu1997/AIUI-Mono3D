@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [日本語](CHANGELOG.ja.md) · **Français** · [Accueil](README.fr.md)
 
+## 0.21.0 · 2026-12-29
+
+- Avant le premier test complet, exécutez `npm run setup:tests`. Le nouveau [test de compatibilité](docs/COMPATIBILITY.md) charge le catalogue de la version v0.16.1 et vérifie les personnages et chaque pose en lecture intégrale et par segments.
+
 ## 0.20.0 · 2026-12-27
 
 - Gardez la page de développement avec ses scripts et sa carte de sources. Créez un fichier autonome avec `npm run preview:gym -- ../Misa-Gym.html`. La [chronologie](tools/rg-trace/TIMELINE.md) détaille le coût par seconde. Vérifiez la construction et les interfaces avec `npm run check:release`. Les tendances de performance font l’objet d’un rapport distinct.

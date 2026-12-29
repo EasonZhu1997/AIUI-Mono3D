@@ -1,3 +1,34 @@
+# Mono3D v0.21.0 · Misa 运动馆 · Misa Gym · Misa スポーツジム · Salle de sport Misa
+
+**[离线播放 · Play offline · オフライン再生 · Lecture hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym.html)** · [演示与工程 · Showcase · デモ一式 · Projets](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip) · [源码 · Source · ソース · Code source](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-source.zip) · [AIX.json](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/AIX.json) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/SHA256SUMS)
+
+源码 ZIP 解压后打开根目录的 `index.html`。演示 ZIP 的入口是 `index.html`，可单独复制 `web/Misa-Gym.html` 离线使用。头动由浏览器模拟。npm 单独提供 `aiui-mono3d@0.14.0`。
+
+Extract the source ZIP and open `index.html` at the root. In the showcase ZIP, start with `index.html` or copy `web/Misa-Gym.html` for standalone use. Browser head turns are simulated. The npm package `aiui-mono3d@0.14.0` ships separately.
+
+ソース ZIP を展開し、ルートの `index.html` を開きます。デモ ZIP は `index.html` から開始します。`web/Misa-Gym.html` は単体で開けます。ブラウザでは頭の動きを模擬します。npm 版 `aiui-mono3d@0.14.0` は別配布です。
+
+Extrayez les sources et ouvrez `index.html` à la racine. Dans l’archive de démonstration, ouvrez `index.html` ou copiez `web/Misa-Gym.html` pour une utilisation autonome. Le navigateur simule les rotations de tête. Le paquet npm `aiui-mono3d@0.14.0` est distribué séparément.
+
+[Misa-TaiChi](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi.html) · [Misa-360](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360.html) · [Misa-eye-v3](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3.html) · [Build](examples/characters/misa-gym/README.md) · [Assets](examples/characters/misa-taichi/ASSETS.md)
+
+## AIX · 0.21.0
+
+| AIUI ≥ 0.20.0 | 简体中文 | English | 日本語 | Français |
+| --- | --- | --- | --- | --- |
+| Misa-Gym | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym-fr.aix) |
+| Misa-eye-v3-timed | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-timed-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-timed-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-timed-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-timed-fr.aix) |
+| Misa-360 | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360-fr.aix) |
+| Misa-360-buffered | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360-buffered-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360-buffered-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360-buffered-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-360-buffered-fr.aix) |
+| Misa-eye-v3-R2 | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-R2-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-R2-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-R2-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-R2-fr.aix) |
+| Misa-eye-v3-R2-zoom | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-R2-zoom-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-R2-zoom-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-R2-zoom-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-R2-zoom-fr.aix) |
+| Misa-eye-v3-B | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-B-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-B-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-B-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-eye-v3-B-fr.aix) |
+| Misa-TaiChi | [zh](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi-zh.aix) | [en](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi-en.aix) | [ja](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi-ja.aix) | [fr](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-TaiChi-fr.aix) |
+
+R2 · Control　/　R2-zoom · 1.025×　/　B · Experimental　/　timed · R2 + [createEyePlayback](examples/characters/misa-eye-v3/PLAYBACK.md)
+
+---
+
 # Mono3D v0.16.1 · Misa 运动馆 · Misa Gym · Misa スポーツジム · Salle de sport Misa
 
 **[离线播放 · Play offline · オフライン再生 · Lecture hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [演示与工程 · Showcase · デモ一式 · Projets](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Mono3D-v0.16.1-showcase.zip) · [源码 · Source · ソース · Code source](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Mono3D-v0.16.1-source.zip) · [AIX.json](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/AIX.json) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)

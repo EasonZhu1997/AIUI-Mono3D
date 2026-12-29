@@ -7,7 +7,9 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.20.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.21.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+Open the root `index.html` after extracting the [source ZIP](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-source.zip). The [showcase ZIP](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip) from the [GitHub release](DOWNLOADS.md) has its own `index.html` and a standalone `web/Misa-Gym.html`. The Misa Live Mesh CLI ships separately on npm as `aiui-mono3d@0.14.0`.
 
 ## [Misa Gym](index.html)
 
@@ -15,7 +17,7 @@ Choose Tai Chi, boxing, jogging or jump rope. Switch outfits, orbit or pause. Th
 
 The [local load demo](index.html#mono3d-performance) adjusts Gym cadence in steps based on synchronous drawing and callback time. Motion speed, source sampling rules and resolution stay the same. The ordinary viewer keeps its original timing. Run `npm run test:performance` for recovery tests and `npm run bench:performance` for a virtual clock replay. Device power and optical presentation remain unmeasured.
 
-Pass `performance:true` to `createPlayback`. Eye quality profiles accept `adaptiveCache:true` to limit writes on repeated misses. `createResourceBudget` accounts for owned resources and releases them under pressure. See [integration and rollback](docs/PERFORMANCE.md). The downloads below still point to the published v0.16.1.
+Pass `performance:true` to `createPlayback`. Eye quality profiles accept `adaptiveCache:true` to limit writes on repeated misses. `createResourceBudget` accounts for owned resources and releases them under pressure. See [integration and rollback](docs/PERFORMANCE.md).
 
 Keep the development page beside its scripts and source map. Build a standalone file with `npm run preview:gym -- ../Misa-Gym.html`. The [timeline](tools/rg-trace/TIMELINE.md) shows costs per second. Run `npm run check:release` to check the build and API. Performance trends are reported separately.
 
@@ -25,9 +27,9 @@ Gym and Dynamic now share input handling by default. Build with `MONO3D_STAGE_IN
 
 The [mesh stage](examples/stage-mesh/README.md) can batch actors in Wasm or prewarm a single actor variant. The [lighting example](examples/shading-lab/README.md) shares one depth buffer across meshes, lines and tubes. The 2× sample cache is opt-in. The existing stage and default lighting are unchanged.
 
-**[Offline gym](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Download 32 AIX packages](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
+**[Offline gym](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym.html)** · [Download 32 AIX packages](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/SHA256SUMS)
 
-Use this development checkout for [three offline starters and Canvas checks](docs/INTEGRATION.en.md), English and Japanese skill guides, quality profiles and the standalone debug panel.
+Use the source tree for [three offline starters and Canvas checks](docs/INTEGRATION.en.md), English and Japanese skill guides, quality profiles and the standalone debug panel.
 
 Playback follows elapsed time and counts submissions and pose changes separately. The gym runs offline and can verify optional motion chunks on demand. Open Classic demos to compare matching frames and inspect intersections. R2 remains the control. B is experimental. Frame rate and head tracking on glasses are unverified.
 
@@ -85,7 +87,7 @@ npm run demo:misa-360 -- ../misa-360-en en
 Use Node.js 22 or 24 in your own project. Install [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d) and generate a standalone English AIUI project in a new directory.
 
 ```sh
-npm install aiui-mono3d
+npm install aiui-mono3d@0.14.0
 npx aiui-mono3d ./misa-live en
 ```
 

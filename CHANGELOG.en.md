@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · **English** · [日本語](CHANGELOG.ja.md) · [Français](CHANGELOG.fr.md) · [Project overview](README.en.md)
 
+## 0.21.0 · 2026-12-29
+
+- Run `npm run setup:tests` before the first full suite. A new [compatibility check](docs/COMPATIBILITY.md) loads the released v0.16.1 Gym catalog and verifies the characters and every pose through both packaged and chunked reads.
+
 ## 0.20.0 · 2026-12-27
 
 - Keep the development page beside its scripts and source map. Build a standalone file with `npm run preview:gym -- ../Misa-Gym.html`. The [timeline](tools/rg-trace/TIMELINE.md) shows costs per second. Run `npm run check:release` to check the build and API. Performance trends are reported separately.

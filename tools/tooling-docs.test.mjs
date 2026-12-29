@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {indexReports,metadata} from './report-index.mjs'
+import {languages,readProfiles} from './profiles.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const read=file=>readFileSync(resolve(root,file),'utf8')
@@ -103,6 +104,25 @@ test('release metadata and the performance entry points agree',()=>{
   assert(links('docs/COMPATIBILITY.md').includes('**'+pkg.version+'**'))
   links('docs/PERFORMANCE.md')
   links('docs/resource-budget.md')
+})
+
+test('release links cover every artifact and keep the separate npm CLI pinned',()=>{
+  const version='v'+pkg.version
+  const base='https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/'+version+'/'
+  const archives=['source','showcase'].map(kind=>'Mono3D-'+version+'-'+kind+'.zip')
+  const pages=['Misa-Gym.html','Misa-TaiChi.html','Misa-360.html','Misa-eye-v3.html']
+  const packages=Object.keys(readProfiles()).flatMap(stem=>languages.map(lang=>stem+'-'+lang+'.aix'))
+  const expected=[...archives,...pages,...packages,'AIX.json','SHA256SUMS']
+  const downloads=links('DOWNLOADS.md').split('\n---\n')[0]
+  const urls=[...downloads.matchAll(/\]\((https:[^)]+)\)/g)].map(match=>match[1])
+  assert.deepEqual(urls.sort(),expected.map(name=>base+name).sort())
+  for(const suffix of ['','.en','.ja','.fr']){
+    const guide=read('README'+suffix+'.md')
+    for(const name of [...archives,'Misa-Gym.html','SHA256SUMS'])
+      assert.ok(guide.includes(']('+base+name+')'),suffix+' '+name)
+    for(const key of ['`index.html`','`web/Misa-Gym.html`','npm install aiui-mono3d@0.14.0'])
+      assert.ok(guide.includes(key),suffix+' '+key)
+  }
 })
 
 test('the four gym stats guides link to working tools and the same replay checks',()=>{

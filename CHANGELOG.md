@@ -2,6 +2,10 @@
 
 # 版本记录
 
+## 0.21.0 · 2026-12-29
+
+- 首次完整测试前运行 `npm run setup:tests`。新增[兼容性检查](docs/COMPATIBILITY.md)，用 v0.16.1 的运动馆清单复核角色、整包和分片解码的全部姿态。
+
 ## 0.20.0 · 2026-12-27
 
 - 开发首页保留同目录脚本和源码映射。分发时用 `npm run preview:gym -- ../Misa-Gym.html` 生成独立网页。[分段时间线](tools/rg-trace/TIMELINE.md)可查看逐秒开销。`npm run check:release` 检查构建和接口，性能趋势另作报告。

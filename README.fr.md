@@ -7,7 +7,9 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français**
 
-**v0.20.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.21.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+Extrayez les [sources](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-source.zip) et ouvrez `index.html` à la racine. Dans l’[archive de démonstration](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip) proposée sur [GitHub](DOWNLOADS.md), ouvrez `index.html` ou directement `web/Misa-Gym.html`. La CLI Misa Live Mesh est distribuée séparément sur npm sous le nom `aiui-mono3d@0.14.0`.
 
 ## [Salle de sport Misa](index.html)
 
@@ -15,7 +17,7 @@ Choisissez le tai-chi, la boxe, le footing ou la corde à sauter. Changez de ten
 
 La [démo locale de régulation](index.html) ouverte avec le fragment `#mono3d-performance` ajuste par paliers la cadence de la salle selon la durée du rendu synchrone et des rappels. La vitesse des mouvements, les règles d’échantillonnage et la résolution restent inchangées. La page habituelle conserve son rythme. Lancez `npm run test:performance` pour tester la reprise et `npm run bench:performance` pour rejouer la charge avec une horloge virtuelle. La consommation des lunettes et l’affichage optique restent à mesurer.
 
-Passez `performance:true` à `createPlayback`. Dans un profil Eye, `adaptiveCache:true` limite les écritures quand le cache est peu réutilisé. `createResourceBudget` comptabilise les ressources détenues et les libère selon le budget. Consultez le [guide d’intégration et de retour arrière](docs/PERFORMANCE.md). Les téléchargements ci-dessous correspondent toujours à la version publiée v0.16.1.
+Passez `performance:true` à `createPlayback`. Dans un profil Eye, `adaptiveCache:true` limite les écritures quand le cache est peu réutilisé. `createResourceBudget` comptabilise les ressources détenues et les libère selon le budget. Consultez le [guide d’intégration et de retour arrière](docs/PERFORMANCE.md).
 
 Gardez la page de développement avec ses scripts et sa carte de sources. Créez un fichier autonome avec `npm run preview:gym -- ../Misa-Gym.html`. La [chronologie](tools/rg-trace/TIMELINE.md) détaille le coût par seconde. Vérifiez la construction et les interfaces avec `npm run check:release`. Les tendances de performance font l’objet d’un rapport distinct.
 
@@ -25,9 +27,9 @@ Gym et Dynamic utilisent les mêmes commandes par défaut. Pour retrouver les an
 
 La [scène de maillages](examples/stage-mesh/README.md) regroupe les personnages dans Wasm et permet de préparer une variante individuelle. Dans la [démo d’éclairage](examples/shading-lab/README.md), les maillages, segments et tubes partagent le tampon de profondeur. Le cache des échantillons 2× est facultatif. La scène et l’éclairage par défaut restent inchangés.
 
-**[Salle hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [Télécharger les 32 paquets AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
+**[Salle hors ligne](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym.html)** · [Télécharger les 32 paquets AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/SHA256SUMS)
 
-Cette branche de développement propose [trois modèles hors ligne et la vérification du canevas](docs/INTEGRATION.fr.md), les guides de la compétence en anglais et en japonais, les profils de qualité et le panneau de diagnostic autonome.
+Ces sources comprennent [trois modèles hors ligne et la vérification du canevas](docs/INTEGRATION.fr.md), les guides de la compétence en anglais et en japonais, les profils de qualité et le panneau de diagnostic autonome.
 
 La lecture suit le temps écoulé et compte séparément les envois à l’écran et les changements de posture. La salle fonctionne hors ligne et peut vérifier des segments de mouvement à la demande. Dans Autres démos, comparez les mêmes images et examinez les intersections. R2 reste la référence et B est expérimental. La cadence et le suivi de tête sur lunettes restent à vérifier.
 
@@ -85,7 +87,7 @@ npm run demo:misa-360 -- ../misa-360-fr fr
 Dans votre projet, utilisez Node.js 22 ou 24 pour installer [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d). Le paquet contient les modules JavaScript, trois noyaux WebAssembly et le générateur Misa Live Mesh. Il ne nécessite aucune dépendance à l’exécution.
 
 ```sh
-npm install aiui-mono3d
+npm install aiui-mono3d@0.14.0
 npx aiui-mono3d ./misa-live
 ```
 

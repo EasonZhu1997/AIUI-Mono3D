@@ -7,7 +7,9 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [Français](README.fr.md)
 
-**v0.20.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+**v0.21.0** · MIT · 480 × 352 · JavaScript / Canvas / MoonBit / WebAssembly
+
+[ソース ZIP](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-source.zip) を展開し、ルートの `index.html` を開きます。[GitHub リリース](DOWNLOADS.md)の[デモ一式](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip)は `index.html` から、運動館だけなら `web/Misa-Gym.html` から開けます。Misa Live Mesh の CLI は npm で `aiui-mono3d@0.14.0` として別に配布しています。
 
 ## [Misa スポーツジム](index.html)
 
@@ -15,7 +17,7 @@
 
 ローカルの[負荷制御デモ](index.html#mono3d-performance)では、ジムの同期描画とコールバックにかかる時間に応じて描画頻度を段階的に調整します。動作の速さ、姿勢のサンプリング規則、解像度は変わりません。通常の入口では従来のタイミングを維持します。`npm run test:performance` で復帰を検証し、`npm run bench:performance` で仮想時計による負荷を再現できます。実機の消費電力とレンズ上の表示は未測定です。
 
-`createPlayback` に `performance:true` を渡すと有効になります。Eye の画質設定で `adaptiveCache:true` を使うと、ヒット率が低いときの書き込みを抑えられます。`createResourceBudget` は所有するリソースを集計し、予算に応じて解放します。[導入と切り戻し](docs/PERFORMANCE.md)も参照してください。以下のダウンロード先は公開済みの v0.16.1 です。
+`createPlayback` に `performance:true` を渡すと有効になります。Eye の画質設定で `adaptiveCache:true` を使うと、ヒット率が低いときの書き込みを抑えられます。`createResourceBudget` は所有するリソースを集計し、予算に応じて解放します。[導入と切り戻し](docs/PERFORMANCE.md)も参照してください。
 
 開発ページはスクリプトとソースマップを同じフォルダーに置いてください。配布用の単一ファイルは `npm run preview:gym -- ../Misa-Gym.html` で生成します。[タイムライン](tools/rg-trace/TIMELINE.md)で秒ごとの処理時間を確認できます。`npm run check:release` はビルドと API を検証します。性能の傾向は別に報告します。
 
@@ -25,9 +27,9 @@ Gym と Dynamic は標準で共通の入力処理を使います。以前のキ�
 
 [メッシュステージ](examples/stage-mesh/README.md)で複数のキャラクターを Wasm で一括描画できます。単体のバリアントは事前準備も可能です。[照明の例](examples/shading-lab/README.md)ではメッシュ、線分、チューブが深度バッファを共有します。2× サンプルの再利用は明示的に有効にします。既存のステージと標準の照明は変わりません。
 
-**[オフライン版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [AIX 全 32 本](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
+**[オフライン版](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym.html)** · [AIX 全 32 本](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/SHA256SUMS)
 
-この開発ブランチには[オフライン用の 3 つのテンプレートと Canvas の検査手順](docs/INTEGRATION.ja.md)、英語と日本語のスキルガイド、画質設定、単体のデバッグパネルが含まれます。
+ソース一式には[オフライン用の 3 つのテンプレートと Canvas の検査手順](docs/INTEGRATION.ja.md)、英語と日本語のスキルガイド、画質設定、単体のデバッグパネルが含まれます。
 
 経過時間で姿勢を選び、描画の送信と姿勢の変化を別々に記録します。ジムはオフラインで動作し、必要に応じて分割した動作データを読み込んで検証できます。従来のデモから同一フレームの比較と交差の検査を開けます。 比較基準は R2 で、B は実験用です。実機でのフレームレートと頭部追跡は未検証です。
 
@@ -85,7 +87,7 @@ npm run demo:misa-360 -- ../misa-360-ja ja
 Node.js 22 または 24 を使い、自分のプロジェクトで [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d) をインストールします。新しいディレクトリに日本語の AIUI プロジェクトを生成します。
 
 ```sh
-npm install aiui-mono3d
+npm install aiui-mono3d@0.14.0
 npx aiui-mono3d ./misa-live ja
 ```
 

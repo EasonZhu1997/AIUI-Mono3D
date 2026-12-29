@@ -7,7 +7,9 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**v0.20.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+**v0.21.0**　·　MIT　·　480 × 352　·　JavaScript / Canvas / MoonBit / WebAssembly　·　[AI Skill](#ai-skill)　·　[角色模型](examples/characters/)
+
+解压[源码包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-source.zip)后，打开根目录的 `index.html`。只想看演示，可从 [GitHub Release](DOWNLOADS.md) 下载[演示包](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Mono3D-v0.21.0-showcase.zip)，打开首页 `index.html` 或直接打开 `web/Misa-Gym.html`。npm 上的 `aiui-mono3d@0.14.0` 单独发布，提供 Misa Live Mesh 命令行工具。
 
 ## [Misa 运动馆](index.html)
 
@@ -15,7 +17,7 @@
 
 本地源码提供[动态限速演示](index.html#mono3d-performance)。打开它时，运动馆会按同步绘制和回调耗时逐档限速，保留动作原速、姿态采样规则和分辨率。普通入口沿用原节拍。`npm run test:performance` 验证限速与恢复，`npm run bench:performance` 用虚拟时钟重放负载。设备功耗和光学呈现尚未测量。
 
-应用可向 `createPlayback` 传 `performance:true`。Eye 的画质档可用 `adaptiveCache:true` 减少低命中写入，`createResourceBudget` 汇总私有资源并按预算释放。见[接入和回退](docs/PERFORMANCE.md)。下方下载仍指向已发布的 v0.16.1。
+应用可向 `createPlayback` 传 `performance:true`。Eye 的画质档可用 `adaptiveCache:true` 减少低命中写入，`createResourceBudget` 汇总私有资源并按预算释放。见[接入和回退](docs/PERFORMANCE.md)。
 
 开发首页保留同目录脚本和源码映射。分发时用 `npm run preview:gym -- ../Misa-Gym.html` 生成独立网页。[分段时间线](tools/rg-trace/TIMELINE.md)可查看逐秒开销。`npm run check:release` 检查构建和接口，性能趋势另作报告。
 
@@ -25,9 +27,9 @@ Gym 和 Dynamic 默认启用共用输入。重建时传入 `MONO3D_STAGE_INPUT=0
 
 用 [网格舞台](examples/stage-mesh/README.md) 将多个角色交给 Wasm 合批绘制，或预热单个角色变体。[深度与光照示例](examples/shading-lab/README.md)让网格、线段和圆管共用深度面。2× 采样缓存需显式开启。原舞台和默认光照保持不变。
 
-**[离线运动馆](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/Misa-Gym.html)** · [下载 32 个 AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/SHA256SUMS)
+**[离线运动馆](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/Misa-Gym.html)** · [下载 32 个 AIX](DOWNLOADS.md) · [SHA256SUMS](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.21.0/SHA256SUMS)
 
-从本开发分支的根目录按[接入指南](docs/INTEGRATION.md)运行三个离线模板和画布检查。英日技能指南、画质档位与独立调试面板也随这份源码提供。
+从源码根目录按[接入指南](docs/INTEGRATION.md)运行三个离线模板和画布检查。英日技能指南、画质档位与独立调试面板也随这份源码提供。
 
 按经过时间播放动作，分别记录画面提交与实际换姿。运动馆默认离线运行，支持按需读取并校验动作分片。经典演示菜单新增同帧对照与相交检查。 R2 仍是对照，B 为实验配置。实机帧率与头动效果待验证。
 
@@ -83,7 +85,7 @@ npm run demo:misa-360 -- ../misa-360-zh zh
 在你的项目目录中使用 Node.js 22 或 24。运行以下命令安装 [aiui-mono3d](https://www.npmjs.com/package/aiui-mono3d)，并在新目录里生成中文 AIUI 工程。
 
 ```sh
-npm install aiui-mono3d
+npm install aiui-mono3d@0.14.0
 npx aiui-mono3d ./misa-live zh
 ```
 

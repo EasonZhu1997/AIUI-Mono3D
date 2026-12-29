@@ -1,9 +1,11 @@
-﻿AIUI 单绿 3D 引擎 v0.20.0 · MIT
+﻿AIUI 单绿 3D 引擎 v0.21.0 · MIT
 
 简体中文  README.md
 English   README.en.md
 日本語    README.ja.md
 Français  README.fr.md
+
+源码 ZIP 解压后打开根目录 index.html。GitHub Release 演示包也从 index.html 进入，运动馆单页在 web/Misa-Gym.html。下载与校验见 DOWNLOADS.md。
 
 保留同目录的五个 gym-*.js 和 gym-engine.js.map，双击 index.html 离线打开 Misa 运动馆。单独携带时使用发行目录内的 Misa-Gym.html。右上角可切换语言，或回到松风二十四式、360 和 eye-v3。
 运动馆接口、控制和本机试装见 examples/characters/misa-gym/README.md。
@@ -12,8 +14,8 @@ npm run demo:gym -- ../Misa-Gym-zh zh
 模型、原轨、授权边界和构建方法见 examples/characters/misa-taichi/README.md。
 npm run preview:taichi -- ../Misa-TaiChi.html zh
 npm run demo:taichi -- ../Misa-TaiChi-zh zh
-npm run dist:local -- ../dist-0200 all --no-preview
-npm run dist:local -- ../dist-0200 all --no-preview --check
+npm run dist:local -- ../dist-0210 all --no-preview
+npm run dist:local -- ../dist-0210 all --no-preview --check
 
 用 index.html#mono3d-performance 体验前台负载分档。普通入口保持原节拍。
 动态限速、缓存预算和回退说明见 docs/PERFORMANCE.md。
@@ -25,8 +27,8 @@ npm run demo:misa-360 -- ../misa-360-zh zh
 eye-v3 原画缓存与遮挡筛选，详见 examples/characters/RENDERING.md
 npm run demo:misa-eye-v3 -- ../eye-r2 zh r2
 
-Misa Live Mesh · npm 0.14.0
-npm install aiui-mono3d
+Misa Live Mesh 命令行工具在 npm 单独发布
+npm install aiui-mono3d@0.14.0
 npx aiui-mono3d ./misa-live
 
 Pour la démo française, depuis la racine du dépôt, exécutez
