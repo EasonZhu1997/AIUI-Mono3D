@@ -2517,6 +2517,30 @@ function checkScan(scan){
   if(scan?.cancelled)throw ioAbort()
 }
 
+// Drive a read with one detachable continuation, rather than a separate
+// abort race for every handle, snapshot, buffer and digest. A late native
+// promise can retain the callbacks, never the old iterator or its bytes.
+function runSnapshot(request,steps,finish){
+  request.stop=()=>{request=steps=finish=null}
+  function fail(error){
+    if(!finish)return
+    let missing=false
+    try{missing=error?.name==='NotFoundError'}catch{}
+    finish?.(missing,missing?null:error)
+  }
+  function advance(value){
+    if(!steps)return
+    try{
+      const step=steps.next(value)
+      // A synchronous host hook may already have cancelled this request.
+      // Still observe a returned promise so its rejection is handled.
+      if(step.done)finish?.(true,step.value)
+      else Promise.resolve(step.value).then(advance,fail)
+    }catch(error){fail(error)}
+  }
+  advance()
+}
+
 // One writer per namespace. Keep existing offline assets on a full volume.
 // Enumerate the namespace once on first write, including after a cold restart.
 function bounded(files,maxBytes){
@@ -2604,6 +2628,9 @@ function bounded(files,maxBytes){
       key(hash)
       if(!(data instanceof Uint8Array)||!data.byteLength)throw TypeError('expected nonempty chunk')
       return queue(async()=>{
+        // Even replacing the only existing entry cannot make this fit.
+        // Do not block a verified first use on an unnecessary cold scan.
+        if(data.byteLength>maxBytes)return false
         if(!sizes)await index()
         const next=used-(sizes.get(hash)||0)+data.byteLength
         if(next>maxBytes)return false
@@ -2636,6 +2663,15 @@ function memoryStore({maxBytes=4*1024*1024}={}){
   },maxBytes)
 }
 
+// Only the actual OPFS implementation can attest to a checked snapshot or
+// commit. A duck-typed adapter, changed method or different digest must still
+// go through the loader's independent checks. Never expose the registry.
+const verifiedStores=typeof WeakMap==='function'?new WeakMap():null
+function verifiedAssetStore(store,digest){
+  const entry=verifiedStores?.get(store)
+  if(entry&&entry.digest===digest&&entry.get===store.get&&entry.put===store.put)return entry.access
+}
+
 function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   digest=sha256,maxChunkBytes=512*1024,managedKeys}={}){
   if(typeof directory!=='string'||!/^[a-z0-9_-]{1,64}$/i.test(directory))throw RangeError('cache directory')
@@ -2645,7 +2681,7 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   // A manifest-scoped consumer can narrow that set, including for repairs.
   const allowed=managedKeys==null?null:new Set(Array.from(managedKeys,key))
   const managed=name=>typeof name==='string'&&hex.test(name)&&(!allowed||allowed.has(name))
-  const reads=new Set()
+  const reads=new Set(),shared=new Map()
   let pending,openingRead,closed=false,reading=0,readPeak=0
   function reserve(n){
     reading+=n
@@ -2668,20 +2704,34 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   // join that ticket: it must finish even if pressure retires all readers.
   // Publish before calling a host that can synchronously hide or reopen.
   function readRoot(request){
-    if(pending||openingRead)return scanStep(pending||openingRead,request)
-    let start
-    const task=openingRead=new Promise(resolve=>{start=resolve})
-    start((async()=>{
-      const top=await scanStep(storage.getDirectory(),request)
-      checkScan(request)
-      return scanStep(top.getDirectoryHandle(directory,{create:true}),request)
+    if(pending)return pending
+    let opening=openingRead,start
+    if(!opening){
+      opening=openingRead={users:0,task:new Promise(resolve=>{start=resolve})}
+      opening.task.then(()=>{
+        if(openingRead!==opening)return
+        openingRead=null
+        pending??=opening.task
+      },()=>{if(openingRead===opening)openingRead=null})
+    }
+    // No single file read owns the namespace. Its initiating subscriber may
+    // leave while a different key is still waiting for the same open.
+    request.opening=opening
+    opening.users++
+    if(start)start((async()=>{
+      const top=await scanStep(storage.getDirectory(),opening)
+      checkScan(opening)
+      return scanStep(top.getDirectoryHandle(directory,{create:true}),opening)
     })())
-    task.then(()=>{
-      if(openingRead!==task)return
+    return opening.task
+  }
+  function leaveRoot(request){
+    const opening=request.opening
+    if(opening&&--opening.users===0&&openingRead===opening){
       openingRead=null
-      pending??=task
-    },()=>{if(openingRead===task)openingRead=null})
-    return task
+      opening.cancelled=true
+      opening.stop?.()
+    }
   }
   async function snapshot(dir,name,scan){
     const file=await scanStep(dir.getFileHandle(name,{create:false}),scan)
@@ -2690,19 +2740,22 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
   }
   // Missing crypto, unreadable snapshots and inconsistent metadata are not
   // evidence of damage. Never delete a file on any of those failures.
-  async function contents(file,hash,request,scan){
+  function snapshotBytes(buffer,size){
+    const data=binary(buffer)
+    if(data.length!==size)throw Error('OPFS read failed')
+    return data
+  }
+  async function contents(file,hash,scan){
     checkScan(scan)
     if(file.size===0)return null
     chunkLimit(file.size,maxChunkBytes)
     const size=file.size
-    if(!request)reserve(size)
+    reserve(size)
     try{
-      const data=binary(await scanStep(file.arrayBuffer(),scan))
+      const data=snapshotBytes(await scanStep(file.arrayBuffer(),scan),size)
       checkScan(scan)
-      if(request?.cancelled)throw ioAbort()
-      if(data.length!==size)throw Error('OPFS read failed')
       return key(await scanStep(digest(data),scan))===hash?data:null
-    }finally{if(!request)reading-=size}
+    }finally{reading-=size}
   }
   async function remove(dir,name,onlyInvalid,scan){
     if(!managed(name))throw Error('unmanaged OPFS key')
@@ -2710,31 +2763,92 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
       // A fresh file may have replaced a torn snapshot during enumeration.
       if(onlyInvalid){
         const file=await snapshot(dir,name,scan)
-        if(file.size>maxChunkBytes||await contents(file,name,null,scan))return false
+        if(file.size>maxChunkBytes||await contents(file,name,scan))return false
       }else{
         // removeEntry({recursive:false}) also accepts empty directories.
         // Confirm the entry is still a file before explicit removal.
         await dir.getFileHandle(name,{create:false})
       }
       checkScan(scan)
-      await dir.removeEntry(name,{recursive:false})
+      shared.delete(name)
+      try{await dir.removeEntry(name,{recursive:false})}
+      finally{shared.delete(name)}
     }
     catch(error){if(error.name!=='NotFoundError')throw error}
   }
-  async function read(hash,n,request){
-    try{
-      const dir=await readRoot(request)
-      if(request.cancelled)throw ioAbort()
-      const file=await snapshot(dir,hash,request)
-      if(request.cancelled)throw ioAbort()
-      if(file.size!==n)return null
-      const data=await contents(file,hash,request,request)
-      if(!data)throw digestMismatch(hash)
-      return data
-    }catch(error){
-      if(error.name==='NotFoundError')return null
-      throw error
+  function* read(hash,n,request){
+    const dir=yield readRoot(request)
+    const handle=yield dir.getFileHandle(hash,{create:false})
+    const file=yield handle.getFile()
+    if(file.size!==n)return null
+    checkScan(request)
+    let data=snapshotBytes(yield file.arrayBuffer(),n)
+    // Isolate a shared verification from a host retaining its ArrayBuffer.
+    if(request.shared)data=data.slice()
+    if(key(yield digest(data))!==hash)throw digestMismatch(hash)
+    return data
+  }
+  // Coalesce only live snapshots of the same key *and* length. Direct
+  // store.get() calls keep their own snapshots. No successful result is
+  // memoized across reads, even when a later file has the same metadata.
+  // Keep this scope independent of the first subscriber. A remaining
+  // reader may be parked on a host operation long after that caller left.
+  function startRead(hash,n,share){
+    const request={shared:share,waiters:new Set(),cancel(){
+      request.cancelled=true
+      request.stop?.()
+      finish(false,ioAbort())
+    }}
+    reads.add(request)
+    reserve(n)
+    if(share){
+      if(!shared.has(hash))shared.set(hash,new Map())
+      shared.get(hash).set(n,request)
     }
+    request.start=()=>runSnapshot(request,read(hash,n,request),finish)
+    function finish(ok,value){
+      if(!reads.delete(request))return
+      request.stop=null
+      const group=shared.get(hash)
+      if(group?.get(n)===request){
+        group.delete(n)
+        if(!group.size)shared.delete(hash)
+      }
+      leaveRoot(request)
+      reading-=n
+      for(const waiter of request.waiters){
+        request.waiters.delete(waiter)
+        try{waiter.signal?.removeEventListener('abort',waiter.stop)}catch{}
+        if(!ok)waiter.reject(value)
+        else if(value&&request.waiters.size){
+          try{waiter.resolve(value.slice())}catch(error){waiter.reject(error)}
+        }else waiter.resolve(value)
+      }
+    }
+    return request
+  }
+  function get(hash,n,signal){
+    return new Promise((resolve,reject)=>{
+      chunkLimit(n,maxChunkBytes)
+      if(!managed(hash))throw Error('unmanaged OPFS key')
+      if(signal?.aborted)throw ioAbort()
+      let request=signal&&shared.get(hash)?.get(n)
+      const fresh=!request
+      if(fresh)request=startRead(hash,n,!!signal)
+      function leave(error){
+        if(!request.waiters.delete(waiter))return
+        try{signal.removeEventListener('abort',waiter.stop)}catch{}
+        reject(error)
+        if(!request.waiters.size)request.cancel()
+      }
+      const waiter={resolve,reject,signal,stop:()=>leave(ioAbort())}
+      request.waiters.add(waiter)
+      try{
+        signal?.addEventListener('abort',waiter.stop)
+        if(signal?.aborted)waiter.stop()
+      }catch(error){leave(error)}
+      if(fresh&&!request.cancelled)request.start()
+    })
   }
   async function list(scan){
     const dir=await root(scan),sizes=new Map(),damaged=[]
@@ -2760,7 +2874,7 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
         // Keep larger legacy objects charged without buffering or removing
         // them. Only a verified mismatch in our own key space is disposable.
         if(!Number.isSafeInteger(file.size)||file.size<0)throw Error('invalid OPFS size')
-        if(file.size>maxChunkBytes||await contents(file,name,null,scan))sizes.set(name,file.size)
+        if(file.size>maxChunkBytes||await contents(file,name,scan))sizes.set(name,file.size)
         else damaged.push(name)
       }
     }finally{
@@ -2775,9 +2889,9 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
     return sizes
   }
   const store=bounded({
-    dispose(){closed=true;pending=storage=digest=null;allowed?.clear()},
+    dispose(){closed=true;pending=storage=digest=null;allowed?.clear();verifiedStores?.delete(store)},
     readStats:()=>({bytes:reading,peak:readPeak,active:reads.size}),
-    cancelReads(){openingRead=null;for(const request of reads)request.cancel()},
+    cancelReads(){for(const request of [...reads])request.cancel()},
     async list(interruptible){
       if(!interruptible)return list()
       const scan={opening:true,cancel(){
@@ -2791,26 +2905,7 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
         reads.delete(scan)
       }
     },
-    get(hash,n){
-      return new Promise((resolve,reject)=>{
-        chunkLimit(n,maxChunkBytes)
-        if(!managed(hash))throw Error('unmanaged OPFS key')
-        reserve(n)
-        const request={cancel(){
-          request.cancelled=true
-          request.stop?.()
-          finish(reject,ioAbort())
-        }}
-        reads.add(request)
-        function finish(fn,value){
-          if(!reads.delete(request))return
-          reading-=n
-          resolve=reject=null
-          fn(value)
-        }
-        read(hash,n,request).then(data=>finish(resolve,data),error=>finish(reject,error))
-      })
-    },
+    get,
     async put(hash,data){
       chunkLimit(data.byteLength,maxChunkBytes)
       if(!managed(hash))throw Error('unmanaged OPFS key')
@@ -2821,9 +2916,13 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
       let previous
       try{previous=await snapshot(dir,hash)}
       catch(error){if(error.name!=='NotFoundError')throw error}
-      if(previous&&await contents(previous,hash))return
+      if(previous&&await contents(previous,hash)){
+        if(previous.size!==data.byteLength)throw Error('OPFS size mismatch')
+        return
+      }
       let writer
       try{
+        shared.delete(hash)
         const file=await dir.getFileHandle(hash,{create:true})
         writer=await file.createWritable()
         await writer.write(data)
@@ -2838,12 +2937,21 @@ function opfsStore(storage,{maxBytes=16*1024*1024,directory='mono3d-assets',
         // verified mismatch permits removal. Preserve unreadable snapshots.
         try{await remove(dir,hash,!writer)}catch{}
         throw error
-      }
+      }finally{shared.delete(hash)}
     },
     async remove(hash,onlyInvalid){
       return remove(await root(),hash,onlyInvalid)
     }
   },maxBytes)
+  const status=store.resourceStats
+  const access=Object.freeze({
+    get(hash,n,signal){
+      if(status().disposed)throw Error('asset store disposed')
+      return get(key(hash),n,signal)
+    },
+    put:store.put
+  })
+  verifiedStores?.set(store,{get:store.get,put:store.put,digest,access})
   // Opening a namespace is much cheaper than enumerating and hashing it.
   // Do not expose the directory or weaken the normal per-file checks.
   store.ready=async()=>{
@@ -2890,15 +2998,14 @@ function check(signal){
 }
 // Keep observing late rejections, but release our waiter even when the host
 // ignores abort. A stale operation must not hold a slot or a queue permit.
-function observeAsset(task,signal,resolve,reject,release){
+function observeAsset(task,signal,resolve,reject){
   function finish(fn,value){
     if(!resolve)return
     // The observed promise may outlive this entire session. Do not keep
     // its former subscriber, cancellation signal or error graph attached.
-    const done=release,source=signal
-    resolve=reject=signal=release=null
+    const source=signal
+    resolve=reject=signal=null
     source?.removeEventListener('abort',stop)
-    done?.()
     fn(value)
   }
   const stop=()=>finish(reject,aborted())
@@ -2906,8 +3013,8 @@ function observeAsset(task,signal,resolve,reject,release){
   Promise.resolve(task).then(value=>finish(resolve,value),error=>finish(reject,error))
   if(signal?.aborted)stop()
 }
-function untilAssetAbort(task,signal,release){
-  return new Promise((resolve,reject)=>observeAsset(task,signal,resolve,reject,release))
+function untilAssetAbort(task,signal){
+  return new Promise((resolve,reject)=>observeAsset(task,signal,resolve,reject))
 }
 // Raw bytes and primitive results have no pending work. Detach asynchronous
 // host adapters so an ignored abort cannot hold the loader or a verified copy.
@@ -2950,18 +3057,53 @@ function assetCatalog(manifest,version,maxChunkBytes){
   return assets
 }
 
-// Subscribe independently. The last subscriber cancels queued or active I/O.
-function subscribe(job,signal){
-  job.users++
-  return untilAssetAbort(job.promise,signal,()=>{
-    job.users--
-    if(!job.users&&!job.settled)job.cancel()
+// Only a synchronous slot replacement may transfer work. No entry outlives
+// the select() stack. Explicit cancellation still aborts immediately.
+const assetSwitches=new Map()
+function subscribe(job,signal,owner){
+  return new Promise((resolve,reject)=>{
+    function leave(error){
+      if(!job.waiters.delete(waiter))return
+      try{signal.removeEventListener('abort',waiter.stop)}catch{}
+      reject(error)
+      if(job.waiters.size||job.settled)return
+      const next=owner&&assetSwitches.get(owner)
+      if(next&&job.transfer&&job.transfer===next.loader&&
+         next.loader.assets.get(next.id)?.chunks.some(part=>part.sha256===job.part.sha256)){
+        job.offered=true
+        next.jobs.push(job)
+      }else job.cancel()
+    }
+    const waiter={resolve,reject,signal,stop:()=>leave(aborted())}
+    // Remove each departing waiter instead of appending an unbounded number
+    // of promise reactions to a slow transfer that still has other owners.
+    job.waiters.add(waiter)
+    try{
+      signal?.addEventListener('abort',waiter.stop)
+      if(signal?.aborted)waiter.stop()
+    }catch(error){leave(error)}
   })
+}
+
+function* pendingParts(parts,jobs,offline){
+  // Join active work first, including any offer from the departing slot.
+  // Otherwise a later common chunk can finish before a one-permit loader
+  // reaches it, forcing a second transfer when the cache is full or absent.
+  for(const job of jobs.values()){
+    if(!job.started||job.controller.signal.aborted||!!job.offline!==!!offline)continue
+    const item=parts.get(job.part.sha256)
+    if(!item)continue
+    parts.delete(job.part.sha256)
+    yield item
+  }
+  yield* parts.values()
 }
 
 class AssetLoader {
   constructor(manifest,{version,read,digest=sha256,store,builtin={},concurrency=2,
-    maxBytes=8*1024*1024,maxChunkBytes=512*1024,maxCacheBytes,retries=1,encodings=['identity']}={}){
+    maxBytes=8*1024*1024,maxChunkBytes=512*1024,maxCacheBytes,retries=1,encodings=['identity'],
+    shareVerified=false}={}){
+    if(typeof shareVerified!=='boolean')throw TypeError('invalid shareVerified option')
     if(!size(concurrency)||concurrency>32||!size(maxBytes)||!size(maxChunkBytes)||
        !Number.isInteger(retries)||retries<0||retries>8)throw RangeError('invalid asset budget')
     if(!Array.isArray(encodings)||encodings[encodings.length-1]!=='identity'||
@@ -2992,6 +3134,7 @@ class AssetLoader {
     this.encodings=encodings.slice()
     this.retries=retries
     this.concurrency=concurrency
+    this.shareVerified=shareVerified
     this.maxBytes=maxBytes
     this.jobs=new Map()
     this.loads=new Set()
@@ -3035,8 +3178,10 @@ class AssetLoader {
     // Wait only for our cancelled jobs, never for a native task that
     // ignored its signal or for a new selection started by the host.
     const pending=[]
-    for(const job of this.jobs.values())
+    for(const job of [...this.jobs.values()]){
+      if(job.offered&&!job.waiters.size)job.cancel()
       if(job.controller.signal.aborted)pending.push(job.promise.catch(()=>{}))
+    }
     // A caller-provided store may be shared by several loaders.
     if(this.ownsStore)pending.push(this.disposed?this.store?.dispose():this.store?.pressure())
     await Promise.all(pending)
@@ -3067,7 +3212,7 @@ class AssetLoader {
     })
   }
 
-  async resolve(part,offline,signal){
+  async resolve(part,offline,signal,job=undefined){
     check(signal)
     const {store,stats}=this,hash=part.sha256
     const local=this.builtin.get(hash)
@@ -3080,16 +3225,21 @@ class AssetLoader {
       stats.invalid++
     }
     if(store){
-      let data
-      try{data=await adapterResult(store.get(hash,part.bytes),storeSignal)}
-      catch(error){
+      let data,access
+      try{
+        access=this.shareVerified&&verifiedAssetStore(store,this.digest)
+        if(access&&job)job.transfer=this
+        data=access?await access.get(hash,part.bytes,signal)
+          :await adapterResult(store.get(hash,part.bytes),storeSignal)
+      }catch(error){
         check(signal)
         if(error?.code==='ASSET_DIGEST')stats.invalid++
         else stats.storageErrors++
       }
       check(signal)
       if(data!=null){
-        const valid=await this.matches(data,part,signal)
+        const valid=access?data instanceof Uint8Array&&data.byteLength===part.bytes
+          :await this.matches(data,part,signal)
         check(signal)
         if(valid){stats.hits++;return data}
         stats.invalid++
@@ -3097,6 +3247,7 @@ class AssetLoader {
     }
     check(signal)
     if(offline||!this.read)throw Error('offline cache miss '+hash)
+    if(job&&this.shareVerified)job.transfer=this
     let error
     for(let round=0;round<=this.retries;round++)for(const encoding of this.encodings){
       check(signal)
@@ -3118,19 +3269,34 @@ class AssetLoader {
         error=e
         continue
       }
-      const valid=await this.matches(data,part,signal)
+      // Keep the checked bytes outside the adapter's reach while a write
+      // is pending. A partial-range successor has no whole-file fallback.
+      const exact=data instanceof Uint8Array&&data.byteLength===part.bytes
+      const candidate=this.shareVerified&&exact?new Uint8Array(data):data
+      data=null
+      const valid=await this.matches(candidate,part,signal)
       check(signal)
       if(!valid){
         stats.invalid++
         error=Error('chunk length or SHA-256 mismatch '+hash)
+        error.code=exact?'ASSET_DIGEST':'ASSET_LENGTH'
         continue
       }
       // A full, unavailable or failing cache does not invalidate verified RAM.
       if(store){
         try{
-          const written=await adapterResult(store.put(hash,data),storeSignal)
+          const access=this.shareVerified&&verifiedAssetStore(store,this.digest)
           check(signal)
+          // The source may have changed during the digest. Write only the
+          // verified bytes, without lending our private copy to the writer.
+          const written=await adapterResult((access||store).put(hash,
+            this.shareVerified?candidate.slice():candidate),storeSignal)
+          check(signal)
+          // Never transfer an opaque adapter's possibly stale readback.
+          // OPFS already read the committed file and checked this exact pin.
+          if(job)job.transfer=null
           if(written===false)stats.skipped++
+          else if(access)stats.writes++
           else{
             const copy=await adapterResult(store.get(hash,part.bytes),storeSignal)
             check(signal)
@@ -3148,7 +3314,7 @@ class AssetLoader {
           }
         }catch{check(signal);stats.storageErrors++}
       }
-      return data
+      return candidate
     }
     check(signal)
     throw error
@@ -3162,25 +3328,27 @@ class AssetLoader {
       this.stats.peakActive=Math.max(this.stats.peakActive,this.active)
       // The job promise already races the last subscriber's cancellation.
       // Observe both late outcomes even if the adapter ignores its signal.
-      const task=this.resolve(job.part,job.offline,job.controller.signal)
+      const task=this.resolve(job.part,job.offline,job.controller.signal,job)
       Promise.resolve(task).then(job.resolve,job.reject)
     }
   }
 
-  chunk(part,offline,signal){
+  chunk(part,offline,signal,owner=undefined){
     check(signal)
     // An offline reader must never depend on an in-flight network request.
     const key=(offline?'local/':'')+part.sha256
     let job=this.jobs.get(key)
     if(job&&!job.controller.signal.aborted){
       this.stats.shared++
-      return subscribe(job,signal)
+      job.offered=false
+      return subscribe(job,signal,owner)
     }
-    job={key,part,offline,controller:new AbortController(),users:0,cancel:()=>{
+    job={key,part,offline,controller:new AbortController(),waiters:new Set(),cancel:()=>{
+      if(job.settled||job.controller.signal.aborted)return
       const index=this.queue.indexOf(job)
       if(index>=0){
         this.queue.splice(index,1)
-        this.jobs.delete(key)
+        if(this.jobs.get(key)===job)this.jobs.delete(key)
       }
       job.reject(aborted())
       job.controller.abort()
@@ -3188,15 +3356,21 @@ class AssetLoader {
     job.promise=new Promise((resolve,reject)=>{job.resolve=resolve;job.reject=reject})
     // Release a permit exactly once, before waking subscribers. A cancelled
     // job may already have been replaced under the same key.
-    const finish=()=>{
+    const finish=(ok,value)=>{
       job.settled=true
       if(this.jobs.get(key)===job)this.jobs.delete(key)
       if(job.started){this.active--;this.pump()}
+      for(const waiter of job.waiters){
+        job.waiters.delete(waiter)
+        try{waiter.signal?.removeEventListener('abort',waiter.stop)}catch{}
+        if(ok)waiter.resolve(value)
+        else waiter.reject(value)
+      }
     }
-    job.promise.then(finish,finish)
+    job.promise.then(value=>finish(true,value),error=>finish(false,error))
     this.jobs.set(key,job)
     this.queue.push(job)
-    const result=subscribe(job,signal)
+    const result=subscribe(job,signal,owner)
     this.pump()
     return result
   }
@@ -3228,6 +3402,8 @@ class AssetLoader {
     try{
       signal.addEventListener('abort',release)
       external?.addEventListener('abort',cancel)
+      if(external?.aborted)cancel()
+      check(signal)
       out=new Uint8Array(length)
       const unique=new Map()
       let start=0
@@ -3241,12 +3417,12 @@ class AssetLoader {
         start=end
       }
       let copied=0,failure
-      const pending=unique.values()
+      const pending=this.shareVerified?pendingParts(unique,this.jobs,offline):unique.values()
       const next=async()=>{
         for(const {part,starts} of pending){
           check(signal)
           try{
-            const chunk=await this.chunk(part,offline,signal)
+            const chunk=await this.chunk(part,offline,signal,this.shareVerified?external:undefined)
             check(signal)
             for(const at of starts){
               const view=chunk.subarray(Math.max(0,-at),Math.min(part.bytes,length-at))
@@ -3318,23 +3494,36 @@ class AssetSlot {
   select(loader,id,options={}){
     if(options.signal?.aborted)return Promise.reject(aborted())
     if(this.disposed)return Promise.reject(Error('asset slot disposed'))
-    const request=new AbortController()
-    replaceSelection(this,request)
-    if(this.pending!==request||options.signal?.aborted){
-      if(this.pending===request)this.cancel()
-      const stale=Promise.reject(aborted())
-      stale.catch(()=>{})
-      return stale
+    const request=new AbortController(),old=this.pending
+    const next=old&&{loader,id,jobs:[]}
+    if(old)assetSwitches.set(old.signal,next)
+    try{
+      replaceSelection(this,request)
+      if(this.pending!==request||options.signal?.aborted){
+        if(this.pending===request)this.cancel()
+        const stale=Promise.reject(aborted())
+        stale.catch(()=>{})
+        return stale
+      }
+      const result=this.prepareAsset(request,loader,id,options)
+      if(this.pending===request)this.selection=result
+      else if(request.signal.aborted)result.catch(()=>{})
+      return result
+    }finally{
+      if(old){
+        assetSwitches.delete(old.signal)
+        // A version, range or budget error, or reentrant selection, can
+        // leave an offer unclaimed. Never let it survive this call stack.
+        for(const job of next.jobs)if(!job.waiters.size)job.cancel()
+      }
     }
-    const result=this.prepareAsset(request,loader,id,options)
-    if(this.pending===request)this.selection=result
-    else if(request.signal.aborted)result.catch(()=>{})
-    return result
   }
   async prepareAsset(request,loader,id,{prepare=bytes=>bytes,signal,...options}){
     const stop=()=>{if(this.pending===request)this.cancel()}
-    signal?.addEventListener('abort',stop)
     try{
+      signal?.addEventListener('abort',stop)
+      if(signal?.aborted)stop()
+      check(request.signal)
       const task=loader.load(id,{...options,signal:request.signal})
       const loading=untilAssetAbort(task,request.signal)
       if(this.pending===request)this.loading=loading
@@ -3351,8 +3540,8 @@ class AssetSlot {
       this.lastError=String(error?.message??error)
       throw error
     }finally{
-      signal?.removeEventListener('abort',stop)
       if(this.pending===request)this.pending=this.loading=this.selection=null
+      signal?.removeEventListener('abort',stop)
     }
   }
 }
