@@ -27,7 +27,7 @@ The optional `--projects` also creates Ink projects in `projects/static`, `proje
 
 ```sh
 unset MONO3D_LOCAL_GYM AIX_ONLY
-npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run setup:tests
 npm run demo
 npm run check:offline
 npm run build:gym -- --check
@@ -43,7 +43,7 @@ npm run check:release
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-`npm run demo` refreshes generated files. The first compiler install needs cached packages or registry access. For `Stale`, verify the revision and regenerate the set. Keep `index.html`, `index.js`, `engine.js` and `engine.js.map` together for split previews. Use `single.html` for one-file delivery. Open offline and test pause, resume, view switches and return from the legacy viewer. Compare same-host results with `node tools/perf-trend.mjs base.json current.json`. Record submission rate separately from display presentation. [Report index](../reports/README.md)
+`npm run demo` refreshes generated files. The initial test dependency installation needs cached packages or registry access. For `Stale`, verify the revision and regenerate the set. Keep `index.html`, `index.js`, `engine.js` and `engine.js.map` together for split previews. Use `single.html` for one-file delivery. Open offline and test pause, resume, view switches and return from the legacy viewer. Compare same-host results with `node tools/perf-trend.mjs base.json current.json`. Record submission rate separately from display presentation. [Report index](../reports/README.md)
 
 ## Package locally
 

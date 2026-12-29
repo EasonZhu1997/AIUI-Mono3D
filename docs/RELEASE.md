@@ -27,7 +27,7 @@ node tools/check-starter-projects.mjs "$out/start/projects"
 
 ```sh
 unset MONO3D_LOCAL_GYM AIX_ONLY
-npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run setup:tests
 npm run demo
 npm run check:offline
 npm run build:gym -- --check
@@ -43,7 +43,7 @@ npm run check:release
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-`npm run demo` 会更新生成文件。首次安装锁定的编译依赖需要可用的缓存或软件源。出现 `Stale` 时核对版本，重新生成整套产物。拆分目录应一起复制 `index.html`、`index.js`、`engine.js`、`engine.js.map`。只交付一个文件时用 `single.html`。断网打开，验证暂停、恢复、切换视角和旧版返回。比较同机数据可运行 `node tools/perf-trend.mjs base.json current.json`。提交率与屏幕实际呈现分开记录。[报告索引](../reports/README.md)
+`npm run demo` 会更新生成文件。首次安装锁定的测试依赖需要可用的缓存或软件源。出现 `Stale` 时核对版本，重新生成整套产物。拆分目录应一起复制 `index.html`、`index.js`、`engine.js`、`engine.js.map`。只交付一个文件时用 `single.html`。断网打开，验证暂停、恢复、切换视角和旧版返回。比较同机数据可运行 `node tools/perf-trend.mjs base.json current.json`。提交率与屏幕实际呈现分开记录。[报告索引](../reports/README.md)
 
 ## 本地封装
 

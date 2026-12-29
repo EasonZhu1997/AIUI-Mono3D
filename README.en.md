@@ -136,9 +136,10 @@ Download and extract the repository. Keep the directory structure intact.
 | Control frame timing or simplify a mesh | See [frame pacing](lib/pacing.js) and [mesh reduction](lib/lod.js). |
 | Choose a stage and quality profile | [Stage](examples/stage-lab/README.md) and [quality profiles](examples/stage-lab/QUALITY.md) are opt-in. Gym supports 1× and 2×. Eye-v3 and 360 use 1×. Stock remains the default. See [lighting and depth](examples/shading-lab/README.md). |
 
-Run these commands from the repository root. The core tests run offline without installing npm dependencies.
+Use Node.js 22 or 24 at the repository root. Run `node check.mjs` offline to check the renderer without installing packages. Before the full suite, run `npm run setup:tests` on first use and after lockfile changes. It installs the Ink scene and Misa Live test dependencies from your npm cache or registry.
 
 ```sh
+npm run setup:tests
 npm test
 npm run bench
 ```
@@ -306,6 +307,7 @@ The [MoonBit source](moon/) uses the [Wasm linear memory backend](https://docs.m
 moon -C moon build --target wasm --release
 node tools/kernel.mjs
 npm run demo
+npm run setup:tests
 npm test
 ```
 

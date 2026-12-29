@@ -27,7 +27,7 @@ node tools/check-starter-projects.mjs "$out/start/projects"
 
 ```sh
 unset MONO3D_LOCAL_GYM AIX_ONLY
-npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run setup:tests
 npm run demo
 npm run check:offline
 npm run build:gym -- --check
@@ -43,7 +43,7 @@ npm run check:release
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-`npm run demo` は生成ファイルを更新します。初回のコンパイラ導入にはキャッシュかレジストリへの接続が必要です。`Stale` が出たらリビジョンを確認し、一式を再生成します。分割版は `index.html`、`index.js`、`engine.js`、`engine.js.map` を同じ場所に置きます。単一ファイルで渡す場合は `single.html` を使います。オフラインで一時停止、再開、視点切替、旧ビューアからの復帰を確認します。同一環境の結果を `node tools/perf-trend.mjs base.json current.json` で比較します。描画の送信頻度と実際の画面表示は別々に記録します。[レポート一覧](../reports/README.md)
+`npm run demo` は生成ファイルを更新します。初回のテスト用パッケージの導入にはキャッシュかレジストリへの接続が必要です。`Stale` が出たらリビジョンを確認し、一式を再生成します。分割版は `index.html`、`index.js`、`engine.js`、`engine.js.map` を同じ場所に置きます。単一ファイルで渡す場合は `single.html` を使います。オフラインで一時停止、再開、視点切替、旧ビューアからの復帰を確認します。同一環境の結果を `node tools/perf-trend.mjs base.json current.json` で比較します。描画の送信頻度と実際の画面表示は別々に記録します。[レポート一覧](../reports/README.md)
 
 ## ローカルでのパッケージ作成
 

@@ -2,7 +2,7 @@
 
 [简体中文](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · **日本語** · [Français](CONTRIBUTING.fr.md) · [プロジェクト概要](README.ja.md)
 
-グラスが手元になくても参加できます。リポジトリを展開し、Node.js 22 または 24 でルートから `npm test` を実行して、[recording.html](recording.html) を開いてください。コードには [MIT ライセンス](LICENSE)が適用されます。公開する権利のあるコードと素材のみを共有してください。
+グラスが手元になくても参加できます。リポジトリを展開し、Node.js 22 または 24 でルートから `npm run setup:tests`、`npm test` の順に実行して、[recording.html](recording.html) を開いてください。コードには [MIT ライセンス](LICENSE)が適用されます。公開する権利のあるコードと素材のみを共有してください。
 
 ## 初めてのプルリクエスト
 
@@ -21,7 +21,7 @@
 ## 提出前の確認
 
 - 1 コミットにつき 1 つの変更に絞り、小さな回帰テストを追加します。
-- JS を変更したら `npm run demo`、`npm test`、`npm run bench` を実行してください。`examples/` のテンプレートを編集し、再生成した録画デモの 2 ファイルもコミットします。CI で一致を確認します。
+- JS を変更したら `npm run demo`、`npm test`、`npm run bench` を実行してください。`examples/` のテンプレートを編集し、再生成した録画デモの 2 ファイルもコミットします。`npm run check:offline` で生成物とソースの一致を確認します。
 - 信頼できるローカルのソースと比較するには `npm run bench:compare -- ../baseline` を実行します。両版を交互に計測し、RGBA、点灯ピクセル数、自動キーフレームの出力バイト列を照合します。両方の `tools/glb` に依存パッケージがある場合は `--glb` を付けて 3 モデルを追加できます。計測対象はローカルの CPU 処理のみです。
 - MoonBit を変更したら、[カーネルのビルド手順](README.ja.md#カーネルのビルド)に従い、ソースと更新した `assets/mono3d.wasm` を提出します。`npm run demo` で馬のデモも更新し、`demo.html` をコミットしてください。
 - 同じ機器、同じシーンで比較し、実行順も入れ替えます。ブラウザ、通常の画面録画、カメラ映像を含む AR 合成録画の結果を分けてください。パソコンのみで試した場合はその旨を記載します。フレームの重複や動作の省略は比較結果に影響します。

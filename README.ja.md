@@ -136,9 +136,10 @@ npm 版 `0.14.0` は `zh`、`en`、`ja` に対応しています。言語を省�
 | 描画の頻度やポリゴン数を調整する | [フレーム制御](lib/pacing.js)と[メッシュの簡略化](lib/lod.js)を使います。 |
 | ステージと画質の選択 | [ステージ](examples/stage-lab/README.md)と[画質設定](examples/stage-lab/QUALITY.md)は任意です。Gym は 1× と 2×、eye-v3 と 360 は 1× に対応します。既定は stock です。[照明と遮蔽](examples/shading-lab/README.md)も選べます。 |
 
-以下のコマンドはリポジトリのルートで実行します。基本テストはオフラインで動作し、npm パッケージの追加インストールは不要です。
+Node.js 22 または 24 を使い、リポジトリのルートで実行します。描画の確認だけなら、パッケージを追加せずに `node check.mjs` をオフラインで実行できます。全テストを初めて実行するときとロックファイルの更新後は、`npm run setup:tests` で Ink 単一ページと Misa Live のテスト用パッケージをキャッシュまたはレジストリからインストールしてください。
 
 ```sh
+npm run setup:tests
 npm test
 npm run bench
 ```
@@ -306,6 +307,7 @@ async function initCube(ctx) {
 moon -C moon build --target wasm --release
 node tools/kernel.mjs
 npm run demo
+npm run setup:tests
 npm test
 ```
 

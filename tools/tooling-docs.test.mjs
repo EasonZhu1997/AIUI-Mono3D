@@ -12,6 +12,26 @@ const pkg=JSON.parse(read('package.json'))
 const releases=text=>[...text.matchAll(/^## (\d+\.\d+\.\d+.*)$/gm)].map(m=>m[1])
 const headings=releases(read('CHANGELOG.md'))
 
+test('a fresh source archive has the setup step before the full suite in every language',()=>{
+  const firstRun=file=>{
+    const text=read(file),setup=text.indexOf('npm run setup:tests')
+    assert.ok(setup>=0&&setup<text.indexOf('npm test'),file)
+  }
+  firstRun('先看这里.txt')
+  for(const suffix of ['','.en','.ja','.fr']){
+    firstRun('CONTRIBUTING'+suffix+'.md')
+    for(const file of ['README'+suffix+'.md','docs/RELEASE'+suffix+'.md']){
+      const blocks=[...read(file).matchAll(/^```(?:sh|powershell)\n([\s\S]*?)^```/gm)]
+        .map(match=>match[1].trim().split('\n')).filter(lines=>lines.includes('npm test'))
+      assert.ok(blocks.length>0,file)
+      for(const lines of blocks){
+        const setup=lines.indexOf('npm run setup:tests')
+        assert.ok(setup>=0&&setup<lines.indexOf('npm test'),file+' → '+lines.join(', '))
+      }
+    }
+  }
+})
+
 test('every report has a header, local links and an up-to-date index including raw attachments',()=>{
   const {text,expected,reports}=indexReports()
   assert.equal(text,expected,'Run node tools/report-index.mjs --write')

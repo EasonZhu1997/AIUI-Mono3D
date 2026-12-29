@@ -147,9 +147,10 @@ npm run demo:fr -- ../mono3d-fr
 | Régler la cadence ou alléger un modèle | Consultez [le régulateur](lib/pacing.js) et [la simplification du maillage](lib/lod.js). |
 | Choisir une scène et un profil | [Stage](examples/stage-lab/README.md) et les [profils de qualité](examples/stage-lab/QUALITY.md) sont facultatifs. Gym accepte 1× et 2×, eye-v3 et 360 restent à 1×. Le rendu stock reste activé par défaut. Voir [éclairage et profondeur](examples/shading-lab/README.md). |
 
-À la racine du dépôt, les tests du moteur fonctionnent hors ligne sans installer de dépendances npm.
+Utilisez Node.js 22 ou 24 à la racine du dépôt. La commande `node check.mjs` vérifie le rendu hors ligne sans installation. Avant le premier test complet et après toute modification des fichiers de verrouillage, lancez `npm run setup:tests` pour installer les dépendances de test des pages Ink et de Misa Live depuis le cache npm ou le registre.
 
 ```sh
+npm run setup:tests
 npm test
 npm run bench
 ```
@@ -317,6 +318,7 @@ Les [sources MoonBit](moon/) utilisent le [mode Wasm à mémoire linéaire](http
 moon -C moon build --target wasm --release
 node tools/kernel.mjs
 npm run demo
+npm run setup:tests
 npm test
 ```
 

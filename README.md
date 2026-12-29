@@ -232,9 +232,10 @@ node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey
 
 ## 运行和修改
 
-需要 Node.js 22 或 24。基础检查不联网，无需安装 npm 依赖。
+用 Node.js 22 或 24 在仓库根目录执行。`node check.mjs` 可直接离线检查渲染。首次跑完整测试或更新锁文件后，先用 `npm run setup:tests` 安装 Ink 单页和 Misa Live 的测试依赖。安装需要本机缓存或可用的软件源。
 
 ```sh
+npm run setup:tests
 npm test
 npm run bench
 ```
@@ -337,6 +338,7 @@ AIUI 页面通过相对路径导入 wasm 资源，用 `await asset.arrayBuffer()
 moon -C moon build --target wasm --release
 node tools/kernel.mjs
 npm run demo
+npm run setup:tests
 npm test
 ```
 

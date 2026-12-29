@@ -27,7 +27,7 @@ L’option `--projects` crée aussi trois projets Ink dans `projects/static`, `p
 
 ```sh
 unset MONO3D_LOCAL_GYM AIX_ONLY
-npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run setup:tests
 npm run demo
 npm run check:offline
 npm run build:gym -- --check
@@ -43,7 +43,7 @@ npm run check:release
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
 
-`npm run demo` actualise les fichiers générés. La première installation du compilateur nécessite un cache ou un accès au registre. Si `Stale` apparaît, vérifiez la révision et régénérez l’ensemble. Gardez `index.html`, `index.js`, `engine.js` et `engine.js.map` ensemble pour la version fractionnée. Pour livrer un seul fichier, utilisez `single.html`. Hors ligne, vérifiez la pause, la reprise, les vues et le retour depuis l’ancien lecteur. Comparez les mesures sur la même machine avec `node tools/perf-trend.mjs base.json current.json`. Distinguez les soumissions de l’affichage réel. [Index des rapports](../reports/README.md)
+`npm run demo` actualise les fichiers générés. La première installation des dépendances de test nécessite un cache ou un accès au registre. Si `Stale` apparaît, vérifiez la révision et régénérez l’ensemble. Gardez `index.html`, `index.js`, `engine.js` et `engine.js.map` ensemble pour la version fractionnée. Pour livrer un seul fichier, utilisez `single.html`. Hors ligne, vérifiez la pause, la reprise, les vues et le retour depuis l’ancien lecteur. Comparez les mesures sur la même machine avec `node tools/perf-trend.mjs base.json current.json`. Distinguez les soumissions de l’affichage réel. [Index des rapports](../reports/README.md)
 
 ## Paquets locaux
 

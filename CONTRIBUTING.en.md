@@ -2,7 +2,7 @@
 
 [简体中文](CONTRIBUTING.md) · **English** · [日本語](CONTRIBUTING.ja.md) · [Français](CONTRIBUTING.fr.md) · [Project overview](README.en.md)
 
-You can contribute from a browser. Extract the repository, run `npm test` at the root with Node.js 22 or 24 and open [recording.html](recording.html). The project uses the [MIT licence](LICENSE). Share only code and assets you have permission to publish.
+You can contribute from a browser. Extract the repository and use Node.js 22 or 24 at the root. Run `npm run setup:tests` followed by `npm test`, then open [recording.html](recording.html). The project uses the [MIT licence](LICENSE). Share only code and assets you have permission to publish.
 
 ## Your first pull request
 
@@ -21,7 +21,7 @@ You can contribute from a browser. Extract the repository, run `npm test` at the
 ## Before submitting
 
 - Keep each commit focused and include a small regression test.
-- After JS changes, run `npm run demo`, `npm test` and `npm run bench`. Edit the templates in `examples/` and commit both generated recording files. CI checks that they match.
+- After JS changes, run `npm run demo`, `npm test` and `npm run bench`. Edit the templates in `examples/` and commit both generated recording files. Run `npm run check:offline` to verify the generated files against the source.
 - Run `npm run bench:compare -- ../baseline` with a trusted local source snapshot. The benchmark alternates both versions and checks RGBA, lit counts and adaptive sequence bytes. Add `--glb` for three more models when both copies have the dependencies in `tools/glb`. Timings measure local CPU work only.
 - After MoonBit changes, follow the [kernel build instructions](README.en.md#building-the-kernel). Include the source and updated `assets/mono3d.wasm`. Use the command-line benchmark to exercise the current kernel. Run `npm run demo` and include the synchronized horse page, `demo.html`.
 - Use the same scene and device for both versions, then reverse the order. Report browser, ordinary recording and AR camera recording separately. If you tested only on a computer, say so. Keep the motion intact. Repeating frames or skipping poses invalidates a comparison.

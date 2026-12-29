@@ -36,4 +36,4 @@ Consultez README.fr.md pour les autres exemples et les mesures sur RG.
 解压后打开 recording.html 比较三种画法。原马匹演示在 demo.html。
 
 代码入口和使用方法见 README.md。真机测量见 reports/录屏与帧率.md。
-在当前目录执行 npm test，无需安装依赖。欢迎先阅读 CONTRIBUTING.md 再提改动。
+用 Node.js 22 或 24 在当前目录运行 node check.mjs 可离线检查渲染。首次完整测试请先运行 npm run setup:tests，再运行 npm test。提交改动前请阅读 CONTRIBUTING.md。
