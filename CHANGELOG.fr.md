@@ -4,6 +4,7 @@
 
 ## 0.21.0 · 2026-12-29
 
+- Si le cube ne peut pas obtenir son canevas, affichez à nouveau la page ou appuyez sur Entrée. La [relecture sur trois axes](examples/interaction-lab/HEAD-REPLAY.md) couvre la sélection par le regard et le changement manuel. Le rendu direct évite les envois en double et retarde l’effacement. Le tai-chi recrée les tampons de transfert invalidés.
 - Les versions de diffusion peuvent reprendre [les identifiants de la v0.16.1](docs/RELEASE.fr.md) à profil et langue identiques. Les builds ordinaires gardent des identifiants distincts. Vérifiez les données conservées après installation.
 - L’étalonnage 3DoF et la durée du regard utilisent de nouvelles mesures valides. Avec `dwellConfirm:false`, visez puis confirmez manuellement. Les commandes manuelles restent disponibles en cas de perte du suivi.
 - [Comparez les envois terminés, les changements de pose et les présentations de la couche](tools/rg-trace/SAME-WINDOW.md) sur un intervalle commun. Les minima par seconde fixe, par pas de 10 ms et par fenêtre glissante exacte restent distincts. Les correspondances temporelles ou les poses manquantes restent inconnues.

@@ -40,8 +40,11 @@ node tools/gym.mjs --html "$out/single.html"
 node tools/check-gym-offline.mjs --single "$out/single.html" --split "$out/dev" --development .
 node tools/check-gym-entry.mjs "$out/single.html" . --development
 npm run check:release
+npm run check:ink-budget -- --all
 node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```
+
+通常は `npm run check:ink-budget` で主要 35 ページを確認できます。全件検査ではプロジェクト版 42 ページと単体版 60 ページの UTF-8 バイト数、128 KiB までの残り容量、SHA-256 を出力します。
 
 `npm run demo` は生成ファイルを更新します。初回のテスト用パッケージの導入にはキャッシュかレジストリへの接続が必要です。`Stale` が出たらリビジョンを確認し、一式を再生成します。分割版は `index.html`、`index.js`、`engine.js`、`engine.js.map` を同じ場所に置きます。単一ファイルで渡す場合は `single.html` を使います。オフラインで一時停止、再開、視点切替、旧ビューアからの復帰を確認します。同一環境の結果を `node tools/perf-trend.mjs base.json current.json` で比較します。描画の送信頻度と実際の画面表示は別々に記録します。[レポート一覧](../reports/README.md)
 
