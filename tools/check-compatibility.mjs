@@ -30,7 +30,7 @@ export function verifyAsset(key,expected,bytes){
 export async function verifyCompatibility(){
   assert.equal(characterABI,1)
   // Pin the additional renderer independently of the 0.16.1 asset contract.
-  verifyAsset('./mono3d-2x.wasm',{sha256:'df7b7862a660ec3debbbd2a789f6d2bed08c5236965895d034cae6a1c22db5a1'},
+  verifyAsset('./mono3d-2x.wasm',{sha256:'1ec0f4e871448292224be18e5c2ea83943c83d27f97b654f5c005292077ad329'},
     readFileSync(fileURLToPath(import.meta.resolve('aiui-mono3d/mono3d-2x.wasm'))))
   const pin={bytes:1,sha256:createHash('sha256').update(Uint8Array.of(1)).digest('hex')}
   const assetsV1=[{id:'a',...pin,chunks:[pin]}]

@@ -54,6 +54,15 @@ test('the 2x renderer has its own export and retains the original module interfa
   for(const fn of [WebAssembly.Module.exports,WebAssembly.Module.imports])assert.deepEqual(fn(next),fn(old))
 })
 
+test('the 0.21 renderer changes only the MoonBit module name from 0.20',()=>{
+  const bytes=readFileSync(new URL('../assets/mono3d.wasm',import.meta.url))
+  const current='airider/mono3d@0.21.0'
+  const at=bytes.indexOf(current)
+  assert(at>0&&at===bytes.lastIndexOf(current))
+  bytes.write('airider/mono3d@0.20.0',at)
+  verifyAsset('0.20/mono3d-2x.wasm',{sha256:'df7b7862a660ec3debbbd2a789f6d2bed08c5236965895d034cae6a1c22db5a1'},bytes)
+})
+
 test('additions pass, missing methods, renamed exports and changed assets fail',()=>{
   const contract={Host:['show','hide'],make:'function'}
   class Host{show(){}hide(){}}

@@ -29,11 +29,13 @@ console.log(stage.stats().prefix)
 
 ## 本机复测
 
-使用 Node 24，在仓库根目录创建临时基线目录。两个版本必须使用相同的通用 Wasm。功能比较可以在计时命令末尾附加 `--verify` 单独运行。
+使用 Node 24，在仓库根目录创建临时基线目录。此处比较两套 Stage JS，两臂共用逐字节相同的当前通用 Wasm。0.21.0 的模块名随版本更新，[兼容性测试](../../tools/compatibility.test.mjs)核对还原名称后与 0.20.0 的完整摘要相同。功能比较可以在计时命令末尾附加 `--verify` 单独运行。
 
 ```sh
 stock=$(mktemp -d)
-git archive 5c9950b933758e82e93ead224fefc6e538f344e8 lib package.json assets/mono3d.wasm examples/characters/misa-gym/tracks.js | tar -xf - -C "$stock"
+git archive 5c9950b933758e82e93ead224fefc6e538f344e8 lib package.json examples/characters/misa-gym/tracks.js | tar -xf - -C "$stock"
+mkdir "$stock/assets"
+cp assets/mono3d.wasm "$stock/assets/"
 node --test --test-concurrency=1 tools/stage-prefix.test.mjs tools/stage-split.test.mjs
 node tools/stage-mixed-bench.mjs "$stock"
 ```
