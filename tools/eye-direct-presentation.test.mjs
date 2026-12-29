@@ -1,0 +1,248 @@
+// Exercise the public direct pages with their real renderer and one host
+// clock. RAF is a wake-up signal. Neither it nor flush proves scanout.
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import test from 'node:test'
+import {createDirectShowcase} from '../lib/rg-direct.js'
+import {DirectMisa} from '../examples/characters/misa-360/direct.js'
+import {Misa360} from '../examples/characters/misa-360/misa.js'
+import {Clock,eyeKernel} from './playback-fixtures.mjs'
+import {depth,transferStage,view} from './raster-transfer-fixtures.mjs'
+
+async function mount(t,profile,{raf=true,trace=false}={}){
+  const root=mkdtempSync(join(tmpdir(),'direct-page-')),dir=join(root,'project')
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const tai=profile==='taichi',builder=tai?'taichi.mjs':'misa-360.mjs'
+  const args=tai?[dir,'zh']:['--eye-v3',dir,'zh',profile,...trace?['--trace']:[]]
+  execFileSync(process.execPath,[fileURLToPath(new URL(builder,import.meta.url)),...args])
+  const ink=readFileSync(join(dir,'pages/index/index.ink'),'utf8')
+  const wasm=readFileSync(join(dir,'assets',tai?'taichi.wasm':'misa360.wasm'))
+  const body=ink.split('<script setup>')[1].split('</script>')[0]
+    .replace(/^import .+$/gm,'').replace('export default {','return {')
+  const launch=Function('wx','model','performance','requestAnimationFrame','cancelAnimationFrame',
+    'setTimeout','clearTimeout','console',body)
+  const host=new Clock(),ctx=transferStage()
+  const page=launch({createCanvasContext:()=>ctx},{arrayBuffer:()=>wasm},host,
+    raf?host.requestAnimationFrame.bind(host):null,raf?host.cancelAnimationFrame.bind(host):null,
+    host.setTimeout.bind(host),host.clearTimeout.bind(host),{log(){}})
+  page.setData=data=>Object.assign(page.data,data)
+  page.onShow()
+  await page.onReady()
+  assert(page.loop)
+  t.after(()=>page.onUnload())
+  return {host,ctx,page,traffic:ctx.traffic}
+}
+
+test('direct only waits for the remaining budget after a late RAF or submit callback',()=>{
+  const host=new Clock(),starts=[],sent=[]
+  const p=createDirectShowcase({},(_,seconds)=>{
+    starts.push(seconds)
+    host.nowMs+=14
+  },{host,onSubmit(at,id){
+    sent.push([at,id])
+    if(id===3)host.nowMs+=433.8
+  }})
+  try{
+    p.show()
+    host.wake()
+    host.pulse(17)
+    assert.equal(host.timer.at,20) // still early, retain the original 3 ms ceiling
+    host.wake()
+    host.pulse(60)
+    assert.equal(host.timer.at,60)
+    const pending=host.timer
+    for(const at of [61,62,63])host.pulse(at)
+    assert.equal(host.timer,pending)
+    host.wake(70)
+    host.pulse(host.nowMs)
+    assert.equal(host.timer.at,host.nowMs)
+    host.wake()
+    assert.deepEqual(starts.map(s=>Math.round(s*1e6)),[0,20000,70000,517800])
+    assert.deepEqual(sent,[[14,1],[34,2],[84,3],[531.8,4]])
+  }finally{p.dispose()}
+  assert(!host.raf&&!host.timer)
+})
+
+test('a faster display cannot accumulate a multi-second gap on timer handoff',()=>{
+  const host=new Clock(),request=host.requestAnimationFrame.bind(host)
+  let requests=0,paints=0
+  host.requestAnimationFrame=fn=>{
+    if(++requests===601)throw Error('display unavailable')
+    return request(fn)
+  }
+  const p=createDirectShowcase({},()=>{paints++;host.nowMs+=8},{host})
+  try{
+    p.show()
+    host.wake()
+    for(let i=1;i<=600;i++){
+      host.pulse(i*1000/60)
+      host.wake()
+    }
+    assert.equal(paints,601)
+    assert(!host.raf&&host.timer)
+    assert.equal(p.stats().lastErrorPhase,'requestAnimationFrame')
+    assert(host.timer.at-host.nowMs<=13,'extra wait '+(host.timer.at-host.nowMs))
+    host.advance(host.nowMs+100)
+    assert(paints>=605)
+  }finally{p.dispose()}
+})
+
+test('only explicit discards suppress flush, including during an immediate RAF handoff',()=>{
+  const host=new Clock(),ctx=transferStage(),sent=[]
+  const request=host.requestAnimationFrame.bind(host)
+  let fail=false,attempt=0
+  host.requestAnimationFrame=fn=>{
+    if(fail)throw Error('late failure')
+    return request(fn)
+  }
+  const p=createDirectShowcase(ctx,()=>++attempt===2?{discarded:true}:false,
+    {host,onSubmit:(at,id)=>sent.push([at,id])})
+  try{
+    p.show()
+    host.wake()
+    host.pulse(25)
+    host.wake()
+    assert.equal(ctx.traffic.flushes,1)
+    assert.equal(p.stats().detail.discarded,1)
+    fail=true
+    p.invalidate()
+    assert(!host.raf)
+    assert.equal(host.timer.at,46)
+    host.wake()
+    assert.deepEqual(sent,[[0,1],[25,2],[46,3]])
+    assert.equal(ctx.traffic.flushes,3)
+  }finally{p.dispose()}
+})
+
+test('R2 interactive turn has one immediate upload and takes the next sample on display wake',async t=>{
+  const {host,page,ctx,traffic}=await mount(t,'r2')
+  const ref=new Misa360(eyeKernel('misa-eye-v3'))
+  host.wake()
+  host.pulse(10)
+  const old=host.timer.fn,oldRAF=host.raf
+  page.onKeyUp({code:'ArrowRight'})
+  old();oldRAF()
+  host.advance(13)
+  assert.equal(traffic.puts,2)
+  assert.equal(traffic.flushes,2)
+  assert(host.raf&&!host.timer)
+  for(const at of [30,60,493.8]){
+    host.pulse(at)
+    host.wake()
+    assert.equal(page.yaw,45)
+    assert(Math.abs(page.previous-host.nowMs/1000)<1e-9)
+    assert(view(ctx.pixels).equals(view(ref.frame(0,page.previous,Math.PI/4,0,.95))))
+    assert(depth(page.actor.wasm).equals(depth(ref.wasm)))
+  }
+  assert.equal(traffic.flushes,5)
+  assert.equal(traffic.puts,5)
+  assert.equal(traffic.alloc,2)
+})
+
+test('R2 restores the last Hello row on a cleared paused surface, then wraps on source time',async t=>{
+  const {host,page,ctx,traffic}=await mount(t,'r2')
+  const ref=new Misa360(eyeKernel('misa-eye-v3'))
+  host.wake()
+  host.pulse(2499)
+  host.wake()
+  const verify=row=>{
+    const args=[0,page.previous,page.yaw*Math.PI/180,0,.95]
+    assert.equal(ref.sample(...args),row)
+    assert(view(ctx.pixels).equals(view(ref.frame(...args))))
+    assert(depth(page.actor.wasm).equals(depth(ref.wasm)))
+  }
+  verify(149)
+  const stale=host.raf
+  page.onKeyUp({code:'KeyP'})
+  const before=traffic.flushes
+  page.onHide()
+  ctx.pixels.fill(173)
+  host.nowMs+=9000
+  page.onShow()
+  page.onShow()
+  stale()
+  assert.equal(traffic.flushes,before+1)
+  assert(!host.timer&&!host.raf)
+  verify(149)
+  page.onKeyUp({code:'KeyP'})
+  host.wake(host.nowMs+2)
+  verify(0)
+  assert(Math.abs(page.previous-2.501)<1e-9)
+})
+
+test('Jog keeps each requested direction once while the next RAF is held',t=>{
+  const host=new Clock(),ctx=transferStage(),actor=new DirectMisa(eyeKernel())
+  const ref=new Misa360(eyeKernel('misa-eye-v3'))
+  let yaw=0
+  const p=createDirectShowcase(ctx,(s,seconds)=>actor.paint(s,6,seconds,yaw,0,.95),{host})
+  try{
+    p.show()
+    host.wake()
+    for(let i=1;i<=16;i++){
+      host.nowMs=i*50
+      yaw=(i%8)*Math.PI/4
+      actor.invalidate()
+      p.invalidate()
+      host.advance(host.nowMs+3)
+      assert(view(ctx.pixels).equals(view(ref.frame(6,i*.05,yaw,0,.95))))
+      assert(depth(actor.wasm).equals(depth(ref.wasm)))
+    }
+    t.diagnostic(JSON.stringify(ctx.traffic))
+    const {puts,flushes,sets,alloc,putBytes,setBytes}=ctx.traffic
+    assert.deepEqual([puts,flushes,sets,alloc],[17,17,17,17])
+    assert.equal(putBytes,17*192*352*4)
+    assert.equal(setBytes,putBytes)
+  }finally{p.dispose();actor.dispose()}
+})
+
+for(const trace of [false,true])test('B interrupted allocation cannot flush or report a missing upload, trace='+trace,async t=>{
+  const {page,ctx,host,traffic}=await mount(t,'b',{trace})
+  const make=ctx.createImageData
+  ctx.createImageData=(...args)=>{
+    ctx.createImageData=make
+    page.onMemoryWarning()
+    return make(...args)
+  }
+  host.wake()
+  assert.equal(traffic.puts,0)
+  assert.equal(traffic.flushes,0)
+  assert.equal(page.loop.stats().detail.discarded,1)
+  if(trace)assert.equal(page.trace.snapshot().submits,0)
+  host.pulse(25)
+  host.wake()
+  assert.equal(traffic.puts,1)
+  assert.equal(traffic.flushes,1)
+  if(trace)assert.equal(page.trace.snapshot().submits,1)
+  const ref=new Misa360(eyeKernel('misa-eye-v3'))
+  assert(view(ctx.pixels).equals(view(ref.frame(0,page.previous,0,0,1.025))))
+  assert.equal(page.loop.stats().lastError,null)
+})
+
+for(const raf of [false,true])test('Tai Chi pause, restore and camera each submit a single full image, RAF='+raf,async t=>{
+  const {page,ctx,host,traffic}=await mount(t,'taichi',{raf})
+  if(raf)host.wake()
+  const image=Buffer.from(ctx.pixels)
+  page.onKeyUp({code:'KeyP'})
+  assert.equal(traffic.flushes,2)
+  assert(!host.raf&&!host.timer)
+  page.onHide()
+  ctx.pixels.fill(71)
+  host.nowMs=500
+  page.onShow()
+  assert.equal(traffic.flushes,3)
+  assert(view(ctx.pixels).equals(image))
+  page.onKeyUp({code:'ArrowRight'})
+  assert(!view(ctx.pixels).equals(image))
+  assert.equal(traffic.flushes,4)
+  assert(!host.raf&&!host.timer)
+  page.onKeyUp({code:'KeyP'})
+  host.advance(503)
+  assert.equal(traffic.flushes,5)
+  assert.equal(traffic.puts,5)
+  assert.equal(traffic.fullSets,5)
+  assert.equal(page.time,0)
+})

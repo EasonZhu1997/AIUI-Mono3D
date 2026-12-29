@@ -40,9 +40,9 @@ export default {
   onKeyUp(event){
     const {code,repeat}=event
     if(!this.loop||this.dead||this.hidden||repeat)return
+    const paused=this.paused
     if(['KeyP','Enter','NumpadEnter','Space'].includes(code)){
       this.paused=!this.paused
-      this.loop.setPaused(this.paused)
     }else if(code==='ArrowLeft'||code==='ArrowRight'){
       this.yaw=(this.yaw+(code==='ArrowLeft'?315:45))%360
     }else if(code==='ArrowUp'||code==='ArrowDown'){
@@ -51,10 +51,10 @@ export default {
     }else if(code==='KeyR'){
       this.time=this.yaw=0
       this.paused=false
-      this.loop.setPaused(false)
     }else return
     event.preventDefault?.()
-    this.loop.invalidate()
+    if(this.paused!==paused)this.loop?.setPaused(this.paused)
+    else this.loop?.invalidate()
   }
 }
 </script>
