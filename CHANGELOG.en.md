@@ -4,6 +4,7 @@
 
 ## 0.21.0 · 2026-12-29
 
+- [Compare submissions, pose changes and layer events](tools/rg-trace/SAME-WINDOW.md) over a common interval. Fixed seconds, a 10 ms grid and exact sliding windows are reported separately. Missing clock anchors and pose associations remain unknown.
 - Disposing a scene now detaches the actor and input before the host can call back during unsubscription. Ink debug pages share repeated property names and still enforce the 128 KiB limit in UTF-8.
 - Run `npm run setup:tests` before the first full suite. A new [compatibility check](docs/COMPATIBILITY.md) loads the released v0.16.1 Gym catalog and verifies the characters and every pose through both packaged and chunked reads.
 

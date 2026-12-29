@@ -4,6 +4,7 @@
 
 ## 0.21.0 · 2026-12-29
 
+- [Comparez les envois terminés, les changements de pose et les présentations de la couche](tools/rg-trace/SAME-WINDOW.md) sur un intervalle commun. Les minima par seconde fixe, par pas de 10 ms et par fenêtre glissante exacte restent distincts. Les correspondances temporelles ou les poses manquantes restent inconnues.
 - La fermeture d’une scène détache le personnage et les commandes avant tout rappel pendant la désinscription. Les pages de débogage Ink réutilisent les noms de propriétés répétés et respectent la limite de 128 Kio en UTF-8.
 - Avant le premier test complet, exécutez `npm run setup:tests`. Le nouveau [test de compatibilité](docs/COMPATIBILITY.md) charge le catalogue de la version v0.16.1 et vérifie les personnages et chaque pose en lecture intégrale et par segments.
 
