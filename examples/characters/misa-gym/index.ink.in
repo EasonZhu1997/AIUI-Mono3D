@@ -106,33 +106,34 @@ export default {
     try{if(this.visible)this.onHide();else this.save()}
     finally{this.release();this.point=this.resume=null}
   },
-  onBack(){this.resume=null;this.point?.discard();return false},
+  onBack(){this.exit={};this.resume=null;this.point?.discard();return false},
   onKeyUp(e){
-    const visit=this.visit
-    if(!this.visible||this.dead||!e||e.repeat||this.visit!==visit)return false
+    const visit=this.visit,exit=this.exit
+    const current=()=>visit===this.visit&&exit===this.exit
+    if(!this.visible||this.dead||!e||e.repeat||!current())return false
     const code=e.code
-    if(this.visit!==visit)return false
+    if(!current())return false
+    if(code==='Backspace')return this.onBack()
     return this.routeKey({code,preventDefault:()=>{
-      if(this.visit!==visit)return
+      if(!current())return
       const cancel=e.preventDefault
-      if(this.visit===visit)cancel?.call(e)
+      if(current())cancel?.call(e)
     }})
   },
   routeKey(e){
-    const visit=this.visit,key=e.code
-    if(key==='Backspace')return this.onBack()
+    const visit=this.visit,exit=this.exit,key=e.code
     if(!this.gym){
       if(key==='Enter'){this.point?.interact();e.preventDefault();this.boot()}
       return
     }
     const g=this.gym,s=g.status()
-    if(this.visit!==visit)return
+    if(this.visit!==visit||this.exit!==exit)return
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyR','KeyP','Space','Enter'].includes(key))this.point?.interact()
     if(key==='ArrowUp'||key==='ArrowDown'){
       this.focus=(this.focus+(key==='ArrowUp'?4:1))%5
       this.hud(s)
     }else if(key==='ArrowLeft'||key==='ArrowRight')g.rotate(s.yaw+(key==='ArrowLeft'?-45:45))
-    else if(key==='KeyR'){g.rotate(0);if(this.visit===visit)g.recenter()}
+    else if(key==='KeyR'){g.rotate(0);if(this.visit===visit&&this.exit===exit)g.recenter()}
     else if(key==='KeyP'||key==='Space')g.pause()
     else if(key==='Enter'){
       if(s.error||this.failed)g.select(s.target.sport,s.target.model)

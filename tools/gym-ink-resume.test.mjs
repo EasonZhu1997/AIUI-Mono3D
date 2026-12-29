@@ -429,6 +429,22 @@ test('a synchronous unload during cancellation retains the held position exactly
 })
 
 for(const [name,make] of [['shared',current],['legacy',legacy]]){
+  for(const source of ['key getter','HUD'])test(name+' Back during '+source+' takes precedence over the interrupted key',async t=>{
+    const storage=disk(),a=register(t,storage,make),g=await a.ready()
+    const {page,key}=a
+    if(source==='HUD')page.setData=()=>{page.setData=()=>{};key('Backspace')}
+    let prevented=false
+    page.onKeyUp({
+      get code(){if(source==='key getter')key('Backspace');return 'KeyP'},
+      preventDefault(){prevented=true}
+    })
+    const paused=g.status().paused
+    page.onUnload()
+    assert.equal(storage.files.size,0)
+    assert.equal(paused,source==='HUD')
+    assert.equal(prevented,false)
+  })
+
   test(name+' stale key getters cannot apply a shortcut to the next visit',async t=>{
     const {ready,page}=register(t,disk(),make),g=await ready()
     let cancelled=false
