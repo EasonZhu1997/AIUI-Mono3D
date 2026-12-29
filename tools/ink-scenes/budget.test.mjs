@@ -9,7 +9,7 @@ import {eyeLayout} from '../../examples/characters/misa-360/direct.js'
 import {shareMemberKeys} from '../bundle.mjs'
 import {compact,inspectPage,limit} from './codec.mjs'
 import {source} from './sources.mjs'
-import {mountPage} from './verify.mjs'
+import {mountPage,verify} from './verify.mjs'
 
 test('the optional savings goal cannot relax the required byte count or change a receiver',()=>{
   const script='const $0=[],o={count:0,stepForward(){this.count++;return this},'+
@@ -43,6 +43,35 @@ test('the copied pairs adapter loads without a key pass and still rejects oversi
     await assert.rejects(build(padded.slice(0,-1)+'走',false),/128 KiB/)
     await assert.rejects(build(input.replace('export','import "other"; export'),false),/unexpected module/)
   }
+})
+
+test('Gym Jog expands the whole actor exactly and preserves every source pose and trace',async t=>{
+  const tagged=await source('gym-jog',{measurement:{tag:'LONGSTART123456T',trace:true}})
+  const {size}=inspectPage(tagged.page,'gym-jog')
+  t.diagnostic('gym-jog '+size+' bytes, '+(limit-size)+' free')
+  // mountPage checks the two byte streams before calling WebAssembly.instantiate.
+  const epoch=1800000000000
+  const {app,ctx,host,log}=await mountPage(tagged,true,{epoch,noDataView:true})
+  try{
+    assert.equal(app.gym.stats().hz,44)
+    assert.equal(app.gym.report().assets,null)
+    host.wake(24)
+    host.wake(84001)
+    assert.equal(ctx.flushes,2)
+    const prefix='M3RG1_LONGSTART123456T '
+    assert(log.every(s=>s.startsWith(prefix)))
+    assert.deepEqual(log.map(s=>JSON.parse(s.slice(prefix.length))),[
+      ['ready',84,1,1],['start',0,epoch],
+      ['rows',0,[0,0,0,0,0,0,0,null,24000,24000,24000,24000,24000,1,0,null]],
+      ['finish',2,'complete',84001]
+    ])
+    assert(!host.raf&&!host.timer)
+  }finally{app.onUnload()}
+  const options={trace:true,double:true}
+  const proof=await verify(await source('gym-jog',options),options)
+  assert.equal(proof.checks,300)
+  assert.deepEqual(proof.angles,[0,90])
+  assert(proof.traceWindows>0)
 })
 
 for(const [name,hz] of [['eye-b',44],['eye-r2',48]]){
