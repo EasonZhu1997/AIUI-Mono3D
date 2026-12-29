@@ -4,6 +4,7 @@
 
 ## 0.21.0 · 2026-12-29
 
+- La fermeture d’une scène détache le personnage et les commandes avant tout rappel pendant la désinscription. Les pages de débogage Ink réutilisent les noms de propriétés répétés et respectent la limite de 128 Kio en UTF-8.
 - Avant le premier test complet, exécutez `npm run setup:tests`. Le nouveau [test de compatibilité](docs/COMPATIBILITY.md) charge le catalogue de la version v0.16.1 et vérifie les personnages et chaque pose en lecture intégrale et par segments.
 
 ## 0.20.0 · 2026-12-27
