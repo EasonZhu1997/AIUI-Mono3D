@@ -12,7 +12,7 @@ import {starterInk} from '../starter-projects.mjs'
 import {hash,inspectPage,limit} from './codec.mjs'
 import {source,targets} from './sources.mjs'
 
-const {values:{all}}=parseArgs({options:{all:{type:'boolean',default:false}}})
+const {values:{all,layers}}=parseArgs({options:{all:{type:'boolean'},layers:{type:'boolean'}}})
 const cwd=new URL('../../',import.meta.url)
 // Pin this CLI process to the public inputs and the standard probe template.
 // Project builds also exercise the larger opt-in gesture handler below.
@@ -95,6 +95,10 @@ for(const name of targets){
   }
 }
 
+if(layers){
+  const {checkLayerPages}=await import('../aix-layers/budget.mjs')
+  checkLayerPages(record)
+}
 const keys=Object.keys(pages)
 // A lost target or locale must not turn a partial run into a passing one.
 assert.equal(keys.filter(k=>k.startsWith('project/')).length,all?42:22,'project page count')

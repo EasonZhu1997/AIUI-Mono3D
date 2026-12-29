@@ -20,6 +20,7 @@ export function inspectProject(dir,plan,wire){
   const manifest=json(join(path,'manifest.json'))
   const expected=catalog(plan,wire)
   const source=readFileSync(join(dir,'pages/index/index.ink'),'utf8')
+  assert(Buffer.byteLength(source)<=131072,'Layered Ink exceeds 128 KiB')
   const script=source.match(/<script setup>([\s\S]*?)<\/script>/)[1]
   const {body}=parseJS(script,plan.profile)
   function declaration(name){
@@ -43,7 +44,7 @@ export function inspectProject(dir,plan,wire){
     const offset=layered.indexOf('function actionSource(')
     assert(anchor&&offset>=0&&anchor.start>=offset&&script.startsWith(layered,anchor.start-offset),'Gym action source')
   }else{
-    assert(slice(declaration('loadBank'))===bankLoader(!!manifest.runtime,network),'Action loader')
+    assert(slice(declaration('loadBank'))===bankLoader(!!manifest.runtime,network,plan.profile),'Action loader')
   }
   if(manifest.runtime){
     assert.notEqual(plan.kind,'gym')
