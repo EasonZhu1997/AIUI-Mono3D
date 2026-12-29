@@ -4,6 +4,7 @@
 
 ## 0.21.0 · 2026-12-29
 
+- Les versions de diffusion peuvent reprendre [les identifiants de la v0.16.1](docs/RELEASE.fr.md) à profil et langue identiques. Les builds ordinaires gardent des identifiants distincts. Vérifiez les données conservées après installation.
 - L’étalonnage 3DoF et la durée du regard utilisent de nouvelles mesures valides. Avec `dwellConfirm:false`, visez puis confirmez manuellement. Les commandes manuelles restent disponibles en cas de perte du suivi.
 - [Comparez les envois terminés, les changements de pose et les présentations de la couche](tools/rg-trace/SAME-WINDOW.md) sur un intervalle commun. Les minima par seconde fixe, par pas de 10 ms et par fenêtre glissante exacte restent distincts. Les correspondances temporelles ou les poses manquantes restent inconnues.
 - La fermeture d’une scène détache le personnage et les commandes avant tout rappel pendant la désinscription. Les pages de débogage Ink réutilisent les noms de propriétés répétés et respectent la limite de 128 Kio en UTF-8.

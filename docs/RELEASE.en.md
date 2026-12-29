@@ -65,6 +65,12 @@ Keep the source entry beside five gym-*.js files and gym-engine.js.map. Release 
 
 Expect 8 profiles × 4 languages, 32 AIX packages, 4 standalone web pages, projects, motion chunks and `AIX.json`. Verify empty `aix check` diagnostics in `checks/`, package readback, `aix/SHA256SUMS` and asset permissions. Repackaging may change UUIDs. On failure verify the CLI, Reader and language, then retry in a new directory.
 
+### Preserve the published app identities
+
+A normal local build gives each new project its own identity. For public Mono3D updates only, save [v0.16.1 AIX.json](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/AIX.json) unchanged as `$out/v0.16.1-AIX.json`. Its SHA-256 must be `3aea10c1ca14cd7e4a4c05260118538851011d0f99bd6ec488596a85cdacb8ac`. Use the same new directory for both `dist:local` commands above. Insert `--identity-from "$out/v0.16.1-AIX.json"` between `all` and `--no-preview` in both commands. Keep `--check` last on the second command.
+
+The tool validates the full manifest before reusing `agent.id` for the same filename, language, profile and kernel. Verify the new version, internal UUID, package ID and digest separately. Packing and Reader checks verify the identity in the package. State retention after an installed upgrade requires a separate device test.
+
 ## Local reports and replay
 
 Append `-- --help` to any of the four commands. Use a fresh `reports/` under the temporary directory to keep the repository index intact. Run benchmarks serially on an idle host. They execute code from the trusted local baseline you supply. Use `--check` for read-only archive verification. Supply the historical capture label explicitly. The date, CPU and OS identify the analysis host.

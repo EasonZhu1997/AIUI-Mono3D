@@ -4,6 +4,7 @@
 
 ## 0.21.0 · 2026-12-29
 
+- Release builders can preserve [v0.16.1 app identities](docs/RELEASE.en.md) for matching profiles and languages. Regular builds keep independent identities. Check saved state after installation.
 - 3DoF calibration and gaze dwell use fresh readings. Set `dwellConfirm:false` to aim and confirm manually. Manual controls remain available after tracking loss.
 - [Compare submissions, pose changes and layer events](tools/rg-trace/SAME-WINDOW.md) over a common interval. Fixed seconds, a 10 ms grid and exact sliding windows are reported separately. Missing clock anchors and pose associations remain unknown.
 - Disposing a scene now detaches the actor and input before the host can call back during unsubscription. Ink debug pages share repeated property names and still enforce the 128 KiB limit in UTF-8.

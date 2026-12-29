@@ -6,6 +6,7 @@ import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {indexReports,metadata} from './report-index.mjs'
 import {languages,readProfiles} from './profiles.mjs'
+import {identitySha256} from './dist-identity.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const read=file=>readFileSync(resolve(root,file),'utf8')
@@ -164,6 +165,7 @@ test('all four build guides share executable starter, validation and local packa
       'npm run inspect:all','npm run trace:analyze','npm run bench:all','--help','--report','--sample','--misa',
       'node tools/create-starters.mjs','node tools/check-starters.mjs','node tools/perf-trend.mjs',
       '--projects','projects/cube','agent.json','app.json','node tools/check-starter-projects.mjs','--pack',
+      '--identity-from "$out/v0.16.1-AIX.json"',identitySha256,'agent.id','/releases/download/v0.16.1/AIX.json',
       'node tools/report-index.mjs --check','GYM-STATS'+suffix+'.md'])
       assert.ok(doc.includes(key),file+' → '+key)
     const shell=[...doc.matchAll(/```sh\n([\s\S]*?)\n```/g)].map(m=>m[1])

@@ -65,6 +65,12 @@ node tools/check-gym-offline.mjs --single "$out/dist/web/Misa-Gym.html"
 
 应有 8 个配置 × 4 种语言，共 32 个 AIX、4 个独立网页、工程、动作分片和 `AIX.json`。逐份检查 `checks/` 中的 `aix check` 诊断为空，核对回读、`aix/SHA256SUMS` 和素材权限。重打包后 UUID 可能变化。失败时检查 CLI、Reader 和语言，换新目录复跑。
 
+### 保留已发布的应用身份
+
+普通本地构建会为新工程单独生成身份。仅维护 Mono3D 公开版时，把 [v0.16.1 AIX.json](https://github.com/EasonZhu1997/AIUI-Mono3D/releases/download/v0.16.1/AIX.json) 原样保存到 `$out/v0.16.1-AIX.json`，文件的 SHA-256 应为 `3aea10c1ca14cd7e4a4c05260118538851011d0f99bd6ec488596a85cdacb8ac`。不要重排或重新保存 JSON。将上面的两条 `dist:local` 命令都改用同一个新目录，并在 `all` 和 `--no-preview` 之间加入 `--identity-from "$out/v0.16.1-AIX.json"`。第二条仍以 `--check` 结尾。
+
+工具会校验整份旧清单，为同名、同语言、同配置和同内核的工程沿用原有的 `agent.id`。新包的版本、内部 UUID、包 ID 和摘要另行核对。封装与 Reader 回读只能验证包内身份。升级安装后能否保留实际状态，需要另做设备测试。
+
 ## 本地报告与复算
 
 四个命令都可加 `-- --help`。下面把输出放在本次临时目录的 `reports/`，不会写入仓库的报告索引。必须使用可信的本地基线，基准会执行其中的代码。请串行计时，使用独立空闲的主机。用 `--check` 可以只读核验归档。历史记录的来源由调用方标注，报告日期、CPU 和系统标识的是本次复算主机。
