@@ -552,10 +552,6 @@ export class DirectMisa extends Misa360 {
       return true
     }
     this.prev=null
-    if(offset&&(!this.narrow||(this.liveCrop&&!this.retained))){
-      clear.call(ctx,0,0,480,352)
-      if(token!==this.epoch)return false
-    }
     const pic=offset?this.bandPic??ctx.createImageData(eyeBand.w,eyeBand.h):
       this.fullPic??ctx.createImageData(480,352)
     if(token!==this.epoch)return false
@@ -575,6 +571,10 @@ export class DirectMisa extends Misa360 {
       copy.call(data,this.pixels)
     }
     if(token!==this.epoch)return false
+    if(offset&&(!this.narrow||(this.liveCrop&&!this.retained))){
+      clear.call(ctx,0,0,480,352)
+      if(token!==this.epoch)return false
+    }
     if(!directPut(this,token,ctx,pic,offset?eyeBand.x:0,0))return false
     const consumed=this.delayed||pic.data.byteLength===0
     if(token!==this.epoch)return false

@@ -210,6 +210,7 @@ for(const trace of [false,true])test('B interrupted allocation cannot flush or r
   }
   host.wake()
   assert.equal(traffic.puts,0)
+  assert.equal(traffic.clears,0)
   assert.equal(traffic.flushes,0)
   assert.equal(page.loop.stats().detail.discarded,1)
   if(trace)assert.equal(page.trace.snapshot().submits,0)
@@ -221,6 +222,28 @@ for(const trace of [false,true])test('B interrupted allocation cannot flush or r
   const ref=new Misa360(eyeKernel('misa-eye-v3'))
   assert(view(ctx.pixels).equals(view(ref.frame(0,page.previous,0,0,1.025))))
   assert.equal(page.loop.stats().lastError,null)
+})
+
+for(const profile of ['r2','b'])test(profile+' keeps the last animation image when the pause upload is interrupted',async t=>{
+  const {page,ctx,host,traffic}=await mount(t,profile)
+  host.wake()
+  const held=Buffer.from(ctx.pixels),clears=traffic.clears,make=ctx.createImageData
+  ctx.createImageData=(...args)=>{
+    ctx.createImageData=make
+    page.onMemoryWarning()
+    return make(...args)
+  }
+  page.onKeyUp({code:'KeyP'})
+  assert(page.paused&&!host.timer&&!host.raf)
+  assert.equal(page.loop.stats().detail.discarded,1)
+  assert.equal(traffic.puts,1)
+  assert.equal(traffic.flushes,1)
+  assert.equal(traffic.clears,clears)
+  assert(view(ctx.pixels).equals(held))
+  page.onKeyUp({code:'ArrowRight'})
+  const ref=new Misa360(eyeKernel('misa-eye-v3'))
+  assert(view(ctx.pixels).equals(view(ref.frame(0,0,Math.PI/4,0,profile==='b'?1.025:.95))))
+  assert.equal(traffic.flushes,2)
 })
 
 for(const raf of [false,true])test('Tai Chi pause, restore and camera each submit a single full image, RAF='+raf,async t=>{
