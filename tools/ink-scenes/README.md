@@ -4,6 +4,8 @@
 
 ## 从仓库根目录运行
 
+单独检查暂停、清屏、恢复与正常返回可使用 [R2 画布诊断页](direct-recovery.md)。[实验转向构建](../../examples/characters/misa-eye-v3/TURN.md)提供 R2 和 stock 的同壳对照，默认入口仍用原版内核。
+
 建议在 Node 24 使用本目录单独锁定的构建依赖。离线演示和 AIX 正常构建不依赖它们。首次安装可以改用已预热的 npm 缓存。
 
 ```sh
