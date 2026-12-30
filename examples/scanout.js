@@ -69,13 +69,15 @@ export function scanout(ctx,{host,exclusive,retained,synchronous,valid=()=>true}
       try{
         if(!current(token))return false
         put.call(ctx,frame,0,top)
-        if(!current(token)){clean=false;return false}
+        if(!current(token)){clean=false;lastRows=null;return false}
         submit?.()
       }catch(error){
         if(token===epoch&&(top||banded)){blocked=true;short=null;bands.clear()}
+        else if(token!==epoch){clean=false;lastRows=null}
         throw error
       }
-      if(token!==epoch){clean=false;return false}
+      // A re-entrant write may have recorded its own rows while this frame was being copied.
+      if(token!==epoch){clean=false;lastRows=null;return false}
       if(!pending){
         if(banded){
           bands.set(height,frame)

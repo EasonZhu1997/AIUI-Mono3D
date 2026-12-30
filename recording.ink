@@ -171,6 +171,9 @@ class Mono3D{
     this.scale=0
     this.poseDraw=draw
     this.poseScale=scale
+    // A 1x pass (or a cache hit that restores the shared depth planes) writes memory
+    // the 2x row tracking knows nothing about; the next 2x begin() must clear fully.
+    if(scale===1)this.known=false
     try{
       const samples=scale===2&&options?.cacheSamples===true
       if(samples)this.known=false
@@ -986,13 +989,15 @@ function scanout(ctx,{host,exclusive,retained,synchronous,valid=()=>true}={},ins
       try{
         if(!current(token))return false
         put.call(ctx,frame,0,top)
-        if(!current(token)){clean=false;return false}
+        if(!current(token)){clean=false;lastRows=null;return false}
         submit?.()
       }catch(error){
         if(token===epoch&&(top||banded)){blocked=true;short=null;bands.clear()}
+        else if(token!==epoch){clean=false;lastRows=null}
         throw error
       }
-      if(token!==epoch){clean=false;return false}
+      // A re-entrant write may have recorded its own rows while this frame was being copied.
+      if(token!==epoch){clean=false;lastRows=null;return false}
       if(!pending){
         if(banded){
           bands.set(height,frame)

@@ -223,6 +223,9 @@ class Mono3D{
     this.scale=0
     this.poseDraw=draw
     this.poseScale=scale
+    // A 1x pass (or a cache hit that restores the shared depth planes) writes memory
+    // the 2x row tracking knows nothing about; the next 2x begin() must clear fully.
+    if(scale===1)this.known=false
     try{
       const samples=scale===2&&options?.cacheSamples===true
       if(samples)this.known=false

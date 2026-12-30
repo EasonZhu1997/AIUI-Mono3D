@@ -109,3 +109,28 @@ test('default renderers are unchanged by the option',async()=>{
   draw(r,mesh(rng(3),5),transform(0,0,-3,0,0,0))
   assert.equal(r.fillBytes,0)
 })
+
+// Review finding (aa74460): a 1x pass or a 1x cache hit between two 2x frames wrote the shared
+// depth planes without the 2x row tracking noticing, so the next 2x frame was not fully cleared.
+test('2x after a 1x cache hit clears fully and matches the full-clear path',async()=>{
+  const {RasterCache}=await import('../lib/raster-cache.js')
+  async function run(box){
+    const memory=new WebAssembly.Memory({initial:70,maximum:71})
+    const r=await loadMono3D(kernel,memory,65536,65536+workBytes(2))
+    const cache=new RasterCache(),frame={serial:0,poseKey:Uint8Array.of(42)}
+    const state={camera:[0,1,2],geometry:1,material:1,lighting:1,depthState:1,generation:1}
+    if(box)r.boxClear(true)
+    const triangle=(renderer,m=transform())=>{
+      new Uint16Array(memory.buffer,8192,3).set([0,1,2])
+      new Float32Array(memory.buffer,4096,12).set([-.5,-.25,-2,211,.5,-.25,-2,211,0,.35,-2,211])
+      renderer.draw({vertices:4096,indices:8192,count:3,length:3},m,500)
+    }
+    r.renderPose(cache,frame,state,triangle)
+    r.begin(2);r.finish()
+    assert.equal(r.renderPose(cache,frame,state,triangle).hit,true)
+    r.begin(2);triangle(r,transform(-.5,.55,-.2));r.finish()
+    return Buffer.from(r.pixels)
+  }
+  const reference=await run(false),boxed=await run(true)
+  assert(reference.equals(boxed))
+})
