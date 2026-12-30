@@ -153,6 +153,7 @@ async function eyePage(profile,{measurement}={}){
   if(shell?.angleStep)page=change(page,'/* STEP */1',String(shell.angleStep))
   if(shell?.dutyLimit)page=change(page,'zoom:1.025,hz:44,','zoom:1.025,hz:44,dutyLimit:'+shell.dutyLimit+',')
   if(shell?.borrow)page=change(page,'/* SURFACE */','surface:borrowSurface({exclusive:true}),')
+  if(shell?.turnHz)page=change(page,'zoom:1.025,hz:44,','zoom:1.025,hz:44,turnHz:'+shell.turnHz+',')
   // A single-action measurement must never read the eight-action player's cursor.
   if(!originalTemplate){
     page=change(page,'createPlaybackCheckpoint(wx,{profile:/* RESUME */null','createPlaybackCheckpoint(null,{profile:"debug-jog"')

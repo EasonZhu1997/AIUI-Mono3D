@@ -3,7 +3,8 @@
 // tools/turn-page.mjs. Order A,B,B,A so slow drift cancels. Never install
 // these on a worn device; they are measurement pages (debugOnly).
 // node tools/shell-pages.mjs NEW_DIR eye-r2|eye-stock|cube-2x SWITCH [FIRST=61]
-//   SWITCH: angle-step=5 | duty-limit=0.8 | borrow | box (cube-2x only)
+//   SWITCH: angle-step=5 | duty-limit=0.8 | borrow | turn-hz=30 | box (cube-2x only)
+//   HZ: 44 (default) or 48, the B21 reference rate (eye pages only)
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -17,19 +18,21 @@ export function shellOptions(spec){
   if(key==='duty-limit'&&+value>=.2&&+value<=1)return {dutyLimit:+value}
   if(key==='borrow'&&value===undefined)return {borrow:true}
   if(key==='box'&&value===undefined)return {box:true}
+  if(key==='turn-hz'&&[20,24,30].includes(+value))return {turnHz:+value}
   throw RangeError('Unsupported shell switch '+spec)
 }
 
-export async function shellPair(name,spec,first=61,trace=false){
+export async function shellPair(name,spec,first=61,trace=false,hz=44){
   const shell=shellOptions(spec)
   if(shell.box&&name!=='cube-2x'||!shell.box&&name.startsWith('cube-')||!['eye-r2','eye-stock','cube-2x'].includes(name))
     throw RangeError('Switch does not apply to '+name)
   if(!Number.isInteger(first)||first<1||first>9996)throw RangeError('Invalid first sequence')
-  const id=name.replace('-','').toUpperCase().slice(0,6)
+  if(hz!==44&&!(hz===48&&name.startsWith('eye-')))throw RangeError('Unsupported rate')
+  const id=name.replace('-','').toUpperCase().slice(0,6)+(hz===48?'48':'')
   const arms=['A','B','B','A'],files=new Map(),pages={}
   for(const [i,arm] of arms.entries()){
     const tag=id+arm+(first+i)
-    const measurement={tag,trace,...arm==='B'&&{shell}}
+    const measurement={tag,trace,...hz===48&&{reference48:true},...arm==='B'&&{shell}}
     const {page}=await source(name,{measurement})
     const key=arm+'/'+tag+'.ink'
     files.set(key,page)
@@ -44,10 +47,10 @@ export async function shellPair(name,spec,first=61,trace=false){
 }
 
 async function main(){
-  const [out,name,spec,first='61',...extra]=process.argv.slice(2)
-  if(!out||!name||!spec||extra.length)throw Error('node tools/shell-pages.mjs NEW_DIR eye-r2|eye-stock|cube-2x SWITCH [FIRST]')
-  const {files,pages}=await shellPair(name,spec,Number(first))
-  const manifest={debugOnly:true,limit,name,switch:spec,columns:'see tools/ink-scenes/rg1-probe.mjs',pages}
+  const [out,name,spec,first='61',hz='44',...extra]=process.argv.slice(2)
+  if(!out||!name||!spec||extra.length)throw Error('node tools/shell-pages.mjs NEW_DIR eye-r2|eye-stock|cube-2x SWITCH [FIRST] [44|48]')
+  const {files,pages}=await shellPair(name,spec,Number(first),false,Number(hz))
+  const manifest={debugOnly:true,limit,name,switch:spec,hz:Number(hz),columns:'see tools/ink-scenes/rg1-probe.mjs',pages}
   mkdirSync(out)
   for(const arm of ['A','B'])mkdirSync(join(out,arm))
   for(const [file,body] of files)writeFileSync(join(out,file),body,{flag:'wx'})

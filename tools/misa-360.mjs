@@ -26,11 +26,16 @@ if(dutyFlag!==undefined&&!(direct&&dutyLimit>=.2&&dutyLimit<=1))
 // the copy path unless the host reports 0.22 and an ImageData view aliases.
 const borrow=extra.includes('--borrow-view')
 if(borrow&&!timed)throw RangeError('--borrow-view needs a timed eye-v3 profile')
+// Optional turn cap (Hz) for direct and timed pages. Absent means unchanged.
+const turnFlag=extra.find(a=>a.startsWith('--turn-hz='))
+const turnHz=turnFlag===undefined?null:Number(turnFlag.slice(10))
+if(turnFlag!==undefined&&!(direct&&Number.isInteger(turnHz)&&turnHz>=10&&turnHz<=40))
+  throw RangeError('--turn-hz needs a direct or timed eye-v3 profile and an integer from 10 to 40')
 const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
-if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&(a==='--trace'||a.startsWith('--duty-limit='))||timed&&(a==='--borrow-view'||a.startsWith('--angle-step='))))||new Set(extra).size!==extra.length||
+if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||timed&&(a==='--borrow-view'||a.startsWith('--angle-step='))))||new Set(extra).size!==extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--angle-step=N timed only] [--duty-limit=0.2..1] [--borrow-view timed only]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--angle-step=N timed only] [--duty-limit=0.2..1] [--borrow-view timed only] [--turn-hz=10..40]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
@@ -60,7 +65,7 @@ function trimNotes(source){
 }
 const bundle=bundleModules([...modules,'lib/playback-checkpoint.js'])
 const src=timed?trimNotes(bundle):bundle
-const duty=dutyLimit===null?'':',dutyLimit:'+dutyLimit
+const duty=(dutyLimit===null?'':',dutyLimit:'+dutyLimit)+(turnHz===null?'':',turnHz:'+turnHz+(timed?'':',turning:()=>!!this.turn'))
 const cadence0=profile==='performance'?'hz:40,performance:true,sustainedLoad:true,reuse:{limit:8388608,adaptive:true}':
   profile==='adaptive'?'hz:40,adaptive:true,reuse:true':'hz:44'
 const cadence=cadence0+(timed?duty:'')

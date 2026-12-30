@@ -1909,13 +1909,14 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
                                 onDemand=profile.onDemand??false,lowPowerHz=profile.lowPowerHz??Math.min(15,hz),
                                 sustainedLoad=profile.sustainedLoad??false,
                                 performance:policy=profile.performance??false,
-                                dutyLimit=profile.dutyLimit??null}={}){
+                                dutyLimit=profile.dutyLimit??null,turnHz=profile.turnHz??null}={}){
   if(!Number.isFinite(hz)||hz<1||hz>240||typeof draw!=='function'||
      (adaptive&&hz!==40&&hz!==30)||!Number.isFinite(phaseMs)||phaseMs<0||phaseMs>=12.5||
      !Number.isFinite(warmMs)||warmMs<0||
      typeof onDemand!=='boolean'||typeof profile!=='object'||Array.isArray(profile)||
      !Number.isFinite(lowPowerHz)||lowPowerHz<1||lowPowerHz>hz||
      [warm,onSubmit,onEnd,onHold,onReset,onError].some(fn=>fn!=null&&typeof fn!=='function')||
+     turnHz!=null&&!(turnHz>=10&&turnHz<=hz)||
      !['now','setTimeout','clearTimeout'].every(k=>typeof host[k]==='function'))
     throw RangeError('Invalid playback host, draw or rate')
   const pacer=adaptive?new FramePacer({rates:hz===40?[40,30,15]:[30,15,10],recoveryMs:1800}):null
@@ -1925,7 +1926,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   const budget=createPerformanceBudget(policy,hz,lowPowerHz)
   const settings=Object.freeze({adaptive,hz,phaseMs,warmMs,onDemand,lowPowerHz,
     ...(budget&&{performance:budget.settings}),
-    ...(duty&&{dutyLimit}),
+    ...(duty&&{dutyLimit}),...(turnHz&&{turnHz}),
     ...(load&&{sustainedLoad:load.settings})})
   const tracked=Object.isFrozen(profile)&&profile.width===480&&profile.height===352&&
     typeof profile.character==='string'
@@ -1937,7 +1938,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   let lowPower=false,powerHint=false,capped=false,limitedRate=lowPowerHz,idle=false,single=false,priorMs=0
   let lastStart=null,powerStart=0,powerTick=0,powerDue=-Infinity,dirty=false
   let lastCommit=null,returns=null,oldest=0
-  let draws=0,submissions=0,unchanged=0,skipped=0,lookups=0,hits=0,warms=0,lastDrawMs=null
+  let draws=0,submissions=0,unchanged=0,skipped=0,lookups=0,hits=0,warms=0,lastDrawMs=null,turnFrames=0
 
   const owner=()=>epoch
   const clock=createLoopClock(host,owner)
@@ -2159,6 +2160,8 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
       phase='continuous'
       moving=typeof continuous==='function'?continuous(frame):continuous
       if(token!==epoch)return
+      // Optional turn cap: a moving view (e.g. a yaw turn) runs at turnHz.
+      if(turnHz&&moving&&!capped&&turnHz<rate)frame.hz=turnHz
       // A cut may change the camera while retaining the same pose.
       repeat=!retry&&!frame.from&&!moving&&lastDraw?.segment===frame.segment&&
         samePose(previous,frame.poseKey)
@@ -2280,7 +2283,8 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if((frame.ended&&!retry)||sleep)
       return finishFrame(frame,token,now,submittedBefore,errorsBefore,sleep)
     let next=deadline(frame,now,origin,rescued,moving,repeat)
-    const pacing=pacer&&!capped&&!retry&&(!force||pacer.last==null)
+    const turning=turnHz&&moving&&!capped&&!retry&&turnHz<rate
+    const pacing=pacer&&!capped&&!retry&&!turning&&(!force||pacer.last==null)
     let position,fps,serial
     if(pacing){
       const {clip,row}=frame
@@ -2315,6 +2319,11 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if((load||budget)&&account(now,previousTime,submissions!==submittedBefore,retry||faults.errors!==errorsBefore)){
       origin=now
       next=deadline(frame,now,origin,rescued,moving,repeat)
+    }
+    if(turning){
+      const tp=1000/turnHz,at=Math.max(now-tp*.45,origin)+tp
+      if(at>next)next=at
+      turnFrames++
     }
     if(duty&&!retry){
       // The whole turn counts: sample, draw, upload, submit and the page callback.
@@ -2433,7 +2442,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     const {errors,lastError,lastErrorPhase,stoppedByError,failures}=faults
     const snapshot={state,visible,paused,idle:state==='idle',hz:rate,profile:settings,lowPower,
       ...(load&&{load:load.stats()}),
-      ...(duty&&{duty:duty.stats()}),
+      ...(duty&&{duty:duty.stats()}),...(turnHz&&{turn:{hz:turnHz,frames:turnFrames}}),
       ...(budget&&{performance:budget.stats()}),
       elapsedMs,runtimeMs:priorMs+elapsedMs,draws,submissions,unchanged,skipped,warms,
       hits,lookups,hitRate:lookups?hits/lookups:null,lastDrawMs,
