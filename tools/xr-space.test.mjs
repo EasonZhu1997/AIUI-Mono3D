@@ -43,6 +43,10 @@ test('support probe reports modes and never throws',async()=>{
   assert.equal((await spaceSupport({xr:{requestSession(){}}})).reason,'unprobed')
   const throwing={get xr(){throw Error('no')}}
   assert.equal((await spaceSupport(throwing)).available,false)
+  const unavailable={xr:{get requestSession(){throw Error('unavailable')}}}
+  assert.equal((await spaceSupport(unavailable)).available,false)
+  assert.equal(await createSpaceSession({navigator:unavailable}).enter(),false)
+  assert.equal((await spaceSupport({xr:{requestSession(){},get isSessionSupported(){throw Error('denied')}}})).available,false)
 })
 
 test('enter attaches the page layer; end event clears state, including system Back',async()=>{
@@ -332,6 +336,7 @@ test('a rejected end() keeps the session active and retryable; the error has pha
   assert.deepEqual([c.state,c.session,errors,s.count('end')],['active',s,[['InvalidStateError','exit']],1])
   assert.equal(await c.exit(),true)
   assert.deepEqual([c.state,s.ends,s.count('end'),ended],['idle',2,0,[s]])
+  assert.equal(c.error,null)
   assert.equal(await c.exit(),false)
 })
 
@@ -354,11 +359,47 @@ test('unload during a failing end() never revives the session or reports after d
   const exit=c.exit()
   const unload=c.dispose()
   gate.resolve()
-  assert.equal(await exit,true)
+  assert.equal(await exit,false,'unload does not prove the rejected host end succeeded')
   await unload
   assert.deepEqual([c.state,errors.length,s.count('end')],['idle',0,0])
+  assert.equal(s.ends,1,'dispose shares the pending end')
   assert.deepEqual(changes,['entering','active','ending','idle'])
   assert.equal(await c.enter(),false)
+})
+
+test('an old end promise cannot clear the pending exit of a newer session',async()=>{
+  const a=new HostSession(),b=new HostSession(),old=pending(),next=pending()
+  a.end=()=>{a.ends++;return old.promise}
+  b.end=()=>{b.ends++;return next.promise}
+  const c=createSpaceSession({navigator:host(a,b)})
+  await c.enter()
+  const first=c.exit()
+  a.dispatchEvent(new Event('end'))
+  assert.equal(await c.enter(),true)
+  const second=c.exit()
+  old.reject(Error('already ended'))
+  assert.equal(await first,true)
+  assert.equal(c.exit(),second)
+  next.resolve()
+  assert.equal(await second,true)
+  assert.deepEqual([c.state,c.error,a.ends,b.ends],['idle',null,1,1])
+})
+
+test('reentrant exit joins the same end and an ending Ring cannot still confirm',async()=>{
+  const source={},s=new HostSession({features:['rokid-ring'],sources:[source]}),gate=pending()
+  s.end=()=>{s.ends++;return gate.promise}
+  let nested,actions=0
+  const c=createSpaceSession({navigator:host(s),mode:'inline',ring:true,
+    target:{dispatch(){actions++;return true}},
+    onChange:({state})=>{if(state==='ending')nested=c.exit()}})
+  await c.enter()
+  const exit=c.exit()
+  assert.equal(nested,exit)
+  s.dispatchEvent(Object.assign(new Event('select'),{inputSource:source}))
+  assert.equal(actions,0)
+  gate.resolve()
+  assert.equal(await exit,true)
+  assert.deepEqual([s.ends,s.count('select'),s.count('end')],[1,0,0])
 })
 
 test('every path removes the end listener: event, failure, cancel and unload',async()=>{

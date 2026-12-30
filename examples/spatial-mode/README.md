@@ -7,7 +7,7 @@ node examples/spatial-mode/build.mjs ../mono3d-space zh     # 或 en
 aix pack ../mono3d-space -o ../mono3d-space.aix
 ```
 
-`app.json` 保持 `engine >=0.20.0`。页面只在能力探测通过后显示「进入空间」，旧宿主上看不到入口，`onRingEvent` 也不会被调用，画面与 v0.21 示例相同。
+`app.json` 保持 `engine >=0.20.0`。页面先启动普通绘制，探测到支持 `immersive-ar` 后再显示「进入空间」。旧宿主或探测尚未完成时，仍可使用转动和头动开关。
 
 ## 三种视图
 
@@ -30,7 +30,7 @@ aix pack ../mono3d-space -o ../mono3d-space.aix
 - **进入失败**（拒绝、不支持、图层失败）：结束已经拿到的会话，回到普通页面，`error` 在 `idle` 通知之前写好，`onError(error, 'enter')`。
 - **退出与重复退出**：`exit()` 在 `entering` 时取消这次尝试，迟到的会话会被结束且不安装图层；在 `ending` 时返回同一个结果。`end()` 被拒绝且没有 `end` 事件时，会话回到 `active`，`onError(error, 'exit')`，可以再次退出；相机在会话真正结束（`end` 事件或 `end()` 完成）之前保持交给系统。
 - **迟到的异步结果**：被取消或已被新尝试取代的请求，无论成功还是失败，都不改状态、不写错误、不重复结束新会话。
-- **隐藏与卸载**：页面 `onHide` 时调用 `exit()`，按文档“离开 Page 会结束空间显示”处理，取消未决进入、结束活动会话；再次进入需要新的用户操作。`onUnload` 调用 `dispose()`，连同之后才返回的会话一起释放。
+- **隐藏与卸载**。页面隐藏时取消未决进入或请求结束活动会话。若紧接着卸载，`dispose()` 立即移除监听器并复用已经发出的 `end()` 请求。宿主拒绝退出且没有发出 `end` 事件时，`exit()` 返回 `false`。卸载后不会再启动相机或绘制循环。
 - 每个会话的具名 `end` 监听器和 Ring 的 `select` 监听器只移除一次。
 
 ## 和现有 3DoF 注视、校准的关系
@@ -57,4 +57,4 @@ INK_SDK=/tmp/ink022/node_modules/@yodaos-pkg/ink node examples/spatial-mode/ink-
 
 `tools/spatial-mode.test.mjs` 在 Node 中执行实际生成的页面脚本和 Wasm，用虚拟时钟、脚本化的方向传感器和假 XR 宿主覆盖进入、失败、退出、重复退出、迟到结果、隐藏、卸载、静止、恢复、Ring 和旧宿主。
 
-`ink-check.mjs` 用公开的 Ink Web SDK 0.22.1（无需登录）在隔离的无头 Chrome 中打开项目：确认页面绘制、动画在跑、没有进入按钮时仍是普通页面、Ring 的 Swipe 被页面消费而 Tap、Fist 留给平台。它不能验证 immersive-ar、页面图层、头部校正或功耗。
+`ink-check.mjs` 在隔离的无头 Chrome 中检查页面绘制和动画。Ink Web SDK 0.22.1 还检查页面处理 Swipe、保留 Tap 和 Fist 的默认行为。0.21.1 没有 Ring 接口，三项均标为 `n/a`。两版桌面环境都无法验证 immersive-ar、空间图层呈现、头部校正或眼镜功耗。

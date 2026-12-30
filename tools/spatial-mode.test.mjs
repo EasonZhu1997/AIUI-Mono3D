@@ -64,7 +64,7 @@ class XRHost extends EventTarget{
   updateRenderState(){this.renders++}
   async end(){this.ends++;if(this.endFails?.())throw Error('host end failed');this.dispatchEvent(new Event('end'))}
 }
-async function boot({xr,sensor=true,query={fps:'40'}}={}){
+async function boot({xr,sensor=true,query={fps:'40'},kernel=wasm,deferReady=false}={}){
   let now=0,seq=0
   const frames=new Map(),timers=new Map(),ctx=plane(),logs=[],sensors=[]
   class Sensor{
@@ -78,12 +78,14 @@ async function boot({xr,sensor=true,query={fps:'40'}}={}){
   const names=['wx','kernel','globalThis','performance','Date','requestAnimationFrame','cancelAnimationFrame',
     'setTimeout','clearTimeout','AbsoluteOrientationSensor','console']
   const page=new Function(...names,script)(
-    {createCanvasContext:()=>ctx},wasm,{navigator:xr===undefined?{}:{xr}},{now:()=>now},VirtualDate,
+    {createCanvasContext:()=>ctx},kernel,{navigator:xr===undefined?{}:{xr}},{now:()=>now},VirtualDate,
     f=>{frames.set(++seq,f);return seq},k=>frames.delete(k),
     (f,ms)=>{timers.set(++seq,{f,at:now+ms});return seq},k=>timers.delete(k),
     sensor?Sensor:undefined,{log:l=>logs.push(l),error:l=>logs.push('error '+l)})
   page.setData=d=>Object.assign(page.data,d)
-  page.onLoad(query);page.onShow();await page.onReady()
+  page.onLoad(query);page.onShow()
+  const ready=page.onReady()
+  if(!deferReady)await ready
   const live=()=>sensors.find(s=>s.running)
   // One display frame every 25 ms. A running sensor reports the head pose.
   const step=(n=1,yaw=()=>0)=>{
@@ -97,7 +99,7 @@ async function boot({xr,sensor=true,query={fps:'40'}}={}){
     }
   }
   const settle=async()=>{for(let i=0;i<8;i++)await Promise.resolve()}
-  return {page,ctx,logs,step,settle,sensors,live,frames,stats:()=>page.loop.stats(),flushes:()=>ctx.flushes,now:()=>now}
+  return {page,ctx,logs,step,settle,sensors,live,frames,timers,ready,stats:()=>page.loop.stats(),flushes:()=>ctx.flushes,now:()=>now}
 }
 const xrHost=session=>({isSessionSupported:async m=>m==='immersive-ar',requestSession:async()=>session})
 
@@ -122,8 +124,68 @@ test('space from the head view with the spin off draws once on entry and then sl
   t.step(1)
   assert.equal(t.flushes(),flushes+1)
   assert(t.live(),'the sensor restarts after exit')
+  t.step(20)
+  const held=t.flushes(),ticks=t.stats().ticks
+  t.step(10)
+  assert.deepEqual([t.flushes()-held,t.stats().ticks-ticks],[0,10])
+  t.step(10,ms=>ms*0.0002)
+  assert(t.flushes()>held,'a changed pose redraws after exit')
   await t.page.onUnload()
   assert.equal(s.live,0)
+})
+
+test('the fixed view sleeps in space, resumes spin there and sleeps again on stop and exit',async()=>{
+  const s=new XRHost(),t=await boot({xr:xrHost(s)})
+  t.page.toggleAnim();t.step(2)
+  const initial=t.flushes()
+  await t.page.enterSpace()
+  t.step(41)
+  assert.deepEqual([t.flushes()-initial,t.frames.size,t.page.loop.sleeping],[1,0,true])
+  t.page.toggleAnim();t.step(20)
+  assert.equal(t.flushes()-initial,21)
+  t.page.toggleAnim();t.step(21)
+  assert.deepEqual([t.flushes()-initial,t.frames.size,t.page.loop.sleeping],[22,0,true])
+  await t.page.exitSpace();t.step(10)
+  assert.deepEqual([t.flushes()-initial,t.frames.size,t.page.camera.mode],[23,0,'fixed'])
+  await t.page.onUnload()
+})
+
+test('hide followed by unload during end releases listeners, camera, timers and canvas once',async()=>{
+  const s=new XRHost(),gate=Promise.withResolvers()
+  s.end=()=>{s.ends++;return gate.promise}
+  const t=await boot({xr:xrHost(s),query:{probe:'1',fps:'40'}})
+  t.page.toggleHead();t.step(20)
+  await t.page.enterSpace()
+  t.page.onHide()
+  const unload=t.page.onUnload()
+  assert.deepEqual([s.ends,s.live,t.frames.size,t.timers.size,t.live()],[1,0,0,0,undefined])
+  gate.resolve()
+  await unload
+  t.step(100)
+  assert.deepEqual([s.ends,t.page.camera,t.page.holdCamera,t.page.ctx,t.page.paint],[1,null,null,null,null])
+})
+
+test('unload during kernel startup cannot recreate page resources',async()=>{
+  const gate=Promise.withResolvers()
+  const t=await boot({deferReady:true,kernel:{arrayBuffer:()=>gate.promise}})
+  await t.page.onUnload()
+  gate.resolve(await wasm.arrayBuffer())
+  await t.ready
+  assert.deepEqual([t.page.loop,t.page.camera,t.page.ring,t.page.paint,t.frames.size],[null,null,null,null,0])
+})
+
+test('the ordinary page can draw before a slow XR probe and stays stopped when hidden',async()=>{
+  const gate=Promise.withResolvers(),asked=Promise.withResolvers()
+  const xr={requestSession(){},isSessionSupported(){asked.resolve();return gate.promise}}
+  const t=await boot({xr,deferReady:true})
+  await asked.promise
+  t.step(2)
+  assert(t.flushes()>0)
+  t.page.onHide()
+  gate.resolve(true)
+  await t.ready
+  assert.deepEqual([t.frames.size,t.page.loop.running],[0,false])
+  await t.page.onUnload()
 })
 
 test('head view polls the sensor but rasterizes only when the view changes',async()=>{
