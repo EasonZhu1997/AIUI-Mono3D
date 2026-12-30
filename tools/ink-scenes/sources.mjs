@@ -132,6 +132,9 @@ async function eyePage(profile,{measurement}={}){
   const {original,kernel,prefix,track}=eyeSlice(profile)
   const modules=['lib/host-capabilities.js','lib/pacing.js','lib/raster-cache.js','lib/playback-metrics.js',
     'lib/playback-power.js','lib/playback-jobs.js','lib/playback-deadlines.js','lib/playback-checkpoint.js','lib/playback.js','lib/rigid-blend.js',base+'misa.js',base+'direct.js',eye+'playback.js']
+  const shell=measurement?.shell
+  // Measurement variant: the direct RAF loop schedules the same eye draw.
+  if(shell?.direct)modules.splice(modules.indexOf(eye+'playback.js'),0,'lib/rg-direct.js','lib/direct-schedule.js')
   let page=text(eye+'timed.ink.in')
   const originalTemplate=!page.includes('/* RESUME */')
   if(originalTemplate)modules.splice(modules.indexOf('lib/playback-jobs.js'),3)
@@ -149,11 +152,16 @@ async function eyePage(profile,{measurement}={}){
   page=change(page,'<image class="logo" src="/assets/icon.png"/>','')
   page=change(page,'zoom:1.025,/* CADENCE */hz:44,','yaw:'+angle+',zoom:1.025,hz:44,')
   // Optional shell switches for paired RG1 runs. Absent: the page is unchanged.
-  const shell=measurement?.shell
   if(shell?.angleStep)page=change(page,'/* STEP */1',String(shell.angleStep))
   if(shell?.dutyLimit)page=change(page,'zoom:1.025,hz:44,','zoom:1.025,hz:44,dutyLimit:'+shell.dutyLimit+',')
   if(shell?.borrow)page=change(page,'/* SURFACE */','surface:borrowSurface({exclusive:true}),')
   if(shell?.turnHz)page=change(page,'zoom:1.025,hz:44,','zoom:1.025,hz:44,turnHz:'+shell.turnHz+',')
+  if(shell?.direct){
+    page=change(page,'this.loop=createEyePlayback(ctx,(result.instance||result).exports,{',
+      'this.loop=createEyePlayback(ctx,(result.instance||result).exports,{schedule:createDirectSchedule,')
+    page=change(page,'/*M3D due*/','if(meter.due(began))return {discarded:true}')
+    page=change(page,'/*M3D submit*/','meter.submit(began,end,f.elapsedMs,f.row,r?.poseKey??f.poseKey,f.yaw,r?.hit)')
+  }
   // A single-action measurement must never read the eight-action player's cursor.
   if(!originalTemplate){
     page=change(page,'createPlaybackCheckpoint(wx,{profile:/* RESUME */null','createPlaybackCheckpoint(null,{profile:"debug-jog"')

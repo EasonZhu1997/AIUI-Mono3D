@@ -177,7 +177,7 @@ function recurs(clips,adaptive,shifted,repeat){
 // Dedicated 480 x 352 Canvas. Pass r2.wasm exports as the control, or
 // explicitly pass b.wasm for the experimental renderer. No asset loading.
 export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendWasm,
-                                             reuse=false,liveOnly=false,turnStrips=false,surface,events,...options}={}){
+                                             reuse=false,liveOnly=false,turnStrips=false,surface,events,schedule=createPlayback,...options}={}){
   camera(yaw,pitch,zoom,turn)
   if(typeof turnStrips!=='boolean')throw RangeError('Invalid turn strip mode')
   if(blendWasm?.memory===wasm.memory)throw Error('Do not share mixer memory with the source')
@@ -346,7 +346,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     if(notifying&&!disposed){invalidate();attempts=benefits=0}
     player.hide()
   }
-  const player=createPlayback({...options,continuous:moving,draw,onSubmit:mix?.onSubmit??options.onSubmit,
+  const player=schedule({...options,continuous:moving,draw,onSubmit:mix?.onSubmit??options.onSubmit,
     onReset(){
       invalidate()
       attempts=benefits=0

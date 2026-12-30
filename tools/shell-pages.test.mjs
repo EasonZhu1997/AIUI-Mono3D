@@ -41,7 +41,9 @@ test('switch parser accepts only the documented values',()=>{
   assert.deepEqual(shellOptions('duty-limit=0.8'),{dutyLimit:.8})
   assert.deepEqual(shellOptions('borrow'),{borrow:true})
   assert.deepEqual(shellOptions('box'),{box:true})
-  for(const bad of ['angle-step=7','duty-limit=0.1','duty-limit=2','borrow=1','box=1','other'])assert.throws(()=>shellOptions(bad),RangeError,bad)
+  assert.deepEqual(shellOptions('direct'),{direct:true})
+  assert.deepEqual(shellOptions('turn-hz=30'),{turnHz:30})
+  for(const bad of ['turn-hz=31','direct=1','angle-step=7','duty-limit=0.1','duty-limit=2','borrow=1','box=1','other'])assert.throws(()=>shellOptions(bad),RangeError,bad)
 })
 
 test('the A arm is exactly the existing measurement page and pairs differ only by the switch',async()=>{

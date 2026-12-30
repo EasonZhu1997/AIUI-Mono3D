@@ -3,7 +3,7 @@
 // tools/turn-page.mjs. Order A,B,B,A so slow drift cancels. Never install
 // these on a worn device; they are measurement pages (debugOnly).
 // node tools/shell-pages.mjs NEW_DIR eye-r2|eye-stock|cube-2x SWITCH [FIRST=61]
-//   SWITCH: angle-step=5 | duty-limit=0.8 | borrow | turn-hz=30 | box (cube-2x only)
+//   SWITCH: angle-step=5 | duty-limit=0.8 | borrow | turn-hz=30 | direct | box (cube-2x only)
 //   HZ: 44 (default) or 48, the B21 reference rate (eye pages only)
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
@@ -18,6 +18,7 @@ export function shellOptions(spec){
   if(key==='duty-limit'&&+value>=.2&&+value<=1)return {dutyLimit:+value}
   if(key==='borrow'&&value===undefined)return {borrow:true}
   if(key==='box'&&value===undefined)return {box:true}
+  if(key==='direct'&&value===undefined)return {direct:true}
   if(key==='turn-hz'&&[20,24,30].includes(+value))return {turnHz:+value}
   throw RangeError('Unsupported shell switch '+spec)
 }
