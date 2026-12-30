@@ -324,13 +324,27 @@ test('a probe handle of zero is cancelled and a stale callback cannot take over 
   assert.equal(t.timers.size,0)
   t.page.onShow()
   const current=t.timers.get(0).f
+  const before=t.logs.length
   stale()
   assert.equal(t.timers.get(0).f,current)
-  assert.equal(t.page.timerWakes,0)
+  assert.deepEqual([t.page.timerWakes,t.logs.length,t.timers.size],[0,before,1])
+  t.step(80)
+  assert.deepEqual([t.page.timerWakes,t.logs.length,t.timers.size],[1,before+1,1])
+  const late=t.timers.get(0).f
   await t.page.onUnload()
-  current()
+  late()
+  assert.deepEqual([t.page.timerWakes,t.timers.size,t.frames.size],[1,0,0])
+})
+
+test('without the probe the page never schedules the reporting timer',async()=>{
+  const t=await boot()
+  t.step(81)
   assert.equal(t.timers.size,0)
-  assert.equal(t.page.timerWakes,0)
+  t.page.onHide();t.page.onShow()
+  t.step(81)
+  assert.deepEqual([t.timers.size,t.page.timerWakes,t.logs.length],[0,0,0])
+  await t.page.onUnload()
+  assert.equal(t.timers.size,0)
 })
 
 test('probe=1 reports drawing wakes and its own timer wakes separately',async()=>{
