@@ -11,6 +11,51 @@ import {tmpdir} from 'node:os'
 export const CHROME=process.env.CHROME_BIN||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const mime={'.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json','.html':'text/html'}
 
+// Serialized into the desktop host only. InkView can release its capability
+// bridge before onUnload runs. The owner of the mock must also stop it.
+export function syntheticOrientation(host,mode,stats){
+  let active,dead=false
+  function clear(){
+    if(!active)return
+    const {activation,interval}=active
+    active=null
+    host.clearTimeout(activation)
+    host.clearInterval(interval)
+  }
+  function dispose(){
+    if(dead)return
+    dead=true
+    if(active)stats.hostStops++
+    clear()
+    for(const name of events)host.removeEventListener(name,dispose)
+  }
+  const events=['pagehide','error','unhandledrejection']
+  for(const name of events)host.addEventListener(name,dispose)
+  const capability={
+    start({targetId,sessionId}){
+      if(dead)return
+      clear()
+      stats.starts++
+      const start=host.performance.now(),ticket=active={}
+      const send=(type,data)=>{
+        if(active!==ticket)return
+        host.view.hostCapabilitiesTarget.dispatchEvent(new CustomEvent('absoluteOrientation.'+type,
+          {detail:{targetId,sessionId,...data}}))
+      }
+      ticket.activation=host.setTimeout(()=>send('activate'),0)
+      ticket.interval=host.setInterval(()=>{
+        if(active!==ticket)return
+        const timestamp=host.performance.now(),ms=timestamp-start
+        const a=mode==='turn'&&ms>3000?(ms-3000)/1000*12*Math.PI/180:0
+        stats.readings++
+        send('reading',{timestamp,x:0,y:Math.sin(a),z:0,w:Math.cos(a)})
+      },16)
+    },
+    stop(){clear();stats.stops++}
+  }
+  return {capability,dispose}
+}
+
 // Host page. The virtual clock replaces performance.now and Date.now before
 // the SDK loads; the Ink 0.21/0.22 Web runtime reads both for page time and
 // for page timers, so freezing it holds the page at one instant.
@@ -20,7 +65,7 @@ export function hostPage({fps=60,autoRender=true}={}){
 window.__clock={get frozen(){return frozen},freeze(){if(!frozen){at=real()-shift;frozen=true}},thaw(){if(frozen){shift=real()-at;frozen=false}},
   step(ms){if(frozen)at+=ms},now:()=>performance.now()}
 performance.now=()=>frozen?at:real()-shift;Date.now=()=>Math.round(E+performance.now())
-// Time every display callback the SDK schedules (one Ink frame each).
+// Time SDK callbacks. These are not measurements of display presentation.
 const raf=window.requestAnimationFrame.bind(window)
 window.__frames=[];window.__frameLog=false
 window.requestAnimationFrame=fn=>raf(t=>{const s=real();fn(t);const d=real()-s;if(window.__frameLog)window.__frames.push(d)})
@@ -41,29 +86,24 @@ if(m.XRBackend&&m.XRProvider){
 // Optional synthetic AbsoluteOrientationSensor: sensor=still|turn (60 Hz;
 // turn = 24 deg/s yaw after 3 s of stillness for calibration).
 const sensorMode=q.get('sensor'),caps={...(xr?{xr}:{})}
-window.__sensor={starts:0,readings:0}
-if(sensorMode){
-  caps.absoluteOrientation={
-    start(req){
-      __sensor.starts++
-      const t=()=>window.view.hostCapabilitiesTarget,start=performance.now()
-      clearInterval(__sensor.iv)
-      setTimeout(()=>t().dispatchEvent(new CustomEvent('absoluteOrientation.activate',{detail:{targetId:req.targetId,sessionId:req.sessionId}})),0)
-      __sensor.iv=setInterval(()=>{
-        const ms=performance.now()-start,a=sensorMode==='turn'&&ms>3000?(ms-3000)/1000*12*Math.PI/180:0
-        __sensor.readings++
-        t().dispatchEvent(new CustomEvent('absoluteOrientation.reading',{detail:{targetId:req.targetId,sessionId:req.sessionId,timestamp:performance.now(),x:0,y:Math.sin(a),z:0,w:Math.cos(a)}}))
-      },16)
-    },
-    stop(){clearInterval(__sensor.iv);__sensor.stops=(__sensor.stops||0)+1}
-  }
+window.__sensor={starts:0,readings:0,stops:0,hostStops:0}
+const source=sensorMode?(${syntheticOrientation})(window,sensorMode,__sensor):null
+if(source){
+  caps.absoluteOrientation=source.capability
+  window.__stopSensor=source.dispose
 }
+try{
 const view=await m.createInkView({width:480,height:352,scaleFactor:1,canvas:document.getElementById('c'),appFps:${fps},
   autoRender:${autoRender},hostCapabilities:caps})
 window.view=view
+if(source){
+  const destroy=view.destroy.bind(view)
+  view.destroy=(...args)=>{try{return destroy(...args)}finally{source.dispose()}}
+}
 view.focus?.()
 view.openBundle({appId:'develop.test.m3d',files,query:q.get('query')?JSON.parse(q.get('query')):null})
 window.ready=true
+}catch(error){source?.dispose();throw error}
 </script>`
 }
 
@@ -138,6 +178,7 @@ export async function launch(){
       }
       return {call,ev,console,network,exceptions,targetId,browserContextId,
         async close(){events.off('Runtime.consoleAPICalled',onC);events.off('Runtime.exceptionThrown',onE);events.off('Network.requestWillBeSent',onN)
+          if(new URL(url).searchParams.get('sensor'))try{await ev('window.__stopSensor?.()')}catch{}
           try{await send('Target.closeTarget',{targetId})}catch{}
           try{await send('Target.disposeBrowserContext',{browserContextId})}catch{}}}
     },
