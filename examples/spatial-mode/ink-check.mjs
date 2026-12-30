@@ -1,5 +1,6 @@
 // Desktop check of an Ink project in the public Ink Web SDK 0.22 runtime
-// (@yodaos-pkg/ink, Apache-2.0 on npm, no login). Headless Chrome with a
+// (@yodaos-pkg/ink, Apache-2.0 on npm, no login). Ink Web 0.21 also runs it;
+// it has no Ring host API, so the Ring checks report 'n/a'. Headless Chrome with a
 // throw-away profile; every non-loopback host name fails to resolve.
 // Usage: INK_SDK=/path/to/node_modules/@yodaos-pkg/ink \
 //   node examples/spatial-mode/ink-check.mjs <project dir> [--shots dir]
@@ -26,14 +27,19 @@ const bundle=resolve(dir),list=[]
 ;(function walk(d,p=''){for(const n of readdirSync(d)){const f=join(d,n);statSync(f).isDirectory()?walk(f,p+n+'/'):list.push(p+n)}})(bundle)
 const page=`<!doctype html><meta charset=utf-8><body style="margin:0;background:#000"><canvas id=c width=480 height=352></canvas>
 <script type=module>
-import {createInkView,XRBackend,XRProvider} from '/sdk/index.js'
+import * as ink from '/sdk/index.js'
 const files={}
 for(const n of await (await fetch('/bundle/list.json')).json())files[n]=new Uint8Array(await (await fetch('/bundle/'+n)).arrayBuffer())
-const backend=new XRBackend()
-const xr=new XRProvider({backend,authorizeSession:async()=>({granted:true,sourceIds:null})})
-window.ring=backend.addInputSource({interactionProfile:'/interaction_profiles/rokid/ring'})
-backend.setPrimaryInputSource(window.ring)
-const view=await createInkView({width:480,height:352,scaleFactor:1,canvas:document.getElementById('c'),appFps:60,hostCapabilities:{xr}})
+// Ink Web 0.21 has no XR host API: no Ring source, the page sees no navigator.xr.
+const hostCapabilities={}
+window.ring=null
+if(ink.XRBackend&&ink.XRProvider){
+  const backend=new ink.XRBackend()
+  hostCapabilities.xr=new ink.XRProvider({backend,authorizeSession:async()=>({granted:true,sourceIds:null})})
+  window.ring=backend.addInputSource({interactionProfile:'/interaction_profiles/rokid/ring'})
+  backend.setPrimaryInputSource(window.ring)
+}
+const view=await ink.createInkView({width:480,height:352,scaleFactor:1,canvas:document.getElementById('c'),appFps:60,hostCapabilities})
 view.openBundle({appId:'develop.test.spatial',files})
 window.ready=true
 </script>`
@@ -99,17 +105,21 @@ try{
   const first=await sample();await shot('1-fixed')
   await wait(400)
   const second=await sample()
-  const tap=await ev(`ring.dispatchRingGesture({code:'Tap'})`)
-  const fist=await ev(`ring.dispatchRingGesture({code:'Fist'})`)
-  const swipe=await ev(`ring.dispatchRingGesture({code:'Swipe',parameters:{direction:'right'}})`)
+  const hasRing=await ev('window.ring!==null')
+  const gesture=g=>hasRing?ev('ring.dispatchRingGesture('+JSON.stringify(g)+')'):null
+  const tap=await gesture({code:'Tap'})
+  const fist=await gesture({code:'Fist'})
+  const swipe=await gesture({code:'Swipe',parameters:{direction:'right'}})
   await wait(600);await shot('2-after-swipe')
   const third=await sample()
+  // Without a Ring API (Ink Web 0.21) the three Ring checks are 'n/a'.
+  const na=v=>hasRing?v:'n/a'
   result={painted:first.green>2000,animating:first.hash!==second.hash,
-    ringTapUnconsumed:tap===false,ringFistUnconsumed:fist===false,ringSwipeConsumed:swipe===true,
+    ringTapUnconsumed:na(tap===false),ringFistUnconsumed:na(fist===false),ringSwipeConsumed:na(swipe===true),
     stillPainted:third.green>2000,problems}
 }finally{
   browser.kill();await once(browser,'close').catch(()=>{});server.close()
   rmSync(profile,{recursive:true,force:true})
 }
 console.log(JSON.stringify(result,null,1))
-process.exitCode=Object.entries(result).every(([k,v])=>k==='problems'?v.length===0:v===true)?0:1
+process.exitCode=Object.entries(result).every(([k,v])=>k==='problems'?v.length===0:v===true||v==='n/a')?0:1
