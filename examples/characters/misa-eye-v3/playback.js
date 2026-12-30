@@ -215,7 +215,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     actor.liveCrop=!!cache?.adaptive&&cache.limit>0
     actor.retained=!!eye?.retained
   }
-  let released=null,settle=0
+  let released=null,settle=0,deferred=0
   let lastCut=-1,lastRow=-1,olderRow=-1,lastAngle,olderAngle
   const keyViews=[]
   function clip(value){
@@ -385,7 +385,10 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
       play(id,settings)
       return true
     },
-    setView(view){
+    // {defer:true} (optional): a sensor-driven page that calls this per reading
+    // keeps the scheduled cadence; the next tick paints the new view. Without
+    // it every call repaints at once, so draws = ticks + readings.
+    setView(view,{defer=false}={}){
       if(disposed)return
       const elapsed=player.elapsedMs
       const {yaw:a=angle(elapsed),pitch:b=pitch,zoom:z=zoom,turn:s=turn}=view
@@ -397,7 +400,8 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
         settle=2
       yaw=a-elapsed*s/1000
       turn=s;pitch=b;zoom=z
-      player.invalidate()
+      if(defer&&player.stats().state==='running')deferred++
+      else player.invalidate()
     },
     get elapsedMs(){return player.elapsedMs},
     get hz(){return player.hz},
@@ -414,7 +418,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
         lastError:cache?.lastError??direct?.lastError??null}
     },
     stats(){
-      return {...player.stats(),...(events&&{powerHints:power.stats()}),writer,eligible,cache:cache?.stats()??actor?.stats?.()??null,
+      return {...player.stats(),...(events&&{powerHints:power.stats()}),...(deferred&&{deferredViews:deferred}),writer,eligible,cache:cache?.stats()??actor?.stats?.()??null,
         raster:eye?{submits:eye.submits,skips:eye.skips,uploadBytes:eye.uploadBytes,
           retained:eye.retained,shared:!!eye.ImageData}:null}
     },
