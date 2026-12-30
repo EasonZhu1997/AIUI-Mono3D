@@ -11,12 +11,17 @@ const [target,lang='zh',profile='stock',...extra]=process.argv.slice(eye?3:2)
 const buffered=profile==='buffered'
 const timed=eye&&['timed','adaptive','performance'].includes(profile)
 const direct=timed||eye&&['r2','r2-zoom','b'].includes(profile)
-const trace=direct&&extra.length===1&&extra[0]==='--trace'
+const trace=direct&&extra.includes('--trace')
+// Optional timed-page readout step in whole degrees. 1 is the unchanged default.
+const stepFlag=extra.find(a=>a.startsWith('--angle-step='))
+const angleStep=stepFlag===undefined?1:Number(stepFlag.slice(13))
+if(timed&&!(Number.isInteger(angleStep)&&angleStep>=1&&angleStep<=90&&360%angleStep===0))
+  throw RangeError('--angle-step must divide 360 and be at most 90')
 const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
-if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.length&&!trace||
+if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&a==='--trace'||timed&&a.startsWith('--angle-step=')))||new Set(extra).size!==extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--angle-step=N timed only]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
@@ -50,6 +55,7 @@ const cadence=profile==='performance'?'hz:40,performance:true,sustainedLoad:true
   profile==='adaptive'?'hz:40,adaptive:true,reuse:true':'hz:44'
 const page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
   .replace('/* CADENCE */hz:44',cadence)
+  .replace('/* STEP */1',String(angleStep))
   .replace('/* LOCALE */null',JSON.stringify(translations[lang]))
   .replace('/* RESUME */null',JSON.stringify((eye?'eye':'360')+'-'+(compare?'zoom':profile)+'-'+version))
   .replace('__ACTOR__',direct?'DirectMisa':'Misa360')
