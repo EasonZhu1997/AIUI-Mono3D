@@ -15,8 +15,8 @@ const run=(args,opts={})=>execFileSync(process.execPath,args,{cwd:root,encoding:
 const catalog=[],failures=[]
 const isProject=d=>existsSync(join(d,'app.json'))&&existsSync(join(d,'pages'))
 function add(group,id,dir,how){catalog.push({group,id,dir,how})}
-function addAll(group,base,how){
-  for(const n of readdirSync(base).sort()){const d=join(base,n);if(statSync(d).isDirectory()&&isProject(d))add(group,group+'/'+n,d,how)}
+function addAll(group,base,how,prefix=group){
+  for(const n of readdirSync(base).sort()){const d=join(base,n);if(statSync(d).isDirectory()&&isProject(d))add(group,prefix+'/'+n,d,how)}
 }
 // Wrap a single .ink file into a project.
 function wrap(group,id,ink,assets={}){
@@ -46,7 +46,7 @@ for(const s of ['Horse','Jog','Open'])for(const m of ['native','direct','buffere
     if(isProject(d))add('rg-realtime','rg/'+s+'-'+m,d,'tools/rg-realtime.mjs '+s+' '+m);else addAll('rg-realtime',d,'tools/rg-realtime.mjs '+s+' '+m)})
 for(const style of ['misa','monkey','space','tianyi'])
   step('skill '+style,()=>{const d=join(OUT,'skill',style);mkdirSync(join(OUT,'skill'),{recursive:true});run(['skills/aiui-mono3d/scripts/create.mjs',d,'--style',style]);
-    if(isProject(d))add('skill','skill/'+style,d,'skills/aiui-mono3d/scripts/create.mjs --style '+style);else addAll('skill',d,'skill create '+style)})
+    if(isProject(d))add('skill','skill/'+style,d,'skills/aiui-mono3d/scripts/create.mjs --style '+style);else addAll('skill',d,'skill create '+style,'skill/'+style)})
 step('recording.ink',()=>wrap('recording','recording/root',readFileSync(join(root,'recording.ink'))))
 step('ink-scenes',()=>{
   const targets=['gym-rope','gym-boxing','gym-jog','cube-1x','cube-2x','recording','eye-stock','eye-r2','eye-b']
