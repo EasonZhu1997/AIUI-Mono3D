@@ -6,6 +6,7 @@ import {compileFunction,constants} from 'node:vm'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setImmediate as turn} from 'node:timers/promises'
+import {createHash} from 'node:crypto'
 import {Clock,plane} from './playback-fixtures.mjs'
 
 const root=new URL('../',import.meta.url).pathname
@@ -23,8 +24,8 @@ export function buildTimed(...flags){
   const wasm=readFileSync(join(out,'assets/misa360.wasm'))
   return {bytes:Buffer.byteLength(ink),ink,
     dispose:()=>rmSync(dir,{recursive:true,force:true}),
-    async open(){
-      const host=new Clock(),ctx=plane(),writes=[]
+    async open(ctx=plane()){
+      const host=new Clock(),writes=[]
       const model={arrayBuffer:()=>wasm}
       const app=create({createCanvasContext:()=>ctx},model,host,host.setTimeout.bind(host),host.clearTimeout.bind(host))
       app.setData=d=>{writes.push(d);Object.assign(app.data,d)}
@@ -35,17 +36,36 @@ export function buildTimed(...flags){
 }
 
 // Turn at 24 degrees per second for `seconds`, advancing one display tick at a time.
-export async function turnFor(page,seconds,tickMs=1000/60){
-  const run=await page.open()
+export async function turnFor(page,seconds,tickMs=1000/60,{ctx:given,frames=false}={}){
+  const run=await page.open(given)
   const {app,host,ctx}=run
   app.onKeyUp({code:'Enter',preventDefault(){}})
-  const start=host.nowMs,before=ctx.flushes,setData0=run.writes.length
+  const flushes=()=>ctx.flushes??ctx.traffic.flushes
+  const start=host.nowMs,before=flushes(),setData0=run.writes.length
   const wall=process.hrtime.bigint()
-  for(let t=start+tickMs;t<=start+seconds*1000;t+=tickMs)host.advance(t)
+  const hashes=[]
+  let seen=before
+  for(let t=start+tickMs;t<=start+seconds*1000;t+=tickMs){
+    host.advance(t)
+    if(frames&&flushes()>seen){seen=flushes();hashes.push(createHash('sha1').update(ctx.pixels??ctx.bytes).digest('hex'))}
+  }
   const wallNs=Number(process.hrtime.bigint()-wall)
   await turn()
-  const result={setData:run.writes.length-setData0,submits:ctx.flushes-before,wallNs,
-    angles:run.writes.slice(setData0).map(w=>w.angle),pixels:Buffer.from(ctx.bytes)}
+  const result={setData:run.writes.length-setData0,submits:flushes()-before,wallNs,
+    angles:run.writes.slice(setData0).map(w=>w.angle),pixels:Buffer.from(ctx.pixels??ctx.bytes),hashes}
   app.onHide();app.onUnload();await turn()
   return result
 }
+
+// Present a fake AIUI runtime version and an ImageData class to the page.
+export async function withHost(ink,ImageData,run){
+  const saved=Object.getOwnPropertyDescriptor(globalThis,'navigator'),image=Object.getOwnPropertyDescriptor(globalThis,'ImageData')
+  Object.defineProperty(globalThis,'navigator',{value:{versions:{ink}},configurable:true,writable:true})
+  if(ImageData)Object.defineProperty(globalThis,'ImageData',{value:ImageData,configurable:true,writable:true})
+  try{return await run()}
+  finally{
+    if(saved)Object.defineProperty(globalThis,'navigator',saved);else delete globalThis.navigator
+    if(image)Object.defineProperty(globalThis,'ImageData',image);else delete globalThis.ImageData
+  }
+}
+

@@ -195,6 +195,21 @@ function probeRuntime022(scope=globalThis){
   }
 }
 
+// Surface description that lets the eye-v3 player upload straight from Wasm
+// memory instead of copying each frame into a native ImageData first.
+// All three conditions must hold, otherwise null and the copy path stays:
+// the page says it owns the canvas, the host reports AIUI 0.22 or later
+// (the release that cut WebAssembly/JavaScript copying), and a one-pixel
+// ImageData still aliases its source here. The player re-checks the real
+// view identity on every upload. Never called implicitly.
+function borrowSurface({exclusive=false,scope=globalThis}={}){
+  if(exclusive!==true)return null
+  const match=/^(\d+)\.(\d+)/.exec(probeRuntime022(scope).ink??'')
+  if(!match||+match[1]===0&&+match[2]<22)return null
+  const ImageData=imageViewConstructor(scope)
+  return ImageData?{exclusive:true,synchronous:true,ImageData}:null
+}
+
 // Bind matched timer pairs once.
 function probeTiming(scope=globalThis,withCanvas=true){
   let request,cancel,later,clear,Surface

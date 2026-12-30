@@ -22,11 +22,15 @@ const dutyFlag=extra.find(a=>a.startsWith('--duty-limit='))
 const dutyLimit=dutyFlag===undefined?null:Number(dutyFlag.slice(13))
 if(dutyFlag!==undefined&&!(direct&&dutyLimit>=.2&&dutyLimit<=1))
   throw RangeError('--duty-limit needs a direct or timed eye-v3 profile and a value from 0.2 to 1')
+// Optional borrowed Wasm upload for timed pages. The page still falls back to
+// the copy path unless the host reports 0.22 and an ImageData view aliases.
+const borrow=extra.includes('--borrow-view')
+if(borrow&&!timed)throw RangeError('--borrow-view needs a timed eye-v3 profile')
 const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
-if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&(a==='--trace'||a.startsWith('--duty-limit='))||timed&&a.startsWith('--angle-step=')))||new Set(extra).size!==extra.length||
+if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&(a==='--trace'||a.startsWith('--duty-limit='))||timed&&(a==='--borrow-view'||a.startsWith('--angle-step='))))||new Set(extra).size!==extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--angle-step=N timed only] [--duty-limit=0.2..1]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--angle-step=N timed only] [--duty-limit=0.2..1] [--borrow-view timed only]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
@@ -63,6 +67,7 @@ const cadence=cadence0+(timed?duty:'')
 const page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
   .replace('/* CADENCE */hz:44',cadence)
   .replace('/* STEP */1',String(angleStep))
+  .replace('/* SURFACE */',borrow?'surface:borrowSurface({exclusive:true}),':'')
   .replace('/* LOCALE */null',JSON.stringify(translations[lang]))
   .replace('/* RESUME */null',JSON.stringify((eye?'eye':'360')+'-'+(compare?'zoom':profile)+'-'+version))
   .replace('__ACTOR__',direct?'DirectMisa':'Misa360')
