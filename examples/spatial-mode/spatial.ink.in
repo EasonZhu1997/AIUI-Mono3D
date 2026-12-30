@@ -32,8 +32,11 @@ export default {
     try{
       this.anim=true;this.view='fixed';this.t=0;this.last=null;this.drawn=undefined;this.timerWakes=0
       const bytes=await kernel.arrayBuffer()
+      if(this.dead)return
       const ctx=wx.createCanvasContext('stage')
-      this.paint=await bindCube(ctx,bytes,2)
+      const paint=await bindCube(ctx,bytes,2)
+      if(this.dead)return
+      this.paint=paint
       this.ctx=ctx
       this.camera=new SceneCamera()
       this.holdCamera=spaceCamera(this.camera)
@@ -43,13 +46,13 @@ export default {
         {map:this.ringMap()})
       if(this.dead)return
       this.refresh()
+      if(!this.hidden)this.resume()
       // Capability probe only. It never starts a session or asks for permission.
       const support=await spaceSupport()
       if(this.dead)return
       this.setData({spaceOk:support.immersive})
-      if(!this.hidden)this.resume()
     }catch(error){
-      this.fail(error)
+      if(!this.dead)this.fail(error)
     }
   },
   fail(error){
@@ -216,6 +219,7 @@ export default {
     this.space=null
     this.ring?.dispose();this.ring=null
     this.camera?.dispose();this.camera=null
+    this.holdCamera=this.ctx=this.paint=this.drawn=null
     return space?.dispose()
   }
 }
