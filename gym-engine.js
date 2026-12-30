@@ -173,6 +173,26 @@ function probeStorage(nav,scope=globalThis){
   }
 }
 
+// AIUI 0.22 features by presence on the live host, never by version.
+// `ink` is navigator.versions.ink, for reports and one explicit gate only.
+// The 0.22 cut in Wasm/JS copying has no API, so it is not listed here.
+function probeRuntime022(scope=globalThis){
+  const fn=name=>typeof hostProperty(scope,name)==='function'
+  let perf=hostProperty(scope,'performance')
+  // Ink 0.21 binds performance lexically, not on globalThis.
+  if(!perf&&scope===globalThis)try{perf=performance}catch{}
+  const ink=hostProperty(hostProperty(hostProperty(scope,'navigator'),'versions'),'ink')
+  return {
+    ink:typeof ink==='string'?ink:null,
+    performanceObserver:fn('PerformanceObserver'),
+    userTiming:!!hostMethod(perf,'mark')&&!!hostMethod(perf,'measure')&&!!hostMethod(perf,'getEntriesByName'),
+    imageProcessor:fn('createImageProcessor'),
+    imageBlob:fn('createImageBlob'),
+    abortSignalAny:!!hostMethod(hostProperty(scope,'AbortSignal'),'any'),
+    cssSupports:!!hostMethod(hostProperty(scope,'CSS'),'supports')
+  }
+}
+
 // Bind matched timer pairs once.
 function probeTiming(scope=globalThis,withCanvas=true){
   let request,cancel,later,clear,Surface
@@ -729,6 +749,15 @@ class SceneCamera {
       if(now!=null&&this.head.origin==null&&this.head.lock(now))this.state='tracking'
       if(now!=null&&this.head.origin)matrix=this.head.view(now)
     }
+    // An unchanged orientation keeps the previous array, so owners can
+    // compare views by identity. Never mutate a returned matrix.
+    const held=this.heldMatrix
+    if(held&&matrix!==held&&matrix.length===12){
+      let i=0
+      while(i<12&&Object.is(matrix[i],held[i]))i++
+      if(i===12)matrix=held
+    }
+    this.heldMatrix=matrix
     const view={matrix,yaw:this.yaw,state:this.state,calibration:this.calibration}
     if(this.state==='tracking')view.readAt=this.head.last
     return view
@@ -1647,6 +1676,26 @@ function loopTrace(observer){
   }
 }
 
+// Optional (default off): space frame starts at least cost/limit apart, so
+// paint, submit and page callback use at most `limit` of the time. Motion time
+// is untouched. A long wait may hold an RG at ~30 Hz. Fast attack, slow decay.
+function createDutyLimit(limit){
+  if(limit==null||limit===false)return null
+  if(typeof limit!=='number'||!(limit>=.2&&limit<=1))throw RangeError('dutyLimit must be between 0.2 and 1')
+  let smooth=0,held=0
+  return {
+    limit,
+    observe(cost){
+      if(!Number.isFinite(cost)||cost<0)return
+      smooth=cost>=smooth?cost:smooth*.75+cost*.25
+    },
+    spacing(){return smooth/limit},
+    hold(){held++},
+    reset(){smooth=0},
+    stats(){return {limit,costMs:smooth,spacingMs:smooth/limit,held}}
+  }
+}
+
 
 
 // A target inside a source cell tolerates timer jitter around its edge.
@@ -1861,21 +1910,25 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
                                 warm,warmMs=profile.warmMs??4,onReset,onError,
                                 onDemand=profile.onDemand??false,lowPowerHz=profile.lowPowerHz??Math.min(15,hz),
                                 sustainedLoad=profile.sustainedLoad??false,
-                                performance:policy=profile.performance??false}={}){
+                                performance:policy=profile.performance??false,
+                                dutyLimit=profile.dutyLimit??null,turnHz=profile.turnHz??null}={}){
   if(!Number.isFinite(hz)||hz<1||hz>240||typeof draw!=='function'||
      (adaptive&&hz!==40&&hz!==30)||!Number.isFinite(phaseMs)||phaseMs<0||phaseMs>=12.5||
      !Number.isFinite(warmMs)||warmMs<0||
      typeof onDemand!=='boolean'||typeof profile!=='object'||Array.isArray(profile)||
      !Number.isFinite(lowPowerHz)||lowPowerHz<1||lowPowerHz>hz||
      [warm,onSubmit,onEnd,onHold,onReset,onError].some(fn=>fn!=null&&typeof fn!=='function')||
+     turnHz!=null&&!(turnHz>=10&&turnHz<=hz)||
      !['now','setTimeout','clearTimeout'].every(k=>typeof host[k]==='function'))
     throw RangeError('Invalid playback host, draw or rate')
   const pacer=adaptive?new FramePacer({rates:hz===40?[40,30,15]:[30,15,10],recoveryMs:1800}):null
   const forecast=pacer&&warm&&warmMs?Object.create(FramePacer.prototype):null
+  const duty=createDutyLimit(dutyLimit)
   const load=createLoadBudget(sustainedLoad,hz)
   const budget=createPerformanceBudget(policy,hz,lowPowerHz)
   const settings=Object.freeze({adaptive,hz,phaseMs,warmMs,onDemand,lowPowerHz,
     ...(budget&&{performance:budget.settings}),
+    ...(duty&&{dutyLimit}),...(turnHz&&{turnHz}),
     ...(load&&{sustainedLoad:load.settings})})
   const tracked=Object.isFrozen(profile)&&profile.width===480&&profile.height===352&&
     typeof profile.character==='string'
@@ -1887,7 +1940,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   let lowPower=false,powerHint=false,capped=false,limitedRate=lowPowerHz,idle=false,single=false,priorMs=0
   let lastStart=null,powerStart=0,powerTick=0,powerDue=-Infinity,dirty=false
   let lastCommit=null,returns=null,oldest=0
-  let draws=0,submissions=0,unchanged=0,skipped=0,lookups=0,hits=0,warms=0,lastDrawMs=null
+  let draws=0,submissions=0,unchanged=0,skipped=0,lookups=0,hits=0,warms=0,lastDrawMs=null,turnFrames=0
 
   const owner=()=>epoch
   const clock=createLoopClock(host,owner)
@@ -1912,6 +1965,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   }
   function resetRate(){
     pacer?.reset()
+    duty?.reset()
     if(tracked&&capped&&limitedRate<rate){downs++;if(powerHint)powerDowns++}
     rate=capped?limitedRate:hz
     period=1000/rate
@@ -2108,6 +2162,8 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
       phase='continuous'
       moving=typeof continuous==='function'?continuous(frame):continuous
       if(token!==epoch)return
+      // Optional turn cap: a moving view (e.g. a yaw turn) runs at turnHz.
+      if(turnHz&&moving&&!capped&&turnHz<rate)frame.hz=turnHz
       // A cut may change the camera while retaining the same pose.
       repeat=!retry&&!frame.from&&!moving&&lastDraw?.segment===frame.segment&&
         samePose(previous,frame.poseKey)
@@ -2229,7 +2285,8 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if((frame.ended&&!retry)||sleep)
       return finishFrame(frame,token,now,submittedBefore,errorsBefore,sleep)
     let next=deadline(frame,now,origin,rescued,moving,repeat)
-    const pacing=pacer&&!capped&&!retry&&(!force||pacer.last==null)
+    const turning=turnHz&&moving&&!capped&&!retry&&turnHz<rate
+    const pacing=pacer&&!capped&&!retry&&!turning&&(!force||pacer.last==null)
     let position,fps,serial
     if(pacing){
       const {clip,row}=frame
@@ -2264,6 +2321,17 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if((load||budget)&&account(now,previousTime,submissions!==submittedBefore,retry||faults.errors!==errorsBefore)){
       origin=now
       next=deadline(frame,now,origin,rescued,moving,repeat)
+    }
+    if(turning){
+      const tp=1000/turnHz,at=Math.max(now-tp*.45,origin)+tp
+      if(at>next)next=at
+      turnFrames++
+    }
+    if(duty&&!retry){
+      // The whole turn counts: sample, draw, upload, submit and the page callback.
+      duty.observe(previousTime-now)
+      const spaced=now+duty.spacing()
+      if(spaced>next){next=spaced;duty.hold()}
     }
     schedule(Math.max(previousTime+1,next))
   }
@@ -2376,6 +2444,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     const {errors,lastError,lastErrorPhase,stoppedByError,failures}=faults
     const snapshot={state,visible,paused,idle:state==='idle',hz:rate,profile:settings,lowPower,
       ...(load&&{load:load.stats()}),
+      ...(duty&&{duty:duty.stats()}),...(turnHz&&{turn:{hz:turnHz,frames:turnFrames}}),
       ...(budget&&{performance:budget.stats()}),
       elapsedMs,runtimeMs:priorMs+elapsedMs,draws,submissions,unchanged,skipped,warms,
       hits,lookups,hitRate:lookups?hits/lookups:null,lastDrawMs,

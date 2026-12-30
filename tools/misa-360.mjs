@@ -11,12 +11,27 @@ const [target,lang='zh',profile='stock',...extra]=process.argv.slice(eye?3:2)
 const buffered=profile==='buffered'
 const timed=eye&&['timed','adaptive','performance'].includes(profile)
 const direct=timed||eye&&['r2','r2-zoom','b'].includes(profile)
-const trace=direct&&extra.length===1&&extra[0]==='--trace'
+const trace=direct&&extra.includes('--trace')
+// Optional timed-page readout step in whole degrees. 1 is the unchanged default.
+const stepFlag=extra.find(a=>a.startsWith('--angle-step='))
+const angleStep=stepFlag===undefined?1:Number(stepFlag.slice(13))
+if(timed&&!(Number.isInteger(angleStep)&&angleStep>=1&&angleStep<=90&&360%angleStep===0))
+  throw RangeError('--angle-step must divide 360 and be at most 90')
+// Optional paint-duty ceiling for direct and timed pages. Absent means unchanged.
+const dutyFlag=extra.find(a=>a.startsWith('--duty-limit='))
+const dutyLimit=dutyFlag===undefined?null:Number(dutyFlag.slice(13))
+if(dutyFlag!==undefined&&!(direct&&dutyLimit>=.2&&dutyLimit<=1))
+  throw RangeError('--duty-limit needs a direct or timed eye-v3 profile and a value from 0.2 to 1')
+// Optional turn cap (Hz) for direct and timed pages. Absent means unchanged.
+const turnFlag=extra.find(a=>a.startsWith('--turn-hz='))
+const turnHz=turnFlag===undefined?null:Number(turnFlag.slice(10))
+if(turnFlag!==undefined&&!(direct&&Number.isInteger(turnHz)&&turnHz>=10&&turnHz<=40))
+  throw RangeError('--turn-hz needs a direct or timed eye-v3 profile and an integer from 10 to 40')
 const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
-if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.length&&!trace||
+if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||timed&&a.startsWith('--angle-step=')))||new Set(extra).size!==extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
@@ -27,7 +42,7 @@ const modules=timed?['lib/host-capabilities.js','lib/pacing.js','lib/raster-cach
 const {version}=JSON.parse(read('package.json'))
 if(trace){
   if(!timed)modules.push('lib/playback-metrics.js')
-  modules.push('lib/playback-trace.js')
+  modules.push('lib/playback-trace.js','lib/debug-probe.js')
 }
 // Only timed builds of our own JS need extra room for the 128 KiB page
 // transport. Keep line breaks, template text, directives and license notices.
@@ -46,17 +61,20 @@ function trimNotes(source){
 }
 const bundle=bundleModules([...modules,'lib/playback-checkpoint.js'])
 const src=timed?trimNotes(bundle):bundle
-const cadence=profile==='performance'?'hz:40,performance:true,sustainedLoad:true,reuse:{limit:8388608,adaptive:true}':
+const duty=(dutyLimit===null?'':',dutyLimit:'+dutyLimit)+(turnHz===null?'':',turnHz:'+turnHz+(timed?'':',turning:()=>!!this.turn'))
+const cadence0=profile==='performance'?'hz:40,performance:true,sustainedLoad:true,reuse:{limit:8388608,adaptive:true}':
   profile==='adaptive'?'hz:40,adaptive:true,reuse:true':'hz:44'
+const cadence=cadence0+(timed?duty:'')
 const page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
   .replace('/* CADENCE */hz:44',cadence)
+  .replace('/* STEP */1',String(angleStep))
   .replace('/* LOCALE */null',JSON.stringify(translations[lang]))
   .replace('/* RESUME */null',JSON.stringify((eye?'eye':'360')+'-'+(compare?'zoom':profile)+'-'+version))
   .replace('__ACTOR__',direct?'DirectMisa':'Misa360')
   .replace('/* OPTIONS */{}',JSON.stringify({reuse:profile==='reuse',sharedUpload:buffered}))
   .replace('__LOOP__',direct?'createDirectShowcase':'createShowcase')
   .replace('__TURN__',String(!compare)).replace('__ZOOM__',compare?'1.025':'.95')
-  .replace('__BUFFERED__',String(buffered))
+  .replace('__BUFFERED__',String(buffered)+(timed?'':duty))
 const variant=direct?(profile==='b'?'b':'r2'):'misa-eye-v3'
 const wasm=read(eye?'examples/characters/misa-eye-v3/'+variant+'.wasm':base+(buffered?'speed.wasm':'misa360.wasm'))
 if(!WebAssembly.validate(wasm))throw Error('Invalid Misa 360 kernel')

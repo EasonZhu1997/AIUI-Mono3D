@@ -54,7 +54,9 @@ export default {
         onError:(_,{fatal})=>{if(fatal&&!this.dead)this.setData({hint:ui.error})},
         onSubmit:f=>{
           this.yaw=f.yaw
-          const angle=(Math.round(this.yaw*180/Math.PI)%360+360)%360
+          const whole=(Math.round(this.yaw*180/Math.PI)%360+360)%360
+          // Step 1 is the historical readout. A larger step only repaints text.
+          const step=/* STEP */1,angle=step>1?Math.floor(whole/step)*step:whole
           if(this.degree!==angle||this.last!==f.clip.id){
             this.degree=angle;this.last=f.clip.id
             this.setData({name:ui.names[this.last],angle:angle+'°'})

@@ -57,6 +57,8 @@ async function meshInput(tier,method){
   const scale=parseInt(tier),scratch=arena.end,out=scratch+workBytes(scale)
   const pages=Math.ceil((out+pixelBytes)/65536)
   const renderer=await loadMono3D(code,new WebAssembly.Memory({initial:pages,maximum:pages}),scratch,out)
+  // Optional 2x box clear (MONO3D_BOX=1). The default measurement is unchanged.
+  if(process.env.MONO3D_BOX==='1')renderer.boxClear(true,65535)
   const scene=trainingPair(groups,hello,jog,{actors:method==='single'?1:2,distance:.17})
   return {...scene,renderer,scale,...arena,batch:method==='batch'}
 }
