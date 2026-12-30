@@ -389,7 +389,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
         settle=2
       yaw=a-elapsed*s/1000
       turn=s;pitch=b;zoom=z
-      if(defer&&player.stats().state==='running')deferred++
+      if(defer&&player.refresh?.())deferred++
       else player.invalidate()
     },
     get elapsedMs(){return player.elapsedMs},
