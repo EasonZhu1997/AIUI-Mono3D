@@ -79,6 +79,8 @@ const variant=direct?(profile==='b'?'b':'r2'):'misa-eye-v3'
 const wasm=read(eye?'examples/characters/misa-eye-v3/'+variant+'.wasm':base+(buffered?'speed.wasm':'misa360.wasm'))
 if(!WebAssembly.validate(wasm))throw Error('Invalid Misa 360 kernel')
 const output=fitInkPage(trace?instrumentEye(page,timed):page,title+' '+lang+' '+profile)
+// The copy-site audit operates before the final whitespace pass.
+export {page as probeInput}
 mkdirSync(target)
 for(const dir of ['assets','pages/index'])mkdirSync(join(target,dir),{recursive:true})
 const save=(file,data)=>writeFileSync(join(target,file),data,{flag:'wx'})

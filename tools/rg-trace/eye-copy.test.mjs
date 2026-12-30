@@ -5,19 +5,22 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {Clock,plane} from '../playback-fixtures.mjs'
+import {fitInkPage} from '../bundle.mjs'
 import {instrumentEye} from './eye-probe.mjs'
 
 async function build(root,profile,trace){
   const dir=join(root,profile+(trace?'-trace':''))
   const args=process.argv
+  let probeInput
   try{
     process.argv=[...args.slice(0,2),'--eye-v3',dir,'zh',profile,...trace?['--trace']:[]]
-    await import('../misa-360.mjs?fixture='+profile+Number(trace))
+    const build=await import('../misa-360.mjs?fixture='+profile+Number(trace))
+    probeInput=build.probeInput
   }finally{process.argv=args}
   const ink=readFileSync(join(dir,'pages/index/index.ink'),'utf8')
   assert(Buffer.byteLength(ink)<=131072)
   const wasm=readFileSync(join(dir,'assets/misa360.wasm'))
-  return {ink,wasm}
+  return {ink,wasm,probeInput}
 }
 async function start({ink,wasm}){
   const body=ink.split('<script setup>')[1].split('</script>')[0]
@@ -79,6 +82,9 @@ for(const profile of ['b','timed'])test('count actual '+profile+' transfers, inc
   for(const x of [plain,debug])x.page.onUnload()
   assert.equal(plain.logs.length,0)
   assert.equal(debug.host.timer,null)
+  // Mutate the actual input to the probe. The final fitInkPage pass may
+  // have removed the indentation that distinguishes the guarded sites.
+  assert.equal(fitInkPage(instrumentEye(trace.probeInput,profile==='timed'),profile),trace.ink)
   for(const [label,change] of [
     ['missing',s=>s.replace('          copy.call(data,this.region)','')],
     ['duplicate',s=>s.replace('      copy.call(data,this.pixels)','$&\n$&')],
@@ -86,8 +92,8 @@ for(const profile of ['b','timed'])test('count actual '+profile+' transfers, inc
     ['comment',s=>s.replace('    data.set(strip.view,start)','/*\n$&\n*/')],
     ['wrong owner',s=>s.replace('const copy=data.set','const copy=pic.data.set')]
   ]){
-    const bad=change(normal.ink)
-    assert.notEqual(bad,normal.ink)
+    const bad=change(trace.probeInput)
+    assert.notEqual(bad,trace.probeInput)
     assert.throws(()=>instrumentEye(bad,profile==='timed'),/eye copy site/,label)
   }
   for(const what of ['pressure-before','pressure-after','grow-after','unload-before','unload-after','throw']){
