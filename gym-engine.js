@@ -2169,6 +2169,9 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
         samePose(previous,frame.poseKey)
       if(force||!repeat){
         phase='draw'
+        // Consume the request before calling out. A new one from draw,
+        // metrics or onSubmit belongs to the next tick, even on a hold.
+        redraw=false
         if(trace){
           drawStart=trace.now()
           trace.span('sample',now,drawStart)
@@ -2211,7 +2214,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
             if(hit)hits++
             else missMs=end-now
           }
-          retry=redraw=false
+          retry=false
           if(base==null&&!paused&&!finished){base=end-held;origin=end}
           previous=key
           lastDraw=frame
@@ -2281,7 +2284,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
       }
     }
     if(paused||finished)return
-    const sleep=onDemand&&single&&timeline.repeat&&!retry&&!frame.from&&!moving&&frame.clip.count===1
+    const sleep=onDemand&&single&&timeline.repeat&&!retry&&!redraw&&!frame.from&&!moving&&frame.clip.count===1
     if((frame.ended&&!retry)||sleep)
       return finishFrame(frame,token,now,submittedBefore,errorsBefore,sleep)
     let next=deadline(frame,now,origin,rescued,moving,repeat)
@@ -2324,6 +2327,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
       origin=now
       next=deadline(frame,now,origin,rescued,moving,repeat)
     }
+    if(redraw)next=Math.min(next,now+period)
     if(turning){
       const tp=1000/turnHz,at=Math.max(now-tp*.45,origin)+tp
       if(at>next)next=at
@@ -2486,13 +2490,19 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     show(){if(!visible&&!dead){visible=true;restart()}},
     invalidate(options){if(visible&&!dead)restart(false,options?.surfaceLost===true)},
     // Draw the next sample even if it repeats, one step after the last start
-    // at most (caps kept). False with no tick pending: use invalidate().
+    // at most (caps kept). Inside a callback there is no queued timeout
+    // yet. The running tick will schedule the request itself.
     refresh(){
-      const due=jobs.due
-      if(due==null)return false
-      const at=Math.max(clock(),lastStart+1000/(lastDraw?.hz||rate),duty?lastStart+duty.spacing():0,capped?powerDeadline():0)
-      if(due>at){cancel();schedule(at)}
-      return redraw=true
+      if(!timeline||!visible||idle||paused||finished||faults.stoppedByError)return false
+      redraw=true
+      const due=jobs.due,token=epoch
+      if(due!=null){
+        const now=clock()
+        if(token!==epoch)return true
+        const at=Math.max(now,lastStart+1000/(lastDraw?.hz||rate),duty?lastStart+duty.spacing():0,capped?powerDeadline():0)
+        if(due>at&&cancel())schedule(at)
+      }
+      return true
     },
     dispose(){
       if(dead)return

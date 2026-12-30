@@ -389,7 +389,8 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
         settle=2
       yaw=a-elapsed*s/1000
       turn=s;pitch=b;zoom=z
-      if(defer&&player.refresh?.())deferred++
+      // Legacy schedulers (including the RAF driver) paint every tick.
+      if(defer&&(player.refresh?.()??player.stats().state==='running'))deferred++
       else player.invalidate()
     },
     get elapsedMs(){return player.elapsedMs},
