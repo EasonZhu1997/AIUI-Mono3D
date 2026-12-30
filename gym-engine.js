@@ -173,6 +173,28 @@ function probeStorage(nav,scope=globalThis){
   }
 }
 
+// AIUI 0.22 additions that this package may use. Every entry is a presence
+// test on the live host, never a version comparison: a host that lacks the
+// feature (0.20/0.21) reports false and callers keep their existing path.
+// `ink` is `navigator.versions.ink` for reports only and never grants anything.
+// The 0.22 reduction in WebAssembly/JavaScript copying has no API to detect,
+// so it is deliberately not reported here.
+function probeRuntime022(scope=globalThis){
+  const global=name=>typeof hostProperty(scope,name)==='function'
+  const perf=hostProperty(scope,'performance')
+  const ink=hostProperty(hostProperty(hostProperty(scope,'navigator'),'versions'),'ink')
+  return {
+    ink:typeof ink==='string'?ink:null,
+    performanceObserver:global('PerformanceObserver'),
+    userTiming:!!hostMethod(perf,'mark')&&!!hostMethod(perf,'measure')&&
+      !!hostMethod(perf,'getEntriesByName'),
+    imageProcessor:global('createImageProcessor'),
+    imageBlob:global('createImageBlob'),
+    abortSignalAny:!!hostMethod(hostProperty(scope,'AbortSignal'),'any'),
+    cssSupports:!!hostMethod(hostProperty(scope,'CSS'),'supports')
+  }
+}
+
 // Bind matched timer pairs once.
 function probeTiming(scope=globalThis,withCanvas=true){
   let request,cancel,later,clear,Surface
@@ -1647,6 +1669,32 @@ function loopTrace(observer){
   }
 }
 
+// Optional cost-based submission limit. It keeps the share of time spent
+// producing frames (draw plus submit plus page callback) at or below `limit`
+// by spacing frame starts at least cost/limit apart. At 0.8 a 19 ms frame
+// starts no more often than every 23.75 ms. It never touches motion time;
+// the owner still samples the clip clock, so slowing only skips poses.
+// Default off: a long wait can leave an RG in a persistent ~30 Hz regime.
+// Fast attack, slow decay: a rise is charged at once, a drop over ~4 frames.
+function createDutyLimit(limit){
+  if(limit==null||limit===false)return null
+  if(typeof limit!=='number'||!(limit>=.2&&limit<=1))throw RangeError('dutyLimit must be between 0.2 and 1')
+  let smooth=0,held=0
+  return {
+    limit,
+    observe(cost){
+      if(!Number.isFinite(cost)||cost<0)return
+      smooth=cost>=smooth?cost:smooth*.75+cost*.25
+    },
+    // Minimum spacing between frame starts, in ms.
+    spacing(){return smooth/limit},
+    // Count a frame whose start was pushed back by the limit.
+    hold(){held++},
+    reset(){smooth=0},
+    stats(){return {limit,costMs:smooth,spacingMs:smooth/limit,held}}
+  }
+}
+
 
 
 // A target inside a source cell tolerates timer jitter around its edge.
@@ -1861,7 +1909,8 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
                                 warm,warmMs=profile.warmMs??4,onReset,onError,
                                 onDemand=profile.onDemand??false,lowPowerHz=profile.lowPowerHz??Math.min(15,hz),
                                 sustainedLoad=profile.sustainedLoad??false,
-                                performance:policy=profile.performance??false}={}){
+                                performance:policy=profile.performance??false,
+                                dutyLimit=profile.dutyLimit??null}={}){
   if(!Number.isFinite(hz)||hz<1||hz>240||typeof draw!=='function'||
      (adaptive&&hz!==40&&hz!==30)||!Number.isFinite(phaseMs)||phaseMs<0||phaseMs>=12.5||
      !Number.isFinite(warmMs)||warmMs<0||
@@ -1872,10 +1921,12 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     throw RangeError('Invalid playback host, draw or rate')
   const pacer=adaptive?new FramePacer({rates:hz===40?[40,30,15]:[30,15,10],recoveryMs:1800}):null
   const forecast=pacer&&warm&&warmMs?Object.create(FramePacer.prototype):null
+  const duty=createDutyLimit(dutyLimit)
   const load=createLoadBudget(sustainedLoad,hz)
   const budget=createPerformanceBudget(policy,hz,lowPowerHz)
   const settings=Object.freeze({adaptive,hz,phaseMs,warmMs,onDemand,lowPowerHz,
     ...(budget&&{performance:budget.settings}),
+    ...(duty&&{dutyLimit}),
     ...(load&&{sustainedLoad:load.settings})})
   const tracked=Object.isFrozen(profile)&&profile.width===480&&profile.height===352&&
     typeof profile.character==='string'
@@ -1912,6 +1963,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   }
   function resetRate(){
     pacer?.reset()
+    duty?.reset()
     if(tracked&&capped&&limitedRate<rate){downs++;if(powerHint)powerDowns++}
     rate=capped?limitedRate:hz
     period=1000/rate
@@ -2265,6 +2317,12 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
       origin=now
       next=deadline(frame,now,origin,rescued,moving,repeat)
     }
+    if(duty&&!retry){
+      // The whole turn counts: sample, draw, upload, submit and the page callback.
+      duty.observe(previousTime-now)
+      const spaced=now+duty.spacing()
+      if(spaced>next){next=spaced;duty.hold()}
+    }
     schedule(Math.max(previousTime+1,next))
   }
   function play(source,options={},commit,valid){
@@ -2376,6 +2434,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     const {errors,lastError,lastErrorPhase,stoppedByError,failures}=faults
     const snapshot={state,visible,paused,idle:state==='idle',hz:rate,profile:settings,lowPower,
       ...(load&&{load:load.stats()}),
+      ...(duty&&{duty:duty.stats()}),
       ...(budget&&{performance:budget.stats()}),
       elapsedMs,runtimeMs:priorMs+elapsedMs,draws,submissions,unchanged,skipped,warms,
       hits,lookups,hitRate:lookups?hits/lookups:null,lastDrawMs,
