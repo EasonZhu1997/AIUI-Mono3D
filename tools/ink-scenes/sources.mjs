@@ -154,7 +154,6 @@ async function eyePage(profile,{measurement}={}){
   // Optional shell switches for paired RG1 runs. Absent: the page is unchanged.
   if(shell?.angleStep)page=change(page,'/* STEP */1',String(shell.angleStep))
   if(shell?.dutyLimit)page=change(page,'zoom:1.025,hz:44,','zoom:1.025,hz:44,dutyLimit:'+shell.dutyLimit+',')
-  if(shell?.borrow)page=change(page,'/* SURFACE */','surface:borrowSurface({exclusive:true}),')
   if(shell?.turnHz)page=change(page,'zoom:1.025,hz:44,','zoom:1.025,hz:44,turnHz:'+shell.turnHz+',')
   if(shell?.direct){
     page=change(page,'this.loop=createEyePlayback(ctx,(result.instance||result).exports,{',

@@ -39,11 +39,10 @@ const spec=async(name,tag,shell)=>{
 test('switch parser accepts only the documented values',()=>{
   assert.deepEqual(shellOptions('angle-step=5'),{angleStep:5})
   assert.deepEqual(shellOptions('duty-limit=0.8'),{dutyLimit:.8})
-  assert.deepEqual(shellOptions('borrow'),{borrow:true})
   assert.deepEqual(shellOptions('box'),{box:true})
   assert.deepEqual(shellOptions('direct'),{direct:true})
   assert.deepEqual(shellOptions('turn-hz=30'),{turnHz:30})
-  for(const bad of ['turn-hz=31','direct=1','angle-step=7','duty-limit=0.1','duty-limit=2','borrow=1','box=1','other'])assert.throws(()=>shellOptions(bad),RangeError,bad)
+  for(const bad of ['turn-hz=31','direct=1','angle-step=7','duty-limit=0.1','duty-limit=2','borrow','box=1','other'])assert.throws(()=>shellOptions(bad),RangeError,bad)
 })
 
 test('the A arm is exactly the existing measurement page and pairs differ only by the switch',async()=>{
@@ -54,26 +53,20 @@ test('the A arm is exactly the existing measurement page and pairs differ only b
   assert.equal(pages[keys[0]].normalized,pages[keys[3]].normalized)
   assert.notEqual(pages[keys[0]].normalized,pages[keys[1]].normalized)
   await assert.rejects(()=>shellPair('eye-r2','box',61),RangeError)
-  await assert.rejects(()=>shellPair('cube-2x','borrow',61),RangeError)
+  await assert.rejects(()=>shellPair('cube-2x','angle-step=5',61),RangeError)
   // A cube pair builds with the box switch only.
   const cube=await shellPair('cube-2x','box',71)
   assert.equal([...cube.files.keys()].length,4)
 })
 
-test('angle-step and borrow keep every canvas byte of the 84 s jog; angle-step cuts page writes',async()=>{
-  const a=await spec('eye-r2','EYER2A1'),step=await spec('eye-r2','EYER2B2',{angleStep:5}),borrow=await spec('eye-r2','EYER2B3',{borrow:true})
-  const base=await replay(a),coarse=await replay(step),viewed=await replay(borrow,{ink:'0.22.0'}),noHost=await replay(borrow,{ink:'0.21.0'})
+test('angle-step keeps every canvas byte of the 84 s jog and cuts page writes',async()=>{
+  const a=await spec('eye-r2','EYER2A1'),step=await spec('eye-r2','EYER2B2',{angleStep:5})
+  const base=await replay(a),coarse=await replay(step)
   assert.deepEqual(base.errors,[])
   assert(base.hashes.length>3500,String(base.hashes.length))
   assert.deepEqual(coarse.hashes,base.hashes)
-  assert.deepEqual(viewed.hashes,base.hashes)
-  assert.deepEqual(noHost.hashes,base.hashes)
-  // Only the 42 s turn uses live uploads; the still phase keeps its saved crops.
-  assert(viewed.aliased>1500,'borrowed uploads '+viewed.aliased)
+  assert.deepEqual(coarse.errors,[])
   assert(coarse.writes<base.writes/3,base.writes+' '+coarse.writes)
-  assert.equal(noHost.aliased,0)
-  assert.equal(base.aliased,0)
-  assert.deepEqual([coarse.errors,viewed.errors,noHost.errors],[[],[],[]])
 })
 
 test('duty limit still reaches the end of the jog with fewer submits only when frames are costly',async()=>{

@@ -51,7 +51,6 @@ export default {
       this.yaw=0;this.spin=false;this.paused=false
       this.loop=createEyePlayback(ctx,(result.instance||result).exports,{
         zoom:1.025,/* CADENCE */hz:44,
-        /* SURFACE */
         onError:(_,{fatal})=>{if(fatal&&!this.dead)this.setData({hint:ui.error})},
         onSubmit:f=>{
           this.yaw=f.yaw

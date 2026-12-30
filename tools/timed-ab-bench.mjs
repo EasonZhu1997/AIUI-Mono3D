@@ -1,6 +1,6 @@
 // Desktop-only paired timing of two builds of the product timed page.
 // Arms are flag lists for tools/misa-360.mjs. A fake 0.22 host and an aliasing
-// ImageData are presented so a --borrow-view page really takes its view path.
+// ImageData are presented to the page (as for the dropped --borrow-view arm).
 // Numbers are relative only: no host UI, no display, no device memory system.
 // Usage: nice -n 10 node tools/timed-ab-bench.mjs "<flags A>" "<flags B>" [rounds=6] [seconds=10]
 import os from 'node:os'
