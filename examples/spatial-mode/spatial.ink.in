@@ -6,9 +6,18 @@ import kernel from '../../assets/mono3d.wasm'
 const text=/* LOCALE */null
 // Three views of the same 2x cube.
 //   fixed  the stock picture, as today. Draws only when the content changes.
-//   head   today's 3DoF path: the sensor turns the scene and every tick is rasterized.
+//   head   the 3DoF path: the sensor turns the scene. Polls the sensor every
+//          tick and rasterizes only when the view matrix changed.
 //   space  immersive-ar page layer: the system turns the layer, Mono3D never reads the head.
 const order=['fixed','head']
+// Two views are equal when both are the straight view (null) or have equal
+// rotations. `undefined` means nothing was drawn yet.
+function sameView(a,b){
+  if(b===undefined)return false
+  if(a==null||b==null)return a==b
+  for(let i=0;i<12;i++)if(a[i]!==b[i])return false
+  return true
+}
 export default {
   data:{title:text.loading,mode:'',hint:text.hint,inSpace:false,spaceOk:false,xrError:'',
     enterLabel:text.enter,exitLabel:text.exit,animLabel:text.animOn,headLabel:text.headOff},
@@ -21,15 +30,15 @@ export default {
   },
   async onReady(){
     try{
-      this.anim=true;this.view='fixed';this.t=0;this.last=null
+      this.anim=true;this.view='fixed';this.t=0;this.last=null;this.drawn=undefined;this.timerWakes=0
       const bytes=await kernel.arrayBuffer()
       const ctx=wx.createCanvasContext('stage')
       this.paint=await bindCube(ctx,bytes,2)
       this.ctx=ctx
       this.camera=new SceneCamera()
       this.holdCamera=spaceCamera(this.camera)
-      this.loop=createDemandLoop({fps:this.fps,animated:()=>this.anim||this.view==='head',
-        draw:now=>this.frame(now),onError:error=>{this.fail(error)}})
+      this.loop=createDemandLoop({fps:this.fps,animated:()=>this.anim||this.headLive()&&this.sensorLive(),
+        draw:(now,forced)=>this.frame(now,forced),onError:error=>{this.fail(error)}})
       this.ring=createRingInput({dispatch:(type,value)=>this.ringAction(type,value)},
         {map:this.ringMap()})
       if(this.dead)return
@@ -48,18 +57,30 @@ export default {
     if(!this.dead)this.setData({title:text.failed,hint:''})
     console.error('M3SPACE '+String(error))
   },
-  // Draw only for a change of content. The head view is read only in head mode.
-  frame(now){
+  // The page turns the scene only in the head view of the ordinary page.
+  // In space the system turns the layer, so the sensor is not read at all.
+  headLive(){return !this.inSpace&&this.view==='head'},
+  // A calibrating sensor still needs polling to see the lock. A sensor that
+  // is absent or has failed shows the straight view, like the fixed view.
+  sensorLive(){
+    const state=this.camera?.state
+    return state==='calibrating'||state==='tracking'||state==='simulate'
+  },
+  // Draw only for a change of content: time while spinning, a new head view,
+  // or an invalidation. Returns false (held, nothing submitted) otherwise.
+  frame(now,forced){
     const last=this.last??now
     this.last=now
     if(this.anim)this.t+=Math.max(0,Math.min(250,now-last))/1000
     let camera=null
-    if(this.view==='head'){
+    if(this.headLive()){
       const view=this.camera.view()
       if(view.state==='tracking'||view.state==='simulate')camera=view.matrix
     }
+    if(!forced&&!this.anim&&sameView(camera,this.drawn))return false
     this.paint(this.t,camera)
     submitContext(this.ctx)
+    this.drawn=camera?Array.from(camera):null
   },
   resume(){
     if(this.dead||!this.loop)return
@@ -73,14 +94,21 @@ export default {
     this.camera?.hide()
     if(this.timer){clearTimeout(this.timer);this.timer=null}
   },
+  // wakes counts the drawing loop's frame requests only. The probe's own
+  // 2 s timer is a separate wake, reported as timerWakes.
   report(){
-    const before=this.mark??{ticks:0,draws:0,wakes:0,busyMs:0}
-    const s=this.loop.stats()
+    const before=this.mark??{ticks:0,draws:0,held:0,wakes:0,busyMs:0,timerWakes:0}
+    const s={...this.loop.stats(),timerWakes:this.timerWakes}
     this.mark=s
     console.log('M3SPACE '+JSON.stringify({view:this.inSpace?'space':this.view,anim:this.anim,fps:this.fps,
-      ticks:s.ticks-before.ticks,draws:s.draws-before.draws,wakes:s.wakes-before.wakes,
-      busyMs:Math.round(s.busyMs-before.busyMs),sleeping:this.loop.sleeping,sensor:this.camera.state}))
-    this.timer=setTimeout(()=>{this.timer=null;if(!this.dead&&this.loop?.running)this.report()},2000)
+      ticks:s.ticks-before.ticks,draws:s.draws-before.draws,held:s.held-before.held,wakes:s.wakes-before.wakes,
+      timerWakes:s.timerWakes-before.timerWakes,busyMs:Math.round(s.busyMs-before.busyMs),
+      sleeping:this.loop.sleeping,sensor:this.camera.state,session:this.space?.state??'idle'}))
+    this.timer=setTimeout(()=>{
+      this.timer=null
+      this.timerWakes++
+      if(!this.dead&&this.loop?.running)this.report()
+    },2000)
   },
   refresh(){
     const view=this.inSpace?'space':this.view
@@ -110,27 +138,46 @@ export default {
     this.refresh()
   },
   async enterSpace(){
-    if(this.inSpace||this.space&&this.space.state!=='idle')return
+    if(this.dead||this.hidden||!this.loop||this.inSpace||this.space&&this.space.state!=='idle')return
     try{
       // Ring select is only routed in an inline session. immersive-ar keeps onRingEvent.
       this.space??=createSpaceSession({
         mode:'immersive-ar',
         overlay:{root:()=>this.querySelector?.('#spatial-controls')},
-        onChange:({active})=>{
+        onChange:({state})=>this.onSpace(state),
+        onError:(error,phase)=>{
           if(this.dead)return
-          if(active){this.holdCamera.enter()}else{this.holdCamera.leave()}
-          this.inSpace=active
-          this.last=null
-          this.loop?.invalidate()
-          this.setData({inSpace:active,xrError:''})
-          this.refresh()
-        },
-        onError:error=>{if(!this.dead)this.setData({xrError:text.xrFailed+String(error?.name||error?.message||error)})}
+          const name=String(error?.name||error?.message||error)
+          this.errorPhase=phase
+          this.setData({xrError:(phase==='exit'?text.exitFailed:text.xrFailed)+name})
+        }
       })
       await this.space.enter()
     }catch(error){
-      this.setData({xrError:String(error?.message||error)})
+      if(!this.dead)this.setData({xrError:String(error?.message||error)})
     }
+  },
+  // The system owns the turn from 'active' until the session is really gone.
+  // A rejected end() returns to 'active', so the camera stays held for a retry.
+  onSpace(state){
+    if(this.dead)return
+    if(state==='active')this.holdCamera.enter()
+    else if(state==='idle')this.holdCamera.leave()
+    const inSpace=state==='active'||state==='ending',data={inSpace}
+    // A new attempt clears old errors. An exit error is moot once the session is gone.
+    if(state==='entering'||state==='active'||state==='idle'&&this.errorPhase==='exit'){
+      data.xrError=''
+      this.errorPhase=null
+    }
+    if(inSpace!==this.inSpace){
+      // One draw for the new view. wake() lets the head view resume polling.
+      this.inSpace=inSpace
+      this.last=null
+      this.loop?.wake()
+      this.loop?.invalidate()
+    }
+    this.setData(data)
+    this.refresh()
   },
   exitSpace(){return this.space?.exit()},
   ringMap(){
@@ -149,10 +196,18 @@ export default {
   // 0.22 hosts only. Older hosts never call this hook.
   onRingEvent(event){
     if(!this.ring||this.dead||this.hidden)return
+    // A session that owns the Ring receives it as XR select: act on one route only.
+    if(this.space?.ownsInput)return
     this.ring.handle(event)
   },
   onShow(){this.hidden=false;this.resume()},
-  onHide(){this.hidden=true;this.suspend()},
+  onHide(){
+    this.hidden=true
+    this.suspend()
+    // Leaving the Page ends spatial display (AIUI WebXR docs). Cancel a
+    // pending entry and end the session now, so nothing attaches while hidden.
+    this.space?.exit()
+  },
   onUnload(){
     this.dead=true
     this.suspend()

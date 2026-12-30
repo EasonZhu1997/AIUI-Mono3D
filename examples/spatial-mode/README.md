@@ -14,10 +14,20 @@ aix pack ../mono3d-space -o ../mono3d-space.aix
 | 视图 | 头部旋转由谁处理 | 光栅化时机 |
 | --- | --- | --- |
 | 固定（默认） | 无 | 只在转动动画或内容变化时 |
-| 头动 | Mono3D：`SceneCamera` 读传感器，矩阵并入模型 | 每个调度节拍，头不动也画（见 [头动是否重画](../../docs/AIUI022-HEAD-MOTION.md)） |
-| 空间 | 系统：页面图层随头部朝向校正 | 只在转动动画或内容变化时；关闭「转动」后零唤醒 |
+| 头动 | Mono3D：`SceneCamera` 读传感器，矩阵并入模型 | 每帧读一次传感器，只在视角矩阵变化、转动动画或失效时光栅化。头完全不动时保持上一帧；转头时每个调度节拍都画。没有传感器或传感器失效时显示正视图，与固定视图一样休眠 |
+| 空间 | 系统：页面图层随头部朝向校正 | 只在转动动画或内容变化时；关闭「转动」后零唤醒。从头动视图进入也一样，页面不再读传感器 |
 
-页面按钮：进入/退出空间、转动开关、头动开关。`?probe=1` 每 2 秒向 `console.log` 输出一行 `M3SPACE {...}` 计数，默认关闭。`?fps=N`（1–40，默认 15）设上限。
+页面按钮：进入/退出空间、转动开关、头动开关。`?probe=1` 每 2 秒向 `console.log` 输出一行 `M3SPACE {...}` 计数，默认关闭。`wakes` 只计绘制循环的帧请求，探针自己的 2 秒定时回调单列为 `timerWakes`，`held` 是读过视角但没有提交的帧，`session` 是会话状态。`?fps=N`（1–40，默认 15）设上限。查询参数在 Page 的 `onLoad(options)` 中读取。
+
+## 会话状态
+
+`createSpaceSession()` 的状态是 `idle → entering → active → ending → idle`，同一时间只有一次尝试拥有控制器。
+
+- **进入失败**（拒绝、不支持、图层失败）：结束已经拿到的会话，回到普通页面，`error` 在 `idle` 通知之前写好，`onError(error, 'enter')`。
+- **退出与重复退出**：`exit()` 在 `entering` 时取消这次尝试，迟到的会话会被结束且不安装图层；在 `ending` 时返回同一个结果。`end()` 被拒绝且没有 `end` 事件时，会话回到 `active`，`onError(error, 'exit')`，可以再次退出；相机在会话真正结束（`end` 事件或 `end()` 完成）之前保持交给系统。
+- **迟到的异步结果**：被取消或已被新尝试取代的请求，无论成功还是失败，都不改状态、不写错误、不重复结束新会话。
+- **隐藏与卸载**：页面 `onHide` 时调用 `exit()`，按文档“离开 Page 会结束空间显示”处理，取消未决进入、结束活动会话；再次进入需要新的用户操作。`onUnload` 调用 `dispose()`，连同之后才返回的会话一起释放。
+- 每个会话的具名 `end` 监听器和 Ring 的 `select` 监听器只移除一次。
 
 ## 和现有 3DoF 注视、校准的关系
 
@@ -29,7 +39,7 @@ aix pack ../mono3d-space -o ../mono3d-space.aix
 ## Ring
 
 - 普通页面和 `immersive-ar`：`onRingEvent` → `createRingInput(...).handle(event)`，只处理 `keyup`，处理了才同步 `preventDefault()`。此页的映射是 Swipe 切换头动视图、Fist 在空间中退出。Tap 故意不映射，让平台默认继续激活当前按钮。
-- `inline` + `rokid-ring`：`createSpaceSession({mode:'inline', ring:true, target})` 把 `select` 转成 `confirm`。该路径在示例页中未启用，只有单元测试和下面的桌面验证覆盖其接口形状。
+- `inline` + `rokid-ring`：`createSpaceSession({mode:'inline', ring:true, target})` 把 `select` 转成 `confirm`。会话的 `enabledFeatures` 不含 `rokid-ring` 时不安装 `select`；宿主不提供 `enabledFeatures` 时按是否有输入源判断。`ownsInput` 为真时控制器归这个会话，页面忽略仍然收到的 `onRingEvent`，一个手势只走一条路。示例页用 `immersive-ar`，`ownsInput` 始终为假。不用时间防抖，真实的连续手势不会被吞掉。
 
 ## 验证
 
@@ -38,5 +48,7 @@ node --test tools/xr-space.test.mjs tools/ring-input.test.mjs tools/spatial-mode
 npm i --prefix /tmp/ink022 @yodaos-pkg/ink@0.22.1 --ignore-scripts
 INK_SDK=/tmp/ink022/node_modules/@yodaos-pkg/ink node examples/spatial-mode/ink-check.mjs ../mono3d-space
 ```
+
+`tools/spatial-mode.test.mjs` 在 Node 中执行实际生成的页面脚本和 Wasm，用虚拟时钟、脚本化的方向传感器和假 XR 宿主覆盖进入、失败、退出、重复退出、迟到结果、隐藏、卸载、静止、恢复、Ring 和旧宿主。
 
 `ink-check.mjs` 用公开的 Ink Web SDK 0.22.1（无需登录）在隔离的无头 Chrome 中打开项目：确认页面绘制、动画在跑、没有进入按钮时仍是普通页面、Ring 的 Swipe 被页面消费而 Tap、Fist 留给平台。它不能验证 immersive-ar、页面图层、头部校正或功耗。

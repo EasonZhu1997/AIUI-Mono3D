@@ -38,3 +38,235 @@ test('query options are read in the Page hook onLoad, not the Widget hook onCrea
   assert.match(page,/onLoad\(options\)\{/)
   assert(!/\bonCreate\(/.test(page.replace(/\/\/.*$/gm,'')))
 })
+
+// ---- The generated Page script with injected host objects ----
+// Runs the real zh page (engine bundle, Wasm cube) under a virtual clock,
+// a scripted orientation sensor and a fake XR host. The page is the same
+// text that build.mjs ships; only the two module imports are replaced.
+import {plane} from './playback-fixtures.mjs'
+const script=spacePage('zh').match(/<script setup>([\s\S]*?)<\/script>/)[1]
+  .replace(/^import .*$/gm,'').replace('export default {','return {')
+const wasm=new Blob([readFileSync(new URL('../assets/mono3d.wasm',import.meta.url))])
+class XRHost extends EventTarget{
+  constructor(){super();this.ends=0;this.renders=0;this.live=0}
+  addEventListener(t,f){if(t==='end')this.live++;super.addEventListener(t,f)}
+  removeEventListener(t,f){if(t==='end')this.live--;super.removeEventListener(t,f)}
+  async requestPageLayer(){return this.layer?this.layer.promise:{}}
+  updateRenderState(){this.renders++}
+  async end(){this.ends++;if(this.endFails?.())throw Error('host end failed');this.dispatchEvent(new Event('end'))}
+}
+async function boot({xr,sensor=true,query={fps:'40'}}={}){
+  let now=0,seq=0
+  const frames=new Map(),timers=new Map(),ctx=plane(),logs=[],sensors=[]
+  class Sensor{
+    constructor(){this.on=new Map();this.running=false;sensors.push(this)}
+    addEventListener(t,f){this.on.set(t,f)}
+    removeEventListener(t,f){if(this.on.get(t)===f)this.on.delete(t)}
+    start(){this.running=true}
+    stop(){this.running=false}
+  }
+  class VirtualDate extends Date{static now(){return 1800000000000+now}}
+  const names=['wx','kernel','globalThis','performance','Date','requestAnimationFrame','cancelAnimationFrame',
+    'setTimeout','clearTimeout','AbsoluteOrientationSensor','console']
+  const page=new Function(...names,script)(
+    {createCanvasContext:()=>ctx},wasm,{navigator:xr===undefined?{}:{xr}},{now:()=>now},VirtualDate,
+    f=>{frames.set(++seq,f);return seq},k=>frames.delete(k),
+    (f,ms)=>{timers.set(++seq,{f,at:now+ms});return seq},k=>timers.delete(k),
+    sensor?Sensor:undefined,{log:l=>logs.push(l),error:l=>logs.push('error '+l)})
+  page.setData=d=>Object.assign(page.data,d)
+  page.onLoad(query);page.onShow();await page.onReady()
+  const live=()=>sensors.find(s=>s.running)
+  // One display frame every 25 ms. A running sensor reports the head pose.
+  const step=(n=1,yaw=()=>0)=>{
+    for(let i=0;i<n;i++){
+      now+=25
+      const s=live(),a=yaw(now)
+      s?.on.get('reading')?.({timestamp:now,quaternion:[0,Math.sin(a/2),0,Math.cos(a/2)]})
+      for(const [k,t] of [...timers])if(t.at<=now){timers.delete(k);t.f()}
+      const queue=[...frames];frames.clear()
+      for(const [,f] of queue)f(now)
+    }
+  }
+  const settle=async()=>{for(let i=0;i<8;i++)await Promise.resolve()}
+  return {page,ctx,logs,step,settle,sensors,live,frames,stats:()=>page.loop.stats(),flushes:()=>ctx.flushes,now:()=>now}
+}
+const xrHost=session=>({isSessionSupported:async m=>m==='immersive-ar',requestSession:async()=>session})
+
+test('space from the head view with the spin off draws once on entry and then sleeps',async()=>{
+  const s=new XRHost(),t=await boot({xr:xrHost(s)})
+  t.page.toggleAnim();t.page.toggleHead()
+  t.step(20)
+  assert.equal(t.page.camera.state,'tracking')
+  await t.page.enterSpace()
+  assert.equal(t.page.data.inSpace,true)
+  assert.equal(t.page.camera.mode,'fixed')
+  assert.equal(t.live(),undefined,'the page stops reading the sensor in space')
+  t.step(2)
+  const flushes=t.flushes(),before=t.stats()
+  t.step(40)
+  assert.equal(t.flushes(),flushes)
+  assert.equal(t.stats().ticks,before.ticks,'no frame callback while held in space')
+  assert.equal(t.page.loop.sleeping,true)
+  // Exit restores the head view, draws once and polls the sensor again.
+  await t.page.exitSpace()
+  assert.deepEqual([t.page.data.inSpace,t.page.camera.mode,t.page.view],[false,'head','head'])
+  t.step(1)
+  assert.equal(t.flushes(),flushes+1)
+  assert(t.live(),'the sensor restarts after exit')
+  await t.page.onUnload()
+  assert.equal(s.live,0)
+})
+
+test('head view polls the sensor but rasterizes only when the view changes',async()=>{
+  const t=await boot()
+  t.page.toggleAnim();t.page.toggleHead()
+  t.step(20)
+  assert.equal(t.page.camera.state,'tracking')
+  const still=t.flushes(),ticks=t.stats().ticks
+  t.step(40)
+  assert.equal(t.flushes(),still,'a still head holds the frame')
+  assert(t.stats().ticks>=ticks+39,'the sensor is still polled every frame')
+  const t0=t.now()
+  t.step(40,ms=>(ms-t0)*0.0004)
+  const turning=t.flushes()-still
+  assert(turning>=38,'every changed view is drawn: '+turning)
+  await t.page.onUnload()
+})
+
+test('a host without a sensor shows the straight head view and sleeps like the fixed view',async()=>{
+  const t=await boot({sensor:false})
+  t.page.toggleAnim();t.page.toggleHead()
+  t.step(3)
+  assert.equal(t.page.camera.state,'unavailable')
+  const flushes=t.flushes()
+  t.step(40)
+  assert.equal(t.flushes(),flushes)
+  assert.equal(t.page.loop.sleeping,true)
+  await t.page.onUnload()
+})
+
+test('hiding during a pending entry cancels it; the late session never gets a layer',async()=>{
+  const s=new XRHost(),ask=Promise.withResolvers()
+  const t=await boot({xr:{isSessionSupported:async()=>true,requestSession:()=>ask.promise}})
+  t.page.toggleHead();t.step(20)
+  const entry=t.page.enterSpace()
+  t.page.onHide()
+  ask.resolve(s)
+  await entry;await t.settle()
+  assert.deepEqual([t.page.data.inSpace,s.renders,s.ends,s.live],[false,0,1,0])
+  t.page.onShow()
+  t.step(20)
+  assert.equal(t.page.camera.state,'tracking','the head view resumes on show')
+  await t.page.onUnload()
+})
+
+test('hiding an active session ends it; show returns to the ordinary page',async()=>{
+  const s=new XRHost(),t=await boot({xr:xrHost(s)})
+  t.page.toggleHead();t.step(20)
+  await t.page.enterSpace()
+  assert.equal(t.page.data.inSpace,true)
+  t.page.onHide();await t.settle()
+  assert.deepEqual([t.page.data.inSpace,s.ends,s.live,t.page.camera.mode],[false,1,0,'head'])
+  assert.equal(t.live(),undefined,'no sensor while hidden')
+  t.page.onShow();t.step(20)
+  assert.equal(t.page.camera.state,'tracking')
+  // Entering needs a new user action; it works again after the hide.
+  await t.page.enterSpace()
+  assert.deepEqual([t.page.data.inSpace,t.page.camera.mode],[true,'fixed'])
+  await t.page.onUnload()
+  assert.deepEqual([s.ends,s.live],[2,0])
+})
+
+test('a rejected end keeps space and the held camera, shows the error, and retry works',async()=>{
+  const s=new XRHost(),t=await boot({xr:xrHost(s)})
+  let fails=1
+  s.endFails=()=>fails-->0
+  t.page.toggleHead();t.step(20)
+  await t.page.enterSpace()
+  assert.equal(await t.page.exitSpace(),false)
+  assert.deepEqual([t.page.data.inSpace,t.page.camera.mode,t.page.data.xrError],[true,'fixed','退出空间失败：Error'])
+  assert.equal(t.live(),undefined)
+  assert.equal(await t.page.exitSpace(),true)
+  assert.deepEqual([t.page.data.inSpace,t.page.camera.mode,s.ends,s.live],[false,'head',2,0])
+  await t.page.onUnload()
+})
+
+test('a denied or failed entry keeps the ordinary page and its head view',async()=>{
+  for(const failure of ['request','layer']){
+    const s=new XRHost()
+    if(failure==='layer')s.requestPageLayer=async()=>{throw Object.assign(Error('no layer'),{name:'NotSupportedError'})}
+    const t=await boot({xr:{isSessionSupported:async()=>true,requestSession:async()=>{
+      if(failure==='request')throw Object.assign(Error('denied'),{name:'NotAllowedError'})
+      return s}}})
+    t.page.toggleHead();t.step(20)
+    await t.page.enterSpace()
+    assert.deepEqual([t.page.data.inSpace,t.page.camera.mode,t.page.camera.state],[false,'head','tracking'])
+    assert.match(t.page.data.xrError,failure==='request'?/NotAllowedError/:/NotSupportedError/)
+    assert.equal(s.live,0)
+    await t.page.onUnload()
+  }
+})
+
+test('Ring: Fist leaves space once; a session that owns the Ring silences onRingEvent',async()=>{
+  const s=new XRHost(),t=await boot({xr:xrHost(s)})
+  const gesture=(code,params)=>{
+    const out={prevented:0}
+    for(const type of ['keydown','keyup'])t.page.onRingEvent({type,code,parameters:params,preventDefault(){out.prevented++}})
+    return out
+  }
+  await t.page.enterSpace()
+  assert.deepEqual(gesture('Swipe',{direction:'right'}),{prevented:0},'no view switch in space')
+  assert.deepEqual(gesture('Fist'),{prevented:1})
+  await t.settle()
+  assert.deepEqual([t.page.data.inSpace,s.ends],[false,1])
+  assert.deepEqual(gesture('Swipe',{direction:'right'}),{prevented:1})
+  assert.equal(t.page.view,'head')
+  // Simulate a controller-owning session: the page must not act on the duplicate route.
+  await t.page.enterSpace()
+  Object.defineProperty(t.page.space,'ownsInput',{get:()=>true})
+  assert.deepEqual(gesture('Fist'),{prevented:0})
+  assert.equal(t.page.data.inSpace,true)
+  await t.page.onUnload()
+  assert.equal(s.live,0)
+})
+
+test('older hosts: no XR, no Ring hook calls, the fixed view draws once and sleeps',async()=>{
+  const t=await boot({xr:undefined,sensor:false})
+  await t.settle()
+  assert.equal(t.page.data.spaceOk,false)
+  t.page.toggleAnim()
+  t.step(5)
+  const flushes=t.flushes()
+  t.step(40)
+  assert.deepEqual([t.flushes(),t.page.loop.sleeping],[flushes,true])
+  // The entry button is hidden; a direct call reports and keeps the page.
+  await t.page.enterSpace()
+  assert.deepEqual([t.page.data.inSpace,t.page.data.xrError],[false,'空间模式不可用：Error'])
+  assert(!t.logs.some(l=>l.startsWith('error')))
+  await t.page.onUnload()
+})
+
+test('probe=1 reports drawing wakes and its own timer wakes separately',async()=>{
+  const t=await boot({query:{fps:'40',probe:'1'}})
+  t.page.toggleAnim()
+  t.step(200)
+  const lines=t.logs.filter(l=>l.startsWith('M3SPACE ')).map(l=>JSON.parse(l.slice(8)))
+  assert(lines.length>=2)
+  const last=lines.at(-1)
+  assert.deepEqual([last.draws,last.wakes,last.ticks,last.timerWakes,last.sleeping],[0,0,0,1,true])
+  assert.equal(last.session,'idle')
+  await t.page.onUnload()
+})
+
+test('an end event after a rejected end() still leaves space and clears the exit error',async()=>{
+  const s=new XRHost(),t=await boot({xr:xrHost(s)})
+  s.endFails=()=>true
+  t.page.toggleHead();t.step(20)
+  await t.page.enterSpace()
+  assert.equal(await t.page.exitSpace(),false)
+  assert.equal(t.page.data.xrError,'退出空间失败：Error')
+  // The host ends the session late, on its own.
+  s.dispatchEvent(new Event('end'))
+  assert.deepEqual([t.page.data.inSpace,t.page.camera.mode,t.page.data.xrError,s.live],[false,'head','',0])
+  await t.page.onUnload()
+})

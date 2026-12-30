@@ -9,11 +9,11 @@ import {bundleModules,fitInkPage,checkOfflineScript} from '../../tools/bundle.mj
 
 export const locales={
   zh:{loading:'载入中',failed:'载入失败',hint:'滑动切换头动 · 握拳退出空间',enter:'进入空间',exit:'退出空间',
-    animOn:'转动：开',animOff:'转动：关',headOn:'头动：开',headOff:'头动：关',xrFailed:'空间模式不可用：',
+    animOn:'转动：开',animOff:'转动：关',headOn:'头动：开',headOff:'头动：关',xrFailed:'空间模式不可用：',exitFailed:'退出空间失败：',
     names:{fixed:'立方体 · 固定',head:'立方体 · 头动重绘',space:'立方体 · 空间'},
     modes:{fixed:'普通页面',head:'3DoF',space:'系统校正'}},
   en:{loading:'Loading',failed:'Load failed',hint:'Swipe: head view · Fist: leave space',enter:'Enter space',exit:'Exit space',
-    animOn:'Spin: on',animOff:'Spin: off',headOn:'Head: on',headOff:'Head: off',xrFailed:'Space unavailable: ',
+    animOn:'Spin: on',animOff:'Spin: off',headOn:'Head: on',headOff:'Head: off',xrFailed:'Space unavailable: ',exitFailed:'Exit failed: ',
     names:{fixed:'Cube · fixed',head:'Cube · head redraw',space:'Cube · space'},
     modes:{fixed:'page',head:'3DoF',space:'system'}}
 }
