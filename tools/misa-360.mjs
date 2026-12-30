@@ -41,7 +41,7 @@ const modules=timed?['lib/host-capabilities.js','lib/pacing.js','lib/raster-cach
 const {version}=JSON.parse(read('package.json'))
 if(trace){
   if(!timed)modules.push('lib/playback-metrics.js')
-  modules.push('lib/playback-trace.js')
+  modules.push('lib/playback-trace.js','lib/debug-probe.js')
 }
 // Only timed builds of our own JS need extra room for the 128 KiB page
 // transport. Keep line breaks, template text, directives and license notices.
