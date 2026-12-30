@@ -173,41 +173,22 @@ function probeStorage(nav,scope=globalThis){
   }
 }
 
-// AIUI 0.22 additions that this package may use. Every entry is a presence
-// test on the live host, never a version comparison: a host that lacks the
-// feature (0.20/0.21) reports false and callers keep their existing path.
-// `ink` is `navigator.versions.ink` for reports only and never grants anything.
-// The 0.22 reduction in WebAssembly/JavaScript copying has no API to detect,
-// so it is deliberately not reported here.
+// AIUI 0.22 features by presence on the live host, never by version.
+// `ink` is navigator.versions.ink, for reports and one explicit gate only.
+// The 0.22 cut in Wasm/JS copying has no API, so it is not listed here.
 function probeRuntime022(scope=globalThis){
-  const global=name=>typeof hostProperty(scope,name)==='function'
+  const fn=name=>typeof hostProperty(scope,name)==='function'
   const perf=hostProperty(scope,'performance')
   const ink=hostProperty(hostProperty(hostProperty(scope,'navigator'),'versions'),'ink')
   return {
     ink:typeof ink==='string'?ink:null,
-    performanceObserver:global('PerformanceObserver'),
-    userTiming:!!hostMethod(perf,'mark')&&!!hostMethod(perf,'measure')&&
-      !!hostMethod(perf,'getEntriesByName'),
-    imageProcessor:global('createImageProcessor'),
-    imageBlob:global('createImageBlob'),
+    performanceObserver:fn('PerformanceObserver'),
+    userTiming:!!hostMethod(perf,'mark')&&!!hostMethod(perf,'measure')&&!!hostMethod(perf,'getEntriesByName'),
+    imageProcessor:fn('createImageProcessor'),
+    imageBlob:fn('createImageBlob'),
     abortSignalAny:!!hostMethod(hostProperty(scope,'AbortSignal'),'any'),
     cssSupports:!!hostMethod(hostProperty(scope,'CSS'),'supports')
   }
-}
-
-// Surface description that lets the eye-v3 player upload straight from Wasm
-// memory instead of copying each frame into a native ImageData first.
-// All three conditions must hold, otherwise null and the copy path stays:
-// the page says it owns the canvas, the host reports AIUI 0.22 or later
-// (the release that cut WebAssembly/JavaScript copying), and a one-pixel
-// ImageData still aliases its source here. The player re-checks the real
-// view identity on every upload. Never called implicitly.
-function borrowSurface({exclusive=false,scope=globalThis}={}){
-  if(exclusive!==true)return null
-  const match=/^(\d+)\.(\d+)/.exec(probeRuntime022(scope).ink??'')
-  if(!match||+match[1]===0&&+match[2]<22)return null
-  const ImageData=imageViewConstructor(scope)
-  return ImageData?{exclusive:true,synchronous:true,ImageData}:null
 }
 
 // Bind matched timer pairs once.
@@ -1684,13 +1665,9 @@ function loopTrace(observer){
   }
 }
 
-// Optional cost-based submission limit. It keeps the share of time spent
-// producing frames (draw plus submit plus page callback) at or below `limit`
-// by spacing frame starts at least cost/limit apart. At 0.8 a 19 ms frame
-// starts no more often than every 23.75 ms. It never touches motion time;
-// the owner still samples the clip clock, so slowing only skips poses.
-// Default off: a long wait can leave an RG in a persistent ~30 Hz regime.
-// Fast attack, slow decay: a rise is charged at once, a drop over ~4 frames.
+// Optional (default off): space frame starts at least cost/limit apart, so
+// paint, submit and page callback use at most `limit` of the time. Motion time
+// is untouched. A long wait may hold an RG at ~30 Hz. Fast attack, slow decay.
 function createDutyLimit(limit){
   if(limit==null||limit===false)return null
   if(typeof limit!=='number'||!(limit>=.2&&limit<=1))throw RangeError('dutyLimit must be between 0.2 and 1')
@@ -1701,9 +1678,7 @@ function createDutyLimit(limit){
       if(!Number.isFinite(cost)||cost<0)return
       smooth=cost>=smooth?cost:smooth*.75+cost*.25
     },
-    // Minimum spacing between frame starts, in ms.
     spacing(){return smooth/limit},
-    // Count a frame whose start was pushed back by the limit.
     hold(){held++},
     reset(){smooth=0},
     stats(){return {limit,costMs:smooth,spacingMs:smooth/limit,held}}

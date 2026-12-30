@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {borrowSurface,imageViewConstructor} from '../lib/host-capabilities.js'
+import {imageViewConstructor} from '../lib/host-capabilities.js'
+import {borrowSurface} from '../examples/characters/misa-eye-v3/playback.js'
 import {buildTimed,turnFor,withHost} from './timed-readout.mjs'
 import {transferStage} from './raster-transfer-fixtures.mjs'
 

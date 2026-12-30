@@ -20,8 +20,7 @@ for (let f = 0; f < 6; ++f) {
   indices.set([i, i+1, i+2, i, i+2, i+3], 6*f);
 }
 
-// `box` is optional and only has an effect at 2x: clear only the rows the
-// previous mesh touched and report the lit pixel rows for a banded upload.
+// `box` (optional, 2x only): clear and upload just the lit rows.
 export async function makeCube(bytes, scale = 1, {box = false} = {}) {
   if (scale !== 1 && scale !== 2) throw new RangeError('scale must be 1 or 2');
   const mesh = {vertices:4096, indices:8192, count:24, length:36, solid:36};
@@ -49,7 +48,6 @@ export async function makeCube(bytes, scale = 1, {box = false} = {}) {
     return renderer.pixels; // Reused by the next call. Copy to retain the frame.
   }
   draw.rows = () => renderer.litRows();
-  draw.clears = () => ({bytes: renderer.fillBytes, full: renderer.fullClears});
   // The stock pass overwrites the vertices with the actual f32 projection.
   // Its triangle bounds never overshoot the projected extrema. At 2x all
   // four samples for every retained pixel must be inside the same band.

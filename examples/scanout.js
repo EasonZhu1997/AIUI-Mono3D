@@ -11,7 +11,6 @@ export function scanout(ctx,{host,exclusive,retained,synchronous,valid=()=>true}
   const caps=binding.capabilities
   if(caps?.putImageData===false||typeof ctx.putImageData!=='function')throw Error('Canvas upload')
   let epoch=0,clean=false,short=null,full=null,blocked=false,lastRows=null
-  // Optional row bands, keyed by height. Only used when write() is given rows.
   const bands=new Map()
   function current(t){
     if(t===epoch&&!valid()&&t===epoch)invalidate()
@@ -25,15 +24,13 @@ export function scanout(ctx,{host,exclusive,retained,synchronous,valid=()=>true}
   const pending=synchronous===false||caps?.synchronous===false?new WeakSet():null
   const owned=!pending&&exclusive===true&&retained===true&&caps?.retained!==false&&caps?.exclusive!==false
   function invalidate(){epoch++;clean=false;lastRows=null}
-  // The canvas outside `last` is transparent after an owned upload. The next
-  // band must cover the old lit rows (to erase them) and the new ones.
+  // Rows to put: old lit rows (to erase) plus new ones, on a 16-row grid.
   function bandFor(rows,last){
     const top=Math.max(0,Math.min(rows.top,last.top)>>4<<4)
     const bottom=Math.min(352,Math.max(rows.bottom,last.bottom,top+1)+15>>4<<4)
     return bottom-top>=352-16?null:{top,height:bottom-top}
   }
-  // `rows` is optional: {top,bottom} pixel rows that bound every lit pixel of
-  // `pixels` (Mono3D.litRows). Without it the behaviour is unchanged.
+  // `rows` (optional): {top,bottom} bounding every lit pixel, as litRows().
   function write(pixels,inside,rows){
     if(pixels?.byteLength!==480*352*4)throw RangeError('Canvas input')
     const token=++epoch
@@ -64,7 +61,7 @@ export function scanout(ctx,{host,exclusive,retained,synchronous,valid=()=>true}
         dst.set(top||banded?pixels.subarray(1920*top,1920*top+size):pixels)
       }catch(error){
         if(token!==epoch)return false
-        if(!top)throw error
+        if(!top&&!banded)throw error
         // Only fall back before a put. Never submit twice after a host error.
         blocked=true;short=null;bands.clear();top=0;height=352;banded=false
         continue
@@ -75,7 +72,7 @@ export function scanout(ctx,{host,exclusive,retained,synchronous,valid=()=>true}
         if(!current(token)){clean=false;return false}
         submit?.()
       }catch(error){
-        if(token===epoch&&top){blocked=true;short=null;bands.clear()}
+        if(token===epoch&&(top||banded)){blocked=true;short=null;bands.clear()}
         throw error
       }
       if(token!==epoch){clean=false;return false}

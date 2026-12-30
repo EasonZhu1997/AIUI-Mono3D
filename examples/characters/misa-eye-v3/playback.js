@@ -1,11 +1,22 @@
 import {bindFrame} from '../../../lib/host-submit.js'
 import {createPlayback} from '../../../lib/playback.js'
 import {createPowerHints} from '../../../lib/playback-power.js'
-import {bindHostEvents,imageViewConstructor} from '../../../lib/host-capabilities.js'
+import {bindHostEvents,imageViewConstructor,probeRuntime022} from '../../../lib/host-capabilities.js'
 import {RasterCache} from '../../../lib/raster-cache.js'
 import {blendRigidPose} from '../../../lib/rigid-blend.js'
 import {DirectMisa,EyeRaster} from '../misa-360/direct.js'
 import {Misa360,duration360,motions360,misaPose,misaLayout} from '../misa-360/misa.js'
+
+// Optional: upload straight from Wasm memory. Needs the page's own claim of
+// an exclusive canvas, a 0.22 host and an ImageData that still aliases its
+// source; otherwise null and the copy path stays. Re-checked on every upload.
+export function borrowSurface({exclusive=false,scope=globalThis}={}){
+  if(exclusive!==true)return null
+  const match=/^(\d+)\.(\d+)/.exec(probeRuntime022(scope).ink??'')
+  if(!match||+match[1]===0&&+match[2]<22)return null
+  const ImageData=imageViewConstructor(scope)
+  return ImageData?{exclusive:true,synchronous:true,ImageData}:null
+}
 
 // Only a caller that owns the planes and guarantees consumption before put
 // returns can lend them. A successful one-pixel probe is insufficient: the
