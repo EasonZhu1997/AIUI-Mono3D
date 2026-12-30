@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {runInNewContext} from 'node:vm'
-import {bundleModules,shareMemberKeys} from './bundle.mjs'
+import {bundleModules,shareMemberKeys,fitInkPage} from './bundle.mjs'
 
 test('multiline imports keep live aliases, reject missing exports and forbid writes',()=>{
   function bundle(source){
@@ -84,6 +84,22 @@ test('tight standalone pages share only member spellings and preserve receiver, 
   assert(small.includes("'target.somethingLong'"))
   assert.equal(runInNewContext(small),runInNewContext(source))
   assert.equal(shareMemberKeys(source,source.length),source)
+})
+
+test('a tight page trims indentation around comments but preserves comments and template text',()=>{
+  const marker='/* first\n   second */'
+  const literal='`first\n    // literal\n  last`'
+  const source='<script def>{}</script><script setup>\n  '+marker+'\n   const text='+literal+'\n   // keep\n   export default {text}\n</script>'
+  const page=fitInkPage(source.padEnd(130000),'fixture')
+  assert(page.includes('\n'+marker+'\nconst text='+literal+'\n// keep\nexport default'))
+})
+
+test('many shared keys do not shadow uppercase, underscore or dollar aliases',()=>{
+  const body=Array.from({length:76},(_,i)=>('o.longFieldNumber'+i+'=n++;').repeat(12)).join('')
+  const source='const $A=1,$_=2,$$=3,o={};let n=0;'+body+'JSON.stringify([$A,$_, $$,o])'
+  const compact=shareMemberKeys(source,1,source.length)
+  assert(compact.includes('$B="longFieldNumber'))
+  assert.equal(runInNewContext(compact),runInNewContext(source))
 })
 
 test('standalone host reads only its declared private helper through the same loader',()=>{
