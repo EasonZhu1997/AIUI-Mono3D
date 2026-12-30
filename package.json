@@ -131,6 +131,7 @@
     "test:tooling": "node --expose-gc --test tools/tooling-*.test.mjs",
     "test:browser": "node tools/offline-smoke.mjs",
     "check:offline": "node tools/demo.mjs --check --manifest",
+    "check:ink-sdk": "node tools/ink-sdk/run.mjs",
     "check:ink-budget": "node tools/ink-scenes/budget.mjs",
     "bench:playback:compare": "node --expose-gc tools/playback-compare.mjs",
     "bench:raster": "node tools/raster-bench.mjs",
