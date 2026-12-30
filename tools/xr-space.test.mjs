@@ -239,3 +239,230 @@ test('demand loop stops on a draw error and on stop(), and can restart',()=>{
   assert.throws(()=>createDemandLoop({draw(){},raf(){},caf(){},fps:0}),RangeError)
   assert.throws(()=>createDemandLoop({}),RangeError)
 })
+
+// ---- Session ownership, late completions and cleanup (0.22 pre-push review #7) ----
+// An EventTarget session that counts its live listeners and end() calls.
+class HostSession extends EventTarget{
+  constructor({features,sources=[]}={}){super();this.ends=0;this.renders=0;this.live=new Map();this.enabledFeatures=features;this.inputSources=sources}
+  addEventListener(type,f){this.live.set(type,(this.live.get(type)??0)+1);super.addEventListener(type,f)}
+  removeEventListener(type,f){if(this.live.get(type))this.live.set(type,this.live.get(type)-1);super.removeEventListener(type,f)}
+  count(type){return this.live.get(type)??0}
+  async requestPageLayer(){return this.layer?this.layer.promise:{}}
+  updateRenderState(){this.renders++}
+  async end(){
+    this.ends++
+    if(this.endFails?.())throw Object.assign(Error('host end failed'),{name:'InvalidStateError'})
+    this.dispatchEvent(new Event('end'))
+  }
+}
+const pending=()=>Promise.withResolvers()
+const host=(...replies)=>{
+  const calls=[]
+  return {calls,xr:{isSessionSupported:async()=>true,requestSession(mode,options){calls.push([mode,options]);return replies.shift()}}}
+}
+const flush=async()=>{for(let i=0;i<5;i++)await Promise.resolve()}
+
+test('exit while the host is still asking cancels; the late session is ended unused',async()=>{
+  const ask=pending(),s=new HostSession(),changes=[],errors=[]
+  const c=createSpaceSession({navigator:host(ask.promise),onChange:x=>changes.push(x.state),onError:e=>errors.push(e)})
+  const entry=c.enter()
+  assert.equal(c.state,'entering')
+  assert.equal(await c.exit(),true)
+  assert.equal(c.state,'idle')
+  ask.resolve(s)
+  assert.equal(await entry,false)
+  assert.deepEqual([s.ends,s.renders,s.count('end')],[1,0,0])
+  assert.deepEqual(changes,['entering','idle'])
+  assert.deepEqual(errors,[])
+  assert.equal(c.error,null)
+})
+
+test('exit while the layer is pending ends that session once and never attaches it',async()=>{
+  const s=new HostSession()
+  s.layer=pending()
+  const c=createSpaceSession({navigator:host(s)})
+  const entry=c.enter()
+  await flush()
+  assert.equal(c.session,s)
+  assert.equal(await c.exit(),true)
+  assert.deepEqual([c.state,s.ends,s.count('end')],['idle',1,0])
+  s.layer.resolve({})
+  assert.equal(await entry,false)
+  assert.equal(s.renders,0)
+})
+
+test('a stale failure cannot reset, report into or end a newer attempt',async()=>{
+  const a=new HostSession(),b=new HostSession(),later=pending(),errors=[],changes=[]
+  a.layer=pending()
+  const c=createSpaceSession({navigator:host(a,later.promise),onError:e=>errors.push(e.message),onChange:x=>changes.push(x.state)})
+  const first=c.enter()
+  await flush()
+  await c.exit()
+  const second=c.enter()
+  a.layer.reject(Error('old request denied'))
+  assert.equal(await first,false)
+  assert.equal(c.state,'entering','the newer request still owns the controller')
+  later.resolve(b)
+  assert.equal(await second,true)
+  assert.deepEqual([c.state,c.error,errors,a.ends,a.count('end'),b.count('end')],['active',null,[],1,0,1])
+  assert.deepEqual(changes,['entering','idle','entering','active'])
+})
+
+test('a stale success after re-entry is ended without a layer; the newer one attaches',async()=>{
+  const a=new HostSession(),b=new HostSession(),oldAsk=pending()
+  const c=createSpaceSession({navigator:host(oldAsk.promise,b)})
+  const first=c.enter()
+  await c.exit()
+  assert.equal(await c.enter(),true)
+  oldAsk.resolve(a)
+  assert.equal(await first,false)
+  assert.deepEqual([a.ends,a.renders,b.renders,c.session],[1,0,1,b])
+})
+
+test('a rejected end() keeps the session active and retryable; the error has phase exit',async()=>{
+  const s=new HostSession(),errors=[],ended=[]
+  let fails=1
+  s.endFails=()=>fails-->0
+  const c=createSpaceSession({navigator:host(s),onError:(e,phase)=>errors.push([e.name,phase]),onEnd:x=>ended.push(x)})
+  assert.equal(await c.enter(),true)
+  const exit=c.exit()
+  assert.equal(c.state,'ending')
+  assert.equal(c.exit(),exit,'a repeated exit returns the same pending result')
+  assert.equal(await exit,false)
+  assert.deepEqual([c.state,c.session,errors,s.count('end')],['active',s,[['InvalidStateError','exit']],1])
+  assert.equal(await c.exit(),true)
+  assert.deepEqual([c.state,s.ends,s.count('end'),ended],['idle',2,0,[s]])
+  assert.equal(await c.exit(),false)
+})
+
+test('end() that resolves without an end event still releases once',async()=>{
+  const s=new HostSession(),ended=[]
+  s.end=async()=>{s.ends++}
+  const c=createSpaceSession({navigator:host(s),onEnd:x=>ended.push(x)})
+  await c.enter()
+  assert.equal(await c.exit(),true)
+  assert.deepEqual([c.state,s.ends,s.count('end'),ended.length],['idle',1,0,1])
+  s.dispatchEvent(new Event('end'))
+  assert.equal(ended.length,1)
+})
+
+test('unload during a failing end() never revives the session or reports after dispose',async()=>{
+  const s=new HostSession(),gate=pending(),errors=[],changes=[]
+  s.end=async()=>{s.ends++;await gate.promise;throw Error('late failure')}
+  const c=createSpaceSession({navigator:host(s),onError:e=>errors.push(e),onChange:x=>changes.push(x.state)})
+  await c.enter()
+  const exit=c.exit()
+  const unload=c.dispose()
+  gate.resolve()
+  assert.equal(await exit,true)
+  await unload
+  assert.deepEqual([c.state,errors.length,s.count('end')],['idle',0,0])
+  assert.deepEqual(changes,['entering','active','ending','idle'])
+  assert.equal(await c.enter(),false)
+})
+
+test('every path removes the end listener: event, failure, cancel and unload',async()=>{
+  const viaEvent=new HostSession()
+  const c1=createSpaceSession({navigator:host(viaEvent)})
+  await c1.enter();viaEvent.dispatchEvent(new Event('end'))
+  const failed=new HostSession()
+  failed.requestPageLayer=async()=>{throw Error('denied')}
+  await createSpaceSession({navigator:host(failed)}).enter()
+  const cancelled=new HostSession();cancelled.layer=pending()
+  const c3=createSpaceSession({navigator:host(cancelled)})
+  const e3=c3.enter();await flush();await c3.exit();cancelled.layer.resolve({});await e3
+  const unloaded=new HostSession()
+  const c4=createSpaceSession({navigator:host(unloaded)})
+  await c4.enter();await c4.dispose()
+  for(const s of [viaEvent,failed,cancelled,unloaded])assert.equal(s.count('end'),0)
+  assert.deepEqual([failed.ends,cancelled.ends,unloaded.ends],[1,1,1])
+})
+
+test('the error is set before the idle notification of a failed entry',async()=>{
+  const s=new HostSession(),seen=[]
+  s.requestPageLayer=async()=>{throw Error('layer denied')}
+  const c=createSpaceSession({navigator:host(s),onChange:x=>seen.push([x.state,c.error?.message??null])})
+  assert.equal(await c.enter(),false)
+  assert.deepEqual(seen,[['entering',null],['idle','layer denied']])
+})
+
+test('an exit requested from the active notification itself completes',async()=>{
+  const s=new HostSession()
+  let c
+  c=createSpaceSession({navigator:host(s),onChange:x=>{if(x.state==='active')c.exit()}})
+  assert.equal(await c.enter(),true)
+  await flush()
+  assert.deepEqual([c.state,s.ends,s.count('end')],['idle',1,0])
+})
+
+test('Ring ownership follows the granted feature, so one gesture uses one route',async()=>{
+  const target={dispatch:()=>true},source={}
+  const granted=new HostSession({features:['rokid-ring'],sources:[source]})
+  const c1=createSpaceSession({navigator:host(granted),mode:'inline',ring:true,target})
+  assert.equal(c1.ownsInput,false)
+  await c1.enter()
+  assert.deepEqual([c1.ownsInput,granted.count('select')],[true,1])
+  await c1.exit()
+  assert.deepEqual([c1.ownsInput,granted.count('select')],[false,0])
+  // Requested but not granted: no select route, the Page keeps onRingEvent.
+  const refused=new HostSession({features:[],sources:[source]})
+  const c2=createSpaceSession({navigator:host(refused),mode:'inline',ring:true,target})
+  await c2.enter()
+  assert.deepEqual([c2.ownsInput,refused.count('select')],[false,0])
+  // Unknown feature list: ownership follows the presence of an input source.
+  const unknown=new HostSession({sources:[]})
+  const c3=createSpaceSession({navigator:host(unknown),mode:'inline',ring:true,target})
+  await c3.enter()
+  assert.deepEqual([c3.ownsInput,unknown.count('select')],[false,1])
+  unknown.inputSources=[source]
+  assert.equal(c3.ownsInput,true)
+  // immersive-ar without ring never owns the Ring.
+  const plain=new HostSession({features:['rokid-ring'],sources:[source]})
+  const c4=createSpaceSession({navigator:host(plain)})
+  await c4.enter()
+  assert.equal(c4.ownsInput,false)
+})
+
+test('enter is refused while entering or ending, and works again after idle',async()=>{
+  const s=new HostSession(),t=new HostSession(),gate=pending()
+  s.end=async()=>{s.ends++;await gate.promise;s.dispatchEvent(new Event('end'))}
+  const nav=host(s,t)
+  const c=createSpaceSession({navigator:nav})
+  const entry=c.enter()
+  assert.equal(await c.enter(),false)
+  await entry
+  const exit=c.exit()
+  assert.equal(await c.enter(),false)
+  gate.resolve()
+  assert.equal(await exit,true)
+  assert.equal(await c.enter(),true)
+  assert.equal(nav.calls.length,2)
+})
+
+test('demand loop counts an unchanged draw as held and marks invalidated draws forced',()=>{
+  const f=frames(),seen=[]
+  let change=false
+  const loop=createDemandLoop({draw:(t,forced)=>{seen.push(forced);return change||forced?undefined:false},
+    animated:()=>true,raf:f.raf,caf:f.caf,now:f.now,fps:60})
+  loop.start()
+  for(let i=0;i<4;i++)f.step(17)
+  loop.invalidate()
+  f.step(17)
+  change=true
+  f.step(17)
+  assert.deepEqual(seen,[true,false,false,false,true,false])
+  const s=loop.stats()
+  assert.deepEqual([s.draws,s.held,s.ticks],[3,3,6])
+  loop.resetStats()
+  assert.equal(loop.stats().held,0)
+  loop.stop()
+})
+
+test('an end event delivered inside a rejecting end() counts as a successful exit',async()=>{
+  const s=new HostSession(),errors=[]
+  s.end=async()=>{s.ends++;s.dispatchEvent(new Event('end'));throw Error('already ended')}
+  const c=createSpaceSession({navigator:host(s),onError:e=>errors.push(e)})
+  await c.enter()
+  assert.equal(await c.exit(),true)
+  assert.deepEqual([c.state,errors.length,s.count('end')],['idle',0,0])
+})
