@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {SceneCamera} from '../lib/camera.js'
-import {GazeController,ringAction,createRingInput,ringSelectInput,defaultRingMap,checkRingMap,RING_GESTURES} from '../lib/input.js'
+import {GazeController} from '../lib/input.js'
+import {ringAction,createRingInput,ringSelectInput,defaultRingMap,checkRingMap,RING_GESTURES} from '../lib/ring-input.js'
 
 const ev=(type,code,parameters,calls)=>({type,code,parameters,preventDefault(){calls?.push('prevent')}})
 function fixture(){

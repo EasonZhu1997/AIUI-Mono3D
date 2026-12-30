@@ -18,7 +18,7 @@ export const locales={
     modes:{fixed:'page',head:'3DoF',space:'system'}}
 }
 export const modules=['lib/matrix.js','lib/mono3d.js','examples/cube.js','lib/orientation.js','lib/camera.js',
-  'lib/stage-keys.js','lib/input.js','lib/host-capabilities.js','lib/xr-space.js']
+  'lib/stage-keys.js','lib/input.js','lib/host-capabilities.js','lib/ring-input.js','lib/xr-space.js']
 const root=new URL('../../',import.meta.url)
 const read=p=>readFileSync(new URL(p,root))
 const text=p=>read(p).toString('utf8').replaceAll('\r\n','\n')
