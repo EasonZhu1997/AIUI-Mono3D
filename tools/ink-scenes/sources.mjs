@@ -77,7 +77,7 @@ function packedVertices(bytes){
     data.writeUInt8(bytes.readUInt16LE(i+26),i/2+13)
   }
   // Reject any changed bit, including a negative zero or nonzero padding.
-  assert(bytes.equals(expandVertices(data)),'Inexact Gym vertex expansion')
+  assert(bytes.equals(expandVertices(data)),'Inexact mesh vertex expansion')
   return pack(data,14,14,2,true)
 }
 
@@ -141,9 +141,9 @@ async function eyePage(profile,{measurement}={}){
   const extras=[]
   if(profile!=='stock')extras.push([read(eye+'sectors.bin').subarray(6*16384,7*16384),1])
   if(profile==='b')extras.push([read(eye+'miss.bin').subarray(6408),4])
-  // B includes a second visibility table. Delta-code its triangle indices
-  // per uint16 and use the verified Gym vertex packing for this same mesh.
-  const dense=profile==='b'
+  // Leave space for B's visibility table and R2's opt-in turn prefix.
+  // Both use the same mesh as Gym, including the exact vertex round trip.
+  const dense=profile==='b'||profile==='r2'
   const code='const model={arrayBuffer:()=>'+packedModule(prefix,model(),{
     extras,tail:[pack(track,step,1,3,dense)],faceStride:dense?2:6,compactMesh:dense})+'}'
   page=change(page,"import model from '../../assets/misa360.wasm'",code)
