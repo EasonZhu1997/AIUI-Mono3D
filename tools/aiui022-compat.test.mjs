@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {auditAll,auditTemplate,auditManifest,templates} from './aiui022-audit.mjs'
+import {auditAll,auditTemplate,auditManifest,templates,only022} from './aiui022-audit.mjs'
+import {projectFiles as native3d} from '../examples/native-3d/build.mjs'
 import {probeRuntime022} from '../lib/host-capabilities.js'
 
 const root=new URL('../',import.meta.url).pathname
@@ -12,6 +13,16 @@ test('shipped templates have nonblank descriptions, class-only WXSS and no 0.22 
   assert(templates(root).length>=16)
   const bad=auditAll(root).filter(f=>f.severity!=='info')
   assert.deepEqual(bad,[])
+})
+
+test('0.22-only templates stay exempt only while their project pins engine >=0.22.0',()=>{
+  assert.deepEqual([...only022],['examples/native-3d/native.ink.in'])
+  const config=JSON.parse(native3d('zh','develop.rokid.agent.test')['app.json'])
+  assert.match(config.engine,/^>=0\.22\./)
+  assert.equal(auditManifest(config)[0].id,'engine','the audit still reports the pin, so it cannot be hidden by accident')
+  const found=auditAll(root).filter(f=>f.file==='examples/native-3d/native.ink.in')
+  assert(found.some(f=>f.id==='exempt'))
+  assert.deepEqual(found.filter(f=>f.severity!=='info'),[])
 })
 
 test('audit flags the 0.22 hazards it claims to check',()=>{

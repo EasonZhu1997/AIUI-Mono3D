@@ -34,8 +34,14 @@ const riskyStyle=[
   [/animation|transition|perspective|transform/,'animation or transform']
 ]
 
+// Templates that are 0.22-only on purpose. Their project pins engine >=0.22.0,
+// so a 0.20/0.21 host refuses to install them and never reads the new tags.
+// tools/aiui022-compat.test.mjs checks that the pin is still in place.
+export const only022=new Set(['examples/native-3d/native.ink.in'])
+
 export function auditTemplate(file,root=process.cwd()){
   const text=readFileSync(file,'utf8'),findings=[],name=relative(root,file)
+  const exempt=only022.has(name)
   const add=(id,severity,message)=>findings.push({file:name,id,severity,message})
   const def=/<script def>([\s\S]*?)<\/script>/.exec(text)
   if(!def)add('definition','error','missing <script def>')
@@ -52,12 +58,13 @@ export function auditTemplate(file,root=process.cwd()){
   }
   const page=/<page>([\s\S]*?)<\/page>/.exec(text)?.[1]??''
   const style=/<style>([\s\S]*?)<\/style>/.exec(text)?.[1]??''
-  for(const tag of newTags)
+  if(exempt)add('exempt','info','0.22-only template, engine pinned >=0.22.0')
+  for(const tag of exempt?[]:newTags)
     if(new RegExp('<'+tag+'[\\s>/]').test(page))add('tag','warning','uses the 0.22 built-in <'+tag+'>')
-  for(const [pattern,label] of riskyStyle)
+  for(const [pattern,label] of exempt?[]:riskyStyle)
     if(pattern.test(style))add('style','warning','WXSS uses '+label)
   // Declarations only: selectors in this package are single classes.
-  for(const selector of style.replace(/\{[^}]*\}/g,'{}').split('{}').map(s=>s.trim()).filter(Boolean))
+  for(const selector of exempt?[]:style.replace(/\{[^}]*\}/g,'{}').split('{}').map(s=>s.trim()).filter(Boolean))
     if(!/^\.[\w-]+(\s*,\s*\.[\w-]+)*$/.test(selector))add('selector','warning','non-class selector '+selector)
   const script=/<script setup>([\s\S]*?)<\/script>/.exec(text)?.[1]??''
   const setData=(script.match(/\.setData\(/g)??[]).length
