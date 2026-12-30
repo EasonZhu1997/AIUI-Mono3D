@@ -4,8 +4,8 @@
 
 ```sh
 npm run check:ink-sdk                                  # 0.22.1，工作目录 $TMPDIR/mono3d-ink-sdk
-npm run check:ink-sdk -- --sdk-version 0.21.1          # 另一个运行时版本，复用已生成的工程
-npm run check:ink-sdk -- --only starter --limit 3      # 只跑一部分
+npm run check:ink-sdk -- --sdk-version 0.21.1 --skip-build  # 另一个运行时版本，复用已生成的工程
+npm run check:ink-sdk -- --work NEW_DIR --only starter --limit 3  # 只跑一部分
 ```
 
 选项：`--work DIR`、`--sdk-version X.Y.Z`、`--sdk DIR`（已装好的包目录）、`--only 文本`、`--limit N`、`--skip-build`（复用 `catalog.json` 和 Node 参考帧）。

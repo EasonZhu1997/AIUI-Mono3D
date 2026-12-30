@@ -37,6 +37,9 @@ if(!args.includes('--skip-build')||!existsSync(join(work,'catalog.json'))){
   node('node-ref-all.mjs',work)
 }
 const label=sdkVersion
+const {catalog,failures}=JSON.parse(readFileSync(join(work,'catalog.json')))
+if(failures.length||!catalog.length||new Set(catalog.map(c=>c.id)).size!==catalog.length)
+  throw Error('Incomplete or duplicate project catalog. Rebuild in a fresh --work directory.')
 node('func.mjs',work,sdk,label,...(opt('--only')?['--only',opt('--only')]:[]),...(opt('--limit')?['--limit',opt('--limit')]:[]))
 const records=JSON.parse(readFileSync(join(work,'func-'+label,'summary.json')))
 const results=records.map(r=>({id:r.id,...verdict(r)}))

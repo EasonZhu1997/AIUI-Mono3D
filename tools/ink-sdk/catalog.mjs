@@ -55,9 +55,11 @@ step('ink-scenes',()=>{
 })
 step('spatial-mode',()=>{for(const l of ['zh','en'])run(['examples/spatial-mode/build.mjs',join(OUT,'proto-space-'+l),l]);for(const l of ['zh','en'])add('proto','proto/space-'+l,join(OUT,'proto-space-'+l),'examples/spatial-mode/build.mjs '+l)})
 step('native-3d',()=>{for(const l of ['zh','en'])run(['examples/native-3d/build.mjs',join(OUT,'proto-native-'+l),l]);for(const l of ['zh','en'])add('proto','proto/native-'+l,join(OUT,'proto-native-'+l),'examples/native-3d/build.mjs '+l)})
+mkdirSync(join(OUT,'release'),{recursive:true})
 for(const [stem,[profile]] of Object.entries(readProfiles()))for(const lang of languages){
   const name=stem+'-'+lang,dir=join(OUT,'release',name)
   step('release '+name,()=>{run(projectArgs(stem,profile,dir,lang));add('release','release/'+name,dir,projectArgs(stem,profile,'DIR',lang).join(' '))})
 }
 writeFileSync(join(OUT,'catalog.json'),JSON.stringify({root,commit:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),catalog,failures},null,1))
 console.log(catalog.length,'projects',failures.length,'failures')
+if(failures.length)process.exitCode=1
