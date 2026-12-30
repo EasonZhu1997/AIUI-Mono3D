@@ -144,7 +144,7 @@
     "bench:quality": "node --expose-gc tools/quality-bench.mjs",
     "preview:stage-mesh": "node examples/stage-mesh/build.mjs",
     "preview:interaction": "node examples/interaction-lab/build.mjs",
-    "test:compatibility": "node --test --test-concurrency=1 tools/compatibility.test.mjs tools/host-contract.test.mjs tools/host-mount.test.mjs tools/host-templates.test.mjs tools/host-window.test.mjs tools/host-matrix.test.mjs tools/direct-owner.test.mjs tools/host-owner-integration.test.mjs",
+    "test:compatibility": "node --test --test-concurrency=1 tools/compatibility.test.mjs tools/aiui022-compat.test.mjs tools/host-contract.test.mjs tools/host-mount.test.mjs tools/host-templates.test.mjs tools/host-window.test.mjs tools/host-matrix.test.mjs tools/direct-owner.test.mjs tools/host-owner-integration.test.mjs",
     "bench:trend": "node tools/perf-trend.mjs",
     "demo:standalone": "node tools/demo.mjs --standalone",
     "demo:development": "node tools/demo.mjs --development",
