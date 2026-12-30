@@ -747,6 +747,15 @@ class SceneCamera {
       if(now!=null&&this.head.origin==null&&this.head.lock(now))this.state='tracking'
       if(now!=null&&this.head.origin)matrix=this.head.view(now)
     }
+    // An unchanged orientation keeps the previous array, so owners can
+    // compare views by identity. Never mutate a returned matrix.
+    const held=this.heldMatrix
+    if(held&&matrix!==held&&matrix.length===12){
+      let i=0
+      while(i<12&&Object.is(matrix[i],held[i]))i++
+      if(i===12)matrix=held
+    }
+    this.heldMatrix=matrix
     const view={matrix,yaw:this.yaw,state:this.state,calibration:this.calibration}
     if(this.state==='tracking')view.readAt=this.head.last
     return view
