@@ -1,6 +1,6 @@
 # eye-v3 连续转向对照
 
-这是显式选择的离线构建。原有三个 Wasm、播放器、调度和上传均沿用发布版。回退时重新选同组 B 臂或原有 Wasm。不要把完整模型和只有 Jog 数据的调试模块混用。
+这是显式选择的离线构建。原有三个 Wasm 保持原样。两臂使用同一套播放器、调度和上传代码。回退时重新选同组 B 臂或原有 Wasm。不要把完整模型和只有 Jog 数据的调试模块混用。
 
 ## 构建
 
@@ -11,6 +11,7 @@ npm ci --ignore-scripts --no-audit --no-fund --prefix examples/characters/misa-l
 npm ci --ignore-scripts --no-audit --no-fund --prefix tools/ink-scenes
 node examples/characters/misa-eye-v3/turn-build.mjs ../turn-wasm
 MONO3D_ALL=1 node --test --test-concurrency=1 tools/turn-kernel.test.mjs
+node --test --test-concurrency=1 tools/turn-timed.test.mjs
 node tools/turn-work.mjs ../turn-wasm
 ```
 
@@ -42,7 +43,8 @@ node tools/turn-page.mjs ../stock-44 stock 44 33
 
 - 只有原 R2 已选移动扇区、Jog 第 900–1049 行、两个指定倍率之一、全画幅且俯仰与范数满足原条件时，额外相交一个面集合。保留源面顺序，等深先写者胜。固定朝向、其他动作及任意相机仍走原选面逻辑。
 - [生成程序](turn-table.mjs) 对每 32 个源面分别分组。两个倍率的连续区间证书中，任一倍率共用模板的姿态都合并到同组。对组内全部姿态和两个倍率逐扇区取并集，保守保留无法排除的面。前 4,800 B 存 150 × 32 个组号，之后 76 组各有 32 个扇区的 32 位字。不会编码角度轨迹、帧画面或深度。
-- [扫描循环](../misa-live/turn.ts) 中长边和短边都保留原始浮点表达式。用面宽符号预测左右，实际取整后仍比较并交换。对有限的有序顶点，x 在 [1,479]、y 在 [1,352]，活动边的行偏移在 [0,边高]。边界浮点舍入误差小于一个像素，故取整列在 [0,480]，无须裁剪。其他情况走原循环。
+- R2 构建时合并每个表项所有调用方的扇区掩码，用 1 填充原扇区始终排除的位，方便压缩。原始证明表 `turn.bin` 不变。`turn-timed.test.mjs` 逐项核对编译后的 153,600 次掩码相交结果，另测带 30 Hz 转向上限的 48 Hz 跟踪页体积和完整八动作切换。
+- [扫描循环](../misa-live/turn.ts) 中长边和短边都保留原始浮点表达式。启用转向表时，R2 对两条边取较小值与较大值后分别向上取整。向上取整单调，得到的列范围与先取整再交换相同。深度和光照仍从原长边插值。对有限的有序顶点，x 在 [1,479]、y 在 [1,352]，活动边的行偏移在 [0,边高]。边界浮点舍入误差小于一个像素，故取整列在 [0,480]，无须裁剪。其他情况走原循环。
 - 对整数列 n，加 2²¹ 后的 f32 位模式为 0x4a000000 + 4n。光照起值及端点差绝对值均不超过 255，横向梯度绝对值不超过 1000，偏移和递推各最多 480 像素，计入舍入仍小于 2²⁰。先按原规则向零取整，再加 3 × 2²⁰，此处 f32 间距为四分之一，掩码 1020 直接给出原调色板字节偏移。仍逐像素依序相加，保留严格大于深测。
 
 ## 复核
@@ -70,7 +72,7 @@ nice -n 15 node --v8-pool-size=1 --wasm-num-compilation-tasks=1 tools/turn-bench
 nice -n 15 node --v8-pool-size=1 --wasm-num-compilation-tasks=1 --liftoff-only tools/turn-bench.mjs ../turn-wasm r2 48 4
 ```
 
-## 一次同机短测
+## 旧版扫描循环的同机短测
 
 Node 24.14.0，arm64，8 个逻辑核。一次只运行一个测试进程，机器另有工作，一分钟负载为 56.17 至 75.27。每次先预热 40 帧，再连转四周，每周 660 或 720 次提交，缓存命中为零。下表按每轮的候选相对原版变化率取中位。p95 和 p99 均为单帧线程 CPU 时间的分位数。两种编译模式都不能代表设备运行时。
 
