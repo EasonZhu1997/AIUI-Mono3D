@@ -162,6 +162,8 @@ test('no release generator bundles the debug probe',async()=>{
   for(const file of ['tools/misa-360.mjs','tools/taichi.mjs','tools/dynamic.mjs','tools/gym-bundle.mjs','tools/ink-scenes/sources.mjs',
     'examples/cube-lab/build.mjs','examples/debug-panel/build.mjs'])
     assert(!readFileSync(root+file,'utf8').includes("'lib/debug-probe.js'")||file==='tools/misa-360.mjs',file)
+  for(const file of ['tools/misa-360.mjs','tools/taichi.mjs','tools/dynamic.mjs','tools/gym-bundle.mjs','examples/cube-lab/build.mjs','tools/starter-projects.mjs'])
+    assert(!readFileSync(root+file,'utf8').includes('direct-schedule'),file)
   // misa-360 adds it only behind --trace.
   const source=readFileSync(root+'tools/misa-360.mjs','utf8')
   assert.match(source,/if\(trace\)\{[^}]*lib\/debug-probe\.js/s)

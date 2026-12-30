@@ -58,3 +58,9 @@ test('generators still write an engine range that includes 0.20 hosts',async()=>
   for(const file of ['tools/misa-360.mjs','tools/dynamic.mjs'])
     assert(readFileSync(root+file,'utf8').includes("engine:'>=0.20.0'"),file)
 })
+
+test('Ink 0.21 binds performance lexically; the probe still finds User Timing there',()=>{
+  // Only the default scope may read the lexical binding; an explicit scope never does.
+  assert.equal(probeRuntime022({}).userTiming,false)
+  assert.equal(typeof probeRuntime022().userTiming,'boolean')
+})

@@ -695,7 +695,9 @@ function probeStorage(nav,scope=globalThis){
 // The 0.22 cut in Wasm/JS copying has no API, so it is not listed here.
 function probeRuntime022(scope=globalThis){
   const fn=name=>typeof hostProperty(scope,name)==='function'
-  const perf=hostProperty(scope,'performance')
+  let perf=hostProperty(scope,'performance')
+  // Ink 0.21 binds performance lexically, not on globalThis.
+  if(!perf&&scope===globalThis)try{perf=performance}catch{}
   const ink=hostProperty(hostProperty(hostProperty(scope,'navigator'),'versions'),'ink')
   return {
     ink:typeof ink==='string'?ink:null,
