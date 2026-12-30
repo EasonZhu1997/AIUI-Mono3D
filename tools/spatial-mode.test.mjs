@@ -80,7 +80,7 @@ async function boot({xr,sensor=true,query={fps:'40'},kernel=wasm,deferReady=fals
   const page=new Function(...names,script)(
     {createCanvasContext:()=>ctx},kernel,{navigator:xr===undefined?{}:{xr}},{now:()=>now},VirtualDate,
     f=>{frames.set(++seq,f);return seq},k=>frames.delete(k),
-    (f,ms)=>{timers.set(++seq,{f,at:now+ms});return seq},k=>timers.delete(k),
+    (f,ms)=>{const id=timers.size?++seq:0;timers.set(id,{f,at:now+ms});return id},k=>timers.delete(k),
     sensor?Sensor:undefined,{log:l=>logs.push(l),error:l=>logs.push('error '+l)})
   page.setData=d=>Object.assign(page.data,d)
   page.onLoad(query);page.onShow()
@@ -315,6 +315,22 @@ test('older hosts: no XR, no Ring hook calls, the fixed view draws once and slee
   assert.deepEqual([t.page.data.inSpace,t.page.data.xrError],[false,'空间模式不可用：Error'])
   assert(!t.logs.some(l=>l.startsWith('error')))
   await t.page.onUnload()
+})
+
+test('a probe handle of zero is cancelled and a stale callback cannot take over on show',async()=>{
+  const t=await boot({query:{probe:'1'}})
+  const stale=t.timers.get(0).f
+  t.page.onHide()
+  assert.equal(t.timers.size,0)
+  t.page.onShow()
+  const current=t.timers.get(0).f
+  stale()
+  assert.equal(t.timers.get(0).f,current)
+  assert.equal(t.page.timerWakes,0)
+  await t.page.onUnload()
+  current()
+  assert.equal(t.timers.size,0)
+  assert.equal(t.page.timerWakes,0)
 })
 
 test('probe=1 reports drawing wakes and its own timer wakes separately',async()=>{

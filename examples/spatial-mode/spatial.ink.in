@@ -102,7 +102,9 @@ export default {
   suspend(){
     this.loop?.stop()
     this.camera?.hide()
-    if(this.timer){clearTimeout(this.timer);this.timer=null}
+    const ticket=this.timer
+    this.timer=null
+    if(ticket)clearTimeout(ticket.id)
   },
   // wakes counts the drawing loop's frame requests only. The probe's own
   // 2 s timer is a separate wake, reported as timerWakes.
@@ -115,7 +117,12 @@ export default {
       held:s.held-before.held,wakes:s.wakes-before.wakes,
       timerWakes:s.timerWakes-before.timerWakes,busyMs:Math.round(s.busyMs-before.busyMs),
       sleeping:this.loop.sleeping,sensor:this.camera.state,session:this.space?.state??'idle'}))
-    this.timer=setTimeout(()=>{
+    // A timer handle may be zero or reused. Retire the previous callback
+    // before clearing it so a late delivery cannot start a second probe.
+    if(this.dead||this.hidden||this.timer)return
+    const ticket=this.timer={}
+    ticket.id=setTimeout(()=>{
+      if(this.timer!==ticket)return
       this.timer=null
       this.timerWakes++
       if(!this.dead&&this.loop?.running)this.report()
