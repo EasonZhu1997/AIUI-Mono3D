@@ -1,0 +1,241 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spaceSupport,createSpaceSession,spaceCamera,createDemandLoop} from '../lib/xr-space.js'
+import {SceneCamera} from '../lib/camera.js'
+
+function fakeSession({layerFails=false,delay=null}={}){
+  const l=new Map(),log=[]
+  const s={
+    log,inputSources:[],enabled:null,
+    addEventListener(t,f){l.set(t,f)},removeEventListener(t,f){if(l.get(t)===f)l.delete(t)},
+    fire(t,e){l.get(t)?.(e)},
+    async requestPageLayer(){
+      log.push('layer')
+      if(delay)await delay
+      if(layerFails)throw Error('layer failed')
+      return {id:'layer'}
+    },
+    updateRenderState(o){log.push(['render',o])},
+    async end(){log.push('end');l.get('end')?.()},
+    listeners:l
+  }
+  return s
+}
+function fakeNav(session,{reject,gate}={}){
+  const calls=[]
+  return {calls,xr:{
+    isSessionSupported:async m=>m==='immersive-ar',
+    async requestSession(mode,options){
+      calls.push([mode,options])
+      if(gate)await gate
+      if(reject)throw Object.assign(Error('denied'),{name:reject})
+      return session
+    }}}
+}
+
+test('support probe reports modes and never throws',async()=>{
+  assert.deepEqual(await spaceSupport({}),{available:false,immersive:false,inline:false,reason:'no-xr'})
+  assert.deepEqual(await spaceSupport(null),{available:false,immersive:false,inline:false,reason:'no-xr'})
+  assert.deepEqual(await spaceSupport({xr:{requestSession(){},isSessionSupported:async m=>m==='inline'}}),
+    {available:true,immersive:false,inline:true,reason:null})
+  assert.deepEqual(await spaceSupport({xr:{requestSession(){},isSessionSupported:async()=>{throw Error('x')}}}),
+    {available:false,immersive:false,inline:false,reason:'unsupported'})
+  assert.equal((await spaceSupport({xr:{requestSession(){}}})).reason,'unprobed')
+  const throwing={get xr(){throw Error('no')}}
+  assert.equal((await spaceSupport(throwing)).available,false)
+})
+
+test('enter attaches the page layer; end event clears state, including system Back',async()=>{
+  const s=fakeSession(),nav=fakeNav(s),changes=[]
+  const space=createSpaceSession({navigator:nav,onChange:c=>changes.push(c.state)})
+  assert.equal(await space.enter(),true)
+  assert.deepEqual(nav.calls,[['immersive-ar',undefined]])
+  assert.equal(space.active,true)
+  assert.deepEqual(s.log,['layer',['render',{baseLayer:{id:'layer'}}]])
+  assert.equal(await space.enter(),false,'no duplicate request while active')
+  s.fire('end')   // system Back
+  assert.equal(space.state,'idle')
+  assert.deepEqual(changes,['entering','active','idle'])
+  assert.equal(space.session,null)
+})
+
+test('denied, unsupported or throwing hosts keep the ordinary page',async()=>{
+  const errors=[]
+  const space=createSpaceSession({navigator:fakeNav(null,{reject:'NotAllowedError'}),onError:e=>errors.push(e.name)})
+  assert.equal(await space.enter(),false)
+  assert.equal(space.state,'idle')
+  assert.deepEqual(errors,['NotAllowedError'])
+  const none=createSpaceSession({navigator:{},onError:e=>errors.push(e.message)})
+  assert.equal(await none.enter(),false)
+  assert.equal(errors.at(-1),'WebXR is unavailable')
+  // A thrown onError must not leave the machine stuck.
+  const bad=createSpaceSession({navigator:fakeNav(null,{reject:'SecurityError'}),onError(){throw Error('ui')}})
+  assert.equal(await bad.enter(),false)
+  assert.equal(bad.state,'idle')
+  assert.equal(await bad.enter(),false)
+})
+
+test('a failed layer ends the session and returns to the page',async()=>{
+  const s=fakeSession({layerFails:true}),errors=[]
+  const space=createSpaceSession({navigator:fakeNav(s),onError:e=>errors.push(e.message)})
+  assert.equal(await space.enter(),false)
+  assert(s.log.includes('end'))
+  assert.equal(space.state,'idle')
+  assert.deepEqual(errors,['layer failed'])
+  assert.equal(space.session,null)
+})
+
+test('exit ends once and is safe if the end event never comes',async()=>{
+  const s=fakeSession()
+  s.end=async()=>{s.log.push('end')}   // host that does not fire 'end'
+  const space=createSpaceSession({navigator:fakeNav(s)})
+  assert.equal(await space.enter(),true)
+  assert.equal(await space.exit(),true)
+  assert.equal(space.state,'idle')
+  assert.equal(s.log.filter(x=>x==='end').length,1)
+  assert.equal(await space.exit(),false)
+})
+
+test('unload while the host is still asking releases the late session',async()=>{
+  let open
+  const gate=new Promise(r=>{open=r}),s=fakeSession(),nav=fakeNav(s,{gate})
+  const space=createSpaceSession({navigator:nav})
+  const pending=space.enter()
+  await space.dispose()
+  open()
+  assert.equal(await pending,false)
+  assert(s.log.includes('end'))
+  assert(!s.log.includes('layer'))
+  assert.equal(space.state,'idle')
+})
+
+test('system Back during layer attach cancels the entry without attaching',async()=>{
+  let open
+  const delay=new Promise(r=>{open=r}),s=fakeSession({delay})
+  const space=createSpaceSession({navigator:fakeNav(s)})
+  const pending=space.enter()
+  while(!s.log.includes('layer'))await Promise.resolve()
+  s.fire('end')
+  open()
+  assert.equal(await pending,false)
+  assert(!s.log.some(x=>Array.isArray(x)&&x[0]==='render'))
+  assert.equal(space.state,'idle')
+})
+
+test('exit button overlay: optional by default, required on request, skipped when unmounted',async()=>{
+  const root={id:'controls'}
+  let nav=fakeNav(fakeSession())
+  await createSpaceSession({navigator:nav,overlay:{root:()=>root}}).enter()
+  assert.deepEqual(nav.calls[0][1],{optionalFeatures:['dom-overlay'],domOverlay:{root}})
+  nav=fakeNav(fakeSession())
+  await createSpaceSession({navigator:nav,overlay:{root:()=>root,required:true}}).enter()
+  assert.deepEqual(nav.calls[0][1],{requiredFeatures:['dom-overlay'],domOverlay:{root}})
+  nav=fakeNav(fakeSession())
+  await createSpaceSession({navigator:nav,overlay:{root:()=>null}}).enter()
+  assert.equal(nav.calls[0][1],undefined)
+})
+
+test('inline mode carries the field of view in radians and the Ring feature',async()=>{
+  const s=fakeSession(),nav=fakeNav(s),seen=[]
+  const target={dispatch:(t,v)=>{seen.push([t,v]);return true}}
+  const space=createSpaceSession({navigator:nav,mode:'inline',fieldOfView:60,ring:true,target})
+  assert.equal(await space.enter(),true)
+  assert.deepEqual(nav.calls[0],['inline',{optionalFeatures:['rokid-ring']}])
+  assert.equal(s.log[1][1].inlineVerticalFieldOfView,Math.PI/3)
+  const source={handedness:'right'}
+  s.inputSources=[source]
+  s.fire('select',{inputSource:source})
+  assert.deepEqual(seen,[['confirm',undefined]])
+  s.fire('end')
+  assert(!s.listeners.has('select'))
+  s.fire('select',{inputSource:source})
+  assert.equal(seen.length,1)
+})
+
+test('invalid options are rejected before any request',()=>{
+  for(const o of [{mode:'vr'},{fieldOfView:60},{mode:'inline',fieldOfView:0},{mode:'inline',fieldOfView:180},
+    {ring:true},{ring:true,mode:'inline'},{overlay:{}},{mode:'immersive-ar',ring:true,target:{dispatch(){}}}])
+    assert.throws(()=>createSpaceSession(o),RangeError,JSON.stringify(o))
+})
+
+test('space camera freezes the head view, then restores the previous mode',()=>{
+  const camera=new SceneCamera({simulation:true})
+  camera.show()
+  camera.setMode('simulate')
+  const hold=spaceCamera(camera)
+  const before=camera.calibration
+  assert.equal(hold.enter(),true)
+  assert.equal(camera.mode,'fixed')
+  assert.equal(camera.state,'fixed')
+  assert(camera.calibration>before)
+  assert.equal(hold.enter(),false)
+  assert.equal(hold.leave(),true)
+  assert.equal(camera.mode,'simulate')
+  assert.equal(hold.leave(),false)
+  const fixed=new SceneCamera()
+  const noop=spaceCamera(fixed)
+  const c=fixed.calibration
+  noop.enter();noop.leave()
+  assert.equal(fixed.calibration,c,'a fixed camera is not recalibrated')
+  assert.throws(()=>spaceCamera({}),TypeError)
+})
+
+function frames(){
+  let t=0,next=null,count=0
+  return {
+    raf:f=>{assert.equal(next,null,'overlapping frame request');next=f;return ++count},
+    caf:()=>{next=null},
+    now:()=>t,
+    get pending(){return next!=null},
+    step(ms=16){t+=ms;const f=next;next=null;f?.(t)},
+    set time(v){t=v}
+  }
+}
+
+test('demand loop draws on invalidate and on animation, sleeps when idle',()=>{
+  const f=frames(),draws=[]
+  let animating=false
+  const loop=createDemandLoop({draw:t=>draws.push(t),animated:()=>animating,raf:f.raf,caf:f.caf,now:f.now,fps:20})
+  loop.start()
+  f.step()
+  assert.equal(draws.length,1)
+  assert.equal(f.pending,false,'idle after one content draw: no frame request pending')
+  assert.equal(loop.sleeping,true)
+  for(let i=0;i<100;i++)f.step()   // a turned head produces no call at all
+  assert.equal(draws.length,1)
+  loop.invalidate()
+  assert.equal(f.pending,true)
+  f.step()
+  assert.equal(draws.length,2)
+  animating=true
+  loop.wake()
+  const before=draws.length
+  for(let i=0;i<20;i++)f.step(16)    // 320 ms at 20 fps = about 6 draws
+  assert(draws.length-before>=5&&draws.length-before<=7,String(draws.length-before))
+  animating=false
+  f.step(60)
+  assert.equal(f.pending,false)
+  assert.equal(loop.stats().errors,0)
+  loop.stop()
+})
+
+test('demand loop stops on a draw error and on stop(), and can restart',()=>{
+  const f=frames(),errors=[]
+  let boom=true,n=0
+  const loop=createDemandLoop({draw(){n++;if(boom)throw Error('raster')},animated:()=>true,raf:f.raf,caf:f.caf,now:f.now,onError:e=>errors.push(e.message)})
+  loop.start()
+  f.step()
+  assert.deepEqual(errors,['raster'])
+  assert.equal(loop.running,false)
+  assert.equal(f.pending,false)
+  boom=false
+  loop.start()
+  f.step(40)
+  assert.equal(n,2)
+  loop.stop()
+  assert.equal(f.pending,false)
+  loop.invalidate()
+  assert.equal(f.pending,false,'stopped loop ignores invalidate')
+  assert.throws(()=>createDemandLoop({draw(){},raf(){},caf(){},fps:0}),RangeError)
+  assert.throws(()=>createDemandLoop({}),RangeError)
+})
