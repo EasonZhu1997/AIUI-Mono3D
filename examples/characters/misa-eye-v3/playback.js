@@ -180,8 +180,8 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
   // submission, continue resolving a replaceable flush hook per upload.
   const retains=surface?.retainsUploads===true
   const borrow=exclusive&&surface.synchronous===true&&!retains
-  let eligible=false,attempts=0,benefits=0,writer=null,generation=0,disposed=false
-  const current=t=>!disposed&&generation===t
+  let eligible=false,attempts=0,benefits=0,writer=null,epoch=0,disposed=false
+  const current=t=>!disposed&&epoch===t
   let {mask,submit,allowed}=bindFrame(ctx,options.host,{upload:true,view:borrow},current)
   if(!allowed)throw Error('Eye upload unavailable')
   // `synchronous` only permits borrowing a Wasm view. A native upload
@@ -222,7 +222,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
   const angle=ms=>yaw+ms*turn/1000
   const moving=f=>turn!==0&&f.clip.yaw==null
   function invalidate(){
-    generation++
+    epoch++
     lastCut=lastRow=olderRow=-1
     eye?.invalidate()
     actor?.invalidate()
@@ -261,7 +261,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     }
     if(raster){
       const result=eye.draw(frame,a,pitch,zoom)
-      if(token!==generation)return false
+      if(token!==epoch)return false
       if(cache.adaptive)return result
       attempts++
       if(result.hit&&!result.warmed)benefits++
@@ -278,28 +278,28 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
     const target=mix&&frame.from?frame.from:frame
     if(wasm.present){
       actor.paint(ctx,target.clip.id,target.row/60,a,pitch,zoom)
-      if(token===generation&&actor.blocked&&cache&&!cache.blocked)cache.pressure('allocation')
+      if(token===epoch&&actor.blocked&&cache&&!cache.blocked)cache.pressure('allocation')
     }else{
       if(!stock.prepare(token))return false
       const pixels=actor.frame(target.clip.id,target.row/60,a,pitch,zoom)
-      if(token!==generation)return false
+      if(token!==epoch)return false
       stock.put(pixels,token)
     }
-    if(token!==generation)return false
+    if(token!==epoch)return false
     const poseKey=target.poseKey?.length?target.poseKey:target.clip.poseKey(target.row)
     if(target!==frame)mix.remember?.(poseKey,target)
     return {hit:wasm.present?actor.recalled:undefined,poseKey}
   }
   function draw(frame){
-    const a=frame.clip.yaw??angle(frame.elapsedMs),token=generation
+    const a=frame.clip.yaw??angle(frame.elapsedMs),token=epoch
     frame.yaw=a;frame.pitch=pitch;frame.zoom=zoom
     try{
       const result=paint(frame,a,token)
-      if(token!==generation)return false
+      if(token!==epoch)return false
       if(!result.unchanged)submit?.(token)
       // A native operation, including flush, may renew the fixed heap.
       // Keep the same selected row and rebind only a detached raw key.
-      if(token===generation&&!frame.poseKey.byteLength){
+      if(token===epoch&&!frame.poseKey.byteLength){
         frame.poseKey=frame.clip.poseKey(frame.row)
         if(result.poseKey&&!result.poseKey.byteLength){
           const target=mix&&frame.from?frame.from:frame
@@ -310,18 +310,18 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
       return result
     }catch(error){
       // Even a successful putImageData is uncommitted after a failed flush.
-      if(token===generation){mix?.reset();invalidate()}
+      if(token===epoch){mix?.reset();invalidate()}
       throw error
     }
   }
   function warm(frame){
     if(writer!=='raster'||!eligible||cache.blocked||cache.warmBlocked||moving(frame))return false
-    const before=cache.warmFailures,token=generation
+    const before=cache.warmFailures,token=epoch
     // Hide or pressure still owns the planes. Disposal hands the Wasm
     // instance back immediately, even inside a reentrant present call.
     const ok=eye.warm(frame,frame.clip.yaw??angle(frame.elapsedMs),pitch,zoom,
-      ()=>!disposed&&(token===generation||writer!=='actor'))
-    if(token!==generation)return false
+      ()=>!disposed&&(token===epoch||writer!=='actor'))
+    if(token!==epoch)return false
     // Cache.warm returns false for both an ordinary skip and a failed job.
     // Forward only the latter through the scheduler's speculative error path.
     if(cache.warmFailures!==before)throw Error(cache.lastError)
@@ -346,15 +346,15 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
   })
   function play(source,settings){
     if(disposed)return
-    const token=generation
+    const token=epoch
     const clips=Array.isArray(source)?source.map(clip):clip(source)
-    if(token!==generation)return
+    if(token!==epoch)return
     // tools/eye-blend.test.mjs guards the disjoint pose sets across ids.
     // For sub-cycle segments, look for recurrence only within RasterCache's
     // two-cut history. Duplicates within one clip can still be skipped here.
     const shifted=cache?.adaptive&&(settings?.offsetMs||settings?.matchPhase)
     const nextYaw=settings?.preserveTime?yaw:angle(player.elapsedMs)
-    if(token!==generation)return
+    if(token!==epoch)return
     player.play(clips,settings,()=>{
       // The committed timeline resolves loop:false and preserveTime as
       // well as an explicit repeat option. Never wrap a one-shot cut.

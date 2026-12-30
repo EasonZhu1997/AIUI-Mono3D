@@ -1933,7 +1933,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   const tracked=Object.isFrozen(profile)&&profile.width===480&&profile.height===352&&
     typeof profile.character==='string'
   let downs=0,powerDowns=0
-  let rate=hz,period=1000/hz,warmBlocked=false,previousTime=null,missMs=0
+  let rate=hz,period=1000/hz,warmBlocked=false,lastEnd=null,missMs=0
   let resetting=false,redraw=false
   let timeline=null,visible=true,paused=false,dead=false,finished=false,retry=false
   let pending=0,epoch=0,base=null,held=0,previous=null,lastDraw=null
@@ -1974,7 +1974,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     returns[oldest]=end
     oldest=(oldest+1)%returns.length
   }
-  function powerDeadline(){
+  function powerAt(){
     return Math.max(powerDue,returns[oldest]+1000)
   }
   function powerChanged(){
@@ -2018,7 +2018,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     resetRate()
     idle=warmBlocked=clock.rolledBack=false
     missMs=0
-    previousTime=null
+    lastEnd=null
     // Commit the new timeline and cancellation token before notifying.
     // A reset hook may synchronously hide, switch clips or dispose.
     const token=epoch
@@ -2028,11 +2028,11 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     }
     return token===epoch
   }
-  function finishFrame(frame,token,now,submittedBefore,errorsBefore,sleep){
+  function finishFrame(frame,token,now,sent,errors,sleep){
     if(load||budget){
       const end=clock()
       if(token!==epoch)return
-      account(now,end,submissions!==submittedBefore,faults.errors!==errorsBefore)
+      account(now,end,submissions!==sent,faults.errors!==errors)
     }
     // Only static, looping single-pose scenes can sleep until invalidated.
     if(sleep){
@@ -2107,7 +2107,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   }
   function deadline(frame,now,origin,rescued,moving,repeat){
     if(capped){
-      const at=powerDeadline()
+      const at=powerAt()
       if(budget&&!powerHint&&!load?.limited&&base!=null&&!retry&&!moving&&!frame.from&&frame.clip.fps<rate)
         return Math.max(at,base+frame.elapsedMs+Math.min(frame.nextRowMs,frame.nextSegmentMs))
       return at
@@ -2131,13 +2131,13 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if(token!==epoch)return
     if(due!=null&&now>=due)trace?.span('wake',due,now)
     if(token!==epoch)return
-    if(clock.rolledBack||(previousTime!=null&&now-previousTime>=600)){
+    if(clock.rolledBack||(lastEnd!=null&&now-lastEnd>=600)){
       if(!reset(true))return
       force=true
       due=now
     }
     if(capped){
-      const available=powerDeadline()
+      const available=powerAt()
       if(now<available&&!paused&&!finished&&!restore){
         if(force)dirty=true
         if(base==null)base=now-held
@@ -2152,8 +2152,8 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     }
     if(dirty)force=true
     dirty=false
-    lastStart=previousTime=now
-    const submittedBefore=submissions,errorsBefore=faults.errors
+    lastStart=lastEnd=now
+    const sent=submissions,errors=faults.errors
     let frame,moving,repeat,result,hit,near,drawStart,end=now,origin=due??now,phase='sample'
     try{
       frame=timeline.sample(elapsed(now))
@@ -2286,7 +2286,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if(paused||finished)return
     const sleep=onDemand&&single&&timeline.repeat&&!retry&&!redraw&&!frame.from&&!moving&&frame.clip.count===1
     if((frame.ended&&!retry)||sleep)
-      return finishFrame(frame,token,now,submittedBefore,errorsBefore,sleep)
+      return finishFrame(frame,token,now,sent,errors,sleep)
     let next=deadline(frame,now,origin,rescued,moving,repeat)
     const turning=turnHz&&moving&&!capped&&!retry&&turnHz<rate
     // A capped turn is no stall: keep the level, forget the gap.
@@ -2322,8 +2322,8 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     // callbacks is a suspension, never charge it to the next sample.
     const complete=clock()
     if(token!==epoch)return
-    previousTime=complete
-    if((load||budget)&&account(now,previousTime,submissions!==submittedBefore,retry||faults.errors!==errorsBefore)){
+    lastEnd=complete
+    if((load||budget)&&account(now,lastEnd,submissions!==sent,retry||faults.errors!==errors)){
       origin=now
       next=deadline(frame,now,origin,rescued,moving,repeat)
     }
@@ -2335,11 +2335,11 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     }
     if(duty&&!retry){
       // The whole turn counts: sample, draw, upload, submit and the page callback.
-      duty.observe(previousTime-now)
+      duty.observe(lastEnd-now)
       const spaced=now+duty.spacing()
       if(spaced>next){next=spaced;duty.hold()}
     }
-    schedule(Math.max(previousTime+1,next))
+    schedule(Math.max(lastEnd+1,next))
   }
   function play(source,options={},commit,valid){
     if(dead)return
@@ -2495,13 +2495,13 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     refresh(){
       if(!timeline||!visible||idle||paused||finished||faults.stoppedByError)return false
       redraw=true
-      const due=jobs.due,token=epoch
-      if(due!=null){
-        const now=clock()
-        if(token!==epoch)return true
-        const at=Math.max(now,lastStart+1000/(lastDraw?.hz||rate),duty?lastStart+duty.spacing():0,capped?powerDeadline():0)
-        if(due>at&&cancel())schedule(at)
-      }
+      const due=jobs.due
+      if(due==null)return true
+      const token=epoch,now=clock()
+      if(token!==epoch)return true
+      const step=Math.max(1000/(lastDraw?.hz||rate),duty?.spacing()||0)
+      const at=Math.max(now,lastStart+step,capped?powerAt():0)
+      if(due>at&&cancel())schedule(at)
       return true
     },
     dispose(){
