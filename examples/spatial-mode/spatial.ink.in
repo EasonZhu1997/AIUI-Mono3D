@@ -4,6 +4,8 @@ import wx from 'wx'
 import kernel from '../../assets/mono3d.wasm'
 // ENGINE
 const text=/* LOCALE */null
+// Build-time defaults for device tests (no query string on a launcher start). {} for the shipped page.
+const defaults=/* DEFAULTS */{}
 // Three views of the same 2x cube.
 //   fixed  the stock picture, as today. Draws only when the content changes.
 //   head   today's 3DoF path: the sensor turns the scene and every tick is rasterized.
@@ -16,12 +18,17 @@ export default {
   // Widget hook and is never called on a Page (found on Ink Web 0.21.1/0.22.1).
   onLoad(options){
     // Optional, off by default. probe=1 logs one counter line every 2 s.
-    this.probe=options?.probe==='1'
-    this.fps=Math.max(1,Math.min(40,Number(options?.fps)||15))
+    this.probe=(options?.probe??defaults.probe)==='1'
+    this.fps=Math.max(1,Math.min(40,Number(options?.fps??defaults.fps)||15))
+    // hold=0 redraws a still head view on every tick, as v0.21 did (A/B reference).
+    this.hold=(options?.hold??defaults.hold)!=='0'
+    this.rasters=0;this.held=0;this.shown=null
+    // anim=0 starts with the spin off (a still scene), as if the button had been pressed.
+    this.startAnim=(options?.anim??defaults.anim)!=='0'
   },
   async onReady(){
     try{
-      this.anim=true;this.view='fixed';this.t=0;this.last=null
+      this.anim=this.startAnim;this.view='fixed';this.t=0;this.last=null
       const bytes=await kernel.arrayBuffer()
       const ctx=wx.createCanvasContext('stage')
       this.paint=await bindCube(ctx,bytes,2)
@@ -38,6 +45,7 @@ export default {
       const support=await spaceSupport()
       if(this.dead)return
       this.setData({spaceOk:support.immersive})
+      if(defaults.view==='head'&&!this.dead)this.setView('head')
       if(!this.hidden)this.resume()
     }catch(error){
       this.fail(error)
@@ -53,18 +61,27 @@ export default {
     const last=this.last??now
     this.last=now
     if(this.anim)this.t+=Math.max(0,Math.min(250,now-last))/1000
-    let camera=null
+    let camera=null,state=null
     if(this.view==='head'){
       const view=this.camera.view()
       if(view.state==='tracking'||view.state==='simulate')camera=view.matrix
+      state=view.state
+      // Same rule as the Stage hold (onDemand head pages): the camera returns the
+      // same matrix array while the head has not moved, and nothing else changes,
+      // so the picture on screen is already right. Compare by identity only.
+      const shown=this.shown
+      if(this.hold&&!this.anim&&shown&&shown.matrix===camera&&shown.state===state&&shown.t===this.t){this.held++;return}
     }
     this.paint(this.t,camera)
     submitContext(this.ctx)
+    this.rasters++
+    this.shown=this.view==='head'?{matrix:camera,state,t:this.t}:null
   },
   resume(){
     if(this.dead||!this.loop)return
     this.camera.show()
     this.last=null
+    this.shown=null
     this.loop.start()
     if(this.probe&&!this.timer)this.report()
   },
@@ -74,11 +91,11 @@ export default {
     if(this.timer){clearTimeout(this.timer);this.timer=null}
   },
   report(){
-    const before=this.mark??{ticks:0,draws:0,wakes:0,busyMs:0}
-    const s=this.loop.stats()
+    const before=this.mark??{ticks:0,draws:0,wakes:0,busyMs:0,rasters:0,held:0}
+    const s={...this.loop.stats(),rasters:this.rasters,held:this.held}
     this.mark=s
     console.log('M3SPACE '+JSON.stringify({view:this.inSpace?'space':this.view,anim:this.anim,fps:this.fps,
-      ticks:s.ticks-before.ticks,draws:s.draws-before.draws,wakes:s.wakes-before.wakes,
+      ticks:s.ticks-before.ticks,draws:s.draws-before.draws,rasters:s.rasters-before.rasters,held:s.held-before.held,wakes:s.wakes-before.wakes,
       busyMs:Math.round(s.busyMs-before.busyMs),sleeping:this.loop.sleeping,sensor:this.camera.state}))
     this.timer=setTimeout(()=>{this.timer=null;if(!this.dead&&this.loop?.running)this.report()},2000)
   },
@@ -90,6 +107,7 @@ export default {
   toggleAnim(){
     this.anim=!this.anim
     this.last=null
+    this.shown=null
     this.loop?.wake()
     this.loop?.invalidate()
     this.refresh()
@@ -105,6 +123,7 @@ export default {
     this.view=view
     this.camera.setMode(view==='head'?'head':'fixed')
     this.last=null
+    this.shown=null
     this.loop?.wake()
     this.loop?.invalidate()
     this.refresh()
@@ -121,6 +140,7 @@ export default {
           if(active){this.holdCamera.enter()}else{this.holdCamera.leave()}
           this.inSpace=active
           this.last=null
+          this.shown=null
           this.loop?.invalidate()
           this.setData({inSpace:active,xrError:''})
           this.refresh()

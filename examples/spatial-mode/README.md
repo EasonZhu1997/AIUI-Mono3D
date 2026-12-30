@@ -14,10 +14,12 @@ aix pack ../mono3d-space -o ../mono3d-space.aix
 | 视图 | 头部旋转由谁处理 | 光栅化时机 |
 | --- | --- | --- |
 | 固定（默认） | 无 | 只在转动动画或内容变化时 |
-| 头动 | Mono3D：`SceneCamera` 读传感器，矩阵并入模型 | 每个调度节拍，头不动也画（见 [头动是否重画](../../docs/AIUI022-HEAD-MOTION.md)） |
+| 头动 | Mono3D：`SceneCamera` 读传感器，矩阵并入模型 | 矩阵变化或「转动」开时画；头不动且转动关时保持上一帧（`?hold=0` 恢复每节拍重画，见 [头动是否重画](../../docs/AIUI022-HEAD-MOTION.md)） |
 | 空间 | 系统：页面图层随头部朝向校正 | 只在转动动画或内容变化时；关闭「转动」后零唤醒 |
 
-页面按钮：进入/退出空间、转动开关、头动开关。`?probe=1` 每 2 秒向 `console.log` 输出一行 `M3SPACE {...}` 计数，默认关闭。`?fps=N`（1–40，默认 15）设上限。
+页面按钮：进入/退出空间、转动开关、头动开关。`?probe=1` 每 2 秒向 `console.log` 输出一行 `M3SPACE {...}` 计数，默认关闭。`?fps=N`（1–40，默认 15）设上限。`?hold=0` 关闭头动保持帧，`?anim=0` 以转动关闭启动。`probe` 行含 `rasters`、`held`。
+
+设备测试没有查询串，构建时可写入默认值：`node examples/spatial-mode/build.mjs DIR zh --probe --head --still --no-hold --fps=15 --label=H1`（只改页面默认值，不加参数时与发布页一致）。
 
 ## 和现有 3DoF 注视、校准的关系
 
@@ -28,13 +30,15 @@ aix pack ../mono3d-space -o ../mono3d-space.aix
 
 ## Ring
 
+Ring 映射在 `lib/ring-input.js`（导出 `./ring-input`），不在 `lib/input.js`。`input.js` 被现有页面整份打包，合进去会让立方体入门页超过 128 KiB。
+
 - 普通页面和 `immersive-ar`：`onRingEvent` → `createRingInput(...).handle(event)`，只处理 `keyup`，处理了才同步 `preventDefault()`。此页的映射是 Swipe 切换头动视图、Fist 在空间中退出。Tap 故意不映射，让平台默认继续激活当前按钮。
 - `inline` + `rokid-ring`：`createSpaceSession({mode:'inline', ring:true, target})` 把 `select` 转成 `confirm`。该路径在示例页中未启用，只有单元测试和下面的桌面验证覆盖其接口形状。
 
 ## 验证
 
 ```sh
-node --test tools/xr-space.test.mjs tools/ring-input.test.mjs tools/spatial-mode.test.mjs
+npm run test:space   # 或单独：node --test tools/xr-space.test.mjs tools/ring-input.test.mjs tools/spatial-mode.test.mjs
 npm i --prefix /tmp/ink022 @yodaos-pkg/ink@0.22.1 --ignore-scripts
 INK_SDK=/tmp/ink022/node_modules/@yodaos-pkg/ink node examples/spatial-mode/ink-check.mjs ../mono3d-space
 ```

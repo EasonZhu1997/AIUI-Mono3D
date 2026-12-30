@@ -38,3 +38,21 @@ test('query options are read in the Page hook onLoad, not the Widget hook onCrea
   assert.match(page,/onLoad\(options\)\{/)
   assert(!/\bonCreate\(/.test(page.replace(/\/\/.*$/gm,'')))
 })
+
+test('build-time defaults for device tests are validated and empty by default',()=>{
+  assert.match(spacePage('zh'),/const defaults=\{\}/)
+  const page=spacePage('zh',{probe:1,view:'head',anim:0,hold:0,fps:15})
+  assert.match(page,/const defaults=\{"probe":"1","view":"head","anim":"0","hold":"0","fps":"15"\}/)
+  for(const bad of [{fps:'abc'},{fps:'150'},{view:'space'},{unknown:1},{hold:2}])
+    assert.throws(()=>spacePage('zh',bad),RangeError,JSON.stringify(bad))
+  assert.equal(projectFiles('en','x',{probe:1},'H1')['agent.json'].includes('Mono3D Space EN H1'),true)
+})
+
+test('a still head view holds the frame by matrix identity and anything else redraws',()=>{
+  const page=spacePage('en').replace(/\/\/.*$/gm,'')
+  // The hold needs the same matrix array, the same sensor state and the same animation time.
+  assert.match(page,/shown\.matrix===camera&&shown\.state===state&&shown\.t===this\.t/)
+  assert.match(page,/this\.hold&&!this\.anim&&shown/)
+  // Every change of view, spin, session or visibility drops the remembered frame.
+  assert.equal([...page.matchAll(/this\.shown=null/g)].length>=5,true)
+})
