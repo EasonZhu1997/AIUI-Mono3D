@@ -18,4 +18,6 @@ npm run check:ink-sdk -- --only starter --limit 3      # 只跑一部分
 
 产物都在工作目录：`catalog.json`、`node-ref/`（Node 端参考帧）、`func-<版本>/`（每页一份 JSON 和首帧 RGBA）、`verdict-<版本>.json`。`verdict.mjs` 的 `compareRuns(a,b)` 逐页比较两次运行（例如 0.22.1 对 0.21.1，或和上一次的结果对比）。
 
+`recording/root` 和 `scenes/recording` 在 Wasm 就绪后有 3 秒准备时间。检查器收到页面的 `MONO3D ready` 后将冻结的虚拟时钟推进 3.1 秒，再取首帧。重新显示后等待 5 秒再检查。两页仍须通过相同的亮像素、异常和外部请求检查。原生示例 `proto/native-zh` 和 `proto/native-en` 需要 Ink 0.22，0.21 只能显示备用文字，隐藏文字的变体会报告空白。
+
 不能证明的：性能和功耗（这个运行时在 Wasm 里解释页面脚本和 Wasm，与眼镜不同），immersive-ar 会话，系统图层，真实传感器。32 个发布工程只生成目录，不打 AIX；封装和回读见 `docs/RELEASE.md`。

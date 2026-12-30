@@ -19,6 +19,21 @@ const catalog=JSON.parse(readFileSync(join(work,'catalog.json'))).catalog.filter
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const hash=b=>createHash('sha256').update(b).digest('hex').slice(0,16)
 
+// The recording page starts its 3 s preparation *after* loading Wasm.
+// A frozen clock cannot leave preparation. Advance only these two pages,
+// once their own ready marker has arrived, without changing the bundle.
+async function prepare(p,id){
+  if(id!=='recording/root'&&id!=='scenes/recording')return
+  for(let i=0;i<150;i++){
+    if(pageLines(p.console).some(l=>l.text.includes('MONO3D ready'))){
+      await p.ev('__clock.step(3100)')
+      return
+    }
+    await wait(100)
+  }
+  throw Error('Recording did not signal ready')
+}
+
 // Measurement variant: hidden text and a host-message hook that pushes a
 // blank page (onHide) and pops it again (onShow). Everything else unchanged.
 function variant(dir,id){
@@ -90,6 +105,7 @@ try{
     let p=await browser.open('http://127.0.0.1:'+server.port+'/')
     try{
       for(let i=0;i<150&&!await p.ev('window.ready===true').catch(()=>false);i++)await wait(100)
+      await prepare(p,c.id)
       const s0=await settle(p)
       rec.paint={...stats(s0.px),settleMs:s0.ms}
       const lines0=pageLines(p.console).length
@@ -126,6 +142,7 @@ try{
       p=await browser.open('http://127.0.0.1:'+server.port+'/')
       try{
         for(let i=0;i<150&&!await p.ev('window.ready===true').catch(()=>false);i++)await wait(100)
+        await prepare(p,c.id)
         const s=await settle(p)
         writeFileSync(join(raw,key+'.rgba'),s.px)
         const ref=nodeRef[c.id],refFile=join(work,'node-ref',key+'.rgba')
@@ -136,7 +153,9 @@ try{
         const n=pageLines(p.console).length
         await p.ev("view.dispatchMessageEvent({m3d:'hide'});0");await wait(1200)
         const hidden=stats(await frame(p))
-        await p.ev("view.dispatchMessageEvent({m3d:'show'});0");await wait(1500)
+        await p.ev("view.dispatchMessageEvent({m3d:'show'});0")
+        // Reopening a recording starts a fresh preparation period.
+        await wait(c.id==='recording/root'||c.id==='scenes/recording'?5000:1500)
         const a=stats(await frame(p));await wait(800);const b=stats(await frame(p))
         rec.hideShow={hiddenLit:hidden.lit,shownLit:b.lit,animatingAfterShow:a.hash!==b.hash,logs:pageLines(p.console).slice(n).map(l=>l.text.slice(0,160)).slice(0,10)}
         const before=p.console.length
