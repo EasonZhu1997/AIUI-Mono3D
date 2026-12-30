@@ -56,7 +56,7 @@ export function eyeSlice(profile){
   return {original,kernel,prefix,track}
 }
 
-// In the stock Gym mesh the six float fields come from signed words
+// In the stock Gym and Eye meshes the six float fields come from signed words
 // (see misa-eye-v3/model.mjs). The slot and tone fit in one byte each.
 // Recreate the original 28-byte records without DataView on the host.
 function expandVertices(data){
@@ -113,7 +113,7 @@ function packedModule(bytes,mesh,{extras=[],tail=[],faceStride=6,compactMesh=fal
   assert(first>0&&vertices&&faces&&f+faces*6<=first+mesh.length,'Unknown mesh layout')
   const data=bytes.subarray(v,f)
   const parts=[pack(bytes.subarray(0,v)),compactMesh?packedVertices(data):pack(data,28,4),
-    pack(bytes.subarray(f,f+faces*6),faceStride,1,1)]
+    pack(bytes.subarray(f,f+faces*6),faceStride,1,1,compactMesh)]
   let pos=f+faces*6
   for(const [data,group] of extras){
     const at=bytes.indexOf(data,pos)
@@ -142,10 +142,10 @@ async function eyePage(profile,{measurement}={}){
   if(profile!=='stock')extras.push([read(eye+'sectors.bin').subarray(6*16384,7*16384),1])
   if(profile==='b')extras.push([read(eye+'miss.bin').subarray(6408),4])
   // B includes a second visibility table. Delta-code its triangle indices
-  // per uint16 instead of per face, without changing a single Wasm byte.
+  // per uint16 and use the verified Gym vertex packing for this same mesh.
   const dense=profile==='b'
   const code='const model={arrayBuffer:()=>'+packedModule(prefix,model(),{
-    extras,tail:[pack(track,step,1,3,dense)],faceStride:dense?2:6})+'}'
+    extras,tail:[pack(track,step,1,3,dense)],faceStride:dense?2:6,compactMesh:dense})+'}'
   page=change(page,"import model from '../../assets/misa360.wasm'",code)
   page=change(page,'// ENGINE',bundleModules(modules))
   page=change(page,'/* LOCALE */null',json(JSON.parse(text(base+'ui.json')).zh))
