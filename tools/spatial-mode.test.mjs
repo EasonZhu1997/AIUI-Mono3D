@@ -32,3 +32,9 @@ test('nothing starts a spatial session by itself',()=>{
   assert.equal([...page.matchAll(/\.enter\(\)/g)].length,2) // space.enter + holdCamera.enter
   assert.match(page,/async enterSpace\(\)\{[\s\S]*?await this\.space\.enter\(\)/)
 })
+
+test('query options are read in the Page hook onLoad, not the Widget hook onCreate',()=>{
+  const page=projectFiles('zh','x')['pages/index/index.ink']
+  assert.match(page,/onLoad\(options\)\{/)
+  assert(!/\bonCreate\(/.test(page.replace(/\/\/.*$/gm,'')))
+})

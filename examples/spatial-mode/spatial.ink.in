@@ -12,7 +12,9 @@ const order=['fixed','head']
 export default {
   data:{title:text.loading,mode:'',hint:text.hint,inSpace:false,spaceOk:false,xrError:'',
     enterLabel:text.enter,exitLabel:text.exit,animLabel:text.animOn,headLabel:text.headOff},
-  onCreate(options){
+  // Page lifecycle: query values arrive in onLoad(options). onCreate is the
+  // Widget hook and is never called on a Page (found on Ink Web 0.21.1/0.22.1).
+  onLoad(options){
     // Optional, off by default. probe=1 logs one counter line every 2 s.
     this.probe=options?.probe==='1'
     this.fps=Math.max(1,Math.min(40,Number(options?.fps)||15))
