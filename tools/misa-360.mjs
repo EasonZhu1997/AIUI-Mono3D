@@ -12,6 +12,7 @@ const buffered=profile==='buffered'
 const timed=eye&&['timed','adaptive','performance'].includes(profile)
 const direct=timed||eye&&['r2','r2-zoom','b'].includes(profile)
 const trace=direct&&extra.includes('--trace')
+const turnKernel=eye&&profile==='timed'&&extra.includes('--turn-kernel')
 // Optional timed-page readout step in whole degrees. 1 is the unchanged default.
 const stepFlag=extra.find(a=>a.startsWith('--angle-step='))
 const angleStep=stepFlag===undefined?1:Number(stepFlag.slice(13))
@@ -29,9 +30,9 @@ if(turnFlag!==undefined&&!(direct&&Number.isInteger(turnHz)&&turnHz>=10&&turnHz<
   throw RangeError('--turn-hz needs a direct or timed eye-v3 profile and an integer from 10 to 40')
 const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
-if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||timed&&a.startsWith('--angle-step=')))||new Set(extra).size!==extra.length||
+if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||timed&&a.startsWith('--angle-step=')||turnKernel&&a==='--turn-kernel'))||new Set(extra).size!==extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--turn-kernel timed only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
@@ -76,7 +77,15 @@ const page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index
   .replace('__TURN__',String(!compare)).replace('__ZOOM__',compare?'1.025':'.95')
   .replace('__BUFFERED__',String(buffered)+(timed?'':duty))
 const variant=direct?(profile==='b'?'b':'r2'):'misa-eye-v3'
-const wasm=read(eye?'examples/characters/misa-eye-v3/'+variant+'.wasm':base+(buffered?'speed.wasm':'misa360.wasm'))
+// Keep the optional build tool out of ordinary builds. The playlist needs
+// the full model and every motion, including transitions outside Jog.
+async function fullTurnKernel(){
+  const {buildTurn}=await import('../examples/characters/misa-eye-v3/turn-build.mjs')
+  return (await buildTurn('r2')).bytes
+}
+const wasm=turnKernel
+  ?await fullTurnKernel()
+  :read(eye?'examples/characters/misa-eye-v3/'+variant+'.wasm':base+(buffered?'speed.wasm':'misa360.wasm'))
 if(!WebAssembly.validate(wasm))throw Error('Invalid Misa 360 kernel')
 const output=fitInkPage(trace?instrumentEye(page,timed):page,title+' '+lang+' '+profile)
 // The copy-site audit operates before the final whitespace pass.

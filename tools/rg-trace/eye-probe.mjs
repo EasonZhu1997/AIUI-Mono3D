@@ -122,13 +122,13 @@ export default {`)
       const stride=source.pose(1)-source.pose(0)
       if(!Number.isSafeInteger(stride)||stride<=0)throw Error('Invalid pose stride')
       this.loop=createDirectShowcase(ctx,(screen,elapsed)=>{`)
-    replace('      },{buffered:false})',`
+    replace('      },{buffered:false',`
         if(keys[index]?.buffer!==source.memory.buffer)
           keys[index]=new Uint8Array(source.memory.buffer,source.pose(index),stride)
         feedback.poseKey=keys[index]
         feedback.hit=this.actor.recalled
         return feedback
-      },{buffered:false,trace:eyeProbe})`)
+      },{buffered:false,trace:eyeProbe`)
     replace("    if(code==='Backspace')","    if(code==='KeyT'){stopEyeProbe(this);return}\n    if(code==='Backspace')")
     replace('1000,!!this.paused)','1000,!!this.paused)\n    stopEyeProbe(this)')
   }

@@ -1,6 +1,7 @@
 // Exercise the actual offline builder and page bodies in this one process.
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {createHash} from 'node:crypto'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -8,13 +9,14 @@ import {Clock,plane} from '../playback-fixtures.mjs'
 import {fitInkPage} from '../bundle.mjs'
 import {instrumentEye} from './eye-probe.mjs'
 
-async function build(root,profile,trace){
-  const dir=join(root,profile+(trace?'-trace':''))
+async function build(root,profile,trace,...flags){
+  const id=profile+(trace?'-trace':'')+flags.join('')
+  const dir=join(root,id)
   const args=process.argv
   let probeInput
   try{
-    process.argv=[...args.slice(0,2),'--eye-v3',dir,'zh',profile,...trace?['--trace']:[]]
-    const build=await import('../misa-360.mjs?fixture='+profile+Number(trace))
+    process.argv=[...args.slice(0,2),'--eye-v3',dir,'zh',profile,...trace?['--trace']:[],...flags]
+    const build=await import('../misa-360.mjs?fixture='+id)
     probeInput=build.probeInput
   }finally{process.argv=args}
   const ink=readFileSync(join(dir,'pages/index/index.ink'),'utf8')
@@ -30,6 +32,7 @@ async function start({ink,wasm}){
   const state={attempts:0,completed:0,after:null,before:null}
   const runtime={async instantiate(...args){
     const result=await WebAssembly.instantiate(...args)
+    state.digest=createHash('sha256').update(args[0]).digest('hex')
     state.memory=result.instance.exports.memory
     return result
   }}
@@ -54,6 +57,53 @@ async function start({ink,wasm}){
   assert(page.loop&&host.timer)
   return {host,page,ctx,state,logs}
 }
+
+test('timed uses the full R2 turn kernel only by explicit request',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'eye-turn-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const base=await build(root,'timed',true,'--turn-hz=30')
+  const trial=await build(root,'timed',true,'--turn-hz=30','--turn-kernel')
+  assert.equal(base.ink,trial.ink)
+  assert.match(trial.ink,/hz:44,turnHz:30/)
+  const a=await start(base),b=await start(trial)
+  try{
+    assert.equal(a.state.digest,'5bb6049e28b71df0780952058571de844a4c8fd0a31c249c03c6c586c5cef2cb')
+    assert.equal(b.state.digest,'8520554b673e8065808eb4fc067d9cce5cdc59773b93fa7114af1755bf1abd02')
+    t.diagnostic(JSON.stringify({base:a.state.digest,optional:b.state.digest,bytes:trial.wasm.length}))
+    for(const run of [a,b])run.page.onKeyUp({code:'Enter',preventDefault(){}})
+    for(let i=0;i<8;i++){
+      for(const run of [a,b])run.host.wake(i*6000+120)
+      assert.equal(a.page.data.name,b.page.data.name)
+      assert.equal(a.page.yaw,b.page.yaw)
+      assert.equal(a.ctx.flushes,b.ctx.flushes)
+      assert(Buffer.from(a.ctx.bytes.buffer).equals(Buffer.from(b.ctx.bytes.buffer)))
+      for(const offset of [280000,960000]){
+        const plane=run=>Buffer.from(run.state.memory.buffer,offset,480*352*4)
+        assert(plane(a).equals(plane(b)))
+      }
+    }
+    assert(a.ctx.flushes>=9)
+  }finally{a.page.onUnload();b.page.onUnload()}
+  await assert.rejects(build(root,'b',false,'--turn-kernel'),/node tools/)
+})
+
+test('direct trace preserves turn and duty controls in the generated page',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'eye-direct-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  for(const profile of ['r2','r2-zoom','b']){
+    for(const flags of [['--turn-hz=30'],['--duty-limit=0.8'],['--duty-limit=0.8','--turn-hz=30']]){
+      const spec=await build(root,profile,true,...flags)
+      const expected='buffered:false,trace:eyeProbe'+(flags.includes('--duty-limit=0.8')?',dutyLimit:0.8':'')+
+        (flags.includes('--turn-hz=30')?',turnHz:30,turning:()=>!!this.turn':'')
+      assert.equal(spec.ink.split(expected+'})').length,2)
+      const {host,page,ctx}=await start(spec)
+      host.wake()
+      assert(ctx.flushes&&page.trace)
+      page.onUnload()
+      assert(!host.timer)
+    }
+  }
+})
 
 for(const profile of ['b','timed'])test('count actual '+profile+' transfers, including guard and hit paths',async t=>{
   const root=mkdtempSync(join(tmpdir(),'eye-copies-'))

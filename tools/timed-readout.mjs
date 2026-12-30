@@ -68,4 +68,3 @@ export async function withHost(ink,ImageData,run){
     if(image)Object.defineProperty(globalThis,'ImageData',image);else delete globalThis.ImageData
   }
 }
-
