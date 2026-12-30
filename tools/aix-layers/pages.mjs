@@ -142,13 +142,16 @@ export function layeredPage(source,manifest,lang,options){
   }
   const before=(needle,addition)=>edit(needle,addition+needle)
   const after=(needle,addition)=>edit(needle,needle+addition)
+  // A timed input may already have passed fitInkPage in its own builder.
+  // Match its unique hook signatures independently of leading whitespace.
+  const indent=manifest.profile==='timed'?'':'  '
   const {browserCache,...settings}=options
   const network=usesNetwork(settings.base)
   let setup='const motionOptions={wx,...'+JSON.stringify(settings)+'}\n'
   if(browserCache){
     setup+='motionOptions.hostCache=(()=>{\n'+bundleModules(['tools/aix-layers/ink-cache.js'])+'\nreturn inkCache()\n})()\n'
     after('export default {\n','  onMessage(e){motionOptions.hostCache.receive(this,e)},\n')
-    after('  onUnload(){','motionOptions.hostCache.dispose();')
+    after(indent+'onUnload(){','motionOptions.hostCache.dispose();')
   }
   if(manifest.kind==='gym'){
     const {offline,layered}=gymSources(network)
@@ -180,7 +183,7 @@ export function layeredPage(source,manifest,lang,options){
       // Read and invoke the host cancellation before handing off a plain key.
       edit('const e={code:event.code,preventDefault:()=>event.preventDefault?.()}',
         'const e={code:event.code}')
-      before("    if(e.code==='KeyP')",`    if(this.actions&&(e.code==='ArrowUp'||e.code==='ArrowDown'||e.code==='KeyR')){
+      before("if(e.code==='KeyP')",`if(this.actions&&(e.code==='ArrowUp'||e.code==='ArrowDown'||e.code==='KeyR')){
       const owner=this.actions,cancel=event.preventDefault
       if(!current()||owner!==this.actions)return
       if(cancel!=null)current.call.call(cancel,event)
@@ -207,16 +210,16 @@ export function layeredPage(source,manifest,lang,options){
       before("    if(code==='KeyP')",'    if(this.actions?.key(event))return\n')
     }
     if(manifest.kind==='taichi')before('  onHide(){','  onMemoryWarning(){this.actions?.pressure();this.loop?.pressure?.();this.actor?.pressure?.()},\n')
-    else after('  onMemoryWarning(){','this.actions?.pressure();')
-    after('  onHide(){','this.actions?.pressure();')
-    after('  onUnload(){','this.actions?.dispose();this.actions=null;')
+    else after(indent+'onMemoryWarning(){','this.actions?.pressure();')
+    after(indent+'onHide(){','this.actions?.pressure();')
+    after(indent+'onUnload(){','this.actions?.dispose();this.actions=null;')
   }
   const script=source.match(/<script setup>([\s\S]*?)<\/script>/)
   if(!script)throw Error('Missing Ink setup')
   parseJS(script[1],manifest.profile+'.ink')
-  // Deferred timed builds can reclaim indentation without touching the
-  // pinned module or its import. Inline banks are checked byte for byte.
-  if(manifest.profile==='timed'&&manifest.runtime)return fitInkPage(source,'layered timed '+lang)
+  // Reclaim indentation after all timed hooks, including the inline bank.
+  // fitInkPage leaves tokens, multiline literals and the module pin intact.
+  if(manifest.profile==='timed')return fitInkPage(source,'layered timed '+lang)
   const size=Buffer.byteLength(source)
   if(size>131072)throw RangeError('Layered '+manifest.profile+' '+lang+': '+size+' bytes exceeds 128 KiB')
   return source

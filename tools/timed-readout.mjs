@@ -52,7 +52,7 @@ export async function turnFor(page,seconds,tickMs=1000/60,{ctx:given,frames=fals
   const wallNs=Number(process.hrtime.bigint()-wall)
   await turn()
   const result={setData:run.writes.length-setData0,submits:flushes()-before,wallNs,
-    angles:run.writes.slice(setData0).map(w=>w.angle),pixels:Buffer.from(ctx.pixels??ctx.bytes),hashes}
+    angles:run.writes.slice(setData0).filter(w=>'angle' in w).map(w=>w.angle),pixels:Buffer.from(ctx.pixels??ctx.bytes),hashes}
   app.onHide();app.onUnload();await turn()
   return result
 }
