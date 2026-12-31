@@ -1,0 +1,243 @@
+<script def>{"navigationBarTitleText":"Mono3D Space"}</script>
+<script setup>
+import wx from 'wx'
+import kernel from '../../assets/mono3d.wasm'
+// ENGINE
+const text=/* LOCALE */null
+// Build-time defaults for device tests (no query string on a launcher start). {} for the shipped page.
+const defaults=/* DEFAULTS */{}
+// Three views of the same 2x cube.
+//   fixed  the stock picture, as today. Draws only when the content changes.
+//   head   the 3DoF path: the sensor turns the scene. Polls the sensor every
+//          tick and rasterizes only when the view matrix changed.
+//   space  immersive-ar page layer: the system turns the layer, Mono3D never reads the head.
+const order=['fixed','head']
+// Two views are equal when both are the straight view (null) or have equal
+// rotations. `undefined` means nothing was drawn yet.
+function sameView(a,b){
+  if(b===undefined)return false
+  if(a==null||b==null)return a==b
+  for(let i=0;i<12;i++)if(a[i]!==b[i])return false
+  return true
+}
+export default {
+  data:{title:text.loading,mode:'',hint:text.hint,inSpace:false,spaceOk:false,xrError:'',
+    enterLabel:text.enter,exitLabel:text.exit,animLabel:text.animOn,headLabel:text.headOff},
+  // Page lifecycle: query values arrive in onLoad(options). onCreate is the
+  // Widget hook and is never called on a Page (found on Ink Web 0.21.1/0.22.1).
+  onLoad(options){
+    // Optional, off by default. probe=1 logs one counter line every 2 s.
+    this.probe=(options?.probe??defaults.probe)==='1'
+    this.fps=Math.max(1,Math.min(40,Number(options?.fps??defaults.fps)||15))
+    // hold=0 redraws a still head view on every tick, as v0.21 did (A/B reference).
+    this.hold=(options?.hold??defaults.hold)!=='0'
+    // anim=0 starts with the spin off (a still scene), as if the button had been pressed.
+    this.startAnim=(options?.anim??defaults.anim)!=='0'
+  },
+  async onReady(){
+    try{
+      this.anim=this.startAnim;this.view='fixed';this.t=0;this.last=null;this.drawn=undefined;this.timerWakes=0
+      const bytes=await kernel.arrayBuffer()
+      if(this.dead)return
+      const ctx=wx.createCanvasContext('stage')
+      const paint=await bindCube(ctx,bytes,2)
+      if(this.dead)return
+      this.paint=paint
+      this.ctx=ctx
+      this.camera=new SceneCamera()
+      this.holdCamera=spaceCamera(this.camera)
+      this.loop=createDemandLoop({fps:this.fps,animated:()=>this.anim||this.headLive()&&this.sensorLive(),
+        draw:(now,forced)=>this.frame(now,forced),onError:error=>{this.fail(error)}})
+      this.ring=createRingInput({dispatch:(type,value)=>this.ringAction(type,value)},
+        {map:this.ringMap()})
+      if(this.dead)return
+      if(defaults.view==='head')this.setView('head')
+      else this.refresh()
+      if(!this.hidden)this.resume()
+      // Capability probe only. It never starts a session or asks for permission.
+      const support=await spaceSupport()
+      if(this.dead)return
+      this.setData({spaceOk:support.immersive})
+    }catch(error){
+      if(!this.dead)this.fail(error)
+    }
+  },
+  fail(error){
+    this.loop?.stop()
+    if(!this.dead)this.setData({title:text.failed,hint:''})
+    console.error('M3SPACE '+String(error))
+  },
+  // The page turns the scene only in the head view of the ordinary page.
+  // In space the system turns the layer, so the sensor is not read at all.
+  headLive(){return !this.inSpace&&this.view==='head'},
+  // A calibrating sensor still needs polling to see the lock. A sensor that
+  // is absent or has failed shows the straight view, like the fixed view.
+  sensorLive(){
+    const state=this.camera?.state
+    return state==='calibrating'||state==='tracking'||state==='simulate'
+  },
+  // Draw only for a change of content: time while spinning, a new head view,
+  // or an invalidation. Returns false (held, nothing submitted) otherwise.
+  frame(now,forced){
+    const last=this.last??now
+    this.last=now
+    if(this.anim)this.t+=Math.max(0,Math.min(250,now-last))/1000
+    let camera=null
+    if(this.headLive()){
+      const view=this.camera.view()
+      if(view.state==='tracking'||view.state==='simulate')camera=view.matrix
+    }
+    if(this.hold&&!forced&&!this.anim&&sameView(camera,this.drawn))return false
+    this.paint(this.t,camera)
+    submitContext(this.ctx)
+    this.drawn=camera?Array.from(camera):null
+  },
+  resume(){
+    if(this.dead||!this.loop)return
+    this.camera.show()
+    this.last=null
+    this.loop.start()
+    if(this.probe&&!this.timer)this.report()
+  },
+  suspend(){
+    this.loop?.stop()
+    this.camera?.hide()
+    const ticket=this.timer
+    this.timer=null
+    if(ticket)clearTimeout(ticket.id)
+  },
+  // wakes counts the drawing loop's frame requests only. The probe's own
+  // 2 s timer is a separate wake, reported as timerWakes.
+  report(){
+    const before=this.mark??{ticks:0,draws:0,held:0,wakes:0,busyMs:0,timerWakes:0}
+    const s={...this.loop.stats(),timerWakes:this.timerWakes}
+    this.mark=s
+    console.log('M3SPACE '+JSON.stringify({view:this.inSpace?'space':this.view,anim:this.anim,fps:this.fps,
+      ticks:s.ticks-before.ticks,draws:s.draws-before.draws,rasters:s.draws-before.draws,
+      held:s.held-before.held,wakes:s.wakes-before.wakes,
+      timerWakes:s.timerWakes-before.timerWakes,busyMs:Math.round(s.busyMs-before.busyMs),
+      sleeping:this.loop.sleeping,sensor:this.camera.state,session:this.space?.state??'idle'}))
+    // A timer handle may be zero or reused. Retire the previous callback
+    // before clearing it so a late delivery cannot start a second probe.
+    if(this.dead||this.hidden||this.timer)return
+    const ticket=this.timer={}
+    ticket.id=setTimeout(()=>{
+      if(this.timer!==ticket)return
+      this.timer=null
+      this.timerWakes++
+      if(!this.dead&&this.loop?.running)this.report()
+    },2000)
+  },
+  refresh(){
+    const view=this.inSpace?'space':this.view
+    this.setData({title:text.names[view],mode:text.modes[view],
+      animLabel:this.anim?text.animOn:text.animOff,headLabel:this.view==='head'?text.headOn:text.headOff})
+  },
+  toggleAnim(){
+    this.anim=!this.anim
+    this.last=null
+    this.loop?.wake()
+    this.loop?.invalidate()
+    this.refresh()
+    return true
+  },
+  // Head tracking is the old path. It is not offered while the system owns the turn.
+  toggleHead(){
+    if(this.inSpace||!this.camera)return false
+    this.setView(this.view==='head'?'fixed':'head')
+    return true
+  },
+  setView(view){
+    this.view=view
+    this.camera.setMode(view==='head'?'head':'fixed')
+    this.last=null
+    this.loop?.wake()
+    this.loop?.invalidate()
+    this.refresh()
+  },
+  async enterSpace(){
+    if(this.dead||this.hidden||!this.loop||this.inSpace||this.space&&this.space.state!=='idle')return
+    try{
+      // Ring select is only routed in an inline session. immersive-ar keeps onRingEvent.
+      this.space??=createSpaceSession({
+        mode:'immersive-ar',
+        overlay:{root:()=>this.querySelector?.('#spatial-controls')},
+        onChange:({state})=>this.onSpace(state),
+        onError:(error,phase)=>{
+          if(this.dead)return
+          const name=String(error?.name||error?.message||error)
+          this.errorPhase=phase
+          this.setData({xrError:(phase==='exit'?text.exitFailed:text.xrFailed)+name})
+        }
+      })
+      await this.space.enter()
+    }catch(error){
+      if(!this.dead)this.setData({xrError:String(error?.message||error)})
+    }
+  },
+  // The system owns the turn from 'active' until the session is really gone.
+  // A rejected end() returns to 'active', so the camera stays held for a retry.
+  onSpace(state){
+    if(this.dead)return
+    if(state==='active')this.holdCamera.enter()
+    else if(state==='idle')this.holdCamera.leave()
+    const inSpace=state==='active'||state==='ending',data={inSpace}
+    // A new attempt clears old errors. An exit error is moot once the session is gone.
+    if(state==='entering'||state==='active'||state==='idle'&&this.errorPhase==='exit'){
+      data.xrError=''
+      this.errorPhase=null
+    }
+    if(inSpace!==this.inSpace){
+      // One draw for the new view. wake() lets the head view resume polling.
+      this.inSpace=inSpace
+      this.last=null
+      this.loop?.wake()
+      this.loop?.invalidate()
+    }
+    this.setData(data)
+    this.refresh()
+  },
+  exitSpace(){return this.space?.exit()},
+  ringMap(){
+    // Tap is not mapped: the platform default must still activate a focused button.
+    return {Swipe:'swipe',Fist:'back'}
+  },
+  ringAction(type,value){
+    if(type==='swipe'){
+      if(this.inSpace)return false
+      this.setView(order[(order.indexOf(this.view)+value+order.length)%order.length])
+      return true
+    }
+    if(type==='back'&&this.inSpace){this.exitSpace();return true}
+    return false
+  },
+  // 0.22 hosts only. Older hosts never call this hook.
+  onRingEvent(event){
+    if(!this.ring||this.dead||this.hidden)return
+    // A session that owns the Ring receives it as XR select: act on one route only.
+    if(this.space?.ownsInput)return
+    this.ring.handle(event)
+  },
+  onShow(){this.hidden=false;this.resume()},
+  onHide(){
+    this.hidden=true
+    this.suspend()
+    // Leaving the Page ends spatial display (AIUI WebXR docs). Cancel a
+    // pending entry and end the session now, so nothing attaches while hidden.
+    this.space?.exit()
+  },
+  onUnload(){
+    this.dead=true
+    this.suspend()
+    this.loop=null
+    const space=this.space
+    this.space=null
+    this.ring?.dispose();this.ring=null
+    this.camera?.dispose();this.camera=null
+    this.holdCamera=this.ctx=this.paint=this.drawn=null
+    return space?.dispose()
+  }
+}
+</script>
+<page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><text class="title">{{title}}</text><text class="mode">{{mode}}</text><view id="spatial-controls" class="controls"><button ink:if="{{spaceOk&&!inSpace}}" class="btn" bindtap="enterSpace">{{enterLabel}}</button><button ink:if="{{inSpace}}" class="btn" bindtap="exitSpace">{{exitLabel}}</button><button class="btn" bindtap="toggleAnim">{{animLabel}}</button><button ink:if="{{!inSpace}}" class="btn" bindtap="toggleHead">{{headLabel}}</button></view><text class="hint">{{hint}}</text><text class="error">{{xrError}}</text></view></page>
+<style>.body{width:480px;height:352px;background-color:#000;}.plane{position:absolute;left:0;top:0;width:480px;height:352px;}.title{position:absolute;left:16px;top:8px;font-size:21px;color:#6fff9e;}.mode{position:absolute;right:16px;top:9px;font-size:19px;color:#6fff9e;}.controls{position:absolute;left:0;top:276px;width:480px;height:40px;display:flex;flex-direction:row;justify-content:center;pointer-events:none;}.btn{margin:0 6px;padding:6px 12px;font-size:18px;color:#6fff9e;background-color:#06210f;border:1px solid #57dc81;pointer-events:auto;}.hint{position:absolute;left:16px;top:322px;font-size:16px;color:#57dc81;}.error{position:absolute;left:16px;top:252px;font-size:16px;color:#ffb36f;}</style>

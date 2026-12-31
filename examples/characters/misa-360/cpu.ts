@@ -13,7 +13,7 @@ export function init():void{
   if(isDefined(MISA_TURN_MASK)){
     let h:u32=2166136261
     for(let i=248384;i<262912;i++)h=(h^load<u8>(i))*16777619
-    if(h!=0x1f1554c4)unreachable()
+    if(h!=0x7dfb8c3e)unreachable()
   }
   setup()
 }
@@ -108,7 +108,7 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
  const zs=dz/dy,ls=dl/dy,mid=load<i32>(b-108000)
  if(isDefined(MISA_TURN)&&!wide&&x==x&&u==u&&p==p&&y>=1&&q<=352&&
     abs(al)<=255&&abs(dl)<=255&&abs(lstep)<=1000){
-   if(w>0)scan(line,mid,end,x,y,u,v,along,top,bottom,az,zs,zstep,al,ls,lstep,true)
+   if(isDefined(MISA_TURN_MASK)||w>0)scan(line,mid,end,x,y,u,v,along,top,bottom,az,zs,zstep,al,ls,lstep,true)
    else scan(line,mid,end,x,y,u,v,along,top,bottom,az,zs,zstep,al,ls,lstep,false)
    return
  }

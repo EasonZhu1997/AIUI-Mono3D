@@ -7,7 +7,33 @@ import {join} from 'node:path'
 import {setImmediate as turn} from 'node:timers/promises'
 import {Clock,plane} from '../playback-fixtures.mjs'
 import {checkTimedCancellation} from '../timed-cancel-fixtures.mjs'
+import {buildTimed} from '../timed-readout.mjs'
 import {buildLayers} from './build.mjs'
+import {catalog,planFor} from './catalog.mjs'
+import {layeredPage} from './pages.mjs'
+
+test('timed layers retain unique keys and disposal after first-pass indentation removal',t=>{
+  const page=buildTimed()
+  t.after(page.dispose)
+  const manifest=catalog(planFor('Misa-eye-v3-timed'))
+  const key="if(e.code==='KeyP')",unload='onUnload(){'
+  // Exercise this contract even if a later, smaller player fits untrimmed.
+  const input=page.ink.replace(/^[ \t]+(?=if\(e\.code==='KeyP'\)|on(?:Unload|Hide|MemoryWarning)\(\)\{)/gm,'')
+  for(const hook of [key,unload]){
+    assert(input.includes('\n'+hook))
+    const missing=hook===key?"if(e.code==='KeyX')":'onExit(){'
+    const duplicate=hook===key?key+key:'onUnload(){},onUnload(){'
+    for(const replacement of [missing,duplicate])
+      assert.throws(()=>layeredPage(input.replace(hook,replacement),manifest,'zh',{browserCache:true}),/Expected one Ink anchor/)
+  }
+  for(const m of [manifest,{...manifest,runtime:{path:'lib/actions.js'}}]){
+    const ink=layeredPage(input,m,'zh',{browserCache:true})
+    assert(Buffer.byteLength(ink)<=131072)
+    for(const hook of [key,'owner.key(e)',unload,'this.actions?.dispose();this.actions=null;','motionOptions.hostCache.dispose();'])
+      assert.equal(ink.split(hook).length,2,hook)
+    assert(ink.indexOf('owner.key(e)')<ink.indexOf(key))
+  }
+})
 
 test('timed cache-only Ink owns both halves of a key delivery',async t=>{
   const root=mkdtempSync(join(tmpdir(),'timed-keys-')),out=join(root,'test')

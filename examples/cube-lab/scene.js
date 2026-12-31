@@ -31,8 +31,8 @@ export function pickFace(bytes,x,y){
 }
 
 export async function openCube(ctx,bytes,{scene=cubeScene,host,events,sensor,
-    onConfirm,onBack,onSubmit,onError,scale=2,surface:ownership}={}){
-  let draw=await makeCube(bytes,scale),published=null,refresh
+    onConfirm,onBack,onSubmit,onError,scale=2,surface:ownership,box=false}={}){
+  let draw=await makeCube(bytes,scale,{box}),published=null,refresh
   const player=createMono3DPlayer(ctx,{scene,host,events,sensor,onConfirm,onBack,
     pick:(x,y)=>pickFace(published,x,y),
     mount(surface,{camera,layer,host,onView}){
@@ -59,7 +59,7 @@ export async function openCube(ctx,bytes,{scene=cubeScene,host,events,sensor,
             heldTime=frame.elapsedMs/1000+view.yaw*Math.PI/108
             heldMatrix.set(view.matrix)
             const pixels=draw(heldTime,heldMatrix)
-            if(!display.write(pixels,draw.inside(inset))||token!==revision)return false
+            if(!display.write(pixels,draw.inside(inset),box?draw.rows():null)||token!==revision)return false
             published=pixels
           }
           lost=false

@@ -72,7 +72,7 @@ export function probe(page,name,{trace,uncached,double,full}){
     span('putMs','        ctx.putImageData(data,0,0)','pixels.byteLength')
   }else{
     page=change(page,'const caps=binding.capabilities','const caps=binding.capabilities\n  sampleInk.bind(!!caps?.flush)')
-    span('copyMs','        dst.set(top?pixels.subarray(1920*top,1920*top+size):pixels)')
+    span('copyMs','        dst.set(top||banded?pixels.subarray(1920*top,1920*top+size):pixels)')
     span('putMs','        put.call(ctx,frame,0,top)','size')
     if(record){
       span('flushHookMs','      submit?.()')

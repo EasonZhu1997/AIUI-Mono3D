@@ -1,0 +1,4 @@
+# Misa.glb  PASS (documented rules)
+size 1224492 B, generator AIUI Mono3D • Misa 360, meshes 1, primitives 1, triangles 1000, nodes 28, skins 1 (27 joints)
+materials 1, textures 0, images 0 (0 B)
+clips: Hello 2.5s {"LINEAR":52}; March 2.5s {"LINEAR":56}; Target 2.5s {"LINEAR":56}; Knee 2.5s {"LINEAR":56}; Curl 2.5s {"LINEAR":56}; Open 2.5s {"LINEAR":56}; Jog 2.5s {"LINEAR":56}; Easy 5s {"LINEAR":56}
