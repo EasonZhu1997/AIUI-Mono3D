@@ -1,17 +1,19 @@
 // Build a fixed-mode or counterbalanced AIX test of per-frame rendering.
 // Reuse the public asset builders and the pinned Canvas Boost implementation.
+import {identity,prefix} from './rg-identity.mjs'
 import {bundleModules} from './bundle.mjs'
 import {execFileSync} from 'node:child_process'
-import {readFileSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {motions} from '../examples/characters/misa-4062/render.mjs'
 
 const [dir,subject,mode,...extra]=process.argv.slice(2)
 const horse=subject==='Horse'
-if(!dir?.trim()||extra.length||!['Horse','Jog','Open'].includes(subject)||
+const previous=extra[0]==='--identity-from'&&extra[1]?.trim()?extra[1]:null
+if(!dir?.trim()||extra.length!==(previous?2:0)||!['Horse','Jog','Open'].includes(subject)||
    !['native','direct','buffered','cycle'].includes(mode))
-  throw Error('node tools/rg-realtime.mjs <new directory> Horse|Jog|Open native|direct|buffered|cycle')
+  throw Error('node tools/rg-realtime.mjs <new directory> Horse|Jog|Open native|direct|buffered|cycle [--identity-from <existing RG project>]')
 
 const tool=horse?'showcase.mjs':'dynamic.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\r\n','\n')
@@ -31,6 +33,7 @@ const assets=horse
 
 const setup=horse?`
       const asset=await WebAssembly.instantiate(await scene.arrayBuffer(),{})
+      if(this.dead)return
       const room=await preparePasture((asset.instance||asset).exports,await kernel.arrayBuffer())
       const camera=transform(),[distance,offset,pitch,yaw]=stations[0]
       const x=0,y=0,w=480,h=352
@@ -44,7 +47,9 @@ const setup=horse?`
       const memory=new WebAssembly.Memory({initial:42,maximum:42})
       const mod=await WebAssembly.instantiate(await kernel.arrayBuffer(),{env:{memory}})
       const wasm=(mod.instance||mod).exports
+      if(this.dead)return
       const bytes=await model.arrayBuffer()
+      if(this.dead)return
       if(bytes.byteLength!==971616)throw Error('Invalid rig size')
       new Uint8Array(memory.buffer,4096,971600).set(new Uint8Array(bytes,16))
       wasm.begin()
@@ -58,6 +63,7 @@ const setup=horse?`
       }`
 
 const name='RG '+subject+' '+mode
+const original=previous&&identity(previous,name)
 const page=read('examples/rg-realtime.ink.in')
   .replace('// ASSETS',()=>assets)
   .replace('// ENGINE',()=>'/*\n'+license+'*/\n'+code)
@@ -73,5 +79,10 @@ write('LICENSE',license)
 for(const [file,key] of [['agent.json','name'],['app.json','agentName']]){
   const config=JSON.parse(readFileSync(join(dir,file),'utf8'))
   config[key]=name
+  if(original&&file==='agent.json')config.id=original
   write(file,JSON.stringify(config))
 }
+// The CLI reads the bare ID from this file independently of agent.json.
+const id=identity(dir,name)
+mkdirSync(join(dir,'.aix'),{recursive:true})
+writeFileSync(join(dir,'.aix/agent-id'),id.slice(prefix.length)+'\n',{flag:'wx'})

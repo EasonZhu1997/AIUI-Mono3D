@@ -150,7 +150,11 @@ export function cubeLab(bytes){
     get('#exit').hidden=get('main').hidden=false
     get('#state').textContent='载入中'
     try{
+      // Optional, for comparison only: ?scale=1 samples once, ?box=1 clears and uploads the lit rows.
+      const query=new URLSearchParams(location.search)
       const next=await openCube(ctx,bytes,{events:{document},onConfirm:choose,onBack:back,
+        scale:query.get('scale')==='1'?1:2,box:query.get('box')==='1',
+        surface:query.get('box')==='1'?{exclusive:true,retained:true}:undefined,
         onError(error,info){if(info.fatal)failed(error);else console.error(error)},
         onSubmit(frame){
           get('time').textContent=(frame.elapsedMs/1000).toFixed(2)+' s'

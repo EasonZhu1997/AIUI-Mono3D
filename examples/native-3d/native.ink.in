@@ -1,0 +1,21 @@
+<script def>{"navigationBarTitleText":"Native 3D","schema":{"data":{}}}</script>
+<script setup>
+const names=['box','model']
+const text=/* LOCALE */null
+export default {
+  data:{view:'box',title:text.box,clip:'Hello',hint:text.hint},
+  setView(view){this.setData({view,title:text[view]})},
+  // Swipe: next / previous. Tap keeps its platform default (activate focus).
+  onRingEvent(event){
+    if(event.type!=='keyup'||event.code!=='Swipe')return
+    const dir=event.parameters&&event.parameters.direction
+    if(dir!=='left'&&dir!=='right')return
+    event.preventDefault()
+    const i=names.indexOf(this.data.view)
+    this.setView(names[(i+(dir==='right'?1:names.length-1))%names.length])
+  },
+  next(){this.setView(names[(names.indexOf(this.data.view)+1)%names.length])}
+}
+</script>
+<page><view class="body" bindtap="next"><box ink:if="{{view==='box'}}" class="obj" width="300" height="240" geometry-width="0.48" geometry-height="0.48" geometry-depth="0.48" style="color:#1fbf4f"><text class="alt">{{title}} ?</text></box><model ink:if="{{view==='model'}}" class="obj" src="/assets/Misa.glb" width="300" height="240" animation-name="{{clip}}" autoplay loop><text class="alt">{{title}} ?</text></model><text class="title">{{title}}</text><text class="hint">{{hint}}</text></view></page>
+<style>.body{width:480px;height:352px;background-color:#000;}.obj{position:absolute;left:90px;top:40px;}box{-ink-mesh-transform:rotateX(-22deg) rotateY(35deg);animation:spin 6s linear infinite;}@keyframes spin{from{-ink-mesh-transform:rotateX(-22deg) rotateY(0deg);}to{-ink-mesh-transform:rotateX(-22deg) rotateY(360deg);}}.alt{color:#ffb36f;font-size:18px;}.title{position:absolute;left:16px;top:8px;font-size:21px;color:#6fff9e;}.hint{position:absolute;left:16px;top:322px;font-size:16px;color:#57dc81;}:root{-ink-scene-light-ambient-intensity:0.5;-ink-scene-light-directional-intensity:1.2;}</style>

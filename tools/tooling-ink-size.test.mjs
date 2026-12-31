@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {runInNewContext} from 'node:vm'
 import {fitInkPage} from './bundle.mjs'
 
 const limit=128*1024
@@ -19,9 +20,29 @@ test('late Ink fitting only removes indentation between JS tokens',()=>{
   assert.equal(fitInkPage(small,'small'),small)
   const before=pad(small,limit+1)
   const after=fitInkPage(before,'near')
-  assert.equal(after,before.replace('    message,rx,text,','message,rx,text,')
-    .replace('  const text','const text').replace('  export default','export default')
-    .replace('    test(){return','test(){return').replace('      17}','17}').replace('  }\n</script>','}\n</script>'))
+  // Comments are spans like tokens. Only trim the gaps outside them.
+  // Keep this oracle independent of the fitter, including CRLF and padding.
+  const expected=page([
+    '/*! copyright */','// # source text','const message=`早上好',
+    '    Hello ${2+2}','  ようこそ · Bienvenue $&`',
+    '/* licence','    preserved */','const rx=/[ //]+/',
+    "const text='first\\","    continued'",
+    'export default {','message,rx,text,','test(){return','17}','}'
+  ].join('\r\n'))+before.slice(small.length)
+  assert.equal(after,expected)
+  assert.equal(Buffer.byteLength(after),131047)
+  // Execute just this fixture. Removing continuation spaces or joining the
+  // newline after return would change its values despite valid JS syntax.
+  const evaluate=input=>{
+    const source=input.match(/<script setup>([\s\S]*?)<\/script>/)[1]
+    const value=runInNewContext(source.replace('export default {','const result={')+'\nresult')
+    return [value.message,value.rx.source,value.text,value.test()]
+  }
+  assert.deepEqual(evaluate(after),evaluate(before))
+  assert.deepEqual(evaluate(after),['早上好\n    Hello 4\n  ようこそ · Bienvenue $&','[ //]+','first    continued',undefined])
+  const exact=pad(small,limit+26)
+  assert.equal(fitInkPage(exact,'exact'),pad(expected,limit))
+  assert.throws(()=>fitInkPage(exact+' ','one over'),/131073 bytes exceeds 128 KiB/)
   assert.equal(after.split('\n').length,before.split('\n').length)
   assert.equal(fitInkPage(after,'repeat'),after)
 })

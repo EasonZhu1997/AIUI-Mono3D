@@ -41,12 +41,18 @@ test('full-model and selected-module builders reject unknown profiles and incomp
     await assert.rejects(turnPair({profile},hz,first,trace),RangeError)
 })
 
-async function pageChecks(build){
-  const base=await source('eye-r2',{measurement:{reference48:true,trace:true,tag:'LONGSTART123456T'}})
+async function pageChecks(build,t){
+  const measurement={reference48:true,trace:true,tag:'LONGSTART123456T'}
+  const base=await source('eye-r2',{measurement})
   const trial=replaceTurn(base,build)
   assert.notEqual(base.info.module,trial.info.module)
   assert.equal(base.info.original,trial.info.original)
-  assert(inspectPage(trial.page,'turn').size<=limit)
+  const capped=await source('eye-r2',{measurement:{...measurement,shell:{turnHz:30}}})
+  for(const [name,spec] of [['turn',trial],['turn-30',replaceTurn(capped,build)]]){
+    const {size}=inspectPage(spec.page,name)
+    assert(size<=limit)
+    t.diagnostic(name+' '+size+' bytes, '+(limit-size)+' free')
+  }
   assert.throws(()=>replaceTurn({...base,page:base.page+' '.repeat(limit)},build),/exceeds 128 KiB/)
   assert.throws(()=>replaceTurn({...base,page:base.page+base.page},build),/Expected one page boundary/)
   assert.throws(()=>replaceTurn({...base,kernel:trial.kernel},build))
@@ -123,7 +129,7 @@ for(const profile of ['r2','stock','b'])test(profile+' exact frames, full orbit,
     const bad=open(build.bytes)
     heap(bad,248384+4800,1)[0]^=1
     assert.throws(()=>bad.init(),WebAssembly.RuntimeError)
-    await pageChecks(build)
+    await pageChecks(build,t)
   }
   const {kernel,track}=eyeSlice(profile),selected=build.replaceJog(kernel)
   assert(selected.subarray(-track.length).equals(track))

@@ -280,6 +280,7 @@ function validateStill(actor,row,rect,token){
   const valid=rect.data.byteLength&&rect.pic.data===rect.data
   if(token!==actor.epoch)return false
   if(!valid){
+    actor.saved.buffers.delete(rect.buffer)
     actor.saved[row]=null
     actor.used-=rect.w*rect.h*4
   }
@@ -447,6 +448,7 @@ export class DirectMisa extends Misa360 {
       // At most 150 exact camera + pose states. A 300-row clip uses the
       // live path to avoid a half-filled cache and irregular presentation.
       this.saved=new Array(150)
+      this.saved.buffers=new Set()
     }
     if(!turning&&this.strips)this.resetStrips()
     const row=k-index*150
@@ -515,10 +517,10 @@ export class DirectMisa extends Misa360 {
           if(token!==this.epoch)return false
           const saved=this.saved
           // Some hosts lend different views of the same native storage.
-          // One write can corrupt a previously saved row. Check only on
-          // admission, bounded by this clip's 150 slots, never on a hit.
-          const unsafe=saved&&(!ArrayBuffer.isView(data)||data.byteLength!==bytes||data.buffer.byteLength!==bytes||
-             data!==pic.data||saved.some(entry=>entry?.data.buffer===data.buffer))
+          // Index each admitted view once. Do not re-read all previous
+          // native buffers on every miss. The index dies with its slots.
+          const buffer=saved&&ArrayBuffer.isView(data)&&data.byteLength===bytes&&data.buffer
+          const unsafe=saved&&(!buffer||buffer.byteLength!==bytes||data!==pic.data||saved.buffers.has(buffer))
           if(token!==this.epoch)return false
           if(unsafe){
             this.noStills=true
@@ -532,8 +534,9 @@ export class DirectMisa extends Misa360 {
             this.region=new Uint8ClampedArray(wasm.memory.buffer,eyeLayout.packed,bytes)
           copy.call(data,this.region)
           if(token!==this.epoch)return false
-          rect={left,top,w,h,pic,data}
+          rect={left,top,w,h,pic,data,buffer}
           if(this.saved&&this.used+bytes<=directLimit){
+            this.saved.buffers.add(buffer)
             this.saved[row]=rect
             this.used+=bytes
             this.peak=Math.max(this.peak??0,this.used)

@@ -56,7 +56,7 @@ export function eyeSlice(profile){
   return {original,kernel,prefix,track}
 }
 
-// In the stock Gym mesh the six float fields come from signed words
+// In the stock Gym and Eye meshes the six float fields come from signed words
 // (see misa-eye-v3/model.mjs). The slot and tone fit in one byte each.
 // Recreate the original 28-byte records without DataView on the host.
 function expandVertices(data){
@@ -77,7 +77,7 @@ function packedVertices(bytes){
     data.writeUInt8(bytes.readUInt16LE(i+26),i/2+13)
   }
   // Reject any changed bit, including a negative zero or nonzero padding.
-  assert(bytes.equals(expandVertices(data)),'Inexact Gym vertex expansion')
+  assert(bytes.equals(expandVertices(data)),'Inexact mesh vertex expansion')
   return pack(data,14,14,2,true)
 }
 
@@ -113,7 +113,7 @@ function packedModule(bytes,mesh,{extras=[],tail=[],faceStride=6,compactMesh=fal
   assert(first>0&&vertices&&faces&&f+faces*6<=first+mesh.length,'Unknown mesh layout')
   const data=bytes.subarray(v,f)
   const parts=[pack(bytes.subarray(0,v)),compactMesh?packedVertices(data):pack(data,28,4),
-    pack(bytes.subarray(f,f+faces*6),faceStride,1,1)]
+    pack(bytes.subarray(f,f+faces*6),faceStride,1,1,compactMesh)]
   let pos=f+faces*6
   for(const [data,group] of extras){
     const at=bytes.indexOf(data,pos)
@@ -132,22 +132,35 @@ async function eyePage(profile,{measurement}={}){
   const {original,kernel,prefix,track}=eyeSlice(profile)
   const modules=['lib/host-capabilities.js','lib/pacing.js','lib/raster-cache.js','lib/playback-metrics.js',
     'lib/playback-power.js','lib/playback-jobs.js','lib/playback-deadlines.js','lib/playback-checkpoint.js','lib/playback.js','lib/rigid-blend.js',base+'misa.js',base+'direct.js',eye+'playback.js']
+  const shell=measurement?.shell
+  // Measurement variant: the direct RAF loop schedules the same eye draw.
+  if(shell?.direct)modules.splice(modules.indexOf(eye+'playback.js'),0,'lib/rg-direct.js','lib/direct-schedule.js')
   let page=text(eye+'timed.ink.in')
   const originalTemplate=!page.includes('/* RESUME */')
   if(originalTemplate)modules.splice(modules.indexOf('lib/playback-jobs.js'),3)
   const extras=[]
   if(profile!=='stock')extras.push([read(eye+'sectors.bin').subarray(6*16384,7*16384),1])
   if(profile==='b')extras.push([read(eye+'miss.bin').subarray(6408),4])
-  // B includes a second visibility table. Delta-code its triangle indices
-  // per uint16 instead of per face, without changing a single Wasm byte.
-  const dense=profile==='b'
+  // Leave space for B's visibility table and R2's opt-in turn prefix.
+  // Both use the same mesh as Gym, including the exact vertex round trip.
+  const dense=profile==='b'||profile==='r2'
   const code='const model={arrayBuffer:()=>'+packedModule(prefix,model(),{
-    extras,tail:[pack(track,step,1,3,dense)],faceStride:dense?2:6})+'}'
+    extras,tail:[pack(track,step,1,3,dense)],faceStride:dense?2:6,compactMesh:dense})+'}'
   page=change(page,"import model from '../../assets/misa360.wasm'",code)
   page=change(page,'// ENGINE',bundleModules(modules))
   page=change(page,'/* LOCALE */null',json(JSON.parse(text(base+'ui.json')).zh))
   page=change(page,'<image class="logo" src="/assets/icon.png"/>','')
   page=change(page,'zoom:1.025,/* CADENCE */hz:44,','yaw:'+angle+',zoom:1.025,hz:44,')
+  // Optional shell switches for paired RG1 runs. Absent: the page is unchanged.
+  if(shell?.angleStep)page=change(page,'/* STEP */1',String(shell.angleStep))
+  if(shell?.dutyLimit)page=change(page,'zoom:1.025,hz:44,','zoom:1.025,hz:44,dutyLimit:'+shell.dutyLimit+',')
+  if(shell?.turnHz)page=change(page,'zoom:1.025,hz:44,','zoom:1.025,hz:44,turnHz:'+shell.turnHz+',')
+  if(shell?.direct){
+    page=change(page,'this.loop=createEyePlayback(ctx,(result.instance||result).exports,{',
+      'this.loop=createEyePlayback(ctx,(result.instance||result).exports,{schedule:createDirectSchedule,')
+    page=change(page,'/*M3D due*/','if(meter.due(began))return {discarded:true}')
+    page=change(page,'/*M3D submit*/','meter.submit(began,end,f.elapsedMs,f.row,r?.poseKey??f.poseKey,f.yaw,r?.hit)')
+  }
   // A single-action measurement must never read the eight-action player's cursor.
   if(!originalTemplate){
     page=change(page,'createPlaybackCheckpoint(wx,{profile:/* RESUME */null','createPlaybackCheckpoint(null,{profile:"debug-jog"')
@@ -251,6 +264,7 @@ export async function source(name,options={}){
   if(options.measurement&&page.includes('makeCube(bytes,2)')){
     if(scale===1)page=change(page,'makeCube(bytes,2)','makeCube(bytes,1)')
   }else page=change(page,'openCube(ctx,bytes,{scene,','openCube(ctx,bytes,{scene,scale:'+scale+',')
+  if(options.measurement?.shell?.box&&scale===2)page=change(page,'openCube(ctx,bytes,{scene,','openCube(ctx,bytes,{scene,box:true,')
   page=change(page,'Mono3D · Cube','Debug Cube '+scale+'x')
   page=options.measurement?mark(page,name,options.measurement):probe(page,name,options)
   return {page:await compact(page),kernel,info:{hz:40,scale,module:hash(kernel)}}

@@ -173,6 +173,26 @@ function probeStorage(nav,scope=globalThis){
   }
 }
 
+// AIUI 0.22 features by presence on the live host, never by version.
+// `ink` is navigator.versions.ink, for reports and one explicit gate only.
+// The 0.22 cut in Wasm/JS copying has no API, so it is not listed here.
+function probeRuntime022(scope=globalThis){
+  const fn=name=>typeof hostProperty(scope,name)==='function'
+  let perf=hostProperty(scope,'performance')
+  // Ink 0.21 binds performance lexically, not on globalThis.
+  if(!perf&&scope===globalThis)try{perf=performance}catch{}
+  const ink=hostProperty(hostProperty(hostProperty(scope,'navigator'),'versions'),'ink')
+  return {
+    ink:typeof ink==='string'?ink:null,
+    performanceObserver:fn('PerformanceObserver'),
+    userTiming:!!hostMethod(perf,'mark')&&!!hostMethod(perf,'measure')&&!!hostMethod(perf,'getEntriesByName'),
+    imageProcessor:fn('createImageProcessor'),
+    imageBlob:fn('createImageBlob'),
+    abortSignalAny:!!hostMethod(hostProperty(scope,'AbortSignal'),'any'),
+    cssSupports:!!hostMethod(hostProperty(scope,'CSS'),'supports')
+  }
+}
+
 // Bind matched timer pairs once.
 function probeTiming(scope=globalThis,withCanvas=true){
   let request,cancel,later,clear,Surface
@@ -729,6 +749,15 @@ class SceneCamera {
       if(now!=null&&this.head.origin==null&&this.head.lock(now))this.state='tracking'
       if(now!=null&&this.head.origin)matrix=this.head.view(now)
     }
+    // An unchanged orientation keeps the previous array, so owners can
+    // compare views by identity. Never mutate a returned matrix.
+    const held=this.heldMatrix
+    if(held&&matrix!==held&&matrix.length===12){
+      let i=0
+      while(i<12&&Object.is(matrix[i],held[i]))i++
+      if(i===12)matrix=held
+    }
+    this.heldMatrix=matrix
     const view={matrix,yaw:this.yaw,state:this.state,calibration:this.calibration}
     if(this.state==='tracking')view.readAt=this.head.last
     return view
@@ -1647,6 +1676,26 @@ function loopTrace(observer){
   }
 }
 
+// Optional (default off): space frame starts at least cost/limit apart, so
+// paint, submit and page callback use at most `limit` of the time. Motion time
+// is untouched. A long wait may hold an RG at ~30 Hz. Fast attack, slow decay.
+function createDutyLimit(limit){
+  if(limit==null||limit===false)return null
+  if(typeof limit!=='number'||!(limit>=.2&&limit<=1))throw RangeError('dutyLimit must be between 0.2 and 1')
+  let smooth=0,held=0
+  return {
+    limit,
+    observe(cost){
+      if(!Number.isFinite(cost)||cost<0)return
+      smooth=cost>=smooth?cost:smooth*.75+cost*.25
+    },
+    spacing(){return smooth/limit},
+    hold(){held++},
+    reset(){smooth=0},
+    stats(){return {limit,costMs:smooth,spacingMs:smooth/limit,held}}
+  }
+}
+
 
 
 // A target inside a source cell tolerates timer jitter around its edge.
@@ -1752,7 +1801,7 @@ function createDeadlineJobs(host,owner,clock,period,run,report,trace){
     }
     if(token===owner())observe()
   }
-  return {pulse,schedule,cancel}
+  return {pulse,schedule,cancel,get due(){return timer.job&&timer.at}}
 }
 
 // Playback deadlines, ownership and failure rules are in docs/HOST-COMPATIBILITY.md.
@@ -1861,35 +1910,41 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
                                 warm,warmMs=profile.warmMs??4,onReset,onError,
                                 onDemand=profile.onDemand??false,lowPowerHz=profile.lowPowerHz??Math.min(15,hz),
                                 sustainedLoad=profile.sustainedLoad??false,
-                                performance:policy=profile.performance??false}={}){
+                                performance:policy=profile.performance??false,
+                                dutyLimit=profile.dutyLimit??null,turnHz=profile.turnHz??null}={}){
   if(!Number.isFinite(hz)||hz<1||hz>240||typeof draw!=='function'||
      (adaptive&&hz!==40&&hz!==30)||!Number.isFinite(phaseMs)||phaseMs<0||phaseMs>=12.5||
      !Number.isFinite(warmMs)||warmMs<0||
      typeof onDemand!=='boolean'||typeof profile!=='object'||Array.isArray(profile)||
      !Number.isFinite(lowPowerHz)||lowPowerHz<1||lowPowerHz>hz||
      [warm,onSubmit,onEnd,onHold,onReset,onError].some(fn=>fn!=null&&typeof fn!=='function')||
+     turnHz!=null&&!(turnHz>=10&&turnHz<=hz)||
      !['now','setTimeout','clearTimeout'].every(k=>typeof host[k]==='function'))
     throw RangeError('Invalid playback host, draw or rate')
   const pacer=adaptive?new FramePacer({rates:hz===40?[40,30,15]:[30,15,10],recoveryMs:1800}):null
   const forecast=pacer&&warm&&warmMs?Object.create(FramePacer.prototype):null
+  const duty=createDutyLimit(dutyLimit)
   const load=createLoadBudget(sustainedLoad,hz)
   const budget=createPerformanceBudget(policy,hz,lowPowerHz)
   const settings=Object.freeze({adaptive,hz,phaseMs,warmMs,onDemand,lowPowerHz,
     ...(budget&&{performance:budget.settings}),
+    ...(duty&&{dutyLimit}),...(turnHz&&{turnHz}),
     ...(load&&{sustainedLoad:load.settings})})
   const tracked=Object.isFrozen(profile)&&profile.width===480&&profile.height===352&&
     typeof profile.character==='string'
   let downs=0,powerDowns=0
-  let rate=hz,period=1000/hz,warmBlocked=false,previousTime=null,missMs=0
-  let resetting=false
+  let rate=hz,period=1000/hz,warmBlocked=false,lastEnd=null,missMs=0
+  let resetting=false,redraw=false,sending
   let timeline=null,visible=true,paused=false,dead=false,finished=false,retry=false
-  let pending=0,epoch=0,base=null,held=0,previous=null,lastDraw=null
+  let pending=0,rev=0,base=null,held=0,previous=null,lastDraw=null
   let lowPower=false,powerHint=false,capped=false,limitedRate=lowPowerHz,idle=false,single=false,priorMs=0
   let lastStart=null,powerStart=0,powerTick=0,powerDue=-Infinity,dirty=false
   let lastCommit=null,returns=null,oldest=0
-  let draws=0,submissions=0,unchanged=0,skipped=0,lookups=0,hits=0,warms=0,lastDrawMs=null
+  let draws=0,submissions=0,unchanged=0,skipped=0,lookups=0,hits=0,warms=0,lastDrawMs=null,turnFrames=0
 
-  const owner=()=>epoch
+  // Each run captures its id before entering host code. A new revision
+  // retires that run even when a host reuses the same numeric handle.
+  const owner=()=>rev
   const clock=createLoopClock(host,owner)
   const trace=loopTrace(observer)
   const jobs=createDeadlineJobs(host,owner,clock,()=>period,run,report,trace)
@@ -1904,14 +1959,15 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   function elapsed(now){
     return base==null?held:Math.max(0,now-base)
   }
-  function cancel(){return jobs.cancel(++epoch)}
-  function report(error,phase,frame,token,foreground=false,fatal=false){
-    if(dead||token!==epoch)return
+  function cancel(){return jobs.cancel(++rev)}
+  function report(error,phase,frame,id,foreground=false,fatal=false){
+    if(dead||id!==rev)return
     budget?.interrupt()
     faults.report(error,phase,frame,foreground,fatal)
   }
   function resetRate(){
     pacer?.reset()
+    duty?.reset()
     if(tracked&&capped&&limitedRate<rate){downs++;if(powerHint)powerDowns++}
     rate=capped?limitedRate:hz
     period=1000/rate
@@ -1920,8 +1976,12 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     returns[oldest]=end
     oldest=(oldest+1)%returns.length
   }
-  function powerDeadline(){
+  function powerAt(){
     return Math.max(powerDue,returns[oldest]+1000)
+  }
+  function repaintAt(now){
+    const step=Math.max(1000/(lastDraw?.hz||rate),duty?.spacing()||0)
+    return Math.max(now,lastStart+step,capped?powerAt():0)
   }
   function powerChanged(){
     const hard=powerHint||!!load?.limited
@@ -1964,21 +2024,21 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     resetRate()
     idle=warmBlocked=clock.rolledBack=false
     missMs=0
-    previousTime=null
+    lastEnd=null
     // Commit the new timeline and cancellation token before notifying.
     // A reset hook may synchronously hide, switch clips or dispose.
-    const token=epoch
+    const id=rev
     if(onReset&&!resetting){
       resetting=true
-      try{onReset()}catch(e){report(e,'onReset',null,token)}finally{resetting=false}
+      try{onReset()}catch(e){report(e,'onReset',null,id)}finally{resetting=false}
     }
-    return token===epoch
+    return id===rev
   }
-  function finishFrame(frame,token,now,submittedBefore,errorsBefore,sleep){
+  function finishFrame(frame,id,now,sent,errors,sleep){
     if(load||budget){
       const end=clock()
-      if(token!==epoch)return
-      account(now,end,submissions!==submittedBefore,faults.errors!==errorsBefore)
+      if(id!==rev)return
+      account(now,end,submissions!==sent,faults.errors!==errors)
     }
     // Only static, looping single-pose scenes can sleep until invalidated.
     if(sleep){
@@ -1991,8 +2051,11 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     held=timeline.durationMs
     base=null
     if(cancel()){
-      const finalToken=epoch
-      try{onEnd?.(frame)}catch(e){report(e,'onEnd',frame,finalToken)}
+      const endId=rev
+      try{onEnd?.(frame)}catch(e){report(e,'onEnd',frame,endId)}
+      // A deferred command in the terminal submission owns one repaint
+      // of the frozen clock. A cut, hide or disposal from onEnd wins.
+      if(redraw&&rev===endId)schedule(repaintAt(now))
     }
     // A synchronous play() from cancellation or onEnd is a cut, not
     // downtime. Only an actual stop ends the current load window.
@@ -2005,19 +2068,19 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     const target=Object.assign(forecast,pacer).sample(now,cost,position,fps,true,serial)
     return target===rate||target>=30&&sourceTarget(frame,target,false,false,now+1000/target)===next
   }
-  function speculate(token,next,frame,result,near,now,position,fps,serial){
+  function speculate(id,next,frame,result,near,now,position,fps,serial){
     try{
       if(near===undefined)near=!result.distance
-      if(token!==epoch||!near||result.warmed||token!==epoch)return
+      if(id!==rev||!near||result.warmed||id!==rev)return
     }catch(e){
-      if(token===epoch){
+      if(id===rev){
         warmBlocked=true
-        report(e,'warm',frame,token)
+        report(e,'warm',frame,id)
       }
       return
     }
     const begin=clock()
-    if(token!==epoch)return
+    if(id!==rev)return
     if(begin+warmMs+6<=next){
       let candidate
       try{
@@ -2025,9 +2088,9 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
         // warm budget: more work can trigger a drop or prevent recovery.
         if(forecast&&(!keepsDeadline(frame,next,now,begin-now+warmMs,position,fps,serial)||
            rate<hz&&!keepsDeadline(frame,next,now,begin-now,position,fps,serial)))return
-        if(token!==epoch||capped)return
+        if(id!==rev||capped)return
         candidate=timeline.sample(next-base)
-        if(token!==epoch)return
+        if(id!==rev)return
         if(!candidate.from&&!candidate.ended){
           const stop=begin+warmMs
           warms++
@@ -2036,24 +2099,24 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
             Promise.resolve(job).catch(()=>{})
             throw TypeError('Warm must be synchronous')
           }
-          if(token!==epoch)return
+          if(id!==rev)return
           const end=clock()
-          if(token!==epoch)return
+          if(id!==rev)return
           trace?.span('warm',begin,end)
           if(end>stop)warmBlocked=true
         }
       }catch(e){
-        if(token!==epoch)return
+        if(id!==rev)return
         warmBlocked=true
         trace?.span('warm',begin)
-        report(e,'warm',candidate,token)
-        if(token!==epoch)return
+        report(e,'warm',candidate,id)
+        if(id!==rev)return
       }
     }
   }
   function deadline(frame,now,origin,rescued,moving,repeat){
     if(capped){
-      const at=powerDeadline()
+      const at=powerAt()
       if(budget&&!powerHint&&!load?.limited&&base!=null&&!retry&&!moving&&!frame.from&&frame.clip.fps<rate)
         return Math.max(at,base+frame.elapsedMs+Math.min(frame.nextRowMs,frame.nextSegmentMs))
       return at
@@ -2073,17 +2136,17 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   }
   function run(force,due,rescued=false,restore=false){
     if(!timeline||dead||!visible||faults.stoppedByError)return
-    const token=epoch,now=clock()
-    if(token!==epoch)return
+    const id=rev,now=clock()
+    if(id!==rev)return
     if(due!=null&&now>=due)trace?.span('wake',due,now)
-    if(token!==epoch)return
-    if(clock.rolledBack||(previousTime!=null&&now-previousTime>=600)){
+    if(id!==rev)return
+    if(clock.rolledBack||(lastEnd!=null&&now-lastEnd>=600)){
       if(!reset(true))return
       force=true
       due=now
     }
     if(capped){
-      const available=powerDeadline()
+      const available=powerAt()
       if(now<available&&!paused&&!finished&&!restore){
         if(force)dirty=true
         if(base==null)base=now-held
@@ -2098,30 +2161,35 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     }
     if(dirty)force=true
     dirty=false
-    lastStart=previousTime=now
-    const submittedBefore=submissions,errorsBefore=faults.errors
+    lastStart=lastEnd=now
+    const sent=submissions,errors=faults.errors
     let frame,moving,repeat,result,hit,near,drawStart,end=now,origin=due??now,phase='sample'
     try{
       frame=timeline.sample(elapsed(now))
-      if(token!==epoch)return
+      if(id!==rev)return
       frame.hz=rate
       phase='continuous'
       moving=typeof continuous==='function'?continuous(frame):continuous
-      if(token!==epoch)return
+      if(id!==rev)return
+      // Optional turn cap: a moving view (e.g. a yaw turn) runs at turnHz.
+      if(turnHz&&moving&&!capped&&turnHz<rate)frame.hz=turnHz
       // A cut may change the camera while retaining the same pose.
-      repeat=!retry&&!frame.from&&!moving&&lastDraw?.segment===frame.segment&&
+      repeat=!redraw&&!retry&&!frame.from&&!moving&&lastDraw?.segment===frame.segment&&
         samePose(previous,frame.poseKey)
       if(force||!repeat){
         phase='draw'
+        // Consume the request before calling out. A new one from draw,
+        // metrics or onSubmit belongs to the next tick, even on a hold.
+        redraw=false
         if(trace){
           drawStart=trace.now()
           trace.span('sample',now,drawStart)
-          if(token!==epoch)return
+          if(id!==rev)return
         }
         draws++
         result=draw(frame)
-        const then=token===epoch&&result?.then
-        if(token!==epoch){
+        const then=id===rev&&result?.then
+        if(id!==rev){
           try{Promise.prototype.then.call(result,null,()=>{})}catch{}
           return
         }
@@ -2134,21 +2202,21 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
           throw TypeError('Prepare asynchronously before draw')
         }
         end=clock()
-        if(token!==epoch)return
+        if(id!==rev)return
         trace?.span('draw',drawStart,end)
-        if(token!==epoch)return
+        if(id!==rev)return
         // Accessors can replace this run. Commit only a complete result.
         hit=result?.hit
-        if(token!==epoch)return
+        if(id!==rev)return
         if(result!==false){
           let key=result?.poseKey
-          if(token!==epoch)return
+          if(id!==rev)return
           if(key==null){
             key=frame.from?null:result===frame?key:frame.poseKey
-            if(token!==epoch)return
+            if(id!==rev)return
           }
           const same=result?.unchanged===true
-          if(token!==epoch)return
+          if(id!==rev)return
           lastDrawMs=end-now
           if(typeof hit==='boolean'){
             lookups++
@@ -2167,22 +2235,24 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
             lastCommit=end
             if(capped)charge(end)
             trace?.submit(end,key,hit)
-            if(token!==epoch)return
+            if(id!==rev)return
             phase='metrics.submit'
             metrics?.submit(end,key,{hit,costMs:end-now})
-            if(token!==epoch)return
+            if(id!==rev)return
             phase='onSubmit'
             if(onSubmit){
               // A failed distance read also rules out speculative work.
               near=false
               const distance=result?.distance
-              if(token!==epoch)return
+              if(id!==rev)return
               near=!distance
-              onSubmit(frame,{at:end,hit,distance,poseKey:key,costMs:end-now})
-              if(token!==epoch)return
+              sending=rev
+              try{onSubmit(frame,{at:end,hit,distance,poseKey:key,costMs:end-now})}
+              finally{sending=null}
+              if(id!==rev)return
             }
             if(metrics||onSubmit)trace?.span('callback',end)
-            if(token!==epoch)return
+            if(id!==rev)return
           }
           faults.failures=0
         }else{
@@ -2195,41 +2265,48 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
         // never runs for a draw (including unchanged), a retry or warm-up.
         if(onHold){
           const heldAt=trace?.now()
-          if(token!==epoch)return
+          if(id!==rev)return
           try{
             const job=onHold(frame)
             if(job?.then){
               Promise.resolve(job).catch(()=>{})
               throw TypeError('Hold must be synchronous')
             }
-          }catch(e){report(e,'onHold',frame,token)}
+          }catch(e){report(e,'onHold',frame,id)}
           trace?.span('callback',heldAt)
-          if(token!==epoch)return
+          if(id!==rev)return
         }
       }
     }catch(e){
-      if(token!==epoch)return
+      if(id!==rev)return
       const committed=phase==='metrics.submit'||phase==='onSubmit'
       if(committed)trace?.span('callback',end)
       else if(phase==='draw')trace?.span('draw',drawStart)
-      if(token!==epoch)return
+      if(id!==rev)return
       retry=!committed
-      report(e,phase,frame,token,true)
-      if(token!==epoch)return
+      report(e,phase,frame,id,true)
+      if(id!==rev)return
       if(!committed){
         if(!paused&&!finished){
           const retryAt=clock()+period
-          if(token===epoch)schedule(retryAt)
+          if(id===rev)schedule(retryAt)
         }
         return
       }
     }
-    if(paused||finished)return
-    const sleep=onDemand&&single&&timeline.repeat&&!retry&&!frame.from&&!moving&&frame.clip.count===1
+    if(paused||finished){
+      if(redraw)schedule(repaintAt(now))
+      else if(due!=null)cancel()
+      return
+    }
+    const sleep=onDemand&&single&&timeline.repeat&&!retry&&!redraw&&!frame.from&&!moving&&frame.clip.count===1
     if((frame.ended&&!retry)||sleep)
-      return finishFrame(frame,token,now,submittedBefore,errorsBefore,sleep)
+      return finishFrame(frame,id,now,sent,errors,sleep)
     let next=deadline(frame,now,origin,rescued,moving,repeat)
-    const pacing=pacer&&!capped&&!retry&&(!force||pacer.last==null)
+    const turning=turnHz&&moving&&!capped&&!retry&&turnHz<rate
+    // A capped turn is no stall: keep the level, forget the gap.
+    if(turning&&pacer){const l=pacer.level;pacer.reset();pacer.level=l}
+    const pacing=pacer&&!capped&&!retry&&!turning&&(!force||pacer.last==null)
     let position,fps,serial
     if(pacing){
       const {clip,row}=frame
@@ -2237,16 +2314,16 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
       position=still?undefined:row
       fps=clip.fps
       serial=frame.serial
-      if(token!==epoch)return
+      if(id!==rev)return
     }
     if(!force&&!capped&&warm&&warmMs&&missMs<=warmMs&&!warmBlocked&&!moving&&!frame.from&&rate>=30&&
        hit&&end-now<10){
-      speculate(token,next,frame,result,near,now,position,fps,serial)
-      if(token!==epoch)return
+      speculate(id,next,frame,result,near,now,position,fps,serial)
+      if(id!==rev)return
     }
     if(pacing&&!capped){
       const spent=clock()-now
-      if(token!==epoch)return
+      if(id!==rev)return
       const target=pacer.sample(now,spent,position,fps,true,serial)
       if(target!==rate){
         if(tracked&&target<rate)downs++
@@ -2259,18 +2336,30 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     // A long foreground draw is real workload. Only idle time between
     // callbacks is a suspension, never charge it to the next sample.
     const complete=clock()
-    if(token!==epoch)return
-    previousTime=complete
-    if((load||budget)&&account(now,previousTime,submissions!==submittedBefore,retry||faults.errors!==errorsBefore)){
+    if(id!==rev)return
+    lastEnd=complete
+    if((load||budget)&&account(now,lastEnd,submissions!==sent,retry||faults.errors!==errors)){
       origin=now
       next=deadline(frame,now,origin,rescued,moving,repeat)
     }
-    schedule(Math.max(previousTime+1,next))
+    if(redraw)next=Math.min(next,now+period)
+    if(turning){
+      const tp=1000/turnHz,at=Math.max(now-tp*.45,origin)+tp
+      if(at>next)next=at
+      turnFrames++
+    }
+    if(duty&&!retry){
+      // The whole turn counts: sample, draw, upload, submit and the page callback.
+      duty.observe(lastEnd-now)
+      const spaced=now+duty.spacing()
+      if(spaced>next){next=spaced;duty.hold()}
+    }
+    schedule(Math.max(lastEnd+1,next))
   }
   function play(source,options={},commit,valid){
     if(dead)return
-    const owner=epoch,now=clock(),inputAt=options.inputAt??now
-    if(owner!==epoch)return
+    const owner=rev,now=clock(),inputAt=options.inputAt??now
+    if(owner!==rev)return
     if(!Number.isFinite(inputAt)||inputAt>now)throw RangeError('Invalid input time')
     // Cut from the actual last submission, including interrupted fades.
     const from=lastDraw&&{clip:lastDraw.clip,row:lastDraw.row,timeMs:lastDraw.timeMs,
@@ -2282,17 +2371,17 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     if(resume&&(resume.repeat!==next.repeat||resume.boundaries.length!==next.boundaries.length||
        resume.boundaries.some((end,i)=>end!==next.boundaries[i])))throw RangeError('Timeline boundaries changed')
     if(options.matchPhase&&timeline){
-      const token=epoch,first=Array.isArray(source)?source[0]:source
+      const id=rev,first=Array.isArray(source)?source[0]:source
       const last=timeline.sample(elapsed(now))
-      if(token!==epoch)return
+      if(id!==rev)return
       settings.offsetMs=last.phase*first.count*1000/first.fps
       next=createTimeline(source,settings)
     }
-    if(owner!==epoch)return
+    if(owner!==rev)return
     const start=options.startMs
     if(start!==undefined&&(options.preserveTime||!Number.isFinite(start)||start<0||start>=next.durationMs))
       throw RangeError('Invalid playback start')
-    if(owner!==epoch)return
+    if(owner!==rev)return
     // A checkpoint starts inside the same timeline, without rebasing the
     // source clips or counting the old session in this run's statistics.
     const previousMs=elapsed(now),at=resume?previousMs:start??0
@@ -2302,8 +2391,8 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     // replacing this timeline yet. Retain and rearm the old clock in that
     // case. Only the owner of both the request and the loop can publish.
     if(typeof valid==='function'){
-      const token=epoch,accepted=valid()
-      if(token!==epoch)return
+      const id=rev,accepted=valid()
+      if(id!==rev)return
       if(!accepted){run(false);return}
     }
     priorMs+=previousMs-at
@@ -2317,14 +2406,14 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     // An adapter can publish selection-specific state only once cancellation
     // of the previous handles has completed, and before the first reset/draw.
     if(typeof commit==='function'){
-      const token=epoch
+      const id=rev
       commit()
-      if(token!==epoch)return
+      if(id!==rev)return
     }
     if(!reset())return
-    const token=epoch
-    try{metrics?.input(inputAt)}catch(e){report(e,'metrics.input',null,token)}
-    if(token===epoch)run(true)
+    const id=rev
+    try{metrics?.input(inputAt)}catch(e){report(e,'metrics.input',null,id)}
+    if(id===rev)run(true)
   }
   async function prepare(load,options={}){
     if(dead||!visible)return false
@@ -2347,13 +2436,13 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   }
   function freeze(){
     interrupt()
-    const token=epoch
+    const id=rev
     let now
     try{now=clock()}catch(e){
       now=clock.last()
-      report(e,'clock',null,token)
+      report(e,'clock',null,id)
     }
-    if(token!==epoch)return false
+    if(id!==rev)return false
     held=elapsed(now)
     base=null
     return cancel()&&reset()
@@ -2361,10 +2450,10 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
   function restart(resuming=true,restore=false){
     // Sample before consuming the reset. A time origin may have changed
     // while hidden, or since the last tick before an invalidation.
-    const token=epoch
+    const id=rev
     let now
-    try{now=clock()}catch(e){report(e,'clock',null,token,false,true);return}
-    if(token!==epoch||!cancel()||!reset())return
+    try{now=clock()}catch(e){report(e,'clock',null,id,false,true);return}
+    if(id!==rev||!cancel()||!reset())return
     if(resuming&&!paused&&lastDraw&&!finished&&!faults.stoppedByError)base=now-held
     run(true,undefined,false,restore)
   }
@@ -2376,6 +2465,7 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     const {errors,lastError,lastErrorPhase,stoppedByError,failures}=faults
     const snapshot={state,visible,paused,idle:state==='idle',hz:rate,profile:settings,lowPower,
       ...(load&&{load:load.stats()}),
+      ...(duty&&{duty:duty.stats()}),...(turnHz&&{turn:{hz:turnHz,frames:turnFrames}}),
       ...(budget&&{performance:budget.stats()}),
       elapsedMs,runtimeMs:priorMs+elapsedMs,draws,submissions,unchanged,skipped,warms,
       hits,lookups,hitRate:lookups?hits/lookups:null,lastDrawMs,
@@ -2414,6 +2504,21 @@ function createPlayback({host=playbackHost(),profile={},adaptive=profile.adaptiv
     hide(){if(visible&&!dead){pending++;visible=false;freeze()}},
     show(){if(!visible&&!dead){visible=true;restart()}},
     invalidate(options){if(visible&&!dead)restart(false,options?.surfaceLost===true)},
+    // Draw the next sample even if it repeats, one step after the last start
+    // at most (caps kept). Inside a callback there is no queued timeout
+    // yet. The running tick will schedule the request itself.
+    refresh(changed=true){
+      if(!timeline||!visible||idle||faults.stoppedByError||(paused||finished)&&sending!==rev)return false
+      if(!changed&&sending===rev)return true
+      redraw=true
+      const due=jobs.due
+      if(due==null)return true
+      const id=rev,now=clock()
+      if(id!==rev)return true
+      const at=repaintAt(now)
+      if(due>at&&cancel())schedule(at)
+      return true
+    },
     dispose(){
       if(dead)return
       dead=true
