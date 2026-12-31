@@ -7,7 +7,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · **Français**
 
-Avec **AIUI Mono3D**, jouez sur la lumière et les occultations pour donner du relief à vos scènes 3D sur l’écran monochrome vert des lunettes Rokid.
+Sur les lunettes Rokid, **AIUI Mono3D** donne du relief à vos scènes 3D en vert monochrome grâce à l’ombrage et aux occultations.
 
 [![Quatre anneaux dans la même position. À gauche, des traits Canvas. À droite, un maillage avec ombrage et test de profondeur en Wasm.](docs/images/orbit.png)](examples/lab.html.in)
 
@@ -30,7 +30,7 @@ Pour obtenir l’interface en français, lancez la commande suivante à la racin
 
 <a id="dessiner-un-cube-plein"></a>
 
-**Sélectionnez une face du cube.** Toujours à la racine des sources, utilisez Node.js 22 ou 24.
+**Sélectionnez une face du cube.** Lancez ces commandes avec Node.js 22 ou 24 à la racine des sources.
 
 ```sh
 node check.mjs
