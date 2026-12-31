@@ -19,12 +19,20 @@ const depth:i32=280000,rgba:i32=960000
   longLeft:bool):void{
   for(;line<end;line++){
     const la=f32(line)-y,ax=x+along*la,bx=line<mid?x+top*la:u+bottom*(f32(line)-v)
-    // Orientation only predicts order. Rounded coincident or reversed
-    // edges still get their exact original treatment.
-    let lo=Mathf.ceil(longLeft?ax:bx),hi=Mathf.ceil(longLeft?bx:ax)
-    if(lo>=hi){
+    // R2 with the turn table uses a single span loop for both windings.
+    // For finite edges ceil is monotone. Keep ax as the interpolation
+    // origin, even when it is the right edge or the edges cross.
+    let lo:f32,hi:f32
+    if(isDefined(MISA_TURN_MASK)){
+      lo=Mathf.ceil(min<f32>(ax,bx))
+      hi=Mathf.ceil(max<f32>(ax,bx))
       if(lo==hi)continue
-      const tmp=lo;lo=hi;hi=tmp
+    }else{
+      lo=Mathf.ceil(longLeft?ax:bx);hi=Mathf.ceil(longLeft?bx:ax)
+      if(lo>=hi){
+        if(lo==hi)continue
+        const tmp=lo;lo=hi;hi=tmp
+      }
     }
     const off=lo-ax
     let z=az+zs*la+zstep*off,l=al+ls*la+lstep*off

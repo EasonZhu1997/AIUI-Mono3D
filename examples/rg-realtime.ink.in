@@ -1,4 +1,4 @@
-<script def>{"navigationBarTitleText":"Mono3D"}</script>
+<script def>{"navigationBarTitleText":"Mono3D","schema":{"data":{}}}</script>
 <script setup>
 import wx from 'wx'
 // ASSETS
@@ -20,45 +20,63 @@ function deliverOnce(slot){
 export default {
   data:{mode:order[0]},
   async onReady(){
+    if(this.started||this.dead)return
+    this.started=true
     try{
       const screen=wx.createCanvasContext('stage')
       // SETUP
-      if(this.hidden)return
+      if(this.dead)return
       const frame=screen.createImageData(w,h)
       const pixels=new Uint8Array(frame.data.buffer,frame.data.byteOffset,frame.data.byteLength)
       let index=0
       const step=()=>{
-        if(this.hidden)return
+        if(this.dead||this.hidden)return
+        this.resume=step
         this.stop()
-        if(this.hidden)return
+        if(this.dead||this.hidden)return
         if(index===order.length){
+          this.resume=null
           console.log('RG3D SUBJECT DONE')
           this.setData({mode:'DONE'})
           return
         }
         const mode=order[index++]
+        // A host getter may hide us before this mode has an owner.
+        this.resume=()=>{index--;step()}
         // An old frame can return from a host getter in a different mode.
-        const current=()=>this.phase===current
+        const current=()=>!this.hidden&&this.phase===current
         this.phase=current
         this.setData({mode})
         if(!current())return
         reset()
-        const zero=performance.now()
+        let zero=performance.now()
         if(!current())return
         let advance=false,starting=false
-        if(requested==='cycle'){
-          console.log('RG3D SUBJECT '+index+' '+mode+' '+zero)
+        const period=PERIOD
+        const schedule=delay=>{
+          if(requested!=='cycle')return true
           const timer=this.timer={run:()=>{
             if(!current())return
             // Settle a late native handle before the renderer can reuse it.
             if(starting||this.raf?.pending)advance=true
             else step()
           }}
-          const id=setTimeout(deliverOnce(timer),PERIOD)
+          const id=setTimeout(deliverOnce(timer),delay)
           if(timer.run===null)return
           if(!current()){if(id!=null)clearTimeout(id);return}
           timer.id=id
+          return true
         }
+        const resume=start=>{
+          // Preserve both motion time and the remainder of this cycle block.
+          const elapsed=Math.max(0,this.hiddenAt-zero)
+          zero=performance.now()-elapsed
+          if(!current())return
+          if(advance||requested==='cycle'&&elapsed>=period)step()
+          else if(schedule(period-elapsed))start()
+        }
+        if(requested==='cycle')console.log('RG3D SUBJECT '+index+' '+mode+' '+zero)
+        if(!schedule(period))return
         const paint=target=>{
           render(performance.now()-zero)
           pixels.set(rgba)
@@ -97,6 +115,7 @@ export default {
               if(typeof submit==='function'&&current())hostProperty.call.call(submit,screen)
             }catch(e){this.fail(e,current)}
           }
+          this.resume=()=>resume(arm)
           arm()
         }else{
           const adapter=adaptCanvasBoost(screen)
@@ -127,36 +146,56 @@ export default {
           starting=true
           try{owner.start(draw)}finally{
             starting=false
-            if(current())this.owner=owner
+            if(current()){
+              this.owner=owner
+              this.resume=()=>resume(()=>owner.resume())
+            }
             else owner.destroy()
           }
           if(advance&&current())step()
           else if(early&&current())early()
         }
       }
-      step()
+      this.resume=step
+      if(!this.hidden)step()
     }catch(e){this.fail(e)}
   },
-  stop(){
+  stop(pause=false){
     const {timer,raf,owner,first}=this
-    this.phase=this.timer=this.raf=this.owner=this.first=null
+    this.timer=this.raf=this.first=null
+    if(!pause)this.phase=this.owner=null
     if(first)first.run=undefined
-    const time=timer?.id,frame=raf?.id
+    const time=timer?.run===null?null:timer?.id,frame=raf?.id
     if(timer&&timer.run!==null)timer.run=timer.id=undefined
     if(raf&&raf.run!==null)raf.run=raf.id=undefined
     if(time!=null)clearTimeout(time)
     if(frame!=null)cancelAnimationFrame(frame)
-    if(owner)owner.destroy()
+    if(owner){if(pause)owner.pause();else owner.destroy()}
   },
   fail(e,current){
+    if(this.dead)return
     console.error('RG realtime',String(e))
     if(current&&!current())return
-    this.onHide()
+    this.onUnload()
     this.setData({mode:'STOP'})
   },
   onMemoryWarning(){this.fail('memory')},
-  onHide(){this.hidden=true;this.stop()},
-  onUnload(){this.onHide()}
+  onShow(){
+    if(this.dead||!this.hidden)return
+    this.hidden=false
+    try{this.resume?.()}catch(e){this.fail(e)}
+  },
+  onHide(){
+    if(this.dead||this.hidden)return
+    this.hidden=true
+    this.hiddenAt=performance.now()
+    this.stop(true)
+  },
+  onUnload(){
+    this.dead=this.hidden=true
+    this.resume=null
+    this.stop()
+  }
 }
 </script>
 <page><view class="body"><canvas id="stage" class="plane" width="480" height="352"/><text class="label">SUBJECT · {{mode}}</text></view></page>

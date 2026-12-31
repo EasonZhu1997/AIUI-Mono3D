@@ -13,6 +13,58 @@ function fixture(){
   return {ctx,actor,draw}
 }
 
+for(const mode of ['r2','b']){
+  test(mode+' still admission never revisits earlier native buffers',()=>{
+    const actor=new DirectMisa(eyeKernel(mode)),ctx=plane(),make=ctx.createImageData
+    const reads=[]
+    ctx.createImageData=(w,h)=>{
+      const pic=make(w,h),buffer=pic.data.buffer,i=reads.length
+      reads.push(0)
+      Object.defineProperty(pic.data,'buffer',{get(){reads[i]++;return buffer}})
+      return pic
+    }
+    const draw=row=>actor.paint(ctx,0,row/60,0,0,1.025)
+    for(let i=0;i<150;i++)draw(i)
+    const fills=reads.filter(n=>n>0)
+    assert(fills.length>=100)
+    assert.equal(fills.reduce((n,k)=>n+k,0),fills.length)
+    for(let i=4;i<150;i++){
+      draw(i)
+      assert(actor.recalled)
+    }
+    assert.equal(reads.reduce((n,k)=>n+k,0),fills.length)
+    actor.dispose()
+  })
+}
+
+test('two crop views sharing a native buffer disable stills until a fresh canvas',()=>{
+  const {actor,ctx,draw}=fixture()
+  const ref=new Misa360(eyeKernel('misa-eye-v3'))
+  const equal=i=>assert(Buffer.from(ctx.bytes).equals(Buffer.from(ref.frame(0,i/60,0,0,1.025))))
+  const make=ctx.createImageData
+  let alias,match
+  ctx.createImageData=(w,h)=>{
+    match=actor.saved.findIndex(e=>e?.data.byteLength===w*h*4)
+    if(match<0)return make(w,h)
+    alias=new Uint8ClampedArray(actor.saved[match].data.buffer)
+    return {w,h,data:alias}
+  }
+  for(let i=5;i<150&&!alias;i++){
+    draw(i)
+    equal(i)
+  }
+  assert(alias)
+  assert.equal(actor.resourceStats().bytes,0)
+  ctx.createImageData=make
+  draw(match)
+  assert(!actor.recalled)
+  equal(match)
+  const next=plane()
+  for(let i=0;i<6;i++)actor.paint(next,0,4/60,0,0,1.025)
+  assert(actor.recalled)
+  actor.dispose()
+})
+
 for(const when of ['recall','after put','admit']){
   test('data getter cannot debit or publish after pressure at '+when,()=>{
     const {actor,draw,ctx}=fixture()

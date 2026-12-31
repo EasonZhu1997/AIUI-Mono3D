@@ -49,6 +49,7 @@ class Mono3D{
     this.pixels=new Uint8Array(memory.buffer,out,pixelBytes);
     this.outputOffset=out;
     this.planes=null;
+    this.boxed=false;this.boxLimit=0;this.known=false;this.top=0;this.bottom=-1;this.fillBytes=0;this.fullClears=0
     this.posePass=()=>{
       const draw=this.poseDraw
       this.begin(this.poseScale)
@@ -72,14 +73,55 @@ class Mono3D{
     if(this.pixels.byteOffset!==this.out)throw new RangeError('invalid frame storage');
     return buffer;
   }
+  // Optional 2x only: clear just the rows the last mesh touched, not 3.38 MB.
+  boxClear(on=true,limit=2048){
+    if(on&&!(Number.isInteger(limit)&&limit>0&&limit<65536))throw new RangeError('invalid vertex limit');
+    this.boxed=!!on;this.boxLimit=limit;this.known=false;
+    return this;
+  }
+  // Lit pixel rows [top, bottom) after finish(), or null when unbounded.
+  litRows(){
+    return this.boxed&&this.known?this.bottom<this.top?{top:0,bottom:0}:{top:this.top>>1,bottom:(this.bottom>>1)+1}:null;
+  }
   begin(scale=1){
     this.scale=0;
     if(scale!==1&&scale!==2)throw new RangeError('invalid sample scale');
-    this.storage(scale);
-    // 1x writes RGBA during draw(), so begin() also clears the output.
-    this.wasm.begin(this.scratch,scale,this.out);
+    const before=this.pixels.buffer,buffer=this.storage(scale);
+    if(this.boxed&&scale===2&&this.known&&buffer===before){
+      if(this.bottom>=this.top){
+        const {top,bottom}=this,rows=bottom-top+1,intensity=this.scratch+480*352*16;
+        if(this.bytes?.buffer!==buffer)this.bytes=new Uint8Array(buffer);
+        this.bytes.fill(0,this.scratch+top*3840,this.scratch+(bottom+1)*3840);
+        this.bytes.fill(0,intensity+top*960,intensity+(bottom+1)*960);
+        this.fillBytes+=rows*4800;
+      }
+    }else{
+      // 1x writes RGBA during draw(), so begin() also clears the output.
+      this.wasm.begin(this.scratch,scale,this.out);
+      this.fullClears++;
+    }
+    this.known=this.boxed&&scale===2;this.top=0x7fffffff;this.bottom=-1;
     this.scale=scale;
     this.depthEnd=this.scratch+workBytes(scale);
+  }
+  // Rows from the projected vertices (x, y, 1/z, light); depth <= 0 is not drawn.
+  widen(vertices,count){
+    if(count>this.boxLimit){this.top=0;this.bottom=703;return}
+    const buffer=this.memory.buffer;
+    if(this.vertexView?.buffer!==buffer||this.vertexView.byteOffset!==vertices||this.vertexView.length!==count*4)
+      this.vertexView=new Float32Array(buffer,vertices,count*4);
+    const v=this.vertexView;
+    let low=Infinity,high=-Infinity;
+    for(let i=0;i<v.length;i+=4){
+      if(!(v[i+2]>0))continue;
+      const y=v[i+1];
+      if(!Number.isFinite(y)){this.top=0;this.bottom=703;return}
+      if(y<low)low=y;
+      if(y>high)high=y;
+    }
+    if(high<low)return;
+    this.top=Math.min(this.top,Math.max(0,Math.floor(low)-1));
+    this.bottom=Math.max(this.bottom,Math.min(703,Math.ceil(high)+1));
   }
   meshSpan(start,end,alignment){
     return validSpan(start,end,alignment,this.memory.buffer.byteLength)&&
@@ -104,7 +146,13 @@ class Mono3D{
       lighting.shader.apply(new Float32Array(buffer,vertices,count*4),
         new Uint16Array(buffer,indices,length),lighting,matrix)
     }
-    this.wasm.draw(this.scratch,this.scale,vertices,count,length?indices:0,solid,length,focal,...matrix);
+    try{
+      this.wasm.draw(this.scratch,this.scale,vertices,count,length?indices:0,solid,length,focal,...matrix);
+      if(this.known)this.widen(vertices,count);
+    }catch(error){
+      this.known=false;
+      throw error;
+    }
   }
   finish(){
     if(!this.scale)throw new Error('call begin before finish');
@@ -123,8 +171,12 @@ class Mono3D{
     this.scale=0
     this.poseDraw=draw
     this.poseScale=scale
+    // A 1x pass (or a cache hit that restores the shared depth planes) writes memory
+    // the 2x row tracking knows nothing about; the next 2x begin() must clear fully.
+    if(scale===1)this.known=false
     try{
       const samples=scale===2&&options?.cacheSamples===true
+      if(samples)this.known=false
       if(!cache||(scale!==1&&!samples)||frame?.from){
         cache?.clear(scale===2?'scale2':'blend')
         this.posePass()
@@ -641,6 +693,26 @@ function probeStorage(nav,scope=globalThis){
   }
 }
 
+// AIUI 0.22 features by presence on the live host, never by version.
+// `ink` is navigator.versions.ink, for reports and one explicit gate only.
+// The 0.22 cut in Wasm/JS copying has no API, so it is not listed here.
+function probeRuntime022(scope=globalThis){
+  const fn=name=>typeof hostProperty(scope,name)==='function'
+  let perf=hostProperty(scope,'performance')
+  // Ink 0.21 binds performance lexically, not on globalThis.
+  if(!perf&&scope===globalThis)try{perf=performance}catch{}
+  const ink=hostProperty(hostProperty(hostProperty(scope,'navigator'),'versions'),'ink')
+  return {
+    ink:typeof ink==='string'?ink:null,
+    performanceObserver:fn('PerformanceObserver'),
+    userTiming:!!hostMethod(perf,'mark')&&!!hostMethod(perf,'measure')&&!!hostMethod(perf,'getEntriesByName'),
+    imageProcessor:fn('createImageProcessor'),
+    imageBlob:fn('createImageBlob'),
+    abortSignalAny:!!hostMethod(hostProperty(scope,'AbortSignal'),'any'),
+    cssSupports:!!hostMethod(hostProperty(scope,'CSS'),'supports')
+  }
+}
+
 // Bind matched timer pairs once.
 function probeTiming(scope=globalThis,withCanvas=true){
   let request,cancel,later,clear,Surface
@@ -858,7 +930,8 @@ function scanout(ctx,{host,exclusive,retained,synchronous,valid=()=>true}={},ins
     beginPath:false,setTransform:false,createPattern:false,desynchronized:false},bind)
   const caps=binding.capabilities
   if(caps?.putImageData===false||typeof ctx.putImageData!=='function')throw Error('Canvas upload')
-  let epoch=0,clean=false,short=null,full=null,blocked=false
+  let epoch=0,clean=false,short=null,full=null,blocked=false,lastRows=null
+  const bands=new Map()
   function current(t){
     if(t===epoch&&!valid()&&t===epoch)invalidate()
     return t===epoch
@@ -870,17 +943,26 @@ function scanout(ctx,{host,exclusive,retained,synchronous,valid=()=>true}={},ins
   }):send?()=>send(epoch):null
   const pending=synchronous===false||caps?.synchronous===false?new WeakSet():null
   const owned=!pending&&exclusive===true&&retained===true&&caps?.retained!==false&&caps?.exclusive!==false
-  function invalidate(){epoch++;clean=false}
-  function write(pixels,inside){
+  function invalidate(){epoch++;clean=false;lastRows=null}
+  // Rows to put: old lit rows (to erase) plus new ones, on a 16-row grid.
+  function bandFor(rows,last){
+    const top=Math.max(0,Math.min(rows.top,last.top)>>4<<4)
+    const bottom=Math.min(352,Math.max(rows.bottom,last.bottom,top+1)+15>>4<<4)
+    return bottom-top>=352-16?null:{top,height:bottom-top}
+  }
+  // `rows` (optional): {top,bottom} bounding every lit pixel, as litRows().
+  function write(pixels,inside,rows){
     if(pixels?.byteLength!==480*352*4)throw RangeError('Canvas input')
     const token=++epoch
-    let top=inside&&owned&&!blocked&&clean?inset:0
-    clean=false
+    const grid=rows&&owned&&!blocked&&lastRows?bandFor(rows,lastRows):null
+    let top=grid?grid.top:inside&&owned&&!blocked&&clean?inset:0
+    let height=grid?grid.height:352-2*top,banded=!!grid
+    clean=false;lastRows=null
     const put=ctx.putImageData
     if(token!==epoch)return false
     for(;;){
-      const height=352-2*top,size=480*height*4
-      let frame=top?short:full
+      const size=480*height*4
+      let frame=banded?bands.get(height):top?short:full
       try{
         if(!frame?.data.byteLength)frame=ctx.createImageData(480,height)
         if(token!==epoch)return false
@@ -893,31 +975,38 @@ function scanout(ctx,{host,exclusive,retained,synchronous,valid=()=>true}={},ins
         // receiver may re-enter write() while consuming the old one.
         if(pending?.has(dst.buffer))throw RangeError('Canvas storage')
         pending?.add(dst.buffer)
-        if(top)short=null
+        if(banded)bands.delete(height)
+        else if(top)short=null
         else full=null
-        dst.set(top?pixels.subarray(1920*top,1920*top+size):pixels)
+        dst.set(top||banded?pixels.subarray(1920*top,1920*top+size):pixels)
       }catch(error){
         if(token!==epoch)return false
-        if(!top)throw error
+        if(!top&&!banded)throw error
         // Only fall back before a put. Never submit twice after a host error.
-        blocked=true;short=null;top=0
+        blocked=true;short=null;bands.clear();top=0;height=352;banded=false
         continue
       }
       try{
         if(!current(token))return false
         put.call(ctx,frame,0,top)
-        if(!current(token)){clean=false;return false}
+        if(!current(token)){clean=false;lastRows=null;return false}
         submit?.()
       }catch(error){
-        if(token===epoch&&top){blocked=true;short=null}
+        if(token===epoch&&(top||banded)){blocked=true;short=null;bands.clear()}
+        else if(token!==epoch){clean=false;lastRows=null}
         throw error
       }
-      if(token!==epoch){clean=false;return false}
+      // A re-entrant write may have recorded its own rows while this frame was being copied.
+      if(token!==epoch){clean=false;lastRows=null;return false}
       if(!pending){
-        if(top)short=frame
+        if(banded){
+          bands.set(height,frame)
+          if(bands.size>3)bands.delete(bands.keys().next().value)
+        }else if(top)short=frame
         else full=frame
       }
-      clean=inside&&owned
+      clean=!rows&&inside&&owned
+      lastRows=rows&&owned&&!blocked?rows:null
       return true
     }
   }
@@ -925,6 +1014,7 @@ function scanout(ctx,{host,exclusive,retained,synchronous,valid=()=>true}={},ins
     flush(){
       const token=++epoch
       clean=false
+      lastRows=null
       submit?.()
       return token===epoch
     }}

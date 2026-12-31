@@ -10,10 +10,13 @@ import scene from '../../assets/scene.wasm';
 import kernel from '../../assets/mono3d.wasm';
 import clip from '../../assets/motion.wasm';
 const clock=()=>typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
-async function init(ctx){
+async function init(ctx,page){
   const model=await WebAssembly.instantiate(await scene.arrayBuffer(),{});
+  if(page.dead)return;
   const room=await preparePasture((model.instance||model).exports,await kernel.arrayBuffer());
+  if(page.dead)return;
   const player=new SequencePlayer(new Uint8Array(await clip.arrayBuffer(),16));
+  if(page.dead)return;
   const camera=transform(), pacer=new FramePacer({rates:[40]});
   const image=ctx.createImageData(480,352);
   const dst=new Uint8Array(image.data.buffer,image.data.byteOffset,image.data.byteLength);
@@ -21,14 +24,16 @@ async function init(ctx){
   const costs=[],gaps=[];
   let stage=0,i=-4,last;
   return ()=>{
-    const start=clock();
+    const start=clock()-page.hiddenMs;
     if(!pacer.ready(start))return false;
     const mode=order[stage],live=mode==='live',frame=(i+40)%40;
     if(live)room.frame(camera,stations[0],frame/40,1);
     dst.set(live?room.renderer.pixels:player.seek(frame));
+    if(page.hidden||page.dead)return false;
     ctx.putImageData(image,0,0);
+    if(page.hidden||page.dead)return false;
     submitContext(ctx);
-    const end=clock(),cost=end-start;
+    const end=clock()-page.hiddenMs,cost=end-start;
     pacer.submit(cost);
     if(i>=0){
       costs.push(cost);
@@ -48,20 +53,62 @@ async function init(ctx){
 }
 export default {
   data:{label:'Mono3D'},
-  onReady(){
-    this.active=true;
-    init(wx.createCanvasContext('track')).then(tick=>{
-      const next=()=>{
-        if(!this.active)return;
-        if(tick()){this.setData({label:'已结束'});return;}
-        this.raf=requestAnimationFrame(next);
-      };
+  async onReady(){
+    if(this.started||this.dead)return;
+    this.started=true;
+    this.hiddenMs=0;
+    try{
+      const tick=await init(wx.createCanvasContext('track'),this);
+      if(this.dead)return;
+      this.tick=tick;
       console.log('M3SEQ ready');
-      next();
-    }).catch(e=>{console.error('M3SEQ '+String(e));this.setData({label:'加载失败'});});
+      this.resume();
+    }catch(e){
+      if(this.dead)return;
+      this.onUnload();
+      console.error('M3SEQ '+String(e));
+      this.setData({label:'加载失败'});
+    }
   },
-  onHide(){this.active=false;if(this.raf!=null)cancelAnimationFrame(this.raf);},
-  onUnload(){this.onHide();}
+  resume(){
+    if(this.hidden||!this.tick||this.run)return;
+    const next=this.run=()=>{
+      if(this.run!==next)return;
+      this.raf=null;
+      const done=this.tick();
+      if(this.dead)return;
+      if(done){
+        this.run=this.tick=null;
+        this.setData({label:'已结束'});
+      }else if(this.run===next){
+        const id=requestAnimationFrame(next);
+        if(this.run===next)this.raf=id;
+        else cancelAnimationFrame(id);
+      }
+    };
+    next();
+  },
+  onShow(){
+    if(this.dead||!this.hidden)return;
+    this.hidden=false;
+    // A suspended window must not inflate the measured stage or frame gaps.
+    if(this.started)this.hiddenMs+=Math.max(0,clock()-this.hiddenAt);
+    this.resume();
+  },
+  onHide(){
+    if(this.hidden||this.dead)return;
+    this.hidden=true;
+    this.hiddenAt=clock();
+    this.run=null;
+    const id=this.raf;
+    this.raf=null;
+    if(id!=null)cancelAnimationFrame(id);
+  },
+  onUnload(){
+    this.onHide();
+    this.dead=true;
+    this.tick=null;
+  }
 }
 </script>
 <page><view class="body"><canvas id="track" class="plane" width="480" height="352"/><text class="title">{{label}}</text></view></page>

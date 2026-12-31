@@ -20,6 +20,27 @@ const input={
 const hash=b=>createHash('sha256').update(b).digest('hex')
 const read=file=>readFileSync(new URL(file,import.meta.url))
 
+// R2 intersects every dictionary word with the active sector. Set the
+// bits that NO caller of that word can observe to 1 (pass through).
+// Runs of 0xff compress better in the embedded module. This changes
+// neither the checked-in proof nor the set/order of faces at runtime.
+function jogMask(table){
+  const sectors=read('sectors.bin')
+  assert.equal(hash(sectors),'87f6b88a32c5fc0815ac76402c1e34999488d484e5f245a4626113748444444b')
+  const used=Buffer.alloc(table.length)
+  for(let row=0;row<150;row++)for(let group=0;group<32;group++){
+    const src=(24+Math.floor(row*4/150))*4096+group*4
+    const dst=4800+128*table[row*32+group]
+    for(let k=0;k<32;k++){
+      const p=dst+4*k
+      used.writeUInt32LE((used.readUInt32LE(p)|sectors.readUInt32LE(src+128*k))>>>0,p)
+    }
+  }
+  const out=Buffer.from(table)
+  for(let i=4800;i<out.length;i++)out[i]|=~used[i]
+  return out
+}
+
 // Trusted modules above end with one active data section, with fewer
 // than 128 segments. Prepending our segment keeps all existing offsets,
 // mesh bytes, full motion rows and selected page chunks unchanged.
@@ -53,7 +74,7 @@ export async function buildTurn(profile,{scan=true,mask=profile==='r2',compariso
     const table=read('turn.bin')
     assert.equal(hash(table),'d7b47b06a860b5e285ed665379d8f3496eaf6b02339ee18bbddd5d4c84359a76')
     assert.equal(table.length,4800+76*128)
-    extra=segment(248384,table)
+    extra=segment(248384,jogMask(table))
     flags.push('--use','MISA_TURN_MASK=1')
   }
   const asc=await import('../misa-live/node_modules/assemblyscript/dist/asc.js')

@@ -20,7 +20,8 @@ for (let f = 0; f < 6; ++f) {
   indices.set([i, i+1, i+2, i, i+2, i+3], 6*f);
 }
 
-export async function makeCube(bytes, scale = 1) {
+// `box` (optional, 2x only): clear and upload just the lit rows.
+export async function makeCube(bytes, scale = 1, {box = false} = {}) {
   if (scale !== 1 && scale !== 2) throw new RangeError('scale must be 1 or 2');
   const mesh = {vertices:4096, indices:8192, count:24, length:36, solid:36};
   const scratch = 65536;
@@ -28,6 +29,7 @@ export async function makeCube(bytes, scale = 1) {
   const pages = Math.ceil((out + pixelBytes)/65536);
   const memory = new WebAssembly.Memory({initial:pages, maximum:pages});
   const renderer = await loadMono3D(bytes, memory, scratch, out);
+  if (box) renderer.boxClear(true);
   let vertices, triangles;
   function bind(){
     if(vertices?.buffer===memory.buffer)return;
@@ -45,6 +47,7 @@ export async function makeCube(bytes, scale = 1) {
     renderer.finish();
     return renderer.pixels; // Reused by the next call. Copy to retain the frame.
   }
+  draw.rows = () => renderer.litRows();
   // The stock pass overwrites the vertices with the actual f32 projection.
   // Its triangle bounds never overshoot the projected extrema. At 2x all
   // four samples for every retained pixel must be inside the same band.

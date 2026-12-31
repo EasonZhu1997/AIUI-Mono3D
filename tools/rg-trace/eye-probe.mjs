@@ -74,14 +74,25 @@ function stopEyeProbe(page){
 }
 function finishEyeProbe(recorder){
   recorder.stop()
-  const {slow,perSecond,...summary}=recorder.snapshot()
+  const {slow,perSecond,debug,...summary}=recorder.snapshot()
   console.log('M3D summary '+JSON.stringify(summary))
+  if(debug){
+    const {recentGaps,accounts,...totals}=debug
+    console.log('M3D debug '+JSON.stringify(totals))
+    for(const gap of recentGaps)console.log('M3D gap '+JSON.stringify(gap))
+    for(const account of accounts)console.log('M3D account '+JSON.stringify(account))
+  }
   for(let i=0;i<slow.length;i+=8)console.log('M3D spans '+JSON.stringify([i,slow.slice(i,i+8)]))
   const count=Math.min(perSecond.length,(Math.floor(summary.durationMs/1000)+1)*2)
   for(let i=0;i<count;i+=120)console.log('M3D seconds '+JSON.stringify([i/2,perSecond.slice(i,Math.min(count,i+120))]))
 }
 export default {`)
-  replace("const ctx=wx.createCanvasContext('stage')",`eyeProbe=this.trace=createPlaybackTrace({seconds:15300,capacity:1024})
+  replace("const ctx=wx.createCanvasContext('stage')",`eyeProbe=this.trace=createDebugProbe(createPlaybackTrace({seconds:15300,capacity:1024}),{
+        visible:()=>!this.hidden&&this.visible!==false,
+        sources:{
+          loop:()=>{const s=this.loop?.stats?.();return s&&{draws:s.draws,submissions:s.submissions,hits:s.hits,lookups:s.lookups,hz:s.hz}},
+          wasmBytes:()=>(result.instance||result).exports.memory.buffer.byteLength
+        }})
       eyeCopies=this.eyeCopies={probe:eyeProbe,busy:0}
       console.log('M3D begin')
       const ctx=eyeProbe.surface(wx.createCanvasContext('stage'),${timed})`)
@@ -111,13 +122,13 @@ export default {`)
       const stride=source.pose(1)-source.pose(0)
       if(!Number.isSafeInteger(stride)||stride<=0)throw Error('Invalid pose stride')
       this.loop=createDirectShowcase(ctx,(screen,elapsed)=>{`)
-    replace('      },{buffered:false})',`
+    replace('      },{buffered:false',`
         if(keys[index]?.buffer!==source.memory.buffer)
           keys[index]=new Uint8Array(source.memory.buffer,source.pose(index),stride)
         feedback.poseKey=keys[index]
         feedback.hit=this.actor.recalled
         return feedback
-      },{buffered:false,trace:eyeProbe})`)
+      },{buffered:false,trace:eyeProbe`)
     replace("    if(code==='Backspace')","    if(code==='KeyT'){stopEyeProbe(this);return}\n    if(code==='Backspace')")
     replace('1000,!!this.paused)','1000,!!this.paused)\n    stopEyeProbe(this)')
   }

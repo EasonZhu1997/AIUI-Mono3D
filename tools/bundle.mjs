@@ -210,12 +210,16 @@ export function fitInkPage(page,file){
     throw Error(file+': invalid Ink script boundaries')
   const [match]=scripts,source=match[1]
   let code='',pos=0
-  parse(source,{sourceType:'module',ecmaVersion:'latest',onToken({start,end}){
+  // Treat comments as intact spans too, so their neighbouring whitespace
+  // can be trimmed without modifying comment text or multiline tokens.
+  function emit(start,end){
     const gap=source.slice(pos,start)
     code+=/^\s*$/.test(gap)?gap.replace(/([\r\n\u2028\u2029])[ \t]+/g,'$1'):gap
     code+=source.slice(start,end)
     pos=end
-  }})
+  }
+  parse(source,{sourceType:'module',ecmaVersion:'latest',
+    onToken:({start,end})=>emit(start,end),onComment:(_,text,start,end)=>emit(start,end)})
   code+=source.slice(pos)
   parseJS(code,file)
   const from=match.index+'<script setup>'.length
@@ -238,13 +242,18 @@ export function shareMemberKeys(source,needed,goal=needed){
     if(!names.has(name))names.set(name,[])
     names.get(name).push([start-1,end])
   })
+  // Use all two-character aliases before introducing a third character.
+  const suffix='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$'
   let next=0,head='const '
   const patches=[]
   let saved=-head.length
   const cost=([key,sites])=>(key.length-3)*sites.length-key.length-6
   for(const [name,sites] of [...names].sort((a,b)=>cost(b)-cost(a))){
     let local
-    do{local='$'+(next++).toString(36)}while(used.has(local))
+    do{
+      local='$'+(next<suffix.length?suffix[next]:next.toString(36))
+      next++
+    }while(used.has(local))
     const value=local+'='+JSON.stringify(name)+','
     const gain=(name.length-local.length-1)*sites.length-value.length
     if(gain<=0)continue
