@@ -32,7 +32,7 @@ node check.mjs
 node examples/cube-lab/build.mjs
 ```
 
-Expect three `PASS` lines followed by `Built cube-lab.html`. Open `cube-lab.html` offline and click a visible face. The same face lights up on the unfolded cube. [Scene code](examples/cube-lab/scene.js) · [Controls](examples/cube-lab/README.md)
+Expect three `PASS` lines followed by `Built cube-lab.html`. Open `cube-lab.html` offline. In **点选** (pick) mode, click a visible face. The same face lights up on the unfolded cube. [Scene code](examples/cube-lab/scene.js) · [Controls (Chinese)](examples/cube-lab/README.md)
 
 ## Choosing a renderer
 
@@ -51,17 +51,17 @@ draw(4.6)
 
 <a id="using-the-rasterizer-directly"></a>
 
-**Use MoonBit / Wasm for solid objects.** [`loadMono3D`](lib/mono3d.js) loads the software rasterizer, which compares depth at each sample across the 6,144 triangles on the right. Start with the [12-triangle cube](examples/cube.js), then try [sharing depth across meshes and lines](examples/shading-lab/README.md). Both 1× and 2× sampling output 480 × 352 pixels.
+**Use MoonBit / Wasm for solid objects.** [`loadMono3D`](lib/mono3d.js) loads the software rasterizer, which compares depth at each sample across the 6,144 triangles on the right. Start with the [12-triangle cube](examples/cube.js), then try [sharing depth across meshes and lines (Chinese)](examples/shading-lab/README.md). Both 1× and 2× sampling output 480 × 352 pixels.
 
 <a id="fixed-view-playback-and-live-3d"></a>
 
-When the camera and lighting stay fixed, [pre-render short loops](reports/sequence.md). Switch back to [live rendering](reports/hybrid.en.md) when the viewer turns.
+When the camera and lighting stay fixed, [pre-render short loops (Chinese)](reports/sequence.md). Switch back to [live rendering](reports/hybrid.en.md) when the viewer turns.
 
 ## Integrating with the web or AIUI Ink
 
 1. **Connect a canvas.** Follow the [integration guide](docs/INTEGRATION.en.md) to generate a page or add a painter to your own loop. Draw the model before labels. Use [`FramePacer`](lib/pacing.js) to schedule frames and stop callbacks when the page hides.
-2. **Add input.** [Keys, taps and dwell](docs/INTERACTION.md) work with manual controls or simulated rotation on desktop. On glasses, 3DoF requires orientation permission and tracks rotation in place. It cannot measure eye movement or position. Keep a fixed view and manual controls available. The host must recognize voice and gesture events first.
-3. **Go deeper.** [Rendering API and memory layout](docs/ENGINE.en.md#using-the-rasterizer-directly) · [Host compatibility](docs/HOST-COMPATIBILITY.md) · [Debug panel](examples/debug-panel/README.md) · [Builds and rollback](docs/RELEASE.en.md)
+2. **Add input.** [Keys, taps and dwell (Chinese)](docs/INTERACTION.md) work with manual controls or simulated rotation on desktop. On glasses, 3DoF requires orientation permission and tracks rotation in place. It cannot measure eye movement or position. Keep a fixed view and manual controls available. The host must recognize voice and gesture events first.
+3. **Go deeper.** [Rendering API and memory layout](docs/ENGINE.en.md#using-the-rasterizer-directly) · [Host compatibility (Chinese)](docs/HOST-COMPATIBILITY.md) · [Debug panel (Chinese)](examples/debug-panel/README.md) · [Builds and rollback](docs/RELEASE.en.md)
 
 <a id="how-many-triangles-fit-on-rg"></a>
 
@@ -92,7 +92,7 @@ Choose between [fixed-view caching](reports/dynamic.en.md), [3DoF reprojection](
 <details>
 <summary>Playback, frame pacing and cache limits</summary>
 
-Configure [preheating and reuse](examples/characters/misa-eye-v3/PLAYBACK.md) with `createEyePlayback`. Append [`#mono3d-performance`](index.html#mono3d-performance) to the local `index.html` URL to try load-based pacing. The regular page keeps its usual cadence. Use `createResourceBudget` to release resources under pressure. See [performance options and rollback](docs/PERFORMANCE.md).
+Configure [preheating and reuse (Chinese)](examples/characters/misa-eye-v3/PLAYBACK.md) with `createEyePlayback`. Append [`#mono3d-performance`](index.html#mono3d-performance) to the local `index.html` URL to try load-based pacing. The regular page keeps its usual cadence. Use `createResourceBudget` to release resources under pressure. See [performance options and rollback (Chinese)](docs/PERFORMANCE.md).
 
 </details>
 

@@ -1,6 +1,8 @@
 # Rendering and debugging Mono3D
 
-[Back to the overview](../README.en.md) · [简体中文](ENGINE.md) · **English** · [Web and Ink integration](INTEGRATION.en.md)
+[简体中文](ENGINE.md) · **English** · [日本語](ENGINE.ja.md) · [Français](ENGINE.fr.md)
+
+[Back to the overview](../README.en.md) · [Web and Ink integration](INTEGRATION.en.md)
 
 Run commands at the source root with Node.js 22 or 24. Browser module imports are relative to that directory. The Ink example specifies its own page location.
 
@@ -11,15 +13,21 @@ The [still on the home page](images/orbit.png) comes from the [recording lab](..
 Compare the [page template](../examples/lab.html.in) with the [pose shared by both renderers](../examples/orbit.js). In a browser ES module, supply a 2D context `ctx` and the `bytes` of `assets/mono3d.wasm`. The second draw replaces the first. Save each canvas separately for a side-by-side comparison.
 
 ```js
-import { tubeOrbit } from './examples/tubes.js'
-import { createOrbit } from './examples/orbit.js'
+import {
+  tubeOrbit
+} from './examples/tubes.js'
+import {
+  createOrbit
+} from './examples/orbit.js'
 
 const draw = tubeOrbit(ctx, 24)
 draw(4.6, 0)
 
-const orbit = await createOrbit(bytes)
+const orbit =
+  await createOrbit(bytes)
 orbit.draw(4.6, false, 0)
-const frame = ctx.createImageData(480, 352)
+const frame =
+  ctx.createImageData(480, 352)
 frame.data.set(orbit.pixels)
 ctx.putImageData(frame, 0, 0)
 ```
@@ -63,7 +71,7 @@ Pass a 480 × 352 Canvas 2D context to `start`. Call its cleanup function when t
 
 ## Triangle rasterizer
 
-In this source tree, `aiui-mono3d/mono3d.wasm` exports the original 0.16.1 kernel. `aiui-mono3d/mono3d-2x.wasm` maps to `assets/mono3d.wasm` and supports both 1× and optimized 2× sampling. The examples use the latter. For rollback, `assets/mono3d-016.wasm` retains the same interface and output contract. See the [build checks](../tools/BUILD-CHECKS.md).
+In this source tree, `aiui-mono3d/mono3d.wasm` exports the original 0.16.1 kernel. `aiui-mono3d/mono3d-2x.wasm` maps to `assets/mono3d.wasm` and supports both 1× and optimized 2× sampling. The examples use the latter. For rollback, `assets/mono3d-016.wasm` retains the same interface and output contract. See the [build checks (Chinese)](../tools/BUILD-CHECKS.md).
 
 ## Drawing a solid cube
 
@@ -131,20 +139,20 @@ The page went into the background during the sustained test. Stable 30 FPS and c
 
 Use fresh output paths for generators. Browser playback, simulated input and the historical RG reports each have different test conditions. Record device, view, recording mode and sampling scale when testing your own scene. Songfeng device performance remains unmeasured.
 
-- The [horse viewer](../demo.html) uses its own [scene](../examples/horse.js). The [lighting lab](../examples/shading-lab/README.md) compares outlines, lines and meshes at one pose. Use [reducePatch](../lib/lod.js) for offline simplification. See the [original benchmark](../reports/horse-benchmark.en.md).
-- Try the [two-actor stage](../examples/stage-lab/README.md) or [batched meshes](../examples/stage-mesh/README.md). Gym supports 1× and 2× [quality profiles](../examples/stage-lab/QUALITY.md). Eye-v3 and 360 use 1×. The 2× sample cache is opt-in.
-- [Gym](../examples/characters/misa-gym/README.md) and Dynamic share input by default. Build with `MONO3D_STAGE_INPUT=0` for the previous key mapping or `MONO3D_STAGE_INPUT=1` for an Ink callback that accepts host-recognized gestures. See [one-time progress recovery](PLAYBACK-RECOVERY.md), [motion chunks](../examples/assets/README.md) and [intersection checks](../tools/inspect/README.md).
-- [Rendering options and rollback](../examples/characters/RENDERING.md) cover repeat-frame reuse, double buffering and the [eye-v3](../examples/characters/misa-eye-v3/README.md) R2 cache. Experiment B is off by default. Use `performance:true` for [load-based pacing](PERFORMANCE.md) in `createPlayback`. Eye accepts `adaptiveCache:true` to reduce writes on repeated misses. Run `npm run test:performance` for recovery and `npm run bench:performance` for a virtual-clock replay. The [timeline](../tools/rg-trace/TIMELINE.md) shows costs per second.
+- The [horse viewer](../demo.html) uses its own [scene](../examples/horse.js). The [lighting lab (Chinese)](../examples/shading-lab/README.md) compares outlines, lines and meshes at one pose. Use [reducePatch](../lib/lod.js) for offline simplification. See the [original benchmark](../reports/horse-benchmark.en.md).
+- Try the [two-actor stage (Chinese)](../examples/stage-lab/README.md) or [batched meshes (Chinese)](../examples/stage-mesh/README.md). Gym supports 1× and 2× [quality profiles (Chinese)](../examples/stage-lab/QUALITY.md). Eye-v3 and 360 use 1×. The 2× sample cache is opt-in.
+- [Gym](../examples/characters/misa-gym/README.md) and Dynamic share input by default. Build with `MONO3D_STAGE_INPUT=0` for the previous key mapping or `MONO3D_STAGE_INPUT=1` for an Ink callback that accepts host-recognized gestures. See [one-time progress recovery (Chinese)](PLAYBACK-RECOVERY.md), [motion chunks (Chinese)](../examples/assets/README.md) and [intersection checks (Chinese)](../tools/inspect/README.md).
+- [Rendering options and rollback](../examples/characters/RENDERING.md) cover repeat-frame reuse, double buffering and the [eye-v3](../examples/characters/misa-eye-v3/README.md) R2 cache. Experiment B is off by default. Use `performance:true` for [load-based pacing (Chinese)](PERFORMANCE.md) in `createPlayback`. Eye accepts `adaptiveCache:true` to reduce writes on repeated misses. Run `npm run test:performance` for recovery and `npm run bench:performance` for a virtual-clock replay. The [timeline (Chinese)](../tools/rg-trace/TIMELINE.md) shows costs per second.
 - [Live Mesh](../examples/characters/misa-live/README.en.md) recalculates lighting and visibility every frame. See its [archived results](../reports/rg-live-mesh.json). Run `npm run demo:spatial -- ../misa-spatial` for the [spatial cache](../examples/dynamic/SPATIAL.md#english). [RG comparison](../reports/rg-comparison.en.md) · [Per-second data](../reports/rg-comparison.json) · [Live rendering](../reports/rg-realtime.en.md).
 - Use `npm run demo:trajectory -- ../misa-replay` to replay a head turn or `npm run demo:showcase -- ../mono-showcase` to compare [direct and double-buffered presentation](../lib/showcase.js). Time each scene separately.
 
 Run `npm run test:rg-trace` to [replay RG page timings and test playback and caching](../tools/rg-trace/README.en.md). You can also analyze your own trace offline without glasses or motion assets.
 
-`createEyePlayback(ctx, wasm, {adaptive:true, reuse:true})` enables load feedback, exact color and depth reuse across the last two segments, and optional preheating. Compare the costs with `npm run bench:reuse`. Storing new poses can make misses slower. See the [API and fallback notes](../examples/characters/misa-eye-v3/PLAYBACK.md).
+`createEyePlayback(ctx, wasm, {adaptive:true, reuse:true})` enables load feedback, exact color and depth reuse across the last two segments, and optional preheating. Compare the costs with `npm run bench:reuse`. Storing new poses can make misses slower. See the [API and fallback notes (Chinese)](../examples/characters/misa-eye-v3/PLAYBACK.md).
 
 ### Generating offline pages and Ink projects
 
-Start with the [integration guide](INTEGRATION.en.md). The [skill](../skills/aiui-mono3d/SKILL.en.md) offers four lightweight characters that share a running-in-place animation. Run `node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey` to create `preview.html` and `app`. Append `--fps 60` to change the default target from 40 to 60. Your host schedules `runner.draw(elapsedSeconds)` when embedding the runner. For measured results, see the [style comparison](../reports/rg-style-guide.en.md) and [per-second counts](../reports/rg-styles/results.json).
+Start with the [integration guide](INTEGRATION.en.md). The [skill](../skills/aiui-mono3d/SKILL.en.md) offers four lightweight characters that share a running-in-place animation. Run `node skills/aiui-mono3d/scripts/create.mjs ./mono3d-demo --style monkey` to create `preview.html` and `app`. The generated interface defaults to Chinese. Add `--lang fr` for French. Append `--fps 60` to change the default target from 40 to 60. Your host schedules `runner.draw(elapsedSeconds)` when embedding the runner. For measured results, see the [style comparison](../reports/rg-style-guide.en.md) and [per-second counts](../reports/rg-styles/results.json).
 
 ```sh
 npm run preview:gym -- ../Misa-Gym.html

@@ -33,7 +33,7 @@ node check.mjs
 node examples/cube-lab/build.mjs
 ```
 
-看到三条 `PASS` 和 `Built cube-lab.html` 后，打开生成的 `cube-lab.html`，点选一个可见面。展开图会标出同一个面。[观察室源码](examples/cube-lab/scene.js) · [操作说明](examples/cube-lab/README.md)
+看到三条 `PASS` 和 `Built cube-lab.html` 后，打开生成的 `cube-lab.html`，在「点选」模式下点击一个可见面。展开图会标出同一个面。[观察室源码](examples/cube-lab/scene.js) · [操作说明](examples/cube-lab/README.md)
 
 ## 选哪种画法
 

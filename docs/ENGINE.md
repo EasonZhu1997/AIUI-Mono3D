@@ -1,6 +1,8 @@
 # Mono3D 渲染与调试
 
-[返回首页](../README.md) · **简体中文** · [English](ENGINE.en.md) · [接入 Web 或 Ink](INTEGRATION.md)
+**简体中文** · [English](ENGINE.en.md) · [日本語](ENGINE.ja.md) · [Français](ENGINE.fr.md)
+
+[返回首页](../README.md) · [接入 Web 或 Ink](INTEGRATION.md)
 
 以下命令从源码根目录执行，使用 Node.js 22 或 24。浏览器示例的模块路径也以源码根目录为准。Ink 示例另行注明页面路径。
 
@@ -11,15 +13,21 @@
 在同一帧核对[页面逻辑](../examples/lab.html.in)和[两种画法共用的姿态](../examples/orbit.js)。在浏览器 ES 模块里传入画布上下文 `ctx` 和 `assets/mono3d.wasm` 的字节 `bytes`。两次调用会先后覆盖画布，想并排比较时请分别保存输出。
 
 ```js
-import { tubeOrbit } from './examples/tubes.js'
-import { createOrbit } from './examples/orbit.js'
+import {
+  tubeOrbit
+} from './examples/tubes.js'
+import {
+  createOrbit
+} from './examples/orbit.js'
 
 const draw = tubeOrbit(ctx, 24)
 draw(4.6, 0)
 
-const orbit = await createOrbit(bytes)
+const orbit =
+  await createOrbit(bytes)
 orbit.draw(4.6, false, 0)
-const frame = ctx.createImageData(480, 352)
+const frame =
+  ctx.createImageData(480, 352)
 frame.data.set(orbit.pixels)
 ctx.putImageData(frame, 0, 0)
 ```
@@ -104,11 +112,11 @@ AIUI 页面通过相对路径导入 wasm 资源，用 `await asset.arrayBuffer()
 
 ## 固定镜头的动作回放
 
-短动作需要重复播放、视角和光照固定时，可以离线渲染一次，在眼镜上只更新变化的像素。每段最多支持 256 种 RGBA 颜色，保留透明像素。实时转头、自由移动相机或临时换装仍然走原来的渲染路径。这个模块按需导入，不改变默认帧率。
+短动作需要重复播放、视角和光照固定时，可用 [bakeSequence 和 SequencePlayer](../lib/sequence.js) 离线渲染一次，在眼镜上只更新变化的像素。每段最多支持 256 种 RGBA 颜色，保留透明像素。实时转头、自由移动相机或临时换装仍然走原来的渲染路径。这个模块按需导入，不改变默认帧率。
 
 运行 `npm run bench:sequence` 可逐帧核对三组马匹镜头，比较每帧耗时与缓存大小。[查看示例代码、RG 测量方法和结果](../reports/sequence.md)
 
-[GLB 自动生成与混合渲染](../reports/hybrid.md) · [English](../reports/hybrid.en.md) · [日本語](../reports/hybrid.ja.md) · [Français](../reports/hybrid.fr.md)。跟练播放单绿序列帧，自由观察使用实时三维。可提前加载下一段，在空闲时间解码首帧，并按动作内容自动选择关键帧。
+[GLB 自动生成与混合渲染](../reports/hybrid.md) · [English](../reports/hybrid.en.md) · [日本語](../reports/hybrid.ja.md) · [Français](../reports/hybrid.fr.md)。跟练播放单绿序列帧，自由观察使用实时三维。可提前加载下一段，在空闲时间解码首帧，并按动作内容自动选择关键帧。转换工具需单独安装依赖，运行 `npm ci --ignore-scripts --prefix tools/glb` 后用 `npm run test:glb` 验证。
 
 ## RG 场景预算 · 480 × 352
 
