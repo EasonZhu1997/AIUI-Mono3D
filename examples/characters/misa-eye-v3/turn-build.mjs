@@ -60,14 +60,15 @@ function data(bytes,extra){
   throw Error('Missing eye-v3 data section')
 }
 
-export async function buildTurn(profile,{scan=true,mask=profile==='r2',comparisonOnly=false}={}){
+export async function buildTurn(profile,{scan=true,mask=profile==='r2',comparisonOnly=false,half=false}={}){
   if(!(turnProfiles.includes(profile)||profile==='b'&&comparisonOnly===true)||typeof scan!=='boolean'||typeof mask!=='boolean'||
-     mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
+     typeof half!=='boolean'||half&&(!mask||!scan)||mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
   const [name,pages,full,jog]=input[profile]
   const original=read(name+'.wasm')
   assert.equal(hash(original),full,'Unexpected eye-v3 model or kernel')
   const flags=profile==='stock'?['--use','MISA_DOUBLE_SIDED=1']:['--disable','nontrapping-f2i']
   if(profile==='b')flags.push('--use','MISA_MISS=1')
+  if(half)flags.push('--use','MISA_HALF=1')
   if(scan)flags.push('--use','MISA_TURN=1')
   let extra
   if(mask){
@@ -81,7 +82,7 @@ export async function buildTurn(profile,{scan=true,mask=profile==='r2',compariso
   assert.equal(asc.version,'0.27.31')
   let core
   const dir=fileURLToPath(new URL('../misa-360/',import.meta.url))
-  const result=await asc.main([profile==='stock'?'kernel.ts':'cpu.ts','--baseDir',dir,...flags,
+  const result=await asc.main([half?'half.ts':profile==='stock'?'kernel.ts':'cpu.ts','--baseDir',dir,...flags,
     '--runtime','stub','--initialMemory',String(pages),'--maximumMemory',String(pages),
     '--noAssert','-O3','--outFile','turn.wasm'],{
     writeFile(name,data){assert.equal(name,'turn.wasm');core=Buffer.from(data)}

@@ -14,7 +14,7 @@ function open(bytes){
 const band=w=>Buffer.from(w.memory.buffer,2540000,192*352*4)
 // Coincident faces from groups 0 and 12 can be visited in opposite
 // orders. Force both masks open in these private, disposable instances.
-function ties(a,b){
+function ties(a,b,half){
   for(const w of [a,b]){
     const mem=w.memory.buffer,pose=new Int16Array(mem,w.pose(900),324)
     pose.fill(0)
@@ -36,14 +36,15 @@ function ties(a,b){
     for(const w of [a,b])for(let i=0;i<6;i++)
       new Uint16Array(w.memory.buffer,8208+i*28+26,1)[0]=(i<3)!==swap?24:220
     const args=[900,Math.cos(.01),Math.sin(.01),1,0,.95]
-    assert.equal(a.present(...args,false),b.turn(...args))
+    assert.equal(a.present(...args,false),half?b.present(...args,false):b.turn(...args))
     assert(band(a).equals(band(b))&&depth(a).equals(depth(b)),'equal-depth priority')
     if(first)assert(!first.equals(band(a)),'the earlier group must control the color')
     first=Buffer.from(band(a))
   }
 }
 
-export function compareTurn(reference,trial,{compact=false,degrees=1}={}){
+export function compareTurn(reference,trial,{compact=false,half=false,degrees=1}={}){
+  assert(Number.isInteger(degrees)&&degrees>0&&!(compact&&half))
   const a=open(reference),b=open(trial)
   const track=w=>Buffer.from(w.memory.buffer,1664000,648*1350)
   const before=Buffer.from(track(a))
@@ -53,11 +54,17 @@ export function compareTurn(reference,trial,{compact=false,degrees=1}={}){
     const p=a.present(...args,false)
     assert.equal(b.turn(...args),p,label)
     if(!p)wide++
-    else assert(band(a).equals(band(b)),'band '+label)
-    if(!compact||!p){
+    else if(half){
+      const original=band(a),output=band(b)
+      for(let y=0;y<352;y++){
+        const pos=(y&~1)*768
+        assert.equal(output.compare(original,pos,pos+768,y*768,(y+1)*768),0,'row '+label)
+      }
+    }else assert(band(a).equals(band(b)),'band '+label)
+    if(!p||!compact&&!half){
       assert(color(a).equals(color(b)),'color '+label)
       assert(depth(a).equals(depth(b)),'depth '+label)
-    }else{
+    }else if(compact){
       const src=depth(a),dst=depth(b)
       for(let y=0;y<352;y++)
         assert.equal(src.compare(dst,y*768,(y+1)*768,y*1920+576,y*1920+1344),0,'depth '+label)
@@ -76,10 +83,10 @@ export function compareTurn(reference,trial,{compact=false,degrees=1}={}){
   }
   assert(wide>0&&wide<frames)
   assert(before.equals(track(b)))
-  if(!compact)ties(a,b)
+  if(!compact)ties(a,b,half)
   return {frames,wide}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const [reference,trial,mode]=process.argv.slice(2)
-  console.log(compareTurn(readFileSync(reference),readFileSync(trial),{compact:mode==='compact'}))
+  console.log(compareTurn(readFileSync(reference),readFileSync(trial),{compact:mode==='compact',half:mode==='half'}))
 }

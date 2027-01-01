@@ -487,3 +487,47 @@ test('Tai Chi retires native writes on hide or unload and restores once',async t
   assert.equal(traffic.flushes,1)
   assert(!host.timer&&!host.raf&&!page.loop)
 })
+
+test('experimental half rows restore a full frame on pause, stop and resume after hiding',async t=>{
+  const {host,page,ctx}=await mount(t,'r2',{flags:['--turn-half-rows','--turn-hz=30']})
+  const ref=new Misa360(eyeKernel()),put=ctx.putImageData
+  ctx.putImageData=(...args)=>{put(...args);host.nowMs+=34}
+  function check(half){
+    const expected=view(ref.frame(page.mode,page.previous-page.start,page.yaw*Math.PI/180,0,.95))
+    if(half)for(let i=0;i<352;i+=2)expected.copyWithin((i+1)*1920,i*1920,(i+1)*1920)
+    assert(view(ctx.pixels).equals(expected))
+    assert.equal(page.loop.stats().lastError,null)
+  }
+  function tick(half,ms=40){
+    if(!host.timer)host.pulse(host.nowMs+ms)
+    host.wake()
+    check(half)
+  }
+  const key=code=>page.onKeyUp({code})
+  for(let i=0;i<7;i++)tick(false)
+  tick(true,6000)
+  assert.equal(page.mode,1)
+  key('KeyP')
+  check(false)
+  assert(!page.actor.half)
+  key('KeyP')
+  for(let i=0;i<7;i++)tick(false)
+  tick(true)
+  page.onHide()
+  ctx.pixels.fill(199)
+  page.onShow()
+  for(let i=0;i<7;i++)tick(false)
+  tick(true)
+  for(let i=0;i<2;i++){
+    key('Enter')
+    check(false)
+    assert(!page.turn&&!page.actor.half)
+    key('Space')
+    check(false)
+    for(let j=0;j<6;j++)tick(false)
+    tick(true)
+  }
+  key('ArrowRight')
+  check(false)
+  assert(!page.turn&&!page.actor.half)
+})
