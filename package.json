@@ -127,7 +127,7 @@
     "demo:assets": "node examples/assets/demo.mjs",
     "bench:assets": "node examples/assets/bench.mjs",
     "bench:playback": "node tools/playback-bench.mjs",
-    "test:performance": "node --test --test-concurrency=1 tools/performance.test.mjs tools/gym-present/demand.test.mjs tools/gym-present/policy.test.mjs tools/gym-present/defaults.test.mjs",
+    "test:performance": "node --test --test-concurrency=1 tools/performance.test.mjs tools/bench-jog.test.mjs tools/pacing-backoff.test.mjs tools/gym-present/demand.test.mjs tools/gym-present/policy.test.mjs tools/gym-present/defaults.test.mjs",
     "bench:performance": "node tools/performance-replay.mjs",
     "bench:reuse": "node tools/reuse-bench.mjs",
     "test:tooling": "node --expose-gc --test tools/tooling-*.test.mjs",
