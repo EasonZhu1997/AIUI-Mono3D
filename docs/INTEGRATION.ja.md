@@ -6,6 +6,8 @@
 
 Ink では `createPlaybackCheckpoint` で再開位置を一度だけ保存し、`createPlayback` が返すプレーヤーの `play` に `startMs` を渡します。フォーカスを失ったときは `SceneCamera.setFocused(false)` を呼びます。`createPlaybackTrace` は診断時だけ有効にします。[再開、計測、検証の手順（中国語）](PLAYBACK-RECOVERY.md)を参照してください。
 
+手元のモデルは[任意の Hyper3D / GLB ツール](HYPER3D.ja.md)で単色緑のメッシュに変換できます。回転表示やスキン付きアニメーションの Ink プロジェクトをオフラインで作成でき、キーは不要です。
+
 ## 新しいページ
 
 以下のコマンドは `v0.21.0` のソース一式から実行します。スキル単体のインストールにはリポジトリのツールが含まれないため、ソース ZIP を展開してください。ファイルの生成と検査には npm パッケージの事前インストール、AIX CLI、ブラウザーは不要です。リリース版 `v0.16.1` には `check-page.mjs`、3 つのテンプレート、[画質設定](../examples/stage-lab/QUALITY.md)、[単体のデバッグパネル](../examples/debug-panel/README.md)は含まれません。

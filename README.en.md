@@ -59,6 +59,8 @@ When the camera and lighting stay fixed, [pre-render short loops (Chinese)](repo
 
 ## Integrating with the web or AIUI Ink
 
+Use the [Hyper3D / GLB importer](docs/HYPER3D.en.md) to preview a local model in monochrome green or turn an embedded animation into an Ink project. Both work offline without an API key.
+
 1. **Connect a canvas.** Follow the [integration guide](docs/INTEGRATION.en.md) to generate a page or add a painter to your own loop. Draw the model before labels. Use [`FramePacer`](lib/pacing.js) to schedule frames and stop callbacks when the page hides.
 2. **Add input.** [Keys, taps and dwell (Chinese)](docs/INTERACTION.md) work with manual controls or simulated rotation on desktop. On glasses, 3DoF requires orientation permission and tracks rotation in place. It cannot measure eye movement or position. Keep a fixed view and manual controls available. The host must recognize voice and gesture events first.
 3. **Go deeper.** [Rendering API and memory layout](docs/ENGINE.en.md#using-the-rasterizer-directly) · [Host compatibility (Chinese)](docs/HOST-COMPATIBILITY.md) · [Debug panel (Chinese)](examples/debug-panel/README.md) · [Builds and rollback](docs/RELEASE.en.md)

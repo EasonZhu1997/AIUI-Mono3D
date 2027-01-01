@@ -61,6 +61,8 @@ draw(4.6)
 
 ## 接入 Web 或 AIUI Ink
 
+已有模型时，可用 [Hyper3D / GLB 导入工具](docs/HYPER3D.md)离线查看单绿旋转效果，或把模型自带的动作做成 Ink 工程。无需密钥。
+
 1. **先接画布。** 按[接入指南](docs/INTEGRATION.md)生成独立页面，或在现有循环中先画模型、再画文字。用 [`FramePacer`](lib/pacing.js) 控制绘制节奏，页面隐藏时停止回调。
 2. **再接输入。** [交互指南](docs/INTERACTION.md)介绍按键、点选和停留。桌面可以模拟转头。眼镜端的 3DoF 需要朝向权限，只测原地旋转，无法追踪眼球或位置。传感器不可用时保留固定视角与手动操作。语音和手势事件需由宿主先识别。
 3. **按需深入。** [渲染 API 与内存布局](docs/ENGINE.md#复用核心) · [宿主兼容性](docs/HOST-COMPATIBILITY.md) · [调试面板](examples/debug-panel/README.md) · [构建与回退](docs/RELEASE.md)

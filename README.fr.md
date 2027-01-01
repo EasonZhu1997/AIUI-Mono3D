@@ -64,6 +64,8 @@ Si la caméra et l’éclairage restent fixes, [précalculez de courtes boucles]
 
 ## Intégrer Mono3D au Web ou à AIUI Ink
 
+Avec [l’importateur Hyper3D / GLB](docs/HYPER3D.fr.md), faites tourner un modèle local en vert monochrome ou créez un projet Ink à partir d’une animation intégrée. Les deux opérations fonctionnent hors ligne, sans clé API.
+
 1. **Dessinez la scène.** Le [guide d’intégration](docs/INTEGRATION.fr.md) explique comment générer une page ou ajouter une fonction de dessin à votre boucle. Dessinez le modèle avant les légendes. Réglez la cadence avec [`FramePacer`](lib/pacing.js) et suspendez les rappels quand la page est masquée.
 2. **Ajoutez des commandes.** Essayez les [touches, le toucher et la sélection par maintien du viseur (en chinois)](docs/INTERACTION.md). Sur ordinateur, simulez la rotation de la tête. Sur les lunettes, le suivi 3DoF exige une autorisation et ne mesure que la rotation sur place. Il ne suit ni les yeux ni les déplacements. Gardez une vue fixe et des commandes manuelles. La reconnaissance vocale et gestuelle revient à l’hôte.
 3. **Approfondissez.** [API de rendu et organisation de la mémoire](docs/ENGINE.fr.md#utiliser-directement-le-moteur-de-rastérisation) · [Compatibilité des hôtes (en chinois)](docs/HOST-COMPATIBILITY.md) · [Panneau de débogage (en chinois)](examples/debug-panel/README.md) · [Compilation et retour à une version antérieure](docs/RELEASE.fr.md)

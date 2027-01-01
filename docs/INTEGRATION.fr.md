@@ -6,6 +6,8 @@ Décidez qui dessine l’image. Si la page gère déjà la boucle, le fond et le
 
 Dans Ink, utilisez `createPlaybackCheckpoint` pour reprendre la lecture une seule fois. Passez `startMs` à la méthode `play` du lecteur créé par `createPlayback`. À la perte du focus, appelez `SceneCamera.setFocused(false)`. Réservez `createPlaybackTrace` au diagnostic. Voir le [guide de reprise, de mesure et de validation en chinois](PLAYBACK-RECOVERY.md).
 
+Vous avez déjà un modèle ? [L’outil facultatif Hyper3D / GLB](HYPER3D.fr.md) convertit un GLB local en maillage monochrome vert, affiche une rotation et prépare un projet Ink pour les animations de squelette. L’import hors ligne ne demande aucune clé.
+
 ## Nouvelle page
 
 Exécutez ces commandes dans les sources complètes de la version `v0.21.0`. L’installation du skill fournit uniquement son dossier. Extrayez les sources pour utiliser les outils du dépôt. La génération et la vérification des fichiers ne nécessitent ni paquet npm préinstallé, ni CLI AIX, ni navigateur. La version `v0.16.1` ne contient pas `check-page.mjs`, les trois modèles, les [profils de qualité](../examples/stage-lab/QUALITY.md) ni le [panneau de diagnostic autonome](../examples/debug-panel/README.md).

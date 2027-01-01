@@ -60,7 +60,7 @@ function materialValues(obj){
 // The hot fragment loop then needs no map/no-map branch per sample.
 const whiteTexel={width:1,height:1,data:Uint8Array.of(255,255,255,255)};
 const constantUV={getX:()=>0,getY:()=>0};
-function surface(obj){
+export function surface(obj){
   const g=obj.geometry,count=g.attributes.position.count;
   const length=g.index?g.index.count:count;
   if(!count||!length||count>65536||length%3)throw Error('split input into triangle primitives of at most 65536 vertices');
