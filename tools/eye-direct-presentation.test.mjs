@@ -2,6 +2,7 @@
 // clock. RAF is a wake-up signal. Neither it nor flush proves scanout.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -12,13 +13,13 @@ import {DirectMisa} from '../examples/characters/misa-360/direct.js'
 import {Misa360} from '../examples/characters/misa-360/misa.js'
 import {MisaTaiChi} from '../examples/characters/misa-taichi/actor.js'
 import {Clock,eyeKernel} from './playback-fixtures.mjs'
-import {depth,transferStage,view} from './raster-transfer-fixtures.mjs'
+import {color,depth,transferStage,view} from './raster-transfer-fixtures.mjs'
 
-async function mount(t,profile,{raf=true,trace=false}={}){
+async function mount(t,profile,{raf=true,trace=false,flags=[]}={}){
   const root=mkdtempSync(join(tmpdir(),'direct-page-')),dir=join(root,'project')
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   const tai=profile==='taichi',builder=tai?'taichi.mjs':'misa-360.mjs'
-  const args=tai?[dir,'zh']:['--eye-v3',dir,'zh',profile,...trace?['--trace']:[]]
+  const args=tai?[dir,'zh']:['--eye-v3',dir,'zh',profile,...trace?['--trace']:[],...flags]
   execFileSync(process.execPath,[fileURLToPath(new URL(builder,import.meta.url)),...args])
   const ink=readFileSync(join(dir,'pages/index/index.ink'),'utf8')
   const wasm=readFileSync(join(dir,'assets',tai?'taichi.wasm':'misa360.wasm'))
@@ -35,8 +36,62 @@ async function mount(t,profile,{raf=true,trace=false}={}){
   await page.onReady()
   assert(page.loop)
   t.after(()=>page.onUnload())
-  return {host,ctx,page,traffic:ctx.traffic}
+  return {host,ctx,page,traffic:ctx.traffic,ink,wasm}
 }
+
+test('direct R2 turn kernel preserves every Jog submission and resumes after stopping',async t=>{
+  for(const flags of [[],['--turn-hz=30']]){
+    const a=await mount(t,'r2',{flags})
+    const b=await mount(t,'r2',{flags:[...flags,'--turn-kernel']})
+    assert.equal(a.ink,b.ink)
+    const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
+    assert.equal(digest(a.wasm),'5bb6049e28b71df0780952058571de844a4c8fd0a31c249c03c6c586c5cef2cb')
+    assert.equal(digest(b.wasm),'8520554b673e8065808eb4fc067d9cce5cdc59773b93fa7114af1755bf1abd02')
+    const check=()=>{
+      assert.equal(a.traffic.flushes,b.traffic.flushes)
+      assert.equal(a.page.previous,b.page.previous)
+      assert.equal(a.page.yaw,b.page.yaw)
+      assert.equal(a.page.actor.recalled,b.page.actor.recalled)
+      assert(view(a.ctx.pixels).equals(view(b.ctx.pixels)))
+      assert(color(a.page.actor.wasm).equals(color(b.page.actor.wasm)))
+      assert(depth(a.page.actor.wasm).equals(depth(b.page.actor.wasm)))
+    }
+    const pulse=at=>{
+      for(const {host} of [a,b])host.pulse(at)
+      assert.equal(a.host.timer?.at,b.host.timer?.at)
+      if(!a.host.timer)return
+      a.host.wake()
+      b.host.wake()
+      check()
+    }
+    a.host.wake()
+    b.host.wake()
+    check()
+    for(let i=1;i<=6;i++)pulse(i*6000)
+    assert.equal(a.page.mode,6)
+    const before=a.traffic.flushes
+    for(let i=1;i<=96;i++)pulse(36000+i*1000/48)
+    assert(Math.abs(a.traffic.flushes-before-(flags.length?60:96))<=1)
+    for(const {page} of [a,b])page.onKeyUp({code:'Enter'})
+    check()
+    assert.equal(a.page.turn,false)
+    const stopped=a.traffic.flushes,yaw=a.page.yaw
+    for(let i=1;i<=144;i++)pulse(38000+i*1000/48)
+    assert.equal(a.page.yaw,yaw)
+    assert.equal(a.traffic.flushes-stopped,144)
+    assert(a.page.actor.recalled)
+    for(const {page} of [a,b])assert.equal(page.loop.stats().lastError,null)
+  }
+})
+
+test('turn kernel stays unavailable for other direct and timed variants',t=>{
+  const root=mkdtempSync(join(tmpdir(),'turn-rejected-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  for(const profile of ['r2-zoom','b','adaptive','performance']){
+    assert.throws(()=>execFileSync(process.execPath,['tools/misa-360.mjs','--eye-v3',
+      join(root,profile),'zh',profile,'--turn-kernel'],{stdio:'pipe'}),/--turn-kernel timed or r2 only/)
+  }
+})
 
 test('direct only waits for the remaining budget after a late RAF or submit callback',()=>{
   const host=new Clock(),starts=[],sent=[]
