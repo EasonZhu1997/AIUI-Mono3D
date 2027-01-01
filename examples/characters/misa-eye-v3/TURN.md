@@ -36,6 +36,8 @@ node tools/misa-360.mjs --eye-v3 ../eye-full zh r2 --smooth-turn --no-half-rows
 
 用 `node tools/turn-compare.mjs REFERENCE.wasm TRIAL.wasm light` 比对全行参考核的偶数行和候选半行。覆盖与深度必须一致，亮度按上传区覆盖像素的绿色通道（0–255）计算绝对差。在上述 7,312 个姿态中，451 个过宽姿态逐位相同，其余 132,353,454 个覆盖像素的绝对差均值为 3.34，P95 为 12，最大值为 60。
 
+运行 `node tools/turn-light.mjs NEW_DIRECTORY`，打开输出目录中的 `index.html` 查看正面、45°、侧面的同姿态 PNG。每张图从左到右为原半行、同时开启两个选项的半行、放大的亮度差。
+
 ### 核与离线验证
 
 `buildTurn('r2',{half:true})` 在普通入口之外增加 `turn`，编译时分别生成全行和半行扫描循环。每帧在入口选择一次，保留 43 页，复用原色深区前 480 × 176 个像素和上传区。全行保持原面顺序和全画幅工作面。窄画布和按深度重排面组在部分本机编译模式下增加了线程 CPU 时间，未纳入预设。
