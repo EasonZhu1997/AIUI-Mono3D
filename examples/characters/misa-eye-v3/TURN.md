@@ -30,6 +30,12 @@ node tools/misa-360.mjs --eye-v3 ../eye-full zh r2 --smooth-turn --no-half-rows
 
 使用下文的 `turn-interp.mjs` 对照完整模块。另用 `node tools/turn-compare.mjs REFERENCE.wasm TRIAL.wasm full` 比对全行，末尾改为 `half` 核对半行的上传像素和深度。两个命令都使用全行参考核，分别覆盖 7,312 个姿态。
 
+### 半行亮度近似（默认关闭）
+
+`--smooth-turn --span-light` 在已触发的半行快速扫描里，取两个边交点的中点亮度，一条跨度共用同一颜色。可单独使用，也可叠加 `--short-spans`。对应参数为 `buildTurn('r2',{half:true,spanLight:true})`。不能和 `--no-half-rows` 合用。脸颊、头发和衣服可能出现色块。全行、过宽回退、停转和写入缓存的帧仍使用逐像素光照。
+
+用 `node tools/turn-compare.mjs REFERENCE.wasm TRIAL.wasm light` 比对全行参考核的偶数行和候选半行。覆盖与深度必须一致，亮度按上传区覆盖像素的绿色通道（0–255）计算绝对差。在上述 7,312 个姿态中，451 个过宽姿态逐位相同，其余 132,353,454 个覆盖像素的绝对差均值为 3.34，P95 为 12，最大值为 60。
+
 ### 核与离线验证
 
 `buildTurn('r2',{half:true})` 在普通入口之外增加 `turn`，编译时分别生成全行和半行扫描循环。每帧在入口选择一次，保留 43 页，复用原色深区前 480 × 176 个像素和上传区。全行保持原面顺序和全画幅工作面。窄画布和按深度重排面组在部分本机编译模式下增加了线程 CPU 时间，未纳入预设。

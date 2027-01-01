@@ -60,9 +60,12 @@ function data(bytes,extra){
   throw Error('Missing eye-v3 data section')
 }
 
-export async function buildTurn(profile,{scan=true,mask=profile==='r2',comparisonOnly=false,half=false,shortSpans=false}={}){
+export async function buildTurn(profile,{
+  scan=true,mask=profile==='r2',comparisonOnly=false,half=false,shortSpans=false,spanLight=false
+}={}){
   if(!(turnProfiles.includes(profile)||profile==='b'&&comparisonOnly===true)||typeof scan!=='boolean'||typeof mask!=='boolean'||
      typeof half!=='boolean'||typeof shortSpans!=='boolean'||(half||shortSpans)&&(!mask||!scan)||
+     typeof spanLight!=='boolean'||spanLight&&!half||
      mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
   const [name,pages,full,jog]=input[profile]
   const original=read(name+'.wasm')
@@ -89,7 +92,7 @@ export async function buildTurn(profile,{scan=true,mask=profile==='r2',compariso
     // File-local constants specialize both loops without changing the
     // full-row modules or adding a mode check in the inner scan loop.
     ...(half&&{readFile(name,root){
-      const reduced='const MISA_HALF_ROWS=true\n'
+      const reduced='const MISA_HALF_ROWS=true\n'+(spanLight?'const MISA_SPAN_LIGHT=true\n':'')
       if(name==='half-cpu.ts'){
         const cpu=read('../misa-360/cpu.ts').toString()
         const scan="from '../misa-live/turn'"

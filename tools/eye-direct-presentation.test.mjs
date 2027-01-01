@@ -537,6 +537,31 @@ test('smooth-turn restores a full frame on pause, stop and resume after hiding',
   assert(!page.turn&&!page.actor.half)
 })
 
+test('opt-in span lighting stays out of fixed and paused frames',async t=>{
+  const flags=['--smooth-turn','--short-spans','--span-light']
+  const {page,host,ctx}=await mount(t,'r2',{flags})
+  const ref=new Misa360(eyeKernel()),put=ctx.putImageData
+  ctx.putImageData=(...args)=>{put(...args);host.nowMs+=34}
+  function exact(){
+    return view(ref.frame(page.mode,page.previous-page.start,page.yaw*Math.PI/180,0,.95))
+  }
+  for(let i=0;i<8;i++){
+    if(!host.timer)host.pulse(host.nowMs+40)
+    host.wake()
+    if(i<7)assert(view(ctx.pixels).equals(exact()))
+  }
+  assert(page.actor.half&&!page.actor.used)
+  const expected=exact()
+  for(let i=0;i<352;i+=2)expected.copyWithin((i+1)*1920,i*1920,(i+1)*1920)
+  assert(!view(ctx.pixels).equals(expected))
+  for(let i=3;i<expected.length;i+=4)assert.equal(ctx.pixels[i],expected[i])
+  for(const code of ['KeyP','KeyP','Enter']){
+    page.onKeyUp({code})
+    assert(!page.actor.half)
+    assert(view(ctx.pixels).equals(exact()))
+  }
+})
+
 test('smooth-turn with --no-half-rows reproduces the direct full kernel and 30 Hz cap',async t=>{
   const preset=await mount(t,'r2',{flags:['--smooth-turn','--no-half-rows']})
   const manual=await mount(t,'r2',{flags:['--turn-hz=30','--turn-kernel']})
@@ -605,6 +630,7 @@ test('smooth-turn rejects incompatible rates, profiles and threshold combination
     ['timed','--smooth-turn'],['b','--smooth-turn'],['r2-zoom','--smooth-turn'],
     ['r2','--smooth-turn','--turn-hz=24'],['r2','--smooth-turn','--duty-limit=0.8'],
     ['r2','--no-half-rows'],['r2','--turn-threshold-ms=25'],['r2','--short-spans'],
+    ['r2','--span-light'],['r2','--smooth-turn','--no-half-rows','--span-light'],
     ['r2','--smooth-turn','--no-half-rows','--turn-threshold-ms=25'],
     ['r2','--smooth-turn','--turn-threshold-ms=0'],['r2','--smooth-turn','--turn-threshold-ms=NaN'],
     ['r2','--smooth-turn','--turn-threshold-ms=27','--turn-threshold-ms=31']

@@ -23,6 +23,18 @@ test('short spans preserve both renderers and the default builds',async()=>{
   }
 })
 
+test('span lighting only changes covered half-row intensities',async t=>{
+  for(const opts of [{spanLight:true},{half:true,spanLight:1}])
+    await assert.rejects(buildTurn('r2',opts),RangeError)
+  const degrees=process.env.MONO3D_ALL==='1'?1:15
+  for(const shortSpans of [false,true]){
+    const {bytes}=await buildTurn('r2',{half:true,shortSpans,spanLight:true})
+    const stats=compareTurn(base.bytes,bytes,{half:true,light:true,degrees})
+    assert(stats.meanAbsolute>0&&stats.meanAbsolute<=stats.max)
+    t.diagnostic(JSON.stringify({shortSpans,...stats}))
+  }
+})
+
 test('half rows sample exactly the original even lines and preserve wide and cache calls',async t=>{
   for(const [profile,opts] of [['stock',{half:true}],['r2',{half:1}],['r2',{half:true,scan:false}],['r2',{half:true,mask:false}]])
     await assert.rejects(buildTurn(profile,opts),RangeError)

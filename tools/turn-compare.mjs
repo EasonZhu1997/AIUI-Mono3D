@@ -43,8 +43,10 @@ function ties(a,b,half){
   }
 }
 
-export function compareTurn(reference,trial,{compact=false,half=false,full=false,degrees=1}={}){
+export function compareTurn(reference,trial,{compact=false,half=false,full=false,light=false,degrees=1}={}){
   assert(Number.isInteger(degrees)&&degrees>0&&[compact,half,full].filter(Boolean).length<=1)
+  assert(!light||half)
+  const histogram=light?new Float64Array(256):null
   const a=open(reference),w=open(trial)
   // Also exercise present() on a full-only module or before half rows latch.
   const b=full?{...w,turn:(...args)=>w.present(...args,false)}:w
@@ -60,7 +62,15 @@ export function compareTurn(reference,trial,{compact=false,half=false,full=false
       const original=band(a),output=band(b),src=depth(a),dst=depth(b)
       for(let y=0;y<352;y++){
         const pos=(y&~1)*768
-        assert.equal(output.compare(original,pos,pos+768,y*768,(y+1)*768),0,'row '+label)
+        if(!light)assert.equal(output.compare(original,pos,pos+768,y*768,(y+1)*768),0,'row '+label)
+        else{
+          if(y&1)assert.equal(output.compare(output,pos,pos+768,y*768,(y+1)*768),0,'duplicate '+label)
+          for(let i=pos,j=y*768;i<pos+768;i+=4,j+=4){
+            if(original[i+3]!==output[j+3])throw Error('coverage '+label)
+            // The green channel is the original 8-bit palette index.
+            if(original[i+3])histogram[Math.abs(original[i+1]-output[j+1])]++
+          }
+        }
         if(!(y&1))assert.equal(dst.compare(src,y*1920,(y+1)*1920,y*960,y*960+1920),0,'depth '+label)
       }
     }else assert(band(a).equals(band(b)),'band '+label)
@@ -87,11 +97,23 @@ export function compareTurn(reference,trial,{compact=false,half=false,full=false
   assert(wide>0&&wide<frames)
   assert(before.equals(track(b)))
   if(!compact)ties(a,b,half)
+  if(light){
+    const covered=histogram.reduce((s,n)=>s+n)
+    assert(covered>0)
+    let sum=0,count=0,p95,max
+    for(const [delta,n] of histogram.entries()){
+      sum+=delta*n
+      count+=n
+      if(n)max=delta
+      if(p95===undefined&&count>=.95*covered)p95=delta
+    }
+    return {frames,wide,covered,meanAbsolute:sum/covered,p95,max}
+  }
   return {frames,wide}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const [reference,trial,mode]=process.argv.slice(2)
   console.log(compareTurn(readFileSync(reference),readFileSync(trial),{
-    compact:mode==='compact',half:mode==='half',full:mode==='full'
+    compact:mode==='compact',half:mode==='half'||mode==='light',full:mode==='full',light:mode==='light'
   }))
 }
