@@ -106,6 +106,19 @@ nice -n 15 node --v8-pool-size=1 --wasm-num-compilation-tasks=1 tools/turn-bench
 nice -n 15 node --v8-pool-size=1 --wasm-num-compilation-tasks=1 --liftoff-only tools/turn-bench.mjs ../turn-wasm r2 48 4
 ```
 
+## wasm3 与 V8 离线对照
+
+在仓库根目录运行。需要支持 `process.threadCpuUsage()` 的 Node、Git、带线程 CPU 时钟的本机 C 编译器和上文的构建依赖。首次运行从 GitHub 获取 wasm3 v0.9.0，核对提交 `0cd38327f0c721e75172f4f1eeb55854dc0517af`。源码和本机程序仅缓存在已忽略的 `.gym-local/turn-interp/`，之后可断网复测。只传入可信的完整 R2 模块。
+
+```sh
+mkdir -p .gym-local
+node --input-type=module -e 'import {buildTurn} from "./examples/characters/misa-eye-v3/turn-build.mjs"; import {writeFileSync} from "node:fs"; writeFileSync(".gym-local/half.wasm",(await buildTurn("r2",{half:true})).bytes)'
+node tools/turn-interp.mjs present=examples/characters/misa-eye-v3/r2.wasm present=.gym-local/half.wasm turn=.gym-local/half.wasm
+node tools/turn-interp.mjs --jog --ops turn=.gym-local/half.wasm
+```
+
+默认复现历史输入，0.95 倍绕一周，720 个姿态，帧号为 `900 + ((i + 8) * 7) % 300`，跨越 Jog 和下一段动作。加 `--jog` 只取 Jog 的 900–1049 行。每个入口先预热一周，逐帧对比 wasm3 与默认 V8 的返回地址和全部 270,336 B 上传像素。随后各引擎单独计时，每 8 帧轮换各组顺序，默认 3 轮，可用 `--rounds=5` 调整。输出按参数顺序从 0 编号，逐轮和合并统计单次调用的线程 CPU P50、P95（ms）。`--ops` 仅接受一个入口，用单独编译的计数版输出初始化和一周绘制的操作次数。以上均为本机内核对照，无法确定设备运行时或实际帧率。
+
 ## 旧版扫描循环的同机短测
 
 Node 24.14.0，arm64，8 个逻辑核。一次只运行一个测试进程，机器另有工作，一分钟负载为 56.17 至 75.27。每次先预热 40 帧，再连转四周，每周 660 或 720 次提交，缓存命中为零。下表按每轮的候选相对原版变化率取中位。p95 和 p99 均为单帧线程 CPU 时间的分位数。两种编译模式都不能代表设备运行时。
