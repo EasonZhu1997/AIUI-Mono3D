@@ -28,6 +28,8 @@ function drawScene(seconds) {
 
 Appelez `paintRings` en premier car il efface l’écran. Pour un tracé personnalisé, utilisez `createTubes(capacity)` puis, par image, `begin()`, un ou plusieurs `path(xyz, matrix, width, light, closed)` et `draw(ctx, shine)`. Comptez les segments, y compris celui de fermeture. Utilisez une matrice 3 × 4 par lignes et une épaisseur en unités du monde. Le tri par milieu peut mal représenter les intersections épaisses.
 
+Par défaut, Canvas règle la luminosité selon le rang des segments. Ajouter ou retirer des segments peut donc modifier la luminosité des autres. Les anneaux utilisent `createTubes(capacity, focal, {lightRange: [4, 4.9]})` pour fixer les distances en mètres. Seuls la profondeur du milieu du segment et `light` déterminent alors sa couleur de base.
+
 ## Volumes et rotation
 
 Pour gérer la profondeur, utilisez une même version de `assets/mono3d.wasm`, `lib/mono3d.js`, `lib/matrix.js` et `examples/cube.js`. Chemins relatifs à `pages/index/index.ink`.

@@ -4,7 +4,8 @@ import {rings,pose} from './orbit.js';
 
 export function tubeOrbit(ctx,steps=24){
   if(!Number.isInteger(steps)||steps<6||steps>128)throw new RangeError('steps');
-  const tubes=createTubes(steps*rings.length);
+  // The rings orbit at 4.45 m, with the middle half of midpoints about ±0.13 m away.
+  const tubes=createTubes(steps*rings.length,undefined,{lightRange:[4,4.9]});
   const loops=rings.map(([r])=>{
     const points=new Float32Array(steps*3);
     for(let j=0;j<steps;j++){

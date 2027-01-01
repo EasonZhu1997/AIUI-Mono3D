@@ -45,6 +45,33 @@ test('switch parser accepts only the documented values',()=>{
   for(const bad of ['turn-hz=31','direct=1','angle-step=7','duty-limit=0.1','duty-limit=2','borrow','box=1','other'])assert.throws(()=>shellOptions(bad),RangeError,bad)
 })
 
+test('only distinct eye switches can be combined',()=>{
+  assert.deepEqual(shellOptions('direct,turn-hz=30'),{direct:true,turnHz:30})
+  assert.deepEqual(shellOptions('turn-hz=24,duty-limit=0.8,angle-step=5,direct'),
+    {turnHz:24,dutyLimit:.8,angleStep:5,direct:true})
+  for(const bad of ['direct,direct','turn-hz=30,direct,turn-hz=20','box,box','box,direct',
+    'angle-step=5,box',',direct','direct,','direct,,turn-hz=30','direct,turn-hz=30=20',
+    'direct,turn-hz=31','direct,turn-kernel'])assert.throws(()=>shellOptions(bad),RangeError,bad)
+})
+
+test('48 Hz direct and turn cap apply together only to both B pages within 128 KiB',async()=>{
+  const switches='direct,turn-hz=30'
+  const {files,pages}=await shellPair('eye-r2',switches,65,false,48)
+  const rows=Object.values(pages)
+  assert.deepEqual(rows.map(p=>p.variant),['A','B','B','A'])
+  assert.equal(rows[0].normalized,rows[3].normalized)
+  assert.equal(rows[1].normalized,rows[2].normalized)
+  assert.notEqual(rows[0].normalized,rows[1].normalized)
+  for(const {file,variant,size,switch:spec} of rows){
+    const page=files.get(file),trial=variant==='B'
+    assert.equal(spec,trial?switches:null)
+    assert.equal(Buffer.byteLength(page),size)
+    assert(size<=limit)
+    assert.equal(page.includes('scheduler:'),trial)
+    assert.equal(page.includes('zoom:.95,hz:48,turnHz:30,'),trial)
+  }
+})
+
 test('the A arm is exactly the existing measurement page and pairs differ only by the switch',async()=>{
   const plain=await open('eye-r2','EYER2A61')
   const {files,pages}=await shellPair('eye-r2','angle-step=5',61)

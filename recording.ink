@@ -407,6 +407,10 @@ function createTubes(capacity=128,lens=focalFor(),options){
     throw new RangeError('invalid tube workspace');
   // Depth mode is opt-in. Keep its geometry out of Canvas-only bundles.
   if(options?.depth!==undefined)return options.depth.tubes(capacity,lens,options.vertices)
+  const range=options?.lightRange,near=range?.[0],far=range?.[1];
+  if(range!==undefined&&(!Array.isArray(range)||range.length!==2||
+     !Number.isFinite(near)||!Number.isFinite(far)||near<0||near>=far))
+    throw new RangeError('lightRange must be [near, far] with 0 <= near < far');
   const data=new Float32Array(7*capacity);
   const ids=new Uint32Array(capacity);
   let n=0;
@@ -456,7 +460,15 @@ function createTubes(capacity=128,lens=focalFor(),options){
     ctx.save();
     ctx.lineCap='round';
     for(let i=0;i<n;i++){
-      const p=ids[i],r=data[p+4],l=(data[p+6]*(.42+.5*(i+1)/n))|0;
+      const p=ids[i],r=data[p+4];
+      let factor;
+      if(range===undefined)factor=.42+.5*(i+1)/n;
+      else{
+        // Smoothstep keeps the slope continuous at both ends of the range.
+        const t=Math.max(0,Math.min(1,(data[p+5]-near)/(far-near)));
+        factor=.92-.5*t*t*(3-2*t);
+      }
+      const l=(data[p+6]*factor)|0;
       ctx.beginPath();ctx.moveTo(data[p],data[p+1]);ctx.lineTo(data[p+2],data[p+3]);
       ctx.lineWidth=r;ctx.strokeStyle=ink[l];ctx.stroke();
       if(shine&&r>=5){
@@ -538,7 +550,8 @@ async function createOrbit(bytes){
 
 function tubeOrbit(ctx,steps=24){
   if(!Number.isInteger(steps)||steps<6||steps>128)throw new RangeError('steps');
-  const tubes=createTubes(steps*rings.length);
+  // The rings orbit at 4.45 m, with the middle half of midpoints about ±0.13 m away.
+  const tubes=createTubes(steps*rings.length,undefined,{lightRange:[4,4.9]});
   const loops=rings.map(([r])=>{
     const points=new Float32Array(steps*3);
     for(let j=0;j<steps;j++){

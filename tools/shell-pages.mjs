@@ -1,9 +1,10 @@
-// Paired RG1 debug pages that differ only in one shell switch. Same 84 s
+// Paired RG1 debug pages that differ only in shell switches. Same 84 s
 // jog (side for 42 s, then 24 deg/s turn), same kernel and same M3RG1 meter as
 // tools/turn-page.mjs. Order A,B,B,A so slow drift cancels. Never install
 // these on a worn device; they are measurement pages (debugOnly).
-// node tools/shell-pages.mjs NEW_DIR eye-r2|eye-stock|cube-2x SWITCH [FIRST=61]
+// node tools/shell-pages.mjs NEW_DIR eye-r2|eye-stock|cube-2x SWITCH [FIRST=61] [HZ=44]
 //   SWITCH: angle-step=5 | duty-limit=0.8 | turn-hz=30 | direct | box (cube-2x only)
+//   Combine distinct eye switches with commas, e.g. direct,turn-hz=30.
 //   HZ: 44 (default) or 48, the B21 reference rate (eye pages only)
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
@@ -12,14 +13,27 @@ import {pathToFileURL} from 'node:url'
 import {hash,inspectPage,limit} from './ink-scenes/codec.mjs'
 import {source} from './ink-scenes/sources.mjs'
 
-export function shellOptions(spec){
-  const [key,value]=spec.split('=')
+function shellSwitch(spec){
+  const [key,value,extra]=spec.split('=')
+  if(extra!==undefined)throw RangeError('Unsupported shell switch '+spec)
   if(key==='angle-step'&&[1,5,15,30].includes(+value))return {angleStep:+value}
   if(key==='duty-limit'&&+value>=.2&&+value<=1)return {dutyLimit:+value}
   if(key==='box'&&value===undefined)return {box:true}
   if(key==='direct'&&value===undefined)return {direct:true}
   if(key==='turn-hz'&&[20,24,30].includes(+value))return {turnHz:+value}
   throw RangeError('Unsupported shell switch '+spec)
+}
+
+export function shellOptions(spec){
+  const shell={}
+  for(const part of spec.split(',')){
+    const option=shellSwitch(part)
+    const [key]=Object.keys(option)
+    if(Object.hasOwn(shell,key))throw RangeError('Duplicate shell switch '+part)
+    Object.assign(shell,option)
+  }
+  if(shell.box&&Object.keys(shell).length>1)throw RangeError('box must be used alone')
+  return shell
 }
 
 export async function shellPair(name,spec,first=61,trace=false,hz=44){

@@ -4,7 +4,7 @@
 
 ## 多动作产品页的可选配置
 
-安装下列构建依赖后，运行 `node tools/misa-360.mjs --eye-v3 ../eye-turn ja timed --turn-kernel --turn-hz=30`。可将 ja 换成 zh、en、fr，附加 `--trace` 生成测量版。只有 timed 支持 `--turn-kernel`，它把完整 R2 模型和所有动作写到 assets/misa360.wasm。独立 Jog 对照页的切片不能替代此文件。仅去掉 `--turn-kernel` 可对比相同限速下的原内核，同时去掉两个选项即可恢复默认 44 Hz 配置。30 Hz 是转向调度上限，实际显示帧率需设备测量。
+安装下列构建依赖后，运行 `node tools/misa-360.mjs --eye-v3 ../eye-turn ja timed --turn-kernel --turn-hz=30`。可将 ja 换成 zh、en、fr，附加 `--trace` 生成测量版。直接呈现页可用 `node tools/misa-360.mjs --eye-v3 ../eye-turn-r2 zh r2 --turn-hz=30 --turn-kernel`。仅 timed 和 r2 支持 `--turn-kernel`，它把完整 R2 模型和所有动作写到 assets/misa360.wasm。独立 Jog 对照页的切片不能替代此文件。仅去掉 `--turn-kernel` 可对比相同限速下的原内核，同时去掉两个选项即可恢复各自的默认调度（timed 为 44 Hz，r2 跟随显示回调）。30 Hz 是转向调度上限，实际显示帧率需设备测量。
 
 ## 构建
 
