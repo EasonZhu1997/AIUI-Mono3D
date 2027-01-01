@@ -8,6 +8,13 @@
 
 [Misa eye-v3](misa-eye-v3/README.md) · 可选补充，869 顶点、右食指戒圈、双腕无表
 
+[流畅转向](misa-eye-v3/TURN.md)默认关闭。开启后，八个动作都使用直接呈现，连续转向的调度上限为 30 Hz。绘制持续变慢时改为隔行绘制并复制补齐，细线可能断续或变粗。停转立即恢复全行。加 `--no-half-rows` 可保持全行，或用 `--turn-threshold-ms=26` 调整触发门槛。眼镜上的帧率和 CPU 占用尚未验证。
+
+```sh
+npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run demo:misa-eye-v3 -- ../eye-smooth zh r2 --smooth-turn
+```
+
 想改动作或研究网格，请下载下表中的 GLB。四份文件均按 glTF 2.0 导出，每份都内嵌贴图与动作，可单独拖入支持 glTF 的 3D 工具。想在 RG 上先试接近 60 FPS 的轻量骨架，可从 [AI Skill](../../README.md#ai-skill) 开始。
 
 **[Misa 4,062 · 8 个动作 / 8 motions / 8 動作](misa-4062/)**　·　[简体中文](../../reports/dynamic.md) · [English](../../reports/dynamic.en.md) · [日本語](../../reports/dynamic.ja.md) · [Français](../../reports/dynamic.fr.md)

@@ -8,6 +8,13 @@
 
 [Misa eye-v3](misa-eye-v3/README.md) · Complément facultatif avec 869 sommets, une bague à l’index droit et les poignets nus
 
+La [rotation fluide](misa-eye-v3/TURN.md) est désactivée par défaut. Les huit mouvements utilisent l’affichage direct avec une cadence plafonnée à 30 Hz pendant la rotation. Si le rendu reste lent, le moteur dessine une ligne sur deux et la duplique. Les traits fins peuvent paraître discontinus ou plus épais. Le rendu intégral reprend dès que la rotation s’arrête. Ajoutez `--no-half-rows` pour conserver toutes les lignes ou réglez le seuil avec `--turn-threshold-ms=26`. La fréquence d’affichage et la charge CPU sur les lunettes restent à vérifier.
+
+```sh
+npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run demo:misa-eye-v3 -- ../eye-smooth fr r2 --smooth-turn
+```
+
 Pour la démonstration en 3D temps réel à 1 765 triangles, consultez [Misa Live Mesh](misa-live/README.fr.md). [Misa 4 062](misa-4062/README.md#français) propose huit mouvements en vue frontale avec couleurs par sommet et dos partiel. Comparez le [cache local](../../reports/dynamic.fr.md) au [prérendu](../../reports/motion.fr.md).
 
 Les GLB ci-dessous contiennent textures et animations. Ouvrez un fichier dans une visionneuse compatible, puis choisissez une séquence. Pour une silhouette de course légère sur RG, essayez la [compétence pour agents](../../README.fr.md#compétence-pour-agents).

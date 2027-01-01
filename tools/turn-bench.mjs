@@ -17,8 +17,15 @@ const hz=Number(rate),count=Number(cycles)
 if(!dir||!turnProfiles.includes(profile)||![44,48].includes(hz)||!Number.isInteger(count)||count<1||count>10||extra.length)
   throw Error('node tools/turn-bench.mjs TURN_BUILD_DIRECTORY r2|stock 44|48 [CYCLES]')
 if(!process.threadCpuUsage)throw Error('Requires thread CPU timings')
-const files=[eyeSlice(profile).kernel,readFileSync(join(dir,profile+'-jog.wasm'))]
-assert.notEqual(hash(files[0]),hash(files[1]),'Expected a different trial module')
+// Exercise the same present() path on both sides to measure the cost
+// of enabling half-row support before a slow turn has triggered it.
+const fullRows=process.env.TURN_FULL_ROWS==='1'
+const control=process.env.TURN_CONTROL
+const jog=dir=>readFileSync(join(dir,profile+'-jog.wasm'))
+const files=[control?jog(control):eyeSlice(profile).kernel,jog(dir)]
+const repeat=process.env.TURN_REPEAT==='1'
+if(repeat)assert.equal(hash(files[0]),hash(files[1]),'Expected identical control modules')
+else assert.notEqual(hash(files[0]),hash(files[1]),'Expected a different trial module')
 const modules=files.map(b=>new WebAssembly.Module(b))
 const zoom=hz===44?1.025:.95,samplesPerRound=hz*15,blockSize=8
 const us=v=>v.user+v.system
@@ -31,13 +38,15 @@ function stats(a){
   return {mean:round(total(a)/a.length),p50:q(.5),p95:q(.95),p99:q(.99),max:q(1)}
 }
 emit({profile,hz,zoom,node:process.version,arch:process.arch,cpus:cpus().length,
-  modules:files.map(hash),load:loadavg(),flags:process.execArgv,blockSize,count,
+  modules:files.map(hash),...(fullRows&&{fullRows}),...(repeat&&{repeat}),load:loadavg(),flags:process.execArgv,blockSize,count,
   units:'us',canvas:'synchronous simulated',clock:'virtual',warmup:40,deviceCpu:null,layerFps:null})
 
 function open(module,moving){
   const host=new Clock(),ctx=transferStage(false),w=new WebAssembly.Instance(module).exports
   const row={host,ctx,submits:0,turn:moving?24*Math.PI/180:0}
-  row.player=createEyePlayback(ctx,w,{host,hz,zoom,yaw:Math.PI/2,turn:row.turn,
+  // Only moving, uncached submissions may use the dedicated entry.
+  const exports=moving&&!fullRows&&w.turn?{...w,present:w.turn}:w
+  row.player=createEyePlayback(ctx,exports,{host,hz,zoom,yaw:Math.PI/2,turn:row.turn,
     onSubmit(frame,result){
       row.submits++
       row.elapsed=frame.elapsedMs

@@ -25,6 +25,7 @@ aix preview ../eye-r2-zh.aix
 | `reuse` | 两款模型 | 仅当动作采样行、相机、缩放、绘制位置、尺寸和上下文相同时复用上一幅原画。画布被清空后仍会重新提交。用 `stock` 关闭。 |
 | `buffered` | 两款模型 | Canvas Boost 双缓冲。Misa 360 选用 P40 内核，eye-v3 保持原始双面内核。离屏画布或复制失败时回到直接绘制。双缓冲可能增加等待和内存占用。 |
 | `r2` | eye-v3 原画优化的常规入口 | 480 × 352，0.95 倍，保留自转。固定机位重复动作时缓存原画矩形。转动时沿用原角度实时绘制。省略选项可退回原版。 |
+| `r2 --smooth-turn` | [流畅转向](misa-eye-v3/TURN.md)，默认关闭 | 直接呈现，完整转向核，连续转向上限 30 Hz。持续慢帧时隔行绘制，细线可能断续或变粗，停转立即恢复。加 `--no-half-rows` 可禁用隔行绘制。眼镜帧率和 CPU 占用未验证。 |
 | `r2-zoom`、`b` | 仅 eye-v3，成对比较 | 都从正面挥手开始，1.025 倍，初始机位固定。B 默认关闭，只有明确选择 `b` 才加载 B 表。退回 `r2-zoom` 后机位与调度不变。 |
 | `timed`、`adaptive`、`performance` | 仅 eye-v3，R2 调度示例 | `timed` 沿用 44 Hz，`adaptive` 启用 40 Hz 自适应和原复用规则，`performance` 按同步工作量分档并启用长期保护、8 MiB 缓存和低命中处理。 |
 
@@ -72,8 +73,8 @@ npm run check:occlusion
 
 完整渲染对照按样本逐字节比较 RGBA 和深度。P40 覆盖 22,774 组，eye-v3 两个优化内核各覆盖 55,800 组。B 专项另有 55,100 组，包含转向边界与回退。不同集合有重合。模拟器与离线抽样无法证明任意连续角度的等价性。此次未操作眼镜，尚未验证设备帧率、CPU、功耗、佩戴或长帧表现。
 
-**English** · Open either HTML file offline. Use `stock` to restore the original renderer, `reuse` for identical frames or `buffered` for double buffering. For eye-v3, use `r2` at native resolution. Compare `b` against `r2-zoom` at the same 1.025× zoom and timing. B is experimental and disabled by default. The local checks do not measure glasses performance.
+**English** · Open either HTML file offline. Use `stock` to restore the original renderer, `reuse` for identical frames or `buffered` for double buffering. For eye-v3, use `r2` at native resolution. Compare `b` against `r2-zoom` at the same 1.025× zoom and timing. B is experimental and disabled by default. For smooth turns, add `--smooth-turn` to `r2` for the full turn kernel and a 30 Hz cap while rotating. Sustained slow paints can make thin lines look broken or thicker until rotation stops. Add `--no-half-rows` to retain full detail. Frame rate and CPU use on glasses remain unverified.
 
-**日本語** · HTML はオフラインで開けます。`stock` で標準に戻り、`reuse` は同一フレームの再利用、`buffered` はダブルバッファを使います。eye-v3 の原寸キャッシュは `r2` です。実験 `b` は標準で無効です。`r2-zoom` と同じ 1.025 倍で比較できます。実機性能は未確認です。
+**日本語** · HTML はオフラインで開けます。`stock` で標準に戻り、`reuse` は同一フレームの再利用、`buffered` はダブルバッファを使います。eye-v3 の原寸キャッシュは `r2` です。実験 `b` は標準で無効です。`r2-zoom` と同じ 1.025 倍で比較できます。`r2` に `--smooth-turn` を付けると、全モーション対応のカーネルを使い、回転中だけ上限を 30 Hz にします。描画が遅い状態が続くと、細線が途切れたり太く見えたりします。回転を止めるとすぐに元に戻ります。常に全行を描くには `--no-half-rows` を追加します。眼鏡でのフレームレートと CPU 使用率は未検証です。
 
-**Français** · Ouvrez le fichier HTML hors ligne. Revenez à `stock` pour retrouver le rendu d’origine. Utilisez `reuse` pour les images identiques, `buffered` pour le double tampon et `r2` pour le cache pleine résolution d’eye-v3. Comparez `b` à `r2-zoom` au même grossissement de 1,025×. B est désactivé par défaut. Les performances sur lunettes restent à vérifier.
+**Français** · Ouvrez le fichier HTML hors ligne. Revenez à `stock` pour retrouver le rendu d’origine. Utilisez `reuse` pour les images identiques, `buffered` pour le double tampon et `r2` pour le cache pleine résolution d’eye-v3. Comparez `b` à `r2-zoom` au même grossissement de 1,025×. B est désactivé par défaut. Ajoutez `--smooth-turn` à `r2` pour utiliser le noyau complet et limiter la cadence à 30 Hz pendant la rotation. Si le rendu reste lent, les traits fins peuvent paraître discontinus ou plus épais jusqu’à l’arrêt de la rotation. Ajoutez `--no-half-rows` pour conserver toutes les lignes. La fréquence d’affichage et la charge CPU sur les lunettes restent à vérifier.

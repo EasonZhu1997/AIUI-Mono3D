@@ -487,3 +487,127 @@ test('Tai Chi retires native writes on hide or unload and restores once',async t
   assert.equal(traffic.flushes,1)
   assert(!host.timer&&!host.raf&&!page.loop)
 })
+
+test('smooth-turn restores a full frame on pause, stop and resume after hiding',async t=>{
+  const {host,page,ctx}=await mount(t,'r2',{flags:['--smooth-turn']})
+  const ref=new Misa360(eyeKernel()),put=ctx.putImageData
+  ctx.putImageData=(...args)=>{put(...args);host.nowMs+=34}
+  function check(half){
+    const expected=view(ref.frame(page.mode,page.previous-page.start,page.yaw*Math.PI/180,0,.95))
+    if(half&&ref.wasm.band())for(let i=0;i<352;i+=2)expected.copyWithin((i+1)*1920,i*1920,(i+1)*1920)
+    assert(view(ctx.pixels).equals(expected))
+    assert.equal(page.loop.stats().lastError,null)
+  }
+  function tick(half,ms=40){
+    if(!host.timer)host.pulse(host.nowMs+ms)
+    host.wake()
+    check(half)
+  }
+  const key=code=>page.onKeyUp({code})
+  for(let i=0;i<7;i++)tick(false)
+  for(let id=1;id<=8;id++){
+    tick(true,6001)
+    assert.equal(page.mode,id%8)
+    assert(page.actor.half)
+    assert.equal(page.actor.used,0)
+    assert.equal(page.loop.stats().detail.turn.hz,30)
+  }
+  key('KeyP')
+  check(false)
+  assert(!page.actor.half)
+  key('KeyP')
+  for(let i=0;i<7;i++)tick(false)
+  tick(true)
+  page.onHide()
+  ctx.pixels.fill(199)
+  page.onShow()
+  for(let i=0;i<7;i++)tick(false)
+  tick(true)
+  for(let i=0;i<2;i++){
+    key('Enter')
+    check(false)
+    assert(!page.turn&&!page.actor.half)
+    key('Space')
+    check(false)
+    for(let j=0;j<6;j++)tick(false)
+    tick(true)
+  }
+  key('ArrowRight')
+  check(false)
+  assert(!page.turn&&!page.actor.half)
+})
+
+test('smooth-turn with --no-half-rows reproduces the direct full kernel and 30 Hz cap',async t=>{
+  const preset=await mount(t,'r2',{flags:['--smooth-turn','--no-half-rows']})
+  const manual=await mount(t,'r2',{flags:['--turn-hz=30','--turn-kernel']})
+  assert.equal(preset.ink,manual.ink)
+  assert(preset.wasm.equals(manual.wasm))
+  assert.equal(preset.page.actor.wasm.turn,undefined)
+  const {page,host,ctx}=preset
+  const put=ctx.putImageData
+  ctx.putImageData=(...args)=>{put(...args);host.nowMs+=34}
+  host.wake()
+  for(let i=0;i<12;i++){
+    host.pulse(host.nowMs)
+    if(host.timer)host.wake()
+  }
+  assert.equal(page.loop.stats().detail.turn.hz,30)
+  assert(page.loop.stats().detail.turn.frames>=10)
+  assert(view(ctx.pixels).equals(color(page.actor.wasm)))
+  page.onKeyUp({code:'Enter'})
+  assert(!page.turn)
+  assert(view(ctx.pixels).equals(color(page.actor.wasm)))
+})
+
+test('smooth-turn is exact before sustained slow paints across all eight actions',async t=>{
+  const smooth=await mount(t,'r2',{flags:['--smooth-turn']})
+  const manual=await mount(t,'r2',{flags:['--turn-kernel','--turn-hz=30']})
+  assert(Buffer.byteLength(smooth.ink)<131072)
+  assert.equal(smooth.page.actor.threshold,26)
+  let cost=18
+  for(const {ctx,host} of [smooth,manual]){
+    const put=ctx.putImageData
+    ctx.putImageData=(...args)=>{put(...args);host.nowMs+=cost}
+  }
+  for(let id=0;id<8;id++)for(let i=0;i<12;i++){
+    cost=i===5?90:18
+    for(const {host,page} of [smooth,manual]){
+      if(!host.timer)host.pulse(host.nowMs+(i?40:6001))
+      host.wake()
+      assert.equal(page.mode,id)
+      assert.equal(page.loop.stats().lastError,null)
+    }
+    assert(!smooth.page.actor.half)
+    assert.equal(smooth.page.yaw,manual.page.yaw)
+    assert(view(smooth.ctx.pixels).equals(view(manual.ctx.pixels)))
+    for(const plane of [color,depth])assert(plane(smooth.page.actor.wasm).equals(plane(manual.page.actor.wasm)))
+  }
+})
+
+test('smooth-turn accepts a custom threshold and stays within the trace page limit',async t=>{
+  const {page,ink,host,ctx}=await mount(t,'r2',{flags:['--smooth-turn','--turn-threshold-ms=35.5'],trace:true})
+  assert(Buffer.byteLength(ink)<131072)
+  assert.equal(page.actor.threshold,35.5)
+  const put=ctx.putImageData
+  ctx.putImageData=(...args)=>{put(...args);host.nowMs+=34}
+  for(let i=0;i<9;i++){
+    if(!host.timer)host.pulse(host.nowMs+40)
+    host.wake()
+    assert(!page.actor.half)
+    assert.equal(page.loop.stats().lastError,null)
+  }
+})
+
+test('smooth-turn rejects incompatible rates, profiles and threshold combinations',t=>{
+  const root=mkdtempSync(join(tmpdir(),'smooth-turn-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  for(const [profile,...flags] of [
+    ['timed','--smooth-turn'],['b','--smooth-turn'],['r2-zoom','--smooth-turn'],
+    ['r2','--smooth-turn','--turn-hz=24'],['r2','--smooth-turn','--duty-limit=0.8'],
+    ['r2','--no-half-rows'],['r2','--turn-threshold-ms=25'],
+    ['r2','--smooth-turn','--no-half-rows','--turn-threshold-ms=25'],
+    ['r2','--smooth-turn','--turn-threshold-ms=0'],['r2','--smooth-turn','--turn-threshold-ms=NaN'],
+    ['r2','--smooth-turn','--turn-threshold-ms=27','--turn-threshold-ms=31']
+  ])assert.throws(()=>execFileSync(process.execPath,['tools/misa-360.mjs','--eye-v3',
+    join(root,'reject'),'zh',profile,...flags],{stdio:'pipe'}),/RangeError/)
+})

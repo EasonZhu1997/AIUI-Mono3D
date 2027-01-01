@@ -12,7 +12,21 @@ const buffered=profile==='buffered'
 const timed=eye&&['timed','adaptive','performance'].includes(profile)
 const direct=timed||eye&&['r2','r2-zoom','b'].includes(profile)
 const trace=direct&&extra.includes('--trace')
-const turnKernel=eye&&['timed','r2'].includes(profile)&&extra.includes('--turn-kernel')
+const smooth=extra.includes('--smooth-turn')
+const fullRows=extra.includes('--no-half-rows')
+const half=smooth&&!fullRows
+if(fullRows&&!smooth)throw RangeError('--no-half-rows requires --smooth-turn')
+if(smooth){
+  if(!eye||profile!=='r2')throw RangeError('--smooth-turn requires eye-v3 r2')
+  if(extra.some(a=>a.startsWith('--duty-limit=')||a.startsWith('--turn-hz=')&&a!=='--turn-hz=30'))
+    throw RangeError('--smooth-turn uses a fixed 30 Hz cap without duty limiting')
+}
+const thresholds=extra.filter(a=>a.startsWith('--turn-threshold-ms='))
+const threshold=thresholds.length?Number(thresholds[0].split('=')[1]):26
+if(thresholds.length&&(!half||thresholds.length>1||
+    !/^--turn-threshold-ms=[0-9]+(\.[0-9]+)?$/.test(thresholds[0])||!Number.isFinite(threshold)||threshold<=0))
+  throw RangeError('--turn-threshold-ms requires a positive value and automatic half rows')
+const turnKernel=smooth||eye&&['timed','r2'].includes(profile)&&extra.includes('--turn-kernel')
 // Optional timed-page readout step in whole degrees. 1 is the unchanged default.
 const stepFlag=extra.find(a=>a.startsWith('--angle-step='))
 const angleStep=stepFlag===undefined?1:Number(stepFlag.slice(13))
@@ -25,14 +39,17 @@ if(dutyFlag!==undefined&&!(direct&&dutyLimit>=.2&&dutyLimit<=1))
   throw RangeError('--duty-limit needs a direct or timed eye-v3 profile and a value from 0.2 to 1')
 // Optional turn cap (Hz) for direct and timed pages. Absent means unchanged.
 const turnFlag=extra.find(a=>a.startsWith('--turn-hz='))
-const turnHz=turnFlag===undefined?null:Number(turnFlag.slice(10))
+const turnHz=smooth?30:turnFlag===undefined?null:Number(turnFlag.slice(10))
 if(turnFlag!==undefined&&!(direct&&Number.isInteger(turnHz)&&turnHz>=10&&turnHz<=40))
   throw RangeError('--turn-hz needs a direct or timed eye-v3 profile and an integer from 10 to 40')
 const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
-if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||timed&&a.startsWith('--angle-step=')||turnKernel&&a==='--turn-kernel'))||new Set(extra).size!==extra.length||
+const accepted=a=>direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||
+  timed&&a.startsWith('--angle-step=')||turnKernel&&a==='--turn-kernel'||
+  smooth&&(a==='--smooth-turn'||a==='--no-half-rows'||a===thresholds[0])
+if(!target?.trim()||!Object.hasOwn(translations,lang)||!extra.every(accepted)||new Set(extra).size!==extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--turn-kernel timed or r2 only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--smooth-turn [--no-half-rows | --turn-threshold-ms=N] r2 only] [--turn-kernel timed or r2 only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
@@ -41,6 +58,7 @@ const modules=timed?['lib/host-capabilities.js','lib/pacing.js','lib/raster-cach
   base+'misa.js',base+'direct.js','examples/characters/misa-eye-v3/playback.js']:direct?['lib/host-capabilities.js','lib/playback-jobs.js','lib/rg-direct.js',base+'misa.js',base+'direct.js']:
   ['lib/host-capabilities.js','lib/canvas-boost-host.js','vendor/canvas-boost/canvas-boost.js','lib/showcase.js',base+'misa.js']
 const {version}=JSON.parse(read('package.json'))
+if(half)modules.push('examples/characters/misa-eye-v3/half-turn.js')
 if(trace){
   if(!timed)modules.push('lib/playback-metrics.js')
   modules.push('lib/playback-trace.js','lib/debug-probe.js')
@@ -66,22 +84,29 @@ const duty=(dutyLimit===null?'':',dutyLimit:'+dutyLimit)+(turnHz===null?'':',tur
 const cadence0=profile==='performance'?'hz:40,performance:true,sustainedLoad:true,reuse:{limit:8388608,adaptive:true}':
   profile==='adaptive'?'hz:40,adaptive:true,reuse:true':'hz:44'
 const cadence=cadence0+(timed?duty:'')
-const page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
+let page=text(timed?'examples/characters/misa-eye-v3/timed.ink.in':base+'index.ink.in').replaceAll('__TITLE__',title).replace('// ENGINE',()=> '/*\n'+license+'*/\n'+src)
   .replace('/* CADENCE */hz:44',cadence)
   .replace('/* STEP */1',String(angleStep))
   .replace('/* LOCALE */null',JSON.stringify(translations[lang]))
   .replace('/* RESUME */null',JSON.stringify((eye?'eye':'360')+'-'+(compare?'zoom':profile)+'-'+version))
-  .replace('__ACTOR__',direct?'DirectMisa':'Misa360')
+  .replace('__ACTOR__',half?'HalfTurnMisa':direct?'DirectMisa':'Misa360')
   .replace('/* OPTIONS */{}',JSON.stringify({reuse:profile==='reuse',sharedUpload:buffered}))
   .replace('__LOOP__',direct?'createDirectShowcase':'createShowcase')
   .replace('__TURN__',String(!compare)).replace('__ZOOM__',compare?'1.025':'.95')
   .replace('__BUFFERED__',String(buffered)+(timed?'':duty))
+if(half){
+  const paint='this.actor.paint(screen,m,elapsed-this.start,this.yaw*Math.PI/180,0,.95)'
+  const actor='new HalfTurnMisa((result.instance||result).exports)'
+  if(!page.includes(paint)||!page.includes(actor))throw Error('Missing half-row page hook')
+  page=page.replace(actor,'new HalfTurnMisa((result.instance||result).exports,'+threshold+')')
+    .replace(paint,'this.actor.paintTurn(screen,m,elapsed-this.start,this.yaw*Math.PI/180,.95,this.turn&&!this.paused)')
+}
 const variant=direct?(profile==='b'?'b':'r2'):'misa-eye-v3'
 // Keep the optional build tool out of ordinary builds. The playlist needs
 // the full model and every motion, including transitions outside Jog.
 async function fullTurnKernel(){
   const {buildTurn}=await import('../examples/characters/misa-eye-v3/turn-build.mjs')
-  return (await buildTurn('r2')).bytes
+  return (await buildTurn('r2',{half})).bytes
 }
 const wasm=turnKernel
   ?await fullTurnKernel()

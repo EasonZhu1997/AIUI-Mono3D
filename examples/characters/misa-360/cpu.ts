@@ -22,7 +22,14 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
   if(u32(w-1)>=480||u32(h-1)>=352)unreachable()
   wide=w!=480||h!=352
   project(pose(frame),a,b,c,d,zoom,w,h)
-  memory.fill(depth,0,w*h*4);memory.fill(rgba,0,w*h*4)
+  // The optional half-row entry compiles this source a second time.
+  // Keep the full loop free of run-time stride checks and mutable mode.
+  if(isDefined(MISA_HALF_ROWS)){
+    if(wide)return 0
+    memory.fill(depth,0,480*176*4);memory.fill(rgba,0,480*176*4)
+  }else{
+    memory.fill(depth,0,w*h*4);memory.fill(rgba,0,w*h*4)
+  }
   // Walk set bits in the same order as the source mesh, without touching
   // hidden faces. Other cameras keep both sides of every triangle.
   // A build-only ID pass collects winning face indices without any pruning.
@@ -97,6 +104,7 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
  if(v>q){let o=b;b=c;c=o;let t=v;v=q;q=t;t=u;u=p;p=t}
  if(y>v){let o=a;a=b;b=o;let t=y;y=v;v=t;t=x;x=u;u=t}
  let line=max<i32>(0,load<i32>(a-108000)),end=min<i32>(H,load<i32>(c-108000))
+ if(isDefined(MISA_HALF_ROWS))line=(line+1)&~1
  if(line>=end)return
  const az=f(a+8),al=f(a+12),dz=f(c+8)-az,dl=f(c+12)-al
  if(az<=0||f(b+8)<=0||f(c+8)<=0)return
@@ -112,7 +120,7 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
    else scan(line,mid,end,x,y,u,v,along,top,bottom,az,zs,zstep,al,ls,lstep,false)
    return
  }
- for(;line<end;line++){
+ for(;line<end;line+=isDefined(MISA_HALF_ROWS)?2:1){
    const la=f32(line)-y,ax=x+along*la,bx=line<mid?x+top*la:u+bottom*(f32(line)-v)
    let lo=spanEdge(ax),hi=spanEdge(bx)
    if(lo==hi)continue
@@ -124,7 +132,7 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
    }
    const off=f32(lo)-ax
    let z=az+zs*la+zstep*off,l=al+ls*la+lstep*off
-   let at=(line*W+lo)<<2
+   let at=(line*(isDefined(MISA_HALF_ROWS)?240:W)+lo)<<2
    if(hi-lo==1){
      if(z>load<f32>(at,depth)){
        store<f32>(at,z,depth)

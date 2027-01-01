@@ -2,6 +2,36 @@
 
 这是显式选择的离线构建。原有三个 Wasm 保持原样。两臂使用同一套播放器、调度和上传代码。回退时重新选同组 B 臂或原有 Wasm。不要把完整模型和只有 Jog 数据的调试模块混用。
 
+## 流畅转向（直接呈现，默认关闭）
+
+先安装构建依赖，输出目录须尚不存在。把 `zh` 换成 `en`、`ja` 或 `fr` 可生成其他语言的页面。
+
+```sh
+npm ci --ignore-scripts --prefix examples/characters/misa-live
+node tools/misa-360.mjs --eye-v3 ../eye-smooth zh r2 --smooth-turn
+```
+
+`--smooth-turn` 使用完整八动作模型和直接呈现。连续转向时的调度上限为 30 Hz。绘制持续变慢时上限仍为 30 Hz，渲染器只计算偶数行，再将每一行复制到下一行。**细线可能断续或变粗。停转或暂停立即恢复全行绘制。** 固定机位沿用原缓存策略，半行画面不入缓存。眼镜上的实际帧率和 CPU 占用尚未验证。
+
+只统计成功的实时绘制和上传，不计调度、读数更新及 flush。最近 5 帧的中位数连续 3 次超过门槛后，从下一帧开始隔行绘制，本次转向内保持该模式。单次尖峰不会触发。默认门槛为 26 ms，介于常态约 16–19 ms 和慢状态约 34 ms 之间，低于 30 Hz 的 33.3 ms 周期。隐藏后重新显示会重新计数。投影过宽或宿主缺少清屏能力时仍画全帧。
+
+### 调整门槛或保持全行
+
+```sh
+node tools/misa-360.mjs --eye-v3 ../eye-threshold zh r2 --smooth-turn --turn-threshold-ms=28
+node tools/misa-360.mjs --eye-v3 ../eye-full zh r2 --smooth-turn --no-half-rows
+```
+
+`--turn-threshold-ms` 接受正数，只能在自动半行开启时使用。`--smooth-turn --no-half-rows` 生成的页面和 Wasm 与 `r2 --turn-kernel --turn-hz=30` 逐字节一致。去掉预设和附加参数可恢复普通 r2。可追加 `--trace`，不能同时指定其他转向上限或占空比限制。
+
+### 核与离线验证
+
+`buildTurn('r2',{half:true})` 在普通入口之外增加 `turn`，编译时分别生成全行和半行扫描循环。每帧在入口选择一次，保留 43 页，复用原色深区前 480 × 176 个像素和上传区。全行保持原面顺序和全画幅工作面。窄画布和按深度重排面组在部分本机编译模式下增加了线程 CPU 时间，未纳入预设。
+
+本机初版半行绘制的线程 CPU 中位耗时下降 30.86%–33.54%，未达到最初估计的 35%。分开编译两套循环后，用两个倍率和两种编译模式各交错跑 9 轮，半行降幅为 32.91%–35.62%，未触发时全行变化为 0% 至 +0.43%。原核对原核的变化为 −1.17% 至 +1.64%。这些数据来自 Jog 切片与同步模拟画布，不含产品页的检测逻辑，不能推算眼镜表现。
+
+运行 `npm run setup:tests` 后，用 `node --test tools/eye-half-turn.test.mjs tools/eye-direct-presentation.test.mjs` 验证触发、停转和显隐。比较两个构建目录时，在下文的 `tools/turn-bench.mjs` 命令前加 `TURN_CONTROL=../turn-wasm` 指定对照组。候选核有 `turn` 时默认测触发后的连续转向成本，加 `TURN_FULL_ROWS=1` 测未触发的全行路径。用同一原核目录做两臂且加 `TURN_REPEAT=1` 可检查测量波动。
+
 ## 多动作产品页的可选配置
 
 安装下列构建依赖后，运行 `node tools/misa-360.mjs --eye-v3 ../eye-turn ja timed --turn-kernel --turn-hz=30`。可将 ja 换成 zh、en、fr，附加 `--trace` 生成测量版。直接呈现页可用 `node tools/misa-360.mjs --eye-v3 ../eye-turn-r2 zh r2 --turn-hz=30 --turn-kernel`。仅 timed 和 r2 支持 `--turn-kernel`，它把完整 R2 模型和所有动作写到 assets/misa360.wasm。独立 Jog 对照页的切片不能替代此文件。仅去掉 `--turn-kernel` 可对比相同限速下的原内核，同时去掉两个选项即可恢复各自的默认调度（timed 为 44 Hz，r2 跟随显示回调）。30 Hz 是转向调度上限，实际显示帧率需设备测量。

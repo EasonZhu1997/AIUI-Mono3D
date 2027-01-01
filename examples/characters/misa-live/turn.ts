@@ -17,7 +17,7 @@ const depth:i32=280000,rgba:i32=960000
 @inline export function scan(line:i32,mid:i32,end:i32,x:f32,y:f32,u:f32,v:f32,
   along:f32,top:f32,bottom:f32,az:f32,zs:f32,zstep:f32,al:f32,ls:f32,lstep:f32,
   longLeft:bool):void{
-  for(;line<end;line++){
+  for(;line<end;line+=isDefined(MISA_HALF_ROWS)?2:1){
     const la=f32(line)-y,ax=x+along*la,bx=line<mid?x+top*la:u+bottom*(f32(line)-v)
     // R2 with the turn table uses a single span loop for both windings.
     // For finite edges ceil is monotone. Keep ax as the interpolation
@@ -37,7 +37,7 @@ const depth:i32=280000,rgba:i32=960000
     const off=lo-ax
     let z=az+zs*la+zstep*off,l=al+ls*la+lstep*off
     // At 2^21, each integer column advances the bit pattern by four.
-    const row=line*1920-0x4a000000
+    const row=line*(isDefined(MISA_HALF_ROWS)?960:1920)-0x4a000000
     let at=row+reinterpret<i32>(lo+2097152)
     const limit=row+reinterpret<i32>(hi+2097152)
     if(at+4==limit){

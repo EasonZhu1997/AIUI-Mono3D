@@ -8,6 +8,13 @@
 
 [Misa eye-v3](misa-eye-v3/README.md) · 追加サンプル。869 頂点、右手の人差し指に指輪、両手首に時計なし
 
+[滑らかな回転](misa-eye-v3/TURN.md)は初期設定では無効です。全 8 動作を直接表示し、回転中の描画頻度を最大 30 Hz に制限します。描画が遅い状態が続くと、1 行おきに描画して次の行に複製するため、細い線が途切れたり太く見えたりすることがあります。回転を止めるとすぐに全行描画に戻ります。常に全行を描くには `--no-half-rows` を追加します。切り替えのしきい値は `--turn-threshold-ms=26` で調整できます。眼鏡でのフレームレートと CPU 使用率は未検証です。
+
+```sh
+npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run demo:misa-eye-v3 -- ../eye-smooth ja r2 --smooth-turn
+```
+
 [Misa Live Mesh · 1,765 面のウォームアップ](misa-live/README.ja.md)
 
 [Misa 4,062](misa-4062/) は頂点カラーを使い、正面から見た 8 種類の動作を収録しています。[端末内キャッシュ版](../../reports/dynamic.ja.md) と[事前描画版](../../reports/motion.ja.md)を試せます。モデルの背面は一部省略しています。
