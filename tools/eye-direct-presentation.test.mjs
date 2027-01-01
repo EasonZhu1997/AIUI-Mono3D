@@ -531,3 +531,37 @@ test('experimental half rows restore a full frame on pause, stop and resume afte
   check(false)
   assert(!page.turn&&!page.actor.half)
 })
+
+test('smooth-turn selects exactly the direct full R2 turn kernel and 30 Hz cap',async t=>{
+  const preset=await mount(t,'r2',{flags:['--smooth-turn']})
+  const manual=await mount(t,'r2',{flags:['--turn-hz=30','--turn-kernel']})
+  assert.equal(preset.ink,manual.ink)
+  assert(preset.wasm.equals(manual.wasm))
+  assert.equal(preset.page.actor.wasm.turn,undefined)
+  const {page,host,ctx}=preset
+  const put=ctx.putImageData
+  ctx.putImageData=(...args)=>{put(...args);host.nowMs+=34}
+  host.wake()
+  for(let i=0;i<12;i++){
+    host.pulse(host.nowMs)
+    if(host.timer)host.wake()
+  }
+  assert.equal(page.loop.stats().detail.turn.hz,30)
+  assert(page.loop.stats().detail.turn.frames>=10)
+  assert(view(ctx.pixels).equals(color(page.actor.wasm)))
+  page.onKeyUp({code:'Enter'})
+  assert(!page.turn)
+  assert(view(ctx.pixels).equals(color(page.actor.wasm)))
+})
+
+test('smooth-turn cannot silently select another rate, profile or half rows',t=>{
+  const root=mkdtempSync(join(tmpdir(),'smooth-turn-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  for(const [profile,...flags] of [
+    ['timed','--smooth-turn'],['b','--smooth-turn'],['r2-zoom','--smooth-turn'],
+    ['r2','--smooth-turn','--turn-hz=24'],['r2','--smooth-turn','--duty-limit=0.8'],
+    ['r2','--smooth-turn','--turn-half-rows'],['r2','--smooth-turn','--turn-threshold-ms=25'],
+    ['r2','--turn-half-rows','--turn-threshold-ms=0'],['r2','--turn-half-rows','--turn-threshold-ms=NaN']
+  ])assert.throws(()=>execFileSync(process.execPath,['tools/misa-360.mjs','--eye-v3',
+    join(root,'reject'),'zh',profile,...flags],{stdio:'pipe'}),/RangeError/)
+})

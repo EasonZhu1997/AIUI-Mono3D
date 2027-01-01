@@ -2,6 +2,29 @@
 
 这是显式选择的离线构建。原有三个 Wasm 保持原样。两臂使用同一套播放器、调度和上传代码。回退时重新选同组 B 臂或原有 Wasm。不要把完整模型和只有 Jog 数据的调试模块混用。
 
+## 流畅转向（直接呈现，默认关闭）
+
+先安装构建依赖，输出目录须尚不存在。把 `zh` 换成 `en`、`ja` 或 `fr` 可生成其他语言的页面。
+
+```sh
+npm ci --ignore-scripts --prefix examples/characters/misa-live
+node tools/misa-360.mjs --eye-v3 ../eye-smooth zh r2 --smooth-turn
+```
+
+`--smooth-turn` 等同于 `r2 --turn-kernel --turn-hz=30`。使用完整八动作模型，在直接呈现页上仅限制连续转向的调度频率。绘制变慢时上限仍为 30 Hz，停转后立即按原清晰度重画，固定机位沿用原缓存策略。去掉选项即可恢复普通 r2。可追加 `--trace`。不能与不同的转向上限、占空比限制或半行实验组合。30 Hz 是上限，眼镜上的实际帧率和 CPU 占用尚未验证。
+
+预设保留全画幅工作面、原面顺序和全部扫描行。窄画布和按深度重排面组在部分本机编译模式下增加了线程 CPU 时间。半行实验也未达到 35% 的降幅目标。
+
+### 单独对照半行绘制
+
+```sh
+node tools/misa-360.mjs --eye-v3 ../eye-half zh r2 --turn-half-rows --turn-threshold-ms=26
+```
+
+该实验同样使用完整转向核和 30 Hz 上限。省略 `--turn-threshold-ms` 时使用 26 ms，位于常态约 16–19 ms 与慢状态约 34 ms 之间，低于 30 Hz 的 33.3 ms 周期。可传正数调整。只统计成功的实时绘制和上传，不计调度、读数更新及 flush。最近 5 帧的中位数连续 3 次超过门槛后，从下一帧起仅计算偶数行并逐行复制补齐，直至停止转向。单次尖峰不会触发。轮廓和细线可能出现台阶。投影越界或宿主缺少清屏能力时仍画全帧。半行画面不会存入缓存。停转或暂停立即重画全帧，重新显示时重新计数。
+
+`buildTurn('r2',{half:true})` 只在实验构建中增加 `turn` 入口。保留 43 页，复用原色深区前 480 × 176 个像素和上传区。用 `npm run setup:tests` 安装测试依赖后可运行 `node --test tools/eye-half-turn.test.mjs tools/eye-direct-presentation.test.mjs`。比较两个构建目录时，在下文的 `tools/turn-bench.mjs` 命令前加 `TURN_CONTROL=../turn-wasm` 指定对照组。若候选含 `turn`，基准只在连续转向段用它测量切换后的成本。
+
 ## 多动作产品页的可选配置
 
 安装下列构建依赖后，运行 `node tools/misa-360.mjs --eye-v3 ../eye-turn ja timed --turn-kernel --turn-hz=30`。可将 ja 换成 zh、en、fr，附加 `--trace` 生成测量版。直接呈现页可用 `node tools/misa-360.mjs --eye-v3 ../eye-turn-r2 zh r2 --turn-hz=30 --turn-kernel`。仅 timed 和 r2 支持 `--turn-kernel`，它把完整 R2 模型和所有动作写到 assets/misa360.wasm。独立 Jog 对照页的切片不能替代此文件。仅去掉 `--turn-kernel` 可对比相同限速下的原内核，同时去掉两个选项即可恢复各自的默认调度（timed 为 44 Hz，r2 跟随显示回调）。30 Hz 是转向调度上限，实际显示帧率需设备测量。

@@ -8,6 +8,13 @@
 
 [Misa eye-v3](misa-eye-v3/README.md) · Optional example with 869 vertices, a right index ring and bare wrists
 
+[Smooth turns](misa-eye-v3/TURN.md) are off by default. Direct presentation keeps all eight motions and every scanline, with a 30 Hz scheduling cap during rotation. Frame rate and CPU use on glasses remain unverified.
+
+```sh
+npm ci --ignore-scripts --prefix examples/characters/misa-live
+npm run demo:misa-eye-v3 -- ../eye-smooth en r2 --smooth-turn
+```
+
 [Misa Live Mesh · 1,765-triangle warm-up](misa-live/README.en.md)
 
 [Misa 4,062](misa-4062/) uses vertex colours and includes eight motions for fixed front views. Try [on-device caching](../../reports/dynamic.en.md) or [pre-rendered playback](../../reports/motion.en.md). The back of the mesh is incomplete.

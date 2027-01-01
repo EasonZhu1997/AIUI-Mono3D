@@ -26,6 +26,8 @@ aix pack ../eye-v3-zh -o ../eye-v3-zh.aix
 aix preview ../eye-v3-zh.aix
 ```
 
+直接呈现页可选[流畅转向](TURN.md)。安装 `examples/characters/misa-live` 的构建依赖后，运行 `npm run demo:misa-eye-v3 -- ../eye-smooth zh r2 --smooth-turn`，连续转向上限为 30 Hz。
+
 ## 接入已有工程
 
 - **glTF 2.0**　导入 `Misa-eye-v3.glb`，启用顶点色、灯光和双面材质。文件包含蒙皮、骨架和 Hello、March、Target、Knee、Curl、Open、Jog、Easy 八段循环动画。每个顶点只绑定一个关节。

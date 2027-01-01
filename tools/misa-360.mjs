@@ -12,12 +12,20 @@ const buffered=profile==='buffered'
 const timed=eye&&['timed','adaptive','performance'].includes(profile)
 const direct=timed||eye&&['r2','r2-zoom','b'].includes(profile)
 const trace=direct&&extra.includes('--trace')
+const smooth=extra.includes('--smooth-turn')
 const half=extra.includes('--turn-half-rows')
+if(smooth||half){
+  if(!eye||profile!=='r2'||smooth&&half)
+    throw RangeError('Choose either --smooth-turn or --turn-half-rows on eye-v3 r2')
+  if(extra.some(a=>a.startsWith('--duty-limit=')||a.startsWith('--turn-hz=')&&a!=='--turn-hz=30'))
+    throw RangeError('These R2 turn modes use a fixed 30 Hz cap without duty limiting')
+}
 const thresholds=extra.filter(a=>a.startsWith('--turn-threshold-ms='))
 const threshold=thresholds.length?Number(thresholds[0].split('=')[1]):26
-if(half&&!(eye&&profile==='r2')||thresholds.length&&(!half||thresholds.length>1||!/^--turn-threshold-ms=[0-9]+(\.[0-9]+)?$/.test(thresholds[0])||!Number.isFinite(threshold)||threshold<=0))
+if(thresholds.length&&(!half||thresholds.length>1||
+    !/^--turn-threshold-ms=[0-9]+(\.[0-9]+)?$/.test(thresholds[0])||!Number.isFinite(threshold)||threshold<=0))
   throw RangeError('--turn-half-rows requires eye-v3 r2 and an optional positive --turn-threshold-ms')
-const turnKernel=half||eye&&['timed','r2'].includes(profile)&&extra.includes('--turn-kernel')
+const turnKernel=smooth||half||eye&&['timed','r2'].includes(profile)&&extra.includes('--turn-kernel')
 // Optional timed-page readout step in whole degrees. 1 is the unchanged default.
 const stepFlag=extra.find(a=>a.startsWith('--angle-step='))
 const angleStep=stepFlag===undefined?1:Number(stepFlag.slice(13))
@@ -30,14 +38,14 @@ if(dutyFlag!==undefined&&!(direct&&dutyLimit>=.2&&dutyLimit<=1))
   throw RangeError('--duty-limit needs a direct or timed eye-v3 profile and a value from 0.2 to 1')
 // Optional turn cap (Hz) for direct and timed pages. Absent means unchanged.
 const turnFlag=extra.find(a=>a.startsWith('--turn-hz='))
-const turnHz=turnFlag===undefined?null:Number(turnFlag.slice(10))
+const turnHz=smooth||half?30:turnFlag===undefined?null:Number(turnFlag.slice(10))
 if(turnFlag!==undefined&&!(direct&&Number.isInteger(turnHz)&&turnHz>=10&&turnHz<=40))
   throw RangeError('--turn-hz needs a direct or timed eye-v3 profile and an integer from 10 to 40')
 const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
-if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||timed&&a.startsWith('--angle-step=')||half&&(a==='--turn-half-rows'||a===thresholds[0])||turnKernel&&a==='--turn-kernel'))||new Set(extra).size!==extra.length||
+if(!target?.trim()||!Object.hasOwn(translations,lang)||extra.some(a=>!(direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||timed&&a.startsWith('--angle-step=')||a==='--smooth-turn'||half&&(a==='--turn-half-rows'||a===thresholds[0])||turnKernel&&a==='--turn-kernel'))||new Set(extra).size!==extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--turn-half-rows [--turn-threshold-ms=N] r2 only] [--turn-kernel timed or r2 only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--smooth-turn r2 only] [--turn-half-rows [--turn-threshold-ms=N] r2 only] [--turn-kernel timed or r2 only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
