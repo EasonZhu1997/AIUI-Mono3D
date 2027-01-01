@@ -1,0 +1,81 @@
+<script def>{"navigationBarTitleText":"R2 诊断"}</script>
+<script setup>
+import model from '../../assets/probe.wasm'
+export default {
+  data:{status:'加载中',math:'—',random:'—',fill:'—',turn:'—'},
+  async onReady(){
+    try{
+      const result=await WebAssembly.instantiate(await model.arrayBuffer(),{})
+      if(this.dead)return
+      const w=(result.instance||result).exports
+      w.init()
+      this.jobs=[w.probeMath,w.probeRandom,w.probeFill,()=>w.turn(928,.8,.6,1,0,.95)]
+      this.clock=typeof performance!=='undefined'&&typeof performance.now==='function'?()=>performance.now():()=>Date.now()
+      this.samples=[[],[],[],[]]
+      this.index=0
+      this.queue()
+    }catch(e){this.fail()}
+  },
+  queue(){
+    if(this.dead||this.hidden||!this.jobs||this.timer!=null)return
+    this.timer=setTimeout(()=>this.step(),12)
+  },
+  step(){
+    this.timer=null
+    if(this.dead||this.hidden||!this.jobs)return
+    try{
+      const round=Math.floor(this.index/4),id=(round+this.index)%4,job=this.jobs[id]
+      // Double short batches for coarse clocks. Keep the batch bounded.
+      let n=1,dt=0,check=0
+      for(;;){
+        const start=this.clock()
+        for(let i=0;i<n;i++)check^=job(1234+i)
+        dt=this.clock()-start
+        if(!Number.isFinite(dt)||dt<0)throw Error('clock')
+        if(dt>=8||n===128)break
+        n*=2
+      }
+      if(!dt)throw Error('resolution')
+      this.check=check
+      if(round)this.samples[id].push(dt/n)
+      this.index++
+      if(this.index<32){
+        if(this.index%4===0)this.setData({status:'采样 '+this.index/4+' / 7'})
+        this.queue()
+      }else{
+        const ms=this.samples.map(row=>row.sort((a,b)=>a-b)[3])
+        const label=i=>ms[i].toFixed(3)+' ms    '+(ms[i]/ms[3]).toFixed(3)+'×'
+        this.jobs=null
+        this.setData({status:'7 轮中位数',math:label(0),random:label(1),fill:label(2),turn:label(3)})
+      }
+    }catch(e){this.fail()}
+  },
+  fail(){
+    this.jobs=null
+    if(!this.dead)this.setData({status:'加载或计时失败'})
+  },
+  onShow(){this.hidden=false;this.queue()},
+  onHide(){
+    this.hidden=true
+    if(this.timer!=null)clearTimeout(this.timer)
+    this.timer=null
+  },
+  onUnload(){this.dead=true;this.onHide();this.jobs=null}
+}
+</script>
+<page>
+  <view class="panel">
+    <view class="line title"><text>R2 半行诊断</text><text>{{status}}</text></view>
+    <view class="line"><text>算术循环</text><text>{{math}}</text></view>
+    <view class="line"><text>随机读写</text><text>{{random}}</text></view>
+    <view class="line"><text>内存填充</text><text>{{fill}}</text></view>
+    <view class="line"><text>转向绘制</text><text>{{turn}}</text></view>
+    <text class="note">倍率以单次转向耗时为基准</text>
+  </view>
+</page>
+<style>
+.panel{display:flex;flex-direction:column;padding:14px 20px;color:#52ff72}
+.line{display:flex;flex-direction:row;justify-content:space-between;font-size:21px;line-height:48px}
+.title{font-size:23px;border-bottom:1px solid #279443;margin-bottom:8px}
+.note{font-size:17px;color:#39c75a;margin-top:12px}
+</style>
