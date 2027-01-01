@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {createMeshStage} from 'aiui-mono3d/stage/mesh'
 import {loadMono3D,focalFor,workBytes,pixelBytes} from '../lib/mono3d.js'
 import {transform,product} from '../lib/matrix.js'
+import {transferStage,view} from './raster-transfer-fixtures.mjs'
 
 const kernel=readFileSync(new URL('../assets/mono3d.wasm',import.meta.url))
 const lens=focalFor()
@@ -134,3 +136,52 @@ test('2x after a 1x cache hit clears fully and matches the full-clear path',asyn
   const reference=await run(false),boxed=await run(true)
   assert(reference.equals(boxed))
 })
+
+for(const [scale,tone] of [[1,200],[1,0],[2,200],[2,0]]){
+  test(`mesh prefix restores and box clear match full redraw after camera moves (${scale}x, tone ${tone})`,async t=>{
+    const camera={matrix:transform(0,0,-3),focal:280}
+    const sheet=(y,g)=>({mesh:{indices:new Uint16Array([0,1,2]),
+      vertices:new Float32Array([-.3,y-.2,0,g, .3,y-.2,0,g, 0,y+.2,0,g])}})
+    // The prefix and suffix occupy disjoint rows. Even a zero-tone prefix writes depth.
+    const layers=[sheet(.9,tone),sheet(-.9,120)]
+    async function setup(box,prefix){
+      const renderer=await open(box),ctx=transferStage(false)
+      const stage=createMeshStage(ctx,{renderer,start:4096,end:scratch,scale,camera,layers,
+        batch:true,prefixCache:prefix?{layers:1}:undefined})
+      t.after(()=>stage.dispose())
+      const depthBytes=pixelBytes*scale*scale
+      return {stage,renderer,box,prefix,upload:view(ctx.pixels),rgba:view(renderer.pixels),
+        depth:Buffer.from(renderer.memory.buffer,scratch,depthBytes),
+        intensity:scale===2&&Buffer.from(renderer.memory.buffer,scratch+depthBytes,pixelBytes)}
+    }
+    const full=await setup(false,false)
+    const variants=[await setup(true,false),await setup(false,true),await setup(true,true)]
+    const planes=['upload','rgba','depth']
+    if(scale===2)planes.push('intensity')
+    let i=0
+    // Hold through consecutive hits, move horizontally, then move the suffix offscreen.
+    // End with three successive camera changes so row tracking must resume.
+    for(const [x,y,count] of [[0,0,5],[1.2,0,5],[1.2,-1.5,7],[-1.2,0,1],[0,.5,1],[0,0,1]]){
+      camera.matrix=transform(x,y,-3)
+      for(let j=0;j<count;j++,i++){
+        const frame={elapsedMs:i*25}
+        assert(full.stage.draw(frame))
+        for(const v of variants){
+          assert(v.stage.draw(frame))
+          for(const key of planes){
+            assert(v[key].equals(full[key]),`${key} frame ${i} box=${v.box} prefix=${v.prefix}`)
+          }
+        }
+      }
+    }
+    for(const {stage,renderer,box,prefix} of variants){
+      const hits=prefix?stage.stats().prefix.hits:0
+      if(prefix)assert.equal(hits,8) // 2 + 2 + 4 after three matching frames per hold
+      if(box&&scale===2){
+        assert(renderer.fillBytes>0)
+        assert.equal(renderer.fullClears,1+hits)
+        assert(renderer.litRows())
+      }
+    }
+  })
+}
