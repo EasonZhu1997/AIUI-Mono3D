@@ -12,6 +12,37 @@ function open(bytes){
   return w
 }
 const band=w=>Buffer.from(w.memory.buffer,2540000,192*352*4)
+// Coincident faces from groups 0 and 12 can be visited in opposite
+// orders. Force both masks open in these private, disposable instances.
+function ties(a,b){
+  for(const w of [a,b]){
+    const mem=w.memory.buffer,pose=new Int16Array(mem,w.pose(900),324)
+    pose.fill(0)
+    pose[0]=pose[5]=pose[10]=30000
+    pose[7]=10780
+    new Uint8Array(mem,8208,869*28).fill(0)
+    new Uint8Array(mem,202768,128).fill(0).fill(255,0,125)
+    new Uint8Array(mem,253184,76*128).fill(255)
+    const indices=new Int32Array(mem,220000,3000)
+    indices.fill(153600)
+    for(let i=0;i<6;i++){
+      const [x,y]=[[-.2,0],[.2,0],[0,.3]][i%3]
+      new Float32Array(mem,8208+i*28,6).set([x,y,0,0,0,1])
+      indices[(i<3?0:12*96)+i%3]=153600+16*i
+    }
+  }
+  let first
+  for(const swap of [false,true]){
+    for(const w of [a,b])for(let i=0;i<6;i++)
+      new Uint16Array(w.memory.buffer,8208+i*28+26,1)[0]=(i<3)!==swap?24:220
+    const args=[900,Math.cos(.01),Math.sin(.01),1,0,.95]
+    assert.equal(a.present(...args,false),b.turn(...args))
+    assert(band(a).equals(band(b))&&depth(a).equals(depth(b)),'equal-depth priority')
+    if(first)assert(!first.equals(band(a)),'the earlier group must control the color')
+    first=Buffer.from(band(a))
+  }
+}
+
 export function compareTurn(reference,trial,{compact=false,degrees=1}={}){
   const a=open(reference),b=open(trial)
   const track=w=>Buffer.from(w.memory.buffer,1664000,648*1350)
@@ -45,6 +76,7 @@ export function compareTurn(reference,trial,{compact=false,degrees=1}={}){
   }
   assert(wide>0&&wide<frames)
   assert(before.equals(track(b)))
+  if(!compact)ties(a,b)
   return {frames,wide}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
