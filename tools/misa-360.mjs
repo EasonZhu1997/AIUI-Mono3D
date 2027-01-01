@@ -15,8 +15,6 @@ const trace=direct&&extra.includes('--trace')
 const smooth=extra.includes('--smooth-turn')
 const fullRows=extra.includes('--no-half-rows')
 const half=smooth&&!fullRows
-const shortSpans=extra.includes('--short-spans')
-if(shortSpans&&!smooth)throw RangeError('--short-spans requires --smooth-turn')
 const spanLight=extra.includes('--span-light')
 if(spanLight&&!half)throw RangeError('--span-light requires --smooth-turn with automatic half rows')
 if(fullRows&&!smooth)throw RangeError('--no-half-rows requires --smooth-turn')
@@ -50,10 +48,10 @@ const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
 const accepted=a=>direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||
   timed&&a.startsWith('--angle-step=')||turnKernel&&a==='--turn-kernel'||
-  smooth&&(a==='--smooth-turn'||a==='--no-half-rows'||a==='--short-spans'||a==='--span-light'||a===thresholds[0])
+  smooth&&(a==='--smooth-turn'||a==='--no-half-rows'||a==='--span-light'||a===thresholds[0])
 if(!target?.trim()||!Object.hasOwn(translations,lang)||!extra.every(accepted)||new Set(extra).size!==extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--smooth-turn [--short-spans] [--span-light] [--no-half-rows | --turn-threshold-ms=N] r2 only] [--turn-kernel timed or r2 only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--smooth-turn [--span-light] [--no-half-rows | --turn-threshold-ms=N] r2 only] [--turn-kernel timed or r2 only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
@@ -110,7 +108,7 @@ const variant=direct?(profile==='b'?'b':'r2'):'misa-eye-v3'
 // the full model and every motion, including transitions outside Jog.
 async function fullTurnKernel(){
   const {buildTurn}=await import('../examples/characters/misa-eye-v3/turn-build.mjs')
-  return (await buildTurn('r2',{half,shortSpans,spanLight})).bytes
+  return (await buildTurn('r2',{half,shortSpans:smooth,spanLight})).bytes
 }
 const wasm=turnKernel
   ?await fullTurnKernel()

@@ -7,8 +7,8 @@ import {buildTurn} from '../examples/characters/misa-eye-v3/turn-build.mjs'
 const [out,...extra]=process.argv.slice(2)
 if(!out?.trim()||extra.length)throw Error('node tools/turn-light.mjs NEW_DIRECTORY')
 const list=[]
-for(const options of [{},{shortSpans:true,spanLight:true}]){
-  const {bytes}=await buildTurn('r2',{half:true,...options})
+for(const spanLight of [false,true]){
+  const {bytes}=await buildTurn('r2',{half:true,shortSpans:true,spanLight})
   const w=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports
   w.init()
   assert.equal(w.memory.buffer.byteLength,43*65536)
