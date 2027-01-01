@@ -6,6 +6,8 @@
 
 在 Ink 中用 `createPlaybackCheckpoint` 保存一次性播放位置，在 `createPlayback` 的 `play` 调用中传入 `startMs`。通过 `SceneCamera.setFocused(false)` 处理失焦。需要定位停顿时才启用 `createPlaybackTrace`。见[恢复、时刻追踪和验收方法](PLAYBACK-RECOVERY.md)。
 
+有自己的模型？用[可选的 Hyper3D / GLB 工具](HYPER3D.md)把本地 GLB 转成单绿网格，直接看旋转效果，或从蒙皮动作生成独立 Ink 工程。离线导入无需密钥。
+
 ## 新页面
 
 以下命令使用 `v0.21.0` 的完整源码。单独安装技能只包含技能目录，运行仓库工具前请解压源码包。生成和检查文件无需预装 npm 包、AIX CLI 或浏览器。发布版 `v0.16.1` 没有 `check-page.mjs`、这三个模板、[画质档位](../examples/stage-lab/QUALITY.md)和[独立调试面板](../examples/debug-panel/README.md)。

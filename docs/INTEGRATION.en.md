@@ -6,6 +6,8 @@ Choose who draws the frame. If the page already owns a loop, a background and a 
 
 In Ink, use `createPlaybackCheckpoint` for one-time recovery. Pass `startMs` to `play` on the player returned by `createPlayback`. Call `SceneCamera.setFocused(false)` on blur. Enable `createPlaybackTrace` only for diagnostics. See [recovery, timing and validation (Chinese)](PLAYBACK-RECOVERY.md).
 
+Have a model? The [optional Hyper3D / GLB tool](HYPER3D.en.md) converts local GLBs to green meshes, previews an orbit and bakes skinned clips into standalone Ink projects. Offline import needs no key.
+
 ## New page
 
 Run these commands from the full `v0.21.0` source tree. Installing the skill alone gives you only the skill directory. Extract the source ZIP to use the repository tools. Generating and checking files requires no installed npm package, AIX CLI or browser. The `v0.16.1` release lacks `check-page.mjs`, the three starters, [quality profiles](../examples/stage-lab/QUALITY.md) and the [standalone debug panel](../examples/debug-panel/README.md).

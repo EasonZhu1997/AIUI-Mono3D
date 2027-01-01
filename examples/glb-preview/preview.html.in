@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'">
+<title>Mono3D · GLB preview</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0c100f;color:#edfaf1;margin:0;display:grid;min-height:100vh;place-items:center;font:15px system-ui}
+main{width:min( calc(100vw - 32px),560px);padding:32px 0}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{padding-bottom:15px;font-weight:640;letter-spacing:.04em}
+header span{color:#9baea3;font-weight:440;letter-spacing:0}
+canvas{display:block;background:#000;width:100%;aspect-ratio:480/352;border-radius:8px;outline:1px solid #28352f}
+footer{padding:18px 0}
+button{border:1px solid #3c5649;border-radius:6px;background:#19271f;color:inherit;padding:9px 0;width:78px;cursor:pointer}
+input{flex:1;min-width:32px;accent-color:#57ed88}
+output{font:15px ui-monospace,monospace;color:#80f3a6;min-width:56px;text-align:right}
+small{color:#a3b5aa}
+</style>
+<main>
+<header>Mono3D <span>MODE_LABEL</span></header>
+<canvas id="stage" width="480" height="352" aria-label="Monochrome model"></canvas>
+<footer><button id="play" disabled>Pause</button><input type="range" min="0" max="999" value="0" aria-label="Position"><output></output></footer>
+<small>STATS_LABEL</small>
+</main>
+<script>
+// ENGINE
+function decode(text){
+  const raw=atob(text),bytes=new Uint8Array(raw.length)
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+  return bytes
+}
+async function start(){
+  const scene=await buildScene()
+  const ctx=document.querySelector('canvas').getContext('2d'),image=ctx.createImageData(480,352)
+  const button=document.querySelector('button'),seek=document.querySelector('input'),label=document.querySelector('output')
+  let phase=0,play=!matchMedia('(prefers-reduced-motion: reduce)').matches,previous,raf
+  function draw(){
+    image.data.set(scene.frame(phase))
+    ctx.putImageData(image,0,0)
+    seek.value=Math.floor(phase*1000)
+    label.value=scene.clip?(phase*scene.seconds).toFixed(2)+'s':Math.floor(phase*360)+'°'
+    button.textContent=play?'Pause':'Play'
+  }
+  function tick(){
+    const now=performance.now()
+    if(play&&!document.hidden&&previous!=null){
+      phase=(phase+Math.min(100,Math.max(0,now-previous))/(scene.seconds*1000))%1
+      draw()
+    }
+    previous=now
+    if(play)raf=requestAnimationFrame(tick)
+  }
+  button.disabled=false
+  button.onclick=()=>{
+    cancelAnimationFrame(raf)
+    play=!play
+    previous=null
+    draw()
+    if(play)raf=requestAnimationFrame(tick)
+  }
+  seek.oninput=()=>{cancelAnimationFrame(raf);play=false;phase=seek.value/1000;draw()}
+  document.onvisibilitychange=()=>{previous=null}
+  draw()
+  if(play)raf=requestAnimationFrame(tick)
+}
+start().catch(()=>{document.querySelector('small').textContent='Could not open the bundled asset.'})
+</script>
+</html>

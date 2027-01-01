@@ -1,0 +1,72 @@
+<script def>{"navigationBarTitleText":"Mono3D","schema":{"data":{"type":"object","properties":{}}}}</script>
+<script setup>
+import wx from 'wx'
+// ASSETS
+// ENGINE
+export default {
+  data:{message:'Mono3D…'},
+  onShow(){
+    this.visible=true
+    this.resume()
+  },
+  onReady(){
+    buildScene().then(scene=>{
+      if(this.closed)return
+      const ctx=wx.createCanvasContext('stage')
+      const image=ctx.createImageData(480,352)
+      if(image.data.byteLength!==480*352*4)throw Error('Canvas size')
+      this.paint=phase=>{
+        image.data.set(scene.frame(phase))
+        ctx.putImageData(image,0,0)
+        flush(ctx)
+      }
+      this.duration=scene.seconds*1000
+      this.elapsed=0
+      this.setData({message:''})
+      this.resume()
+    }).catch(()=>{if(!this.closed)this.setData({message:'Load failed'})})
+  },
+  resume(){
+    if(!this.visible||!this.paint||this.raf!=null)return
+    const ticket=this.ticket=(this.ticket||0)+1
+    let previous
+    const next=()=>{
+      if(!this.visible||this.ticket!==ticket)return
+      this.raf=null
+      try{
+        const now=Date.now()
+        if(previous!=null)this.elapsed=(this.elapsed+Math.max(0,now-previous))%this.duration
+        previous=now
+        this.paint(this.elapsed/this.duration)
+        if(this.visible&&this.ticket===ticket)this.raf=requestAnimationFrame(next)
+      }catch{
+        this.paint=null
+        this.setData({message:'Draw failed'})
+      }
+    }
+    next()
+  },
+  onHide(){
+    this.visible=false
+    this.ticket=(this.ticket||0)+1
+    if(this.raf!=null)cancelAnimationFrame(this.raf)
+    this.raf=null
+  },
+  onUnload(){
+    this.onHide()
+    this.closed=true
+    this.paint=null
+  }
+}
+</script>
+<page>
+  <view class="screen">
+    <canvas id="stage" width="480" height="352" class="plane"/>
+    <text class="status">{{message}}</text>
+  </view>
+</page>
+<style>
+.screen{width:480px;height:352px;background-color:#000000;}
+.plane{position:absolute;left:0;top:0;width:480px;height:352px;}
+.status{position:absolute;left:24px;top:16px;font-size:24px;color:#57ff88;}
+</style>
