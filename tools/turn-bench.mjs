@@ -17,7 +17,9 @@ const hz=Number(rate),count=Number(cycles)
 if(!dir||!turnProfiles.includes(profile)||![44,48].includes(hz)||!Number.isInteger(count)||count<1||count>10||extra.length)
   throw Error('node tools/turn-bench.mjs TURN_BUILD_DIRECTORY r2|stock 44|48 [CYCLES]')
 if(!process.threadCpuUsage)throw Error('Requires thread CPU timings')
-const files=[eyeSlice(profile).kernel,readFileSync(join(dir,profile+'-jog.wasm'))]
+const control=process.env.TURN_CONTROL
+const jog=dir=>readFileSync(join(dir,profile+'-jog.wasm'))
+const files=[control?jog(control):eyeSlice(profile).kernel,jog(dir)]
 assert.notEqual(hash(files[0]),hash(files[1]),'Expected a different trial module')
 const modules=files.map(b=>new WebAssembly.Module(b))
 const zoom=hz===44?1.025:.95,samplesPerRound=hz*15,blockSize=8
@@ -37,7 +39,9 @@ emit({profile,hz,zoom,node:process.version,arch:process.arch,cpus:cpus().length,
 function open(module,moving){
   const host=new Clock(),ctx=transferStage(false),w=new WebAssembly.Instance(module).exports
   const row={host,ctx,submits:0,turn:moving?24*Math.PI/180:0}
-  row.player=createEyePlayback(ctx,w,{host,hz,zoom,yaw:Math.PI/2,turn:row.turn,
+  // Only moving, uncached submissions may use the dedicated entry.
+  const exports=moving&&w.turn?{...w,present:w.turn}:w
+  row.player=createEyePlayback(ctx,exports,{host,hz,zoom,yaw:Math.PI/2,turn:row.turn,
     onSubmit(frame,result){
       row.submits++
       row.elapsed=frame.elapsedMs
