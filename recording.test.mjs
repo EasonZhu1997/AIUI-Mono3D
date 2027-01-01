@@ -73,6 +73,61 @@ test('clip unsupported near plane, cap capacity, draw far to near',()=>{
   a.begin();assert.equal(a.draw(c),0);
   assert.equal(tubeOrbit(c)(1),96);
 });
+function tubeColors(options){
+  const tubes=createTubes(16,250,options),c=canvas();
+  return function colors(depths){
+    const colors=[];
+    c.stroke=()=>colors.push(c.strokeStyle);
+    tubes.begin();
+    for(const z of depths){
+      const [a,b]=Array.isArray(z)?z:[z,z];
+      tubes.path([0,0,-a,0,.1,-b],transform(),.1,225);
+    }
+    assert.equal(tubes.draw(c),depths.length);
+    return colors;
+  }
+}
+function green(colors){return colors.map(s=>parseInt(s.slice(3,5),16))}
+test('Canvas defaults to the original far-to-near rank colors, including ties',()=>{
+  for(const options of [undefined,{}, {lightRange:undefined}]){
+    const colors=tubeColors(options);
+    for(const depths of [[4.45],[4.45,4.1],[1.25,1.5,1,1,.5],[10,6,2,1]]){
+      const expected=depths.map((_,i)=>{
+        const g=(225*(.42+.5*(i+1)/depths.length))|0;
+        return '#'+[g>>3,g,g>>2].map(v=>v.toString(16).padStart(2,'0')).join('');
+      });
+      assert.deepEqual(colors(depths),expected);
+    }
+  }
+});
+test('Canvas lightRange uses only midpoint depth at the same light',()=>{
+  const colors=tubeColors({lightRange:[4,4.9]});
+  const [fixed]=colors([4.45]);
+  assert.equal(colors([[4.1,4.8]])[0],fixed);
+  assert.equal(colors([4.45,4.1])[0],fixed);
+  assert.equal(colors([4.45,...Array(10).fill(4.1)])[0],fixed);
+  assert.equal(colors([5,4.45])[1],fixed);
+  assert.equal(colors([5,4.45,4.1])[1],fixed);
+  assert.deepEqual(colors([4.45,4,4.45,5]).slice(1,3),[fixed,fixed]);
+  const values=green(colors([4.45,4.2,4.7,4.9,4,.14,100]));
+  assert.deepEqual(values.slice(0,2),[94,94]);
+  assert.deepEqual(values.slice(-2),[207,207]);
+  assert(values[2]<values[3]&&values[3]<values[4]);
+});
+test('Canvas lightRange preserves contrast at different distances',()=>{
+  for(const z of [1,2,6,10]){
+    const colors=tubeColors({lightRange:[z-.5,z+.5]});
+    const values=green(colors([z,z+.5,z-.25,z-.5,z+.25]));
+    assert.deepEqual(values,[94,112,150,189,207]);
+  }
+});
+test('Canvas rejects invalid lightRange, depth mode ignores it',()=>{
+  for(const lightRange of [null,1,'1,2',{},[],[1],[1,2,3],[-1,2],[2,2],[2,1],['1',2],[1,Infinity],[NaN,2]]){
+    assert.throws(()=>createTubes(16,250,{lightRange}),{name:'RangeError',message:/lightRange/});
+  }
+  const depth={tubes:(...args)=>args};
+  assert.deepEqual(createTubes(16,250,{depth,vertices:300,lightRange:null}),[16,250,300]);
+});
 test('triangles and tubes share a clock, pinned canvas and memory',async()=>{
   const r=await createOrbit(wasm),buffer=r.memory.buffer;
   assert.deepEqual(r.triangles,[6144,1536]);

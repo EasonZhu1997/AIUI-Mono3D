@@ -15,5 +15,6 @@
 ## 線、奥行き、描画間隔
 
 - `examples/tubes.js` の `tubeOrbit(ctx, 24)` が返す関数は画面を消去するので、最初にリングを描きます。`createTubes(capacity)` では `begin()`、`path(xyz, matrix, width, light, closed)`、`draw(ctx, shine)` の順に呼びます。閉じる線も本数に含めます。中点による奥行きの並べ替えは近似です。
+- Canvas では既定で描画順に明るさを決めるため、線分の増減で他の線分の明るさも変わることがあります。リングの例では `createTubes(capacity, focal, {lightRange: [4, 4.9]})` で距離の範囲をメートル単位で固定し、中点の奥行きと `light` だけで各線分の基本色を決めます。
 - `await bindCube(ctx, bytes, 1)` が返す描画関数には秒数と任意の 3 × 4 カメラ行列を渡します。上の例は内部サンプリングが 2 倍でも出力は 480 × 352 です。既存の `Headset` では `start()` 後に安定して `lock()` できるまで待ち、毎回 `view()`、退出時に `stop()` を呼びます。行列が null なら固定視点です。
 - `new FramePacer()` は 40 Hz で開始します。`ready(nowMs)` を通過した更新ごとに `submit(costMs)` を呼びます。アプリの送信、画面表示、録画は区別します。ffprobe がある場合は `node tools/video.mjs local.mp4 4 12` で録画の 4 秒以上 12 秒未満を確認し、同じポーズの重複を別に確認します。

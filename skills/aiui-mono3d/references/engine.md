@@ -28,6 +28,8 @@ function drawScene(seconds) {
 
 `paintRings` 会先清空画布，叠加角色时放在最前。自定义轨迹调用 `createTubes(capacity)`，每帧执行 `begin()`、一次或多次 `path(xyz, matrix, width, light, closed)`、`draw(ctx, shine)`。容量以线段数计，闭环多一段。矩阵为行主序 3 × 4，线宽使用世界单位。线段按中点深度排序，厚表面相交可能穿插。
 
+Canvas 默认按排序名次调光，增减线段可能改变其他线段的亮度。四环用 `createTubes(capacity, focal, {lightRange: [4, 4.9]})` 固定近远范围（米），使每段的亮度只随自身中点深度和 `light` 变化。
+
 ## 实体与转头
 
 精确遮挡使用同一版本的 `assets/mono3d.wasm`、`lib/mono3d.js`、`lib/matrix.js` 和 `examples/cube.js`。AIUI 工程中的示范路径以 `pages/index/index.ink` 为基准。

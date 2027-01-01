@@ -15,5 +15,6 @@ The character ships with the skill. Cube, Gym and Stage use a local checkout. Ke
 ## Lines, depth and timing
 
 - `tubeOrbit(ctx, 24)` from `examples/tubes.js` returns a painter that clears the canvas. Paint the rings first. With `createTubes(capacity)`, use `begin()`, `path(xyz, matrix, width, light, closed)` and `draw(ctx, shine)`. Count the closing segment. Midpoint sorting is approximate.
+- Canvas shades by rank by default, so adding or removing segments can change the brightness of others. The rings use `createTubes(capacity, focal, {lightRange: [4, 4.9]})` to fix the near and far distances in meters. Only midpoint depth and `light` then determine each stroke’s base color.
 - `await bindCube(ctx, bytes, 1)` returns a painter taking seconds and an optional 3 × 4 camera matrix. The sample uses 2× internal sampling and the same 480 × 352 output. For an existing `Headset` call `start()`, wait for a stable `lock()`, then call `view()` per update and `stop()` when leaving. A null view selects the fixed camera.
 - `new FramePacer()` starts at 40 Hz. Pair `ready(nowMs)` with `submit(costMs)` for each accepted update. Separate submission cadence, screen presentation and recording. With ffprobe installed, `node tools/video.mjs local.mp4 4 12` inspects the recording from 4 s up to 12 s. Check for repeated poses separately.
