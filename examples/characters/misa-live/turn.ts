@@ -40,6 +40,26 @@ const depth:i32=280000,rgba:i32=960000
     const row=line*(isDefined(MISA_HALF_ROWS)?960:1920)-0x4a000000
     let at=row+reinterpret<i32>(lo+2097152)
     const limit=row+reinterpret<i32>(hi+2097152)
+    if(isDefined(MISA_SHORT_SPANS)){
+      // lo < hi, both integral. End on the last pixel without a separate
+      // tail loop or advancing either f32 accumulator beyond the span.
+      do{
+        shade(at,z,l)
+        if(at+4==limit)break
+        z+=zstep;l+=lstep
+        shade(at+4,z,l)
+        if(at+8==limit)break
+        z+=zstep;l+=lstep
+        shade(at+8,z,l)
+        if(at+12==limit)break
+        z+=zstep;l+=lstep
+        shade(at+12,z,l)
+        if(at+16==limit)break
+        z+=zstep;l+=lstep
+        at+=16
+      }while(true)
+      continue
+    }
     if(at+4==limit){
       shade(at,z,l)
       continue

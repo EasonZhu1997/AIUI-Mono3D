@@ -9,6 +9,20 @@ import {color,depth,transferStage,view} from './raster-transfer-fixtures.mjs'
 const open=b=>new WebAssembly.Instance(new WebAssembly.Module(b.bytes)).exports
 const base=await buildTurn('r2'),trial=await buildTurn('r2',{half:true})
 
+test('short spans preserve both renderers and the default builds',async()=>{
+  for(const [profile,opts] of [['stock',{}],['r2',{scan:false}],['r2',{mask:false}],['r2',{shortSpans:1}]])
+    await assert.rejects(buildTurn(profile,{shortSpans:true,...opts}),RangeError)
+  for(const half of [false,true]){
+    const ref=half?trial:base
+    assert((await buildTurn('r2',{half,shortSpans:false})).bytes.equals(ref.bytes))
+    const {bytes}=await buildTurn('r2',{half,shortSpans:true})
+    assert(!bytes.equals(ref.bytes))
+    const degrees=process.env.MONO3D_ALL==='1'?1:15
+    compareTurn(base.bytes,bytes,{full:true,degrees})
+    if(half)compareTurn(base.bytes,bytes,{half:true,degrees})
+  }
+})
+
 test('half rows sample exactly the original even lines and preserve wide and cache calls',async t=>{
   for(const [profile,opts] of [['stock',{half:true}],['r2',{half:1}],['r2',{half:true,scan:false}],['r2',{half:true,mask:false}]])
     await assert.rejects(buildTurn(profile,opts),RangeError)

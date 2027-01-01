@@ -60,15 +60,17 @@ function data(bytes,extra){
   throw Error('Missing eye-v3 data section')
 }
 
-export async function buildTurn(profile,{scan=true,mask=profile==='r2',comparisonOnly=false,half=false}={}){
+export async function buildTurn(profile,{scan=true,mask=profile==='r2',comparisonOnly=false,half=false,shortSpans=false}={}){
   if(!(turnProfiles.includes(profile)||profile==='b'&&comparisonOnly===true)||typeof scan!=='boolean'||typeof mask!=='boolean'||
-     typeof half!=='boolean'||half&&(!mask||!scan)||mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
+     typeof half!=='boolean'||typeof shortSpans!=='boolean'||(half||shortSpans)&&(!mask||!scan)||
+     mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
   const [name,pages,full,jog]=input[profile]
   const original=read(name+'.wasm')
   assert.equal(hash(original),full,'Unexpected eye-v3 model or kernel')
   const flags=profile==='stock'?['--use','MISA_DOUBLE_SIDED=1']:['--disable','nontrapping-f2i']
   if(profile==='b')flags.push('--use','MISA_MISS=1')
   if(scan)flags.push('--use','MISA_TURN=1')
+  if(shortSpans)flags.push('--use','MISA_SHORT_SPANS=1')
   let extra
   if(mask){
     const table=read('turn.bin')

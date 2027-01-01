@@ -604,7 +604,7 @@ test('smooth-turn rejects incompatible rates, profiles and threshold combination
   for(const [profile,...flags] of [
     ['timed','--smooth-turn'],['b','--smooth-turn'],['r2-zoom','--smooth-turn'],
     ['r2','--smooth-turn','--turn-hz=24'],['r2','--smooth-turn','--duty-limit=0.8'],
-    ['r2','--no-half-rows'],['r2','--turn-threshold-ms=25'],
+    ['r2','--no-half-rows'],['r2','--turn-threshold-ms=25'],['r2','--short-spans'],
     ['r2','--smooth-turn','--no-half-rows','--turn-threshold-ms=25'],
     ['r2','--smooth-turn','--turn-threshold-ms=0'],['r2','--smooth-turn','--turn-threshold-ms=NaN'],
     ['r2','--smooth-turn','--turn-threshold-ms=27','--turn-threshold-ms=31']

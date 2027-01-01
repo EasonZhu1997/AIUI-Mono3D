@@ -24,6 +24,12 @@ node tools/misa-360.mjs --eye-v3 ../eye-full zh r2 --smooth-turn --no-half-rows
 
 `--turn-threshold-ms` 接受正数，只能在自动半行开启时使用。`--smooth-turn --no-half-rows` 生成的页面和 Wasm 与 `r2 --turn-kernel --turn-hz=30` 逐字节一致。去掉预设和附加参数可恢复普通 r2。可追加 `--trace`，不能同时指定其他转向上限或占空比限制。
 
+### 按像素检查跨度终点
+
+给 `--smooth-turn` 加上 `--short-spans` 可选用另一套全行和半行循环，也可和 `--no-half-rows` 合用。对应构建参数为 `buildTurn('r2',{half:true,shortSpans:true})`。默认关闭。每组仍展开四个像素，写完每个像素就判断是否到达右边界。短跨度不再单独进入尾部循环，深测、插值次序和调色板不变。
+
+使用下文的 `turn-interp.mjs` 对照完整模块。另用 `node tools/turn-compare.mjs REFERENCE.wasm TRIAL.wasm full` 比对全行，末尾改为 `half` 核对半行的上传像素和深度。两个命令都使用全行参考核，分别覆盖 7,312 个姿态。
+
 ### 核与离线验证
 
 `buildTurn('r2',{half:true})` 在普通入口之外增加 `turn`，编译时分别生成全行和半行扫描循环。每帧在入口选择一次，保留 43 页，复用原色深区前 480 × 176 个像素和上传区。全行保持原面顺序和全画幅工作面。窄画布和按深度重排面组在部分本机编译模式下增加了线程 CPU 时间，未纳入预设。

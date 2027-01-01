@@ -43,9 +43,11 @@ function ties(a,b,half){
   }
 }
 
-export function compareTurn(reference,trial,{compact=false,half=false,degrees=1}={}){
-  assert(Number.isInteger(degrees)&&degrees>0&&!(compact&&half))
-  const a=open(reference),b=open(trial)
+export function compareTurn(reference,trial,{compact=false,half=false,full=false,degrees=1}={}){
+  assert(Number.isInteger(degrees)&&degrees>0&&[compact,half,full].filter(Boolean).length<=1)
+  const a=open(reference),w=open(trial)
+  // Also exercise present() on a full-only module or before half rows latch.
+  const b=full?{...w,turn:(...args)=>w.present(...args,false)}:w
   const track=w=>Buffer.from(w.memory.buffer,1664000,648*1350)
   const before=Buffer.from(track(a))
   let frames=0,wide=0
@@ -55,10 +57,11 @@ export function compareTurn(reference,trial,{compact=false,half=false,degrees=1}
     assert.equal(b.turn(...args),p,label)
     if(!p)wide++
     else if(half){
-      const original=band(a),output=band(b)
+      const original=band(a),output=band(b),src=depth(a),dst=depth(b)
       for(let y=0;y<352;y++){
         const pos=(y&~1)*768
         assert.equal(output.compare(original,pos,pos+768,y*768,(y+1)*768),0,'row '+label)
+        if(!(y&1))assert.equal(dst.compare(src,y*1920,(y+1)*1920,y*960,y*960+1920),0,'depth '+label)
       }
     }else assert(band(a).equals(band(b)),'band '+label)
     if(!p||!compact&&!half){
@@ -88,5 +91,7 @@ export function compareTurn(reference,trial,{compact=false,half=false,degrees=1}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const [reference,trial,mode]=process.argv.slice(2)
-  console.log(compareTurn(readFileSync(reference),readFileSync(trial),{compact:mode==='compact',half:mode==='half'}))
+  console.log(compareTurn(readFileSync(reference),readFileSync(trial),{
+    compact:mode==='compact',half:mode==='half',full:mode==='full'
+  }))
 }
