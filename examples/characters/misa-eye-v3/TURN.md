@@ -22,11 +22,25 @@ node tools/misa-360.mjs --eye-v3 ../eye-threshold zh r2 --smooth-turn --turn-thr
 node tools/misa-360.mjs --eye-v3 ../eye-full zh r2 --smooth-turn --no-half-rows
 ```
 
-`--turn-threshold-ms` 接受正数，只能在自动半行开启时使用。`--smooth-turn --no-half-rows` 生成的页面和 Wasm 与 `r2 --turn-kernel --turn-hz=30` 逐字节一致。去掉预设和附加参数可恢复普通 r2。可追加 `--trace`，不能同时指定其他转向上限或占空比限制。
+`--turn-threshold-ms` 接受正数，只能在自动半行开启时使用。`--smooth-turn --no-half-rows` 只编译全行路径。它与 `r2 --turn-kernel --turn-hz=30` 使用相同的页面脚本，Wasm 启用下述精确短跨度。去掉预设和附加参数可恢复普通 r2。可追加 `--trace`，不能同时指定其他转向上限或占空比限制。
+
+### 精确短跨度（流畅转向默认开启）
+
+选择 `--smooth-turn` 后，全行和半行都使用精确短跨度，包括 `--no-half-rows` 的全行模式。普通构建和单独使用 `--turn-kernel` 的构建保持原样。每组仍展开四个像素，写完每个像素就判断是否到达右边界。短跨度不再单独进入尾部循环，深测、插值次序和调色板不变。
+
+对照工具可调用 `buildTurn('r2',{half:true,shortSpans:true})` 复现预设，改为 `shortSpans:false` 可关闭精确短跨度，改为 `half:false` 可只编译全行。使用下文的 `turn-interp.mjs` 对照完整模块。另用 `node tools/turn-compare.mjs REFERENCE.wasm TRIAL.wasm full` 比对全行，末尾改为 `half` 核对半行的上传像素和深度。两个命令都使用全行参考核，分别覆盖 7,312 个姿态。
+
+### 半行亮度近似（默认关闭）
+
+`--smooth-turn --span-light` 在已触发的半行快速扫描里，取两个边交点的中点亮度，一条跨度共用同一颜色。这个独立开关默认关闭，不能和 `--no-half-rows` 合用。**开启后会让脸、头发和衣服出现色块。** 全行、过宽回退、停转和写入缓存的帧仍使用逐像素光照。
+
+用 `node tools/turn-compare.mjs REFERENCE.wasm TRIAL.wasm light` 比对全行参考核的偶数行和候选半行。覆盖与深度必须一致，亮度按上传区覆盖像素的绿色通道（0–255）计算绝对差。在上述 7,312 个姿态中，451 个过宽姿态逐位相同，其余 132,353,454 个覆盖像素的绝对差均值为 3.34，P95 为 12，最大值为 60。
+
+运行 `node tools/turn-light.mjs NEW_DIRECTORY`，打开输出目录中的 `index.html` 查看正面、45°、侧面的同姿态 PNG。每张图从左到右为流畅转向的精确半行、加上 `--span-light` 的半行、放大的亮度差。
 
 ### 核与离线验证
 
-`buildTurn('r2',{half:true})` 在普通入口之外增加 `turn`，编译时分别生成全行和半行扫描循环。每帧在入口选择一次，保留 43 页，复用原色深区前 480 × 176 个像素和上传区。全行保持原面顺序和全画幅工作面。窄画布和按深度重排面组在部分本机编译模式下增加了线程 CPU 时间，未纳入预设。
+启用 `half:true` 会在普通入口之外增加 `turn`，编译时分别生成全行和半行扫描循环。每帧在入口选择一次，保留 43 页，复用原色深区前 480 × 176 个像素和上传区。全行保持原面顺序和全画幅工作面。窄画布和按深度重排面组在部分本机编译模式下增加了线程 CPU 时间，未纳入预设。
 
 本机初版半行绘制的线程 CPU 中位耗时下降 30.86%–33.54%，未达到最初估计的 35%。分开编译两套循环后，用两个倍率和两种编译模式各交错跑 9 轮，半行降幅为 32.91%–35.62%，未触发时全行变化为 0% 至 +0.43%。原核对原核的变化为 −1.17% 至 +1.64%。这些数据来自 Jog 切片与同步模拟画布，不含产品页的检测逻辑，不能推算眼镜表现。
 
@@ -105,6 +119,31 @@ node tools/turn-page.mjs ../stock-44 stock 44 33
 nice -n 15 node --v8-pool-size=1 --wasm-num-compilation-tasks=1 tools/turn-bench.mjs ../turn-wasm r2 48 4
 nice -n 15 node --v8-pool-size=1 --wasm-num-compilation-tasks=1 --liftoff-only tools/turn-bench.mjs ../turn-wasm r2 48 4
 ```
+
+## wasm3 与 V8 离线对照
+
+在仓库根目录运行。需要支持 `process.threadCpuUsage()` 的 Node、Git、带线程 CPU 时钟的本机 C 编译器和上文的构建依赖。首次运行从 GitHub 获取 wasm3 v0.9.0，核对提交 `0cd38327f0c721e75172f4f1eeb55854dc0517af`。源码和本机程序仅缓存在已忽略的 `.gym-local/turn-interp/`，之后可断网复测。只传入可信的完整 R2 模块。
+
+```sh
+mkdir -p .gym-local
+node --input-type=module -e 'import {buildTurn} from "./examples/characters/misa-eye-v3/turn-build.mjs"; import {writeFileSync} from "node:fs"; writeFileSync(".gym-local/half.wasm",(await buildTurn("r2",{half:true,shortSpans:true})).bytes)'
+node tools/turn-interp.mjs present=examples/characters/misa-eye-v3/r2.wasm present=.gym-local/half.wasm turn=.gym-local/half.wasm
+node tools/turn-interp.mjs --jog --ops turn=.gym-local/half.wasm
+```
+
+默认复现历史输入，0.95 倍绕一周，720 个姿态，帧号为 `900 + ((i + 8) * 7) % 300`，跨越 Jog 和下一段动作。加 `--jog` 只取 Jog 的 900–1049 行。每个入口先预热一周，逐帧对比 wasm3 与默认 V8 的返回地址和全部 270,336 B 上传像素。随后各引擎单独计时，每 8 帧轮换各组顺序，默认 3 轮，可用 `--rounds=5` 调整。输出按参数顺序从 0 编号，逐轮和合并统计单次调用的线程 CPU P50、P95（ms）。`--ops` 仅接受一个入口，用单独编译的计数版输出初始化和一周绘制的操作次数。以上均为本机内核对照，无法确定设备运行时或实际帧率。
+
+### 单页计时诊断
+
+```sh
+node tools/turn-probe.mjs NEW_DIRECTORY
+node --test tools/turn-probe.test.mjs
+node --liftoff-only --test tools/turn-probe.test.mjs
+```
+
+独立本地项目使用原半行核，两个优化开关都关闭。三个诊断函数仅在该项目中导出。算术循环和随机读写各做 32,768 次迭代，内存填充执行 32 次，每次 256 KiB。后两项复用深度缓冲区，`turn()` 在深测前清空该区域。转向固定用第 928 行和 0.95 倍，不计画布提交。
+
+页面预热一轮后交错采样七轮。短任务按倍数增加到每批至少 8 ms 或 128 次调用，显示单次耗时的中位数与它相对 `turn()` 的倍率。这里使用经过时间，区别于上文基准的线程 CPU 时间。隐藏后暂停，卸载后释放。各项比例只能作为执行方式的线索，时钟分辨率、内存带宽和调度也会影响结果。
 
 ## 旧版扫描循环的同机短测
 

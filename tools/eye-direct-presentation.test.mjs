@@ -15,6 +15,8 @@ import {MisaTaiChi} from '../examples/characters/misa-taichi/actor.js'
 import {Clock,eyeKernel} from './playback-fixtures.mjs'
 import {color,depth,transferStage,view} from './raster-transfer-fixtures.mjs'
 
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
+
 async function mount(t,profile,{raf=true,trace=false,flags=[]}={}){
   const root=mkdtempSync(join(tmpdir(),'direct-page-')),dir=join(root,'project')
   t.after(()=>rmSync(root,{recursive:true,force:true}))
@@ -44,7 +46,6 @@ test('direct R2 turn kernel preserves every Jog submission and resumes after sto
     const a=await mount(t,'r2',{flags})
     const b=await mount(t,'r2',{flags:[...flags,'--turn-kernel']})
     assert.equal(a.ink,b.ink)
-    const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
     assert.equal(digest(a.wasm),'5bb6049e28b71df0780952058571de844a4c8fd0a31c249c03c6c586c5cef2cb')
     assert.equal(digest(b.wasm),'8520554b673e8065808eb4fc067d9cce5cdc59773b93fa7114af1755bf1abd02')
     const check=()=>{
@@ -537,11 +538,36 @@ test('smooth-turn restores a full frame on pause, stop and resume after hiding',
   assert(!page.turn&&!page.actor.half)
 })
 
-test('smooth-turn with --no-half-rows reproduces the direct full kernel and 30 Hz cap',async t=>{
+test('opt-in span lighting stays out of fixed and paused frames',async t=>{
+  const flags=['--smooth-turn','--span-light']
+  const {page,host,ctx}=await mount(t,'r2',{flags})
+  const ref=new Misa360(eyeKernel()),put=ctx.putImageData
+  ctx.putImageData=(...args)=>{put(...args);host.nowMs+=34}
+  function exact(){
+    return view(ref.frame(page.mode,page.previous-page.start,page.yaw*Math.PI/180,0,.95))
+  }
+  for(let i=0;i<8;i++){
+    if(!host.timer)host.pulse(host.nowMs+40)
+    host.wake()
+    if(i<7)assert(view(ctx.pixels).equals(exact()))
+  }
+  assert(page.actor.half&&!page.actor.used)
+  const expected=exact()
+  for(let i=0;i<352;i+=2)expected.copyWithin((i+1)*1920,i*1920,(i+1)*1920)
+  assert(!view(ctx.pixels).equals(expected))
+  for(let i=3;i<expected.length;i+=4)assert.equal(ctx.pixels[i],expected[i])
+  for(const code of ['KeyP','KeyP','Enter']){
+    page.onKeyUp({code})
+    assert(!page.actor.half)
+    assert(view(ctx.pixels).equals(exact()))
+  }
+})
+
+test('smooth-turn with --no-half-rows uses exact short spans and the same 30 Hz page',async t=>{
   const preset=await mount(t,'r2',{flags:['--smooth-turn','--no-half-rows']})
   const manual=await mount(t,'r2',{flags:['--turn-hz=30','--turn-kernel']})
   assert.equal(preset.ink,manual.ink)
-  assert(preset.wasm.equals(manual.wasm))
+  assert.equal(digest(preset.wasm),'3f079401d713f883c97dc7696f1ad827a756815d86b9057f0594ff6c8e8041cb')
   assert.equal(preset.page.actor.wasm.turn,undefined)
   const {page,host,ctx}=preset
   const put=ctx.putImageData
@@ -559,8 +585,9 @@ test('smooth-turn with --no-half-rows reproduces the direct full kernel and 30 H
   assert(view(ctx.pixels).equals(color(page.actor.wasm)))
 })
 
-test('smooth-turn is exact before sustained slow paints across all eight actions',async t=>{
+test('smooth-turn defaults to exact short spans across all eight actions',async t=>{
   const smooth=await mount(t,'r2',{flags:['--smooth-turn']})
+  assert.equal(digest(smooth.wasm),'5fc5b91c91143d8613e8a505a37f262bd6406c063996c35b7399833ffba6f117')
   const manual=await mount(t,'r2',{flags:['--turn-kernel','--turn-hz=30']})
   assert(Buffer.byteLength(smooth.ink)<131072)
   assert.equal(smooth.page.actor.threshold,26)
@@ -601,10 +628,13 @@ test('smooth-turn accepts a custom threshold and stays within the trace page lim
 test('smooth-turn rejects incompatible rates, profiles and threshold combinations',t=>{
   const root=mkdtempSync(join(tmpdir(),'smooth-turn-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
+  assert.throws(()=>execFileSync(process.execPath,['tools/misa-360.mjs','--eye-v3',
+    join(root,'removed'),'zh','r2','--smooth-turn','--short-spans'],{stdio:'pipe'}),/Error: node tools\/misa-360/)
   for(const [profile,...flags] of [
     ['timed','--smooth-turn'],['b','--smooth-turn'],['r2-zoom','--smooth-turn'],
     ['r2','--smooth-turn','--turn-hz=24'],['r2','--smooth-turn','--duty-limit=0.8'],
     ['r2','--no-half-rows'],['r2','--turn-threshold-ms=25'],
+    ['r2','--span-light'],['r2','--smooth-turn','--no-half-rows','--span-light'],
     ['r2','--smooth-turn','--no-half-rows','--turn-threshold-ms=25'],
     ['r2','--smooth-turn','--turn-threshold-ms=0'],['r2','--smooth-turn','--turn-threshold-ms=NaN'],
     ['r2','--smooth-turn','--turn-threshold-ms=27','--turn-threshold-ms=31']

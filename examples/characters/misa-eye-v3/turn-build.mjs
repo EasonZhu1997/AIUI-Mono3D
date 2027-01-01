@@ -60,15 +60,29 @@ function data(bytes,extra){
   throw Error('Missing eye-v3 data section')
 }
 
-export async function buildTurn(profile,{scan=true,mask=profile==='r2',comparisonOnly=false,half=false}={}){
+export async function buildTurn(profile,options={}){
+  return compileTurn(profile,options,false)
+}
+
+// Only the local diagnostics page needs these extra exports.
+export function buildTurnProbe(){
+  return compileTurn('r2',{half:true},true)
+}
+
+async function compileTurn(profile,{
+  scan=true,mask=profile==='r2',comparisonOnly=false,half=false,shortSpans=false,spanLight=false
+}={},probe){
   if(!(turnProfiles.includes(profile)||profile==='b'&&comparisonOnly===true)||typeof scan!=='boolean'||typeof mask!=='boolean'||
-     typeof half!=='boolean'||half&&(!mask||!scan)||mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
+     typeof half!=='boolean'||typeof shortSpans!=='boolean'||(half||shortSpans)&&(!mask||!scan)||
+     typeof spanLight!=='boolean'||spanLight&&!half||
+     mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
   const [name,pages,full,jog]=input[profile]
   const original=read(name+'.wasm')
   assert.equal(hash(original),full,'Unexpected eye-v3 model or kernel')
   const flags=profile==='stock'?['--use','MISA_DOUBLE_SIDED=1']:['--disable','nontrapping-f2i']
   if(profile==='b')flags.push('--use','MISA_MISS=1')
   if(scan)flags.push('--use','MISA_TURN=1')
+  if(shortSpans)flags.push('--use','MISA_SHORT_SPANS=1')
   let extra
   if(mask){
     const table=read('turn.bin')
@@ -87,7 +101,8 @@ export async function buildTurn(profile,{scan=true,mask=profile==='r2',compariso
     // File-local constants specialize both loops without changing the
     // full-row modules or adding a mode check in the inner scan loop.
     ...(half&&{readFile(name,root){
-      const reduced='const MISA_HALF_ROWS=true\n'
+      const reduced='const MISA_HALF_ROWS=true\n'+(spanLight?'const MISA_SPAN_LIGHT=true\n':'')
+      if(probe&&name==='half.ts')return read('../misa-360/half.ts').toString()+'\n'+read('turn-probe.ts')
       if(name==='half-cpu.ts'){
         const cpu=read('../misa-360/cpu.ts').toString()
         const scan="from '../misa-live/turn'"
