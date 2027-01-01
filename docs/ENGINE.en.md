@@ -138,6 +138,8 @@ The page went into the background during the sustained test. Stable 30 FPS and c
 
 ## Examples and measurements
 
+From the source root, run `npm run setup:tests` and then `node bench.mjs --tubes --phases --jog --json`. Alongside the horse benchmark, this measures four depth-tested rings (96 or 192 segments in total, at 1× and 2×) and reports preparation, clearing, drawing and resolve times. Jog replays a side view, a turn and recovery on a synthetic 48 Hz clock with synchronous memory copies for canvas uploads. These local timings cannot predict headset display rates.
+
 Use fresh output paths for generators. Browser playback, simulated input and the historical RG reports each have different test conditions. Record device, view, recording mode and sampling scale when testing your own scene. Songfeng device performance remains unmeasured.
 
 - The [horse viewer](../demo.html) uses its own [scene](../examples/horse.js). The [lighting lab (Chinese)](../examples/shading-lab/README.md) compares outlines, lines and meshes at one pose. Use [reducePatch](../lib/lod.js) for offline simplification. See the [original benchmark](../reports/horse-benchmark.en.md).

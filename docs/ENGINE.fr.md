@@ -140,6 +140,8 @@ La page est passée en arrière-plan pendant l’essai prolongé. Une cadence st
 
 ## Exemples et mesures
 
+À la racine des sources, exécutez `npm run setup:tests`, puis `node bench.mjs --tubes --phases --jog --json`. En plus du test du cheval, la commande mesure quatre anneaux avec test de profondeur (96 ou 192 segments au total, en 1× et 2×). Elle indique les durées de préparation, d’effacement, de dessin et de composition. Jog simule une vue de profil, une rotation et une reprise à 48 Hz, avec des copies synchrones en mémoire pour le canevas. Ces durées locales ne permettent pas de déduire la cadence d’affichage des lunettes.
+
 Indiquez un chemin de sortie qui n’existe pas encore. Les conditions diffèrent entre la lecture dans un navigateur, les entrées simulées et les essais antérieurs sur RG. Notez l’appareil, le point de vue, le mode d’enregistrement et le facteur d’échantillonnage. Les performances de Songfeng sur les lunettes restent à mesurer.
 
 - La [démo équestre](../demo.html) a son propre [code de scène](../examples/horse.js). Le [laboratoire d’éclairage (en chinois)](../examples/shading-lab/README.md) compare les contours, les lignes et les maillages pour une même pose. Utilisez [reducePatch](../lib/lod.js) pour simplifier la géométrie hors ligne. [Premières mesures](../reports/horse-benchmark.fr.md)

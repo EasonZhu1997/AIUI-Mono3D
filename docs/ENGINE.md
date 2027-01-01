@@ -144,6 +144,8 @@ AIUI 页面通过相对路径导入 wasm 资源，用 `await asset.arrayBuffer()
 
 ## 示例与复测
 
+在仓库根目录运行 `npm run setup:tests`，再运行 `node bench.mjs --tubes --phases --jog --json`。保留原有马匹基准，另测四个深度圆环（共 96 或 192 段，1× 和 2×），列出准备、清屏、绘制和合成的耗时。Jog 按合成的 48 Hz 时钟回放侧视、转向和恢复，使用同步内存复制模拟画布。这些本机耗时无法推算眼镜显示帧率。
+
 运行生成命令前选择新路径。浏览器回放、模拟输入和各份历史 RG 报告有不同的测试条件。评估新场景时，记录设备、视角、录屏状态和采样倍率。历史数据无法预测松风的设备表现。
 
 - [马匹演示](../demo.html)沿用[独立场景](../examples/horse.js)。[光照与深度](../examples/shading-lab/README.md)可以在同一姿态下比较描边、线段与网格。离线减面用 [reducePatch](../lib/lod.js)。
