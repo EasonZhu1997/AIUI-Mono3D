@@ -1,3 +1,4 @@
+// Test recovery and the rate-change limit. The engine has no backoff.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {createPlayback} from '../lib/playback.js'
@@ -43,6 +44,15 @@ function run(hz,busy,releaseAt,hide=false){
 }
 
 for(const hz of [30,40]){
+  test('timer pacing changes rate at most 32 times per blocked minute at '+hz+' Hz',()=>{
+    const {frames}=run(hz,45,Infinity)
+    let changes=0
+    for(let i=1;i<frames.length&&frames[i].at<60000;i++){
+      if(frames[i].hz!==frames[i-1].hz)changes++
+    }
+    assert(changes<=32,changes+' rate changes in one minute')
+  })
+
   test('timer pacing recovers after blocked callbacks at '+hz+' Hz',()=>{
     const releaseAt=30000
     const {frames:control}=run(hz,0,releaseAt)
