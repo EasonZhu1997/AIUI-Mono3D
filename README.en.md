@@ -49,6 +49,8 @@ const draw = tubeOrbit(ctx)
 draw(4.6)
 ```
 
+For long lines, try splitting each into at least 8 segments to reduce midpoint sorting errors. Where thick rods intersect, explicitly pass `{depth: pass, vertices: reserved}` as the third argument to `createTubes` so tubes and meshes [share a depth buffer (Chinese)](examples/shading-lab/README.md).
+
 <a id="using-the-rasterizer-directly"></a>
 
 **Use MoonBit / Wasm for solid objects.** [`loadMono3D`](lib/mono3d.js) loads the software rasterizer, which compares depth at each sample across the 6,144 triangles on the right. Start with the [12-triangle cube](examples/cube.js), then try [sharing depth across meshes and lines (Chinese)](examples/shading-lab/README.md). Both 1× and 2× sampling output 480 × 352 pixels.

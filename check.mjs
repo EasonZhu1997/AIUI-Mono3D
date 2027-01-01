@@ -36,6 +36,33 @@ async function primitives(){
     assert.equal(point(450,166),251);
     m.begin(aa);assert.equal(m.finish(),0);
   }
+
+  // Projection overwrites XYZ. Restore both triangles before each draw.
+  // Their centres are 200 pixels apart, so neither can hide the other.
+  const face=x=>[x-.2,-.2,-2,180, x+.2,-.2,-2,180, x,.2,-2,180];
+  const source=new Float32Array([...face(-.4),...face(.4)]);
+  const front=[0,1,2],back=[0,2,1];
+  for(const scale of [1,2]){
+    function draw(order,solid){
+      new Float32Array(memory.buffer,vertices,source.length).set(source);
+      new Uint16Array(memory.buffer,indices,order.length).set(order);
+      m.begin(scale);
+      m.draw({vertices,indices,count:6,length:order.length,solid},T(),500);
+      return m.finish();
+    }
+    for(const solid of [0,3]){
+      for(const order of [front,back]){
+        const visible=order===front||solid===0;
+        const label=scale+'x winding '+order+' solid='+solid;
+        assert.equal(draw(order,solid)>0,visible,label);
+        assert.equal(point(140,176),visible?180:0,label);
+      }
+    }
+    // solid counts indices. Only the first of these two back faces is closed.
+    draw([...back,3,5,4],3);
+    assert.equal(point(140,176),0,scale+'x closed prefix');
+    assert.equal(point(340,176),180,scale+'x double-sided suffix');
+  }
 }
 await primitives();
 console.log('PASS. Mono3D depth, culling, viewport and samples.');

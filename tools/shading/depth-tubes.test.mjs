@@ -35,6 +35,49 @@ function referenceRod(r){
 }
 
 for(const scale of [1,2]){
+  test('silhouette samples match the full two-sided capsule at '+scale+'x',async()=>{
+    // Camera-space segments from the four rings at frames 94 and 43.
+    // A back face wins at a shared vertex in the first, an edge in the second.
+    const input=scale===1?
+      {from:[.565442145,-.27384454,-4.37129879],to:[.622234285,-.1950953,-4.43508148],width:.066}:
+      {from:[-.405306548,.458763152,-4.16698217],to:[-.504644871,.355965495,-4.11708593],width:.042}
+    const r=await fixture(),ref=await fixture()
+    const both=ref.draw.bind(ref),draw=r.draw.bind(r)
+    ref.draw=(mesh,m,f)=>both({...mesh,length:144*3,solid:0},m,f)
+    r.draw=(mesh,m,f)=>{
+      assert.equal(mesh.solid,144*3)
+      assert(mesh.length>mesh.solid&&mesh.length<2*mesh.solid)
+      draw(mesh,m,f)
+    }
+    for(const target of [r,ref]){
+      target.begin(scale)
+      assert(drawDepthTube(target,{vertices,...input},identity,1110.9))
+    }
+    assert.equal(r.finish(),ref.finish())
+    const a=samples(r),b=samples(ref)
+    assert(b.depth[scale===1?250*480+390:132*960+220]>0)
+    same(r.pixels,ref.pixels)
+    same(a.depth,b.depth)
+    same(a.green,b.green)
+  })
+
+  test('a near-clipped open tube and a zero-length link stay two-sided at '+scale+'x',async()=>{
+    const r=await fixture(),draw=r.draw.bind(r)
+    let calls=0
+    r.draw=(mesh,m,f)=>{
+      assert.equal(mesh.solid,0)
+      calls++
+      draw(mesh,m,f)
+    }
+    for(const [from,to,width] of [[[0,0,.02],[0,0,-.45],.46],[[0,0,-1],[0,0,-1],.05]]){
+      r.begin(scale)
+      assert(drawDepthTube(r,{vertices,from,to,width},identity,256))
+      assert(r.finish()>0)
+      assert(samples(r).depth[scale*(176*480*scale+240)]>0)
+    }
+    assert.equal(calls,2)
+  })
+
   test('tube front, sides and caps match a separate mesh, cutting a line and sheet at '+scale+'x',async()=>{
     const r=await fixture(),ref=await fixture()
     const background=t=>rect(t,100,50,280,236,2.25,29)

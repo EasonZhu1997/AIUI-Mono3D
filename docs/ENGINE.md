@@ -65,6 +65,7 @@ export function start(ctx) {
 把 480 × 352 的 Canvas 2D 上下文传给 `start`，页面隐藏或退出时调用返回的清理函数。上例需要显示回调和单调时钟。宿主有自己的调度器时，直接用现有回调驱动 `ready` 即可。
 
 - `createTubes(capacity, focal)` 预分配线段工作区。每帧先 `begin()`，再调用一次或多次 `path(xyz, matrix, width, light, closed)`，最后 `draw(ctx, shine)`。坐标和线宽使用相同世界单位，矩阵为行主序 3 × 4 刚体变换。跨过 0.14 米近面的段会跳过。中点深度排序适合几十到几百段。
+- Canvas 按中点排序时，可先把每条长线分成 8 段或更多，并按拆分后的总段数设置 `capacity`。粗杆相交时，按[深度模式示例](../examples/shading-lab/README.md)用 `createTubes(capacity, focal, {depth: pass, vertices: reserved})`，在同一次 `pass.renderPose` 中绘制网格并调用圆管队列的 `draw()`。`HybridPlayer` 负责在序列回放与实时三维之间切换，不会自动修正遮挡。
 - `new FramePacer()` 默认依次使用 40、30、20、15、10 Hz。传入 `{rates:[30]}` 可固定档位，传入 `{rates:[60,40,30,20,15,10]}` 可从 60 Hz 起自适应。每次 `ready(nowMs)` 为真后调用一次 `submit(costMs, poseId, warm)`。只在连续运动期间提供姿势编号，静止时省略。动作还没备齐时传 `warm=false`。在 `idleMs(nowMs, limitMs, reserveMs)` 返回的时间内小步准备下一动作。重新进入页面时 `reset()`。录屏开关由宿主控制。
 - `reducePatch(xyz, indices, targetFaces, {locked:[0,3]})` 用于离线处理单一刚体和单一材质的小网格。返回保留顶点的原编号 `sources`、新三角形 `indices` 和每个旧点的归属 `root`。按 `sources` 复制属性。先分开不同骨骼、材质和 UV 接缝，锁定边界、眼角和握点。目标为软约束，按实际三角形数和轮廓验收。该工具不保证大网格拓扑或无自交。
 - 测录屏文件时可选用 `node tools/video.mjs local.mp4 4 12`。需将 ffprobe 加入 PATH。用首个有效视频时间戳为零点，计算左闭右开的秒数区间。工具只读取本机文件。
@@ -142,6 +143,8 @@ AIUI 页面通过相对路径导入 wasm 资源，用 `await asset.arrayBuffer()
 从 0.14.0 之前的版本升级时，一起更新 `assets/mono3d.wasm` 与 `lib/mono3d.js`。JS 接口不变。直接调用 Wasm 的项目需要将 `begin(scratch, scale)` 改为 `begin(scratch, scale, out)`，传入与 `finish` 相同的输出地址。
 
 ## 示例与复测
+
+在仓库根目录运行 `npm run setup:tests`，再运行 `node bench.mjs --tubes --phases --jog --json`。保留原有马匹基准，另测四个深度圆环（共 96 或 192 段，1× 和 2×），列出准备、清屏、绘制和合成的耗时。Jog 按合成的 48 Hz 时钟回放侧视、转向和恢复，使用同步内存复制模拟画布。这些本机耗时无法推算眼镜显示帧率。
 
 运行生成命令前选择新路径。浏览器回放、模拟输入和各份历史 RG 报告有不同的测试条件。评估新场景时，记录设备、视角、录屏状态和采样倍率。历史数据无法预测松风的设备表现。
 

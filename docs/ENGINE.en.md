@@ -65,6 +65,7 @@ export function start(ctx) {
 Pass a 480 × 352 Canvas 2D context to `start`. Call its cleanup function when the page hides or closes. If your host already schedules frames, call `ready` from that loop with a monotonic clock.
 
 - `createTubes(capacity, focal)` allocates storage for line segments. Each frame, call `begin()`, then `path(xyz, matrix, width, light, closed)` for each path and finally `draw(ctx, shine)`. Use world units for width and positions, and a row-major 3 × 4 rigid transform. Segments crossing the 0.14 m near plane are skipped.
+- To reduce midpoint sorting errors on Canvas, try splitting each long line into at least 8 segments and set `capacity` to the new total. For intersecting rods, follow the [depth mode example (Chinese)](../examples/shading-lab/README.md) and use `createTubes(capacity, focal, {depth: pass, vertices: reserved})`. Draw the meshes and call the tube queue’s `draw()` inside the same `pass.renderPose` callback. `HybridPlayer` switches between sequence playback and live 3D. It does not correct occlusion.
 - `new FramePacer()` starts at 40 Hz and can step down to 30, 20, 15 or 10 Hz. Use `{rates:[30]}` for a fixed rate or `{rates:[60,40,30,20,15,10]}` to start at 60 Hz. For each successful `ready(nowMs)`, call `submit(costMs, poseId, warm)` once. Omit the pose ID during holds. Set `warm=false` while preparing motion data. Use `idleMs(nowMs, limitMs, reserveMs)` to budget small preparation tasks. Call `reset()` on re-entry. The host controls recording.
 - `reducePatch(xyz, indices, targetFaces, {locked:[0,3]})` simplifies a small, rigid, single-material mesh offline. Use `sources` to copy original vertex attributes. The other outputs are triangle `indices` and the surviving `root` of each old vertex. Separate bones, materials and UV seams first. Lock important points. Inspect the silhouette and actual triangle count. The target is approximate and self-intersections are possible.
 - With ffprobe on PATH, `node tools/video.mjs local.mp4 4 12` measures local video from second 4 up to, but excluding, second 12. Time starts at the first valid video timestamp.
@@ -136,6 +137,8 @@ The page went into the background during the sustained test. Stable 30 FPS and c
 **Upgrading to v0.14.0**. Update `assets/mono3d.wasm` and `lib/mono3d.js` together. The JS API is unchanged. Direct Wasm callers must use `begin(scratch, scale, out)` with the same output address as `finish`.
 
 ## Examples and measurements
+
+From the source root, run `npm run setup:tests` and then `node bench.mjs --tubes --phases --jog --json`. Alongside the horse benchmark, this measures four depth-tested rings (96 or 192 segments in total, at 1× and 2×) and reports preparation, clearing, drawing and resolve times. Jog replays a side view, a turn and recovery on a synthetic 48 Hz clock with synchronous memory copies for canvas uploads. These local timings cannot predict headset display rates.
 
 Use fresh output paths for generators. Browser playback, simulated input and the historical RG reports each have different test conditions. Record device, view, recording mode and sampling scale when testing your own scene. Songfeng device performance remains unmeasured.
 
