@@ -68,7 +68,6 @@ export async function buildTurn(profile,{scan=true,mask=profile==='r2',compariso
   assert.equal(hash(original),full,'Unexpected eye-v3 model or kernel')
   const flags=profile==='stock'?['--use','MISA_DOUBLE_SIDED=1']:['--disable','nontrapping-f2i']
   if(profile==='b')flags.push('--use','MISA_MISS=1')
-  if(half)flags.push('--use','MISA_HALF=1')
   if(scan)flags.push('--use','MISA_TURN=1')
   let extra
   if(mask){
@@ -85,6 +84,19 @@ export async function buildTurn(profile,{scan=true,mask=profile==='r2',compariso
   const result=await asc.main([half?'half.ts':profile==='stock'?'kernel.ts':'cpu.ts','--baseDir',dir,...flags,
     '--runtime','stub','--initialMemory',String(pages),'--maximumMemory',String(pages),
     '--noAssert','-O3','--outFile','turn.wasm'],{
+    // File-local constants specialize both loops without changing the
+    // full-row modules or adding a mode check in the inner scan loop.
+    ...(half&&{readFile(name,root){
+      const reduced='const MISA_HALF_ROWS=true\n'
+      if(name==='half-cpu.ts'){
+        const cpu=read('../misa-360/cpu.ts').toString()
+        const scan="from '../misa-live/turn'"
+        assert.equal(cpu.split(scan).length,2,'Unexpected R2 scan import')
+        return reduced+cpu.replace(scan,"from './half-scan'")
+      }
+      if(name==='half-scan.ts')return reduced+read('../misa-live/turn.ts').toString()
+      try{return readFileSync(join(root,name),'utf8')}catch{return null}
+    }}),
     writeFile(name,data){assert.equal(name,'turn.wasm');core=Buffer.from(data)}
   })
   if(result.error)throw Error(result.stderr.toString())

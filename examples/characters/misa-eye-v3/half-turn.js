@@ -1,4 +1,4 @@
-// Separate R2 experiment. Measure only completed paints, excluding cadence,
+// Smooth R2 turns. Measure only completed paints, excluding cadence,
 // labels and the host flush. The regular DirectMisa bundle is unchanged.
 import {DirectMisa} from '../misa-360/direct.js'
 import {probeTiming} from '../../../lib/host-capabilities.js'
@@ -6,7 +6,7 @@ import {probeTiming} from '../../../lib/host-capabilities.js'
 export class HalfTurnMisa extends DirectMisa {
   constructor(wasm,threshold=26,now=probeTiming(globalThis,false).now){
     if(!Number.isFinite(threshold)||threshold<=0||typeof wasm.turn!=='function')
-      throw RangeError('Invalid half-row experiment')
+      throw RangeError('Invalid half-row configuration')
     super(wasm)
     this.threshold=threshold
     this.now=now

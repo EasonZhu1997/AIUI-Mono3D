@@ -11,19 +11,26 @@ npm ci --ignore-scripts --prefix examples/characters/misa-live
 node tools/misa-360.mjs --eye-v3 ../eye-smooth zh r2 --smooth-turn
 ```
 
-`--smooth-turn` 等同于 `r2 --turn-kernel --turn-hz=30`。使用完整八动作模型，在直接呈现页上仅限制连续转向的调度频率。绘制变慢时上限仍为 30 Hz，停转后立即按原清晰度重画，固定机位沿用原缓存策略。去掉选项即可恢复普通 r2。可追加 `--trace`。不能与不同的转向上限、占空比限制或半行实验组合。30 Hz 是上限，眼镜上的实际帧率和 CPU 占用尚未验证。
+`--smooth-turn` 使用完整八动作模型和直接呈现。连续转向时的调度上限为 30 Hz。绘制持续变慢时上限仍为 30 Hz，渲染器只计算偶数行，再将每一行复制到下一行。**细线可能断续或变粗。停转或暂停立即恢复全行绘制。** 固定机位沿用原缓存策略，半行画面不入缓存。眼镜上的实际帧率和 CPU 占用尚未验证。
 
-预设保留全画幅工作面、原面顺序和全部扫描行。窄画布和按深度重排面组在部分本机编译模式下增加了线程 CPU 时间。半行实验也未达到 35% 的降幅目标。
+只统计成功的实时绘制和上传，不计调度、读数更新及 flush。最近 5 帧的中位数连续 3 次超过门槛后，从下一帧开始隔行绘制，本次转向内保持该模式。单次尖峰不会触发。默认门槛为 26 ms，介于常态约 16–19 ms 和慢状态约 34 ms 之间，低于 30 Hz 的 33.3 ms 周期。隐藏后重新显示会重新计数。投影过宽或宿主缺少清屏能力时仍画全帧。
 
-### 单独对照半行绘制
+### 调整门槛或保持全行
 
 ```sh
-node tools/misa-360.mjs --eye-v3 ../eye-half zh r2 --turn-half-rows --turn-threshold-ms=26
+node tools/misa-360.mjs --eye-v3 ../eye-threshold zh r2 --smooth-turn --turn-threshold-ms=28
+node tools/misa-360.mjs --eye-v3 ../eye-full zh r2 --smooth-turn --no-half-rows
 ```
 
-该实验同样使用完整转向核和 30 Hz 上限。省略 `--turn-threshold-ms` 时使用 26 ms，位于常态约 16–19 ms 与慢状态约 34 ms 之间，低于 30 Hz 的 33.3 ms 周期。可传正数调整。只统计成功的实时绘制和上传，不计调度、读数更新及 flush。最近 5 帧的中位数连续 3 次超过门槛后，从下一帧起仅计算偶数行并逐行复制补齐，直至停止转向。单次尖峰不会触发。轮廓和细线可能出现台阶。投影越界或宿主缺少清屏能力时仍画全帧。半行画面不会存入缓存。停转或暂停立即重画全帧，重新显示时重新计数。
+`--turn-threshold-ms` 接受正数，只能在自动半行开启时使用。`--smooth-turn --no-half-rows` 生成的页面和 Wasm 与 `r2 --turn-kernel --turn-hz=30` 逐字节一致。去掉预设和附加参数可恢复普通 r2。可追加 `--trace`，不能同时指定其他转向上限或占空比限制。
 
-`buildTurn('r2',{half:true})` 只在实验构建中增加 `turn` 入口。保留 43 页，复用原色深区前 480 × 176 个像素和上传区。用 `npm run setup:tests` 安装测试依赖后可运行 `node --test tools/eye-half-turn.test.mjs tools/eye-direct-presentation.test.mjs`。比较两个构建目录时，在下文的 `tools/turn-bench.mjs` 命令前加 `TURN_CONTROL=../turn-wasm` 指定对照组。若候选含 `turn`，基准只在连续转向段用它测量切换后的成本。
+### 核与离线验证
+
+`buildTurn('r2',{half:true})` 在普通入口之外增加 `turn`，编译时分别生成全行和半行扫描循环。每帧在入口选择一次，保留 43 页，复用原色深区前 480 × 176 个像素和上传区。全行保持原面顺序和全画幅工作面。窄画布和按深度重排面组在部分本机编译模式下增加了线程 CPU 时间，未纳入预设。
+
+本机初版半行绘制的线程 CPU 中位耗时下降 30.86%–33.54%，未达到最初估计的 35%。分开编译两套循环后，用两个倍率和两种编译模式各交错跑 9 轮，半行降幅为 32.91%–35.62%，未触发时全行变化为 0% 至 +0.43%。原核对原核的变化为 −1.17% 至 +1.64%。这些数据来自 Jog 切片与同步模拟画布，不含产品页的检测逻辑，不能推算眼镜表现。
+
+运行 `npm run setup:tests` 后，用 `node --test tools/eye-half-turn.test.mjs tools/eye-direct-presentation.test.mjs` 验证触发、停转和显隐。比较两个构建目录时，在下文的 `tools/turn-bench.mjs` 命令前加 `TURN_CONTROL=../turn-wasm` 指定对照组。候选核有 `turn` 时默认测触发后的连续转向成本，加 `TURN_FULL_ROWS=1` 测未触发的全行路径。用同一原核目录做两臂且加 `TURN_REPEAT=1` 可检查测量波动。
 
 ## 多动作产品页的可选配置
 

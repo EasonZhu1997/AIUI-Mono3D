@@ -8,7 +8,7 @@
 
 [Misa eye-v3](misa-eye-v3/README.md) · Complément facultatif avec 869 sommets, une bague à l’index droit et les poignets nus
 
-La [rotation fluide](misa-eye-v3/TURN.md) est désactivée par défaut. L’affichage direct conserve les huit mouvements et toutes les lignes. La cadence est plafonnée à 30 Hz pendant la rotation. La fréquence d’affichage et la charge CPU sur les lunettes restent à vérifier.
+La [rotation fluide](misa-eye-v3/TURN.md) est désactivée par défaut. Les huit mouvements utilisent l’affichage direct avec une cadence plafonnée à 30 Hz pendant la rotation. Si le rendu reste lent, le moteur dessine une ligne sur deux et la duplique. Les traits fins peuvent paraître discontinus ou plus épais. Le rendu intégral reprend dès que la rotation s’arrête. Ajoutez `--no-half-rows` pour conserver toutes les lignes ou réglez le seuil avec `--turn-threshold-ms=26`. La fréquence d’affichage et la charge CPU sur les lunettes restent à vérifier.
 
 ```sh
 npm ci --ignore-scripts --prefix examples/characters/misa-live

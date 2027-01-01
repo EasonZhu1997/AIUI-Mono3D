@@ -8,7 +8,7 @@
 
 [Misa eye-v3](misa-eye-v3/README.md) · Optional example with 869 vertices, a right index ring and bare wrists
 
-[Smooth turns](misa-eye-v3/TURN.md) are off by default. Direct presentation keeps all eight motions and every scanline, with a 30 Hz scheduling cap during rotation. Frame rate and CPU use on glasses remain unverified.
+[Smooth turns](misa-eye-v3/TURN.md) are off by default. All eight motions use direct presentation with a 30 Hz scheduling cap during rotation. When drawing stays slow, the renderer duplicates alternate rows. Thin lines may break up or look thicker. Full detail returns as soon as rotation stops. Add `--no-half-rows` to keep all rows or set the threshold with `--turn-threshold-ms=26`. Frame rate and CPU use on glasses remain unverified.
 
 ```sh
 npm ci --ignore-scripts --prefix examples/characters/misa-live
