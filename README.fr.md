@@ -54,6 +54,8 @@ const draw = tubeOrbit(ctx)
 draw(4.6)
 ```
 
+Pour limiter les erreurs de tri dues à la profondeur mesurée au milieu de chaque segment, essayez de diviser les traits longs en 8 segments ou plus. Si des tiges épaisses se croisent, passez explicitement `{depth: pass, vertices: reserved}` en troisième argument de `createTubes` pour [partager le tampon de profondeur avec les maillages (en chinois)](examples/shading-lab/README.md).
+
 <a id="utiliser-directement-le-moteur-de-rastérisation"></a>
 
 **Pour les volumes, choisissez MoonBit / Wasm.** [`loadMono3D`](lib/mono3d.js) charge le moteur de rastérisation logicielle. Pour les 6 144 triangles de droite, il compare la profondeur à chaque échantillon. Essayez le [cube à 12 triangles](examples/cube.js), puis le [partage du tampon de profondeur entre maillages et lignes (en chinois)](examples/shading-lab/README.md). En 1× comme en 2×, l’image mesure 480 × 352 pixels.

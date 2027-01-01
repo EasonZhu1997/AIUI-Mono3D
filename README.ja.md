@@ -49,6 +49,8 @@ const draw = tubeOrbit(ctx)
 draw(4.6)
 ```
 
+中点の奥行きによる描画順の誤りを減らすには、長い線分をそれぞれ 8 本以上に分けてみてください。太い棒が交差する場合は、`createTubes` の第 3 引数に `{depth: pass, vertices: reserved}` を明示し、円管とメッシュで[深度バッファを共有します（中国語）](examples/shading-lab/README.md)。
+
 <a id="ラスタライザを直接使う"></a>
 
 **面のある立体には MoonBit / Wasm を使います。** [`loadMono3D`](lib/mono3d.js) で読み込むソフトウェアラスタライザは、右の画像の 6,144 個の三角形を描く際にサンプルごとに奥行きを比較します。[12 個の三角形で作る立方体](examples/cube.js)から始めて、[メッシュと線で深度を共有する例（中国語）](examples/shading-lab/README.md)も試せます。サンプリングが 1× でも 2× でも、出力は 480 × 352 ピクセルです。

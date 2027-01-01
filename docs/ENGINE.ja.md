@@ -67,6 +67,7 @@ export function start(ctx) {
 `start` に 480 × 352 の Canvas 2D コンテキストを渡します。ページを非表示にするときや閉じるときに、戻り値の関数を呼んで描画を止めます。アプリに描画ループがある場合は、そこで単調増加する時刻を `ready` に渡します。
 
 - `createTubes(capacity, focal)` は線分の作業領域を確保します。毎フレーム `begin()` を呼び、軌道ごとに `path(xyz, matrix, width, light, closed)`、最後に `draw(ctx, shine)` を実行します。座標と線幅は同じワールド単位で、行列は行優先の 3 × 4 剛体変換です。距離 0.14 m の近クリップ面をまたぐ線分は描画しません。
+- Canvas で中点の奥行きによる描画順の誤りを減らすには、長い線分をそれぞれ 8 本以上に分け、分割後の総数に合わせて `capacity` を設定します。太い棒が交差する場合は、[深度モードの例（中国語）](../examples/shading-lab/README.md)に沿って `createTubes(capacity, focal, {depth: pass, vertices: reserved})` を使い、同じ `pass.renderPose` の中でメッシュを描き、円管キューの `draw()` を呼びます。`HybridPlayer` は連番画像の再生とリアルタイム 3D を切り替える機能で、前後関係は自動補正しません。
 - `new FramePacer()` は 40 Hz で開始し、負荷に応じて 30、20、15、10 Hz に下げます。`{rates:[30]}` で 30 Hz に固定、`{rates:[60,40,30,20,15,10]}` で 60 Hz から自動調整できます。`ready(nowMs)` が真になるたびに `submit(costMs, poseId, warm)` を 1 回呼びます。静止中は姿勢 ID を省き、準備中は `warm=false` を渡します。`idleMs(nowMs, limitMs, reserveMs)` で得られる空き時間に次の動作を少しずつ準備します。ページに戻ったときは `reset()` を呼びます。録画の開始と停止はホスト側で制御します。
 - `reducePatch(xyz, indices, targetFaces, {locked:[0,3]})` は、単一の剛体とマテリアルで構成される小さなメッシュをオフラインで簡略化します。`sources` を使って頂点属性をコピーしてください。`indices` は新しい三角形のインデックス、`root` は元の頂点の統合先です。ボーン、マテリアル、UV の継ぎ目を先に分け、重要な頂点は固定します。目標面数は目安です。輪郭と自己交差も確認してください。
 - ffprobe に PATH が通っていれば、`node tools/video.mjs local.mp4 4 12` で動画の 4 秒以上 12 秒未満の区間を集計できます。最初の有効な映像タイムスタンプを 0 秒とします。

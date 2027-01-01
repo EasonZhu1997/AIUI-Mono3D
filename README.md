@@ -50,6 +50,8 @@ const draw = tubeOrbit(ctx)
 draw(4.6)
 ```
 
+长线段按中点排序时容易画错前后关系，可以先把每条长线分成 8 段或更多。粗杆真正相交时，请给 `createTubes` 显式传入第三个参数 `{depth: pass, vertices: reserved}`，让圆管和网格[共用深度缓冲](examples/shading-lab/README.md)。
+
 <a id="三角形光栅器"></a>
 <a id="复用核心"></a>
 
