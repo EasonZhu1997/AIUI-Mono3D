@@ -8,7 +8,7 @@
 
 [Misa eye-v3](misa-eye-v3/README.md) · 可选补充，869 顶点、右食指戒圈、双腕无表
 
-[流畅转向](misa-eye-v3/TURN.md)默认关闭。开启后，八个动作都使用直接呈现，连续转向的调度上限为 30 Hz。绘制持续变慢时改为隔行绘制并复制补齐，细线可能断续或变粗。停转立即恢复全行。加 `--no-half-rows` 可保持全行，或用 `--turn-threshold-ms=26` 调整触发门槛。眼镜上的帧率和 CPU 占用尚未验证。
+[流畅转向](misa-eye-v3/TURN.md)默认关闭。开启后，八个动作都使用直接呈现。全行和半行都不额外限帧，CPU 占用可能上升。加 `--turn-hz=30` 可恢复原来的转向上限。持续慢帧时会隔行绘制并复制补齐，细线可能断续或变粗。耗时持续回落后，即使还在转向也会恢复全行。停转或暂停立即恢复。加 `--no-half-rows` 可保持全行，或用 `--turn-threshold-ms=26` 调整进入和恢复门槛。
 
 ```sh
 npm ci --ignore-scripts --prefix examples/characters/misa-live

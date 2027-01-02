@@ -120,7 +120,41 @@ test('half rows sample exactly the original even lines and preserve wide and cac
   t.diagnostic(JSON.stringify(compareTurn(base.bytes,trial.bytes,{half:true,degrees:5})))
 })
 
-test('rolling median latches once per turn, never caches reduced images and restores fixed views',()=>{
+test('turn quality ignores short bursts, recovers in motion and resists oscillation',()=>{
+  // Start every 40 ms or when the preceding paint finishes. Record the decision at paint end,
+  // effective on the next frame. The adjacent test checks actual pixels.
+  function replay(cost,frames=180,threshold=26){
+    const host=new Clock(),ctx={clearRect(){}},changes=[]
+    const actor=new HalfTurnMisa(open(trial),threshold,()=>host.now())
+    let ms
+    actor.paint=()=>{host.nowMs+=ms;return true}
+    for(let i=1;i<=frames;i++){
+      host.nowMs=Math.max(host.nowMs,(i-1)*40)
+      const half=actor.half
+      ms=cost(i,half)
+      actor.paintTurn(ctx,6,0,0,.95,true)
+      if(actor.half!==half)changes.push([i,host.now(),actor.half])
+    }
+    return changes
+  }
+  const enter=[16,634,true]
+  assert.deepEqual(replay(()=>19),[])
+  for(const burst of [[30,36,41,34,32],Array(10).fill(34)])
+    assert.deepEqual(replay(i=>burst[i-41]??19),[])
+  assert.deepEqual(replay(()=>34),[enter])
+  assert.deepEqual(replay(i=>i<=60?34:19),[enter,[88,3499,false]])
+  assert.deepEqual(replay(i=>i%2?25:27),[])
+  assert.deepEqual(replay((i,half)=>half?(i%2?21:23):34),[enter])
+  assert.deepEqual(replay((i,half)=>half?33:34),[enter])
+  // Even an immediate improvement must last through the minimum stay.
+  // A failed return needs fresh evidence or a much later retry.
+  const relapse=[enter,[54,2140,false],[70,2794,true]]
+  assert.deepEqual(replay((i,half)=>half?20:34,822),[...relapse,[821,32820,false]])
+  assert.deepEqual(replay((i,half)=>i>120?19:half?20:34),[...relapse,[148,5899,false]])
+  assert.deepEqual(replay(i=>i<=60?34:23,120,28),[enter,[88,3503,false]])
+})
+
+test('half rows never enter the cache and fixed views restore full detail',()=>{
   const host=new Clock(),ctx=transferStage(false),ref=open(base),w=open(trial)
   ref.init()
   const actor=new HalfTurnMisa(w,26,()=>host.now())
@@ -143,7 +177,7 @@ test('rolling median latches once per turn, never caches reduced images and rest
   }
   for(let round=0;round<3;round++){
     actor.invalidate()
-    for(let i=0;i<7;i++){draw(34);assert.equal(actor.half,i===6)}
+    for(let i=0;i<16;i++){draw(34);assert.equal(actor.half,i===15)}
     for(let i=0;i<10;i++){draw(4,true,i%2);assert(actor.half)}
     for(let i=0;i<7;i++)draw(1,false)
     assert(!actor.half&&actor.recalled&&actor.used>0)
@@ -152,9 +186,9 @@ test('rolling median latches once per turn, never caches reduced images and rest
   assert.throws(()=>new HalfTurnMisa(w,0),RangeError)
   const custom=new HalfTurnMisa(w,36,()=>host.now())
   cost=34
-  for(let i=0;i<10;i++)custom.paintTurn(ctx,0,0,0,.95,true)
+  for(let i=0;i<24;i++)custom.paintTurn(ctx,0,0,0,.95,true)
   assert(!custom.half)
   delete ctx.clearRect
-  for(let i=0;i<10;i++)draw(40)
+  for(let i=0;i<24;i++)draw(40)
   assert(!actor.half)
 })

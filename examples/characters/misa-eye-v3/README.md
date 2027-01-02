@@ -26,7 +26,7 @@ aix pack ../eye-v3-zh -o ../eye-v3-zh.aix
 aix preview ../eye-v3-zh.aix
 ```
 
-直接呈现页可选[流畅转向](TURN.md)。安装 `examples/characters/misa-live` 的构建依赖后，运行 `npm run demo:misa-eye-v3 -- ../eye-smooth zh r2 --smooth-turn`，连续转向上限为 30 Hz。持续慢帧时会隔行绘制，细线可能断续或变粗，停转立即恢复。加 `--no-half-rows` 可保持全行。眼镜上的帧率和 CPU 占用尚未验证。
+直接呈现页可选[流畅转向](TURN.md)。安装 `examples/characters/misa-live` 的构建依赖后，运行 `npm run demo:misa-eye-v3 -- ../eye-smooth zh r2 --smooth-turn`。全行和半行都不额外限帧，CPU 占用可能上升。加 `--turn-hz=30` 可恢复原来的转向上限。持续慢帧时会隔行绘制，细线可能断续或变粗。耗时持续回落后可在转向中恢复全行，停转或暂停立即恢复。加 `--no-half-rows` 可保持全行。
 
 ## 接入已有工程
 
