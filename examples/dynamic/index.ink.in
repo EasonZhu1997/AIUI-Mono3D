@@ -1,4 +1,4 @@
-<script def>{"navigationBarTitleText":"Mono3D"}</script>
+<script def>{"navigationBarTitleText":"Mono3D","schema":{"data":{"type":"object","properties":{}}}}</script>
 <script setup>
 import wx from 'wx'
 import kernel from '../../assets/live.wasm'

@@ -78,7 +78,7 @@ if(process.env.MONO3D_TEST_NATIVE_DIST)test('verify the generated index and reta
       assert.equal(r.uuid,read(r.extracted+'/VERSION').toString())
       assert.equal(r.agent,JSON.parse(read(r.extracted+'/agent.json')).id)
       assert.equal(r.readback.files.some(f=>f.endsWith('.wasm')),false)
-      assert.equal(Object.keys(r.models).length,r.scene==='geometry'?0:r.scene==='gym'?3:1)
+      assert.equal(Object.keys(r.models).length,r.scene==='geometry'?0:1)
       for(const [path,model] of Object.entries(r.models))
         assert.deepEqual(inspectNativeModel(read(r.extracted+'/'+path)),model)
     }

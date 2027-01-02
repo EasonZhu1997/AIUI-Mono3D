@@ -9,6 +9,9 @@ import {checkPage} from '../../../skills/aiui-mono3d/scripts/check-page.mjs'
 import {bundleModules,checkInlinePage,checkOfflineScript,fitInkPage} from '../../bundle.mjs'
 import {wrapSequence,wrapAsset} from '../../sequence-asset.mjs'
 import {createScene} from '../scene.mjs'
+import {importRoute,importedModel} from './native.mjs'
+import {buildInkProject} from '../../ink-project.mjs'
+import {packInkProject} from '../../ink-pack.mjs'
 import {convert} from './mesh.mjs'
 import {check,localPath,Problem} from './common.mjs'
 
@@ -41,6 +44,7 @@ function project(files,report,payload,kernel){
   checkInlinePage(page,html)
   files.set(page,html)
 
+  if(report.ink.renderer==='native')return
   const asset=live?'mesh.wasm':orbit?'orbit.wasm':'motion.wasm'
   const imports=['wx','../../assets/'+asset]
   let declarations="import asset from '../../assets/"+asset+"'"
@@ -94,6 +98,7 @@ export async function build(bytes,out,options){
     throw new Problem('Malformed GLB structure or unsupported scene')
   }
   const {mesh,model,report}=result
+  report.ink=importRoute(bytes,options)
   report.sourceBytes=bytes.length
   report.sourceSha256=sha(bytes)
   report.meshBytes=mesh.length
@@ -144,7 +149,15 @@ export async function build(bytes,out,options){
       throw new Problem('Animation bake failed. Check binding, textures and the 16 MiB sequence limit.')
     }
   }
-  files.set('mesh.json',json(report))
+  const folders=report.motion?['aiui','motion-aiui']:['aiui']
+  const native=report.ink.renderer==='native'
+  const models=new Map()
+  if(native){
+    try{
+      models.set('aiui',importedModel(bytes,report.center))
+      if(report.motion)models.set('motion-aiui',importedModel(bytes,report.center,options.clip))
+    }catch{throw new Problem('Unsupported Ink model. Use --renderer wasm to preserve the original projection.')}
+  }
   mkdirSync(out,{mode:0o700})
   for(const [file,data] of files){
     const path=join(out,file)
@@ -152,5 +165,16 @@ export async function build(bytes,out,options){
     writeFileSync(path,data,{flag:'wx'})
     if(/\.(ink|html)$/.test(file))check(checkPage(path,'stage').scale===1,'Unexpected canvas size')
   }
+  for(const folder of folders){
+    const project=join(out,folder)
+    let engine='>=0.20.0'
+    if(native){
+      const built=await buildInkProject(project,{scene:'model',glb:models.get(folder),
+        strictGreen:true,renderer:'native',ink:options.ink??'0.22.0'})
+      engine=built.engine
+    }
+    if(options.pack)(report.packages??={})[folder]=packInkProject(project,engine)
+  }
+  writeFileSync(join(out,'mesh.json'),json(report),{flag:'wx'})
   return report
 }

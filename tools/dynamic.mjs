@@ -9,7 +9,9 @@ import {motions} from '../examples/characters/misa-4062/render.mjs'
 
 const replay=process.argv[2]==='--trajectory'
 const spatial=replay||process.argv[2]==='--spatial'
-const [dir,lang,...extra]=process.argv.slice(spatial?3:2),langs=['zh','en','ja','fr']
+const demoArgs=process.argv.slice(spatial?3:2)
+if(await (await import('./demo-route.mjs')).routeDemo(replay?'trajectory':spatial?'spatial':'dynamic',demoArgs))process.exit(0)
+const [dir,lang,...extra]=demoArgs,langs=['zh','en','ja','fr']
 if(!dir?.trim()||extra.length||(lang!==undefined&&!langs.includes(lang)))
   throw Error('node tools/dynamic.mjs [--spatial|--trajectory] <new directory> [zh|en|ja|fr]')
 const dest=resolve(dir)

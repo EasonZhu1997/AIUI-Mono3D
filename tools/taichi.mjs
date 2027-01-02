@@ -7,8 +7,10 @@ const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const source=f=>read(f).toString().replaceAll('\r\n','\n')
 const {version}=JSON.parse(read('package.json'))
 const labels=JSON.parse(read(base+'ui.json'))
-const html=process.argv[2]==='--html'
-const [target,locale,...extra]=process.argv.slice(html?3:2)
+const demoArgs=process.argv.slice(2)
+if(demoArgs[0]!=='--html'&&await (await import('./demo-route.mjs')).routeDemo('taichi',demoArgs))process.exit(0)
+const html=demoArgs[0]==='--html'
+const [target,locale,...extra]=demoArgs.slice(html?1:0)
 const lang=locale??'zh'
 if(!target?.trim()||!Object.hasOwn(labels,lang)||extra.length)
   throw Error('node tools/taichi.mjs [--html] <new path> [zh|en|ja|fr]')

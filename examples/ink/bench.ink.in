@@ -31,7 +31,8 @@ export default {
   },
   change(playing,clip=this.data.clip){
     const reset=clip!==this.data.clip
-    this.setData({clip,playing,hint:playing?ui.pause:ui.play})
+    this.intent=playing
+    this.setData({clip,playing:!!this.visible&&playing,hint:playing?ui.pause:ui.play})
     if(reset){
       this.origin=this.elapsed
       this.actor.invalidate()
@@ -40,15 +41,27 @@ export default {
     this.loop.setPaused(!playing)
     console.log('MONO '+JSON.stringify(['state',clip,playing,performance.now(),reset?'select':'playback']))
   },
-  onShow(){if(!this.dead){this.visible=true;this.loop?.show()}},
-  onHide(){this.visible=false;this.loop?.hide()},
+  onShow(){
+    if(this.dead||this.visible)return
+    this.visible=true
+    if(this.loop){
+      this.setData({playing:this.intent})
+      this.loop.show()
+    }
+  },
+  onHide(){
+    if(this.dead||!this.visible)return
+    this.visible=false
+    this.loop?.hide()
+    if(this.data.playing)this.setData({playing:false})
+  },
   release(){
     this.loop?.dispose()
     this.actor?.dispose()
     this.actor=this.loop=null
   },
   fail(){this.release();if(!this.dead)this.setData({playing:false,hint:ui.error})},
-  onUnload(){this.dead=true;this.release()},
+  onUnload(){this.dead=true;this.visible=false;this.release()},
   onKeyUp(event){
     if(!this.visible||!this.loop||event.repeat)return
     if(event.code==='Enter')this.change(!this.data.playing)

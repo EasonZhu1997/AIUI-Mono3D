@@ -274,3 +274,29 @@ test('zeroed skin weights and non-increasing animation keys fail before Three ca
   const time=corrupt((d,view)=>view(d.animations[0].samplers[0].input).writeFloatLE(0,4))
   await assert.rejects(convert(time,settings),/increasing/)
 })
+
+test('offline Ink import keeps orbit and selected skin in isolated GLBs, with no source names',async t=>{
+  const dir=temp(t),file=join(dir,'input.glb'),out=join(dir,'result')
+  writeFileSync(file,edit(doc=>{
+    for(const m of doc.materials)m.alphaMode='OPAQUE'
+    doc.animations[0].name='private-binding'
+  },readFileSync(honey)))
+  const report=await run(['import',file,out,'--preset','character','--clip','0','--renderer','auto'])
+  assert.equal(report.ink.renderer,'native')
+  for(const [folder,clip] of [['aiui','Orbit'],['motion-aiui','Clip0']]){
+    const root=join(out,folder)
+    const data=read(root,'assets/actor.glb')
+    const doc=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)))
+    assert.deepEqual(doc.animations.map(a=>a.name),[clip])
+    assert.equal(doc.skins.length,1)
+    assert(!data.includes('private-binding'))
+    assert.doesNotMatch(read(root,'pages/index/index.ink').toString(),/\.wasm|private-binding/)
+  }
+  assert(!JSON.stringify(report).includes('private-binding'))
+  const blocked=join(dir,'blocked')
+  await assert.rejects(run(['import',honey,blocked,'--preset','character','--rest','--renderer','native']),/material/)
+  assert(!existsSync(blocked))
+  const fallback=await run(['import',honey,blocked,'--preset','character','--rest','--renderer','auto'])
+  assert.equal(fallback.ink.reason,'material')
+  assert(existsSync(join(blocked,'aiui/assets/orbit.wasm')))
+})

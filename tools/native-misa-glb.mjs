@@ -9,6 +9,8 @@ import * as eye from '../examples/characters/misa-eye-v3/model.mjs'
 import * as silk from '../examples/characters/misa-taichi/source.mjs'
 import {gymAssets} from '../examples/characters/misa-gym/source.mjs'
 
+const wardrobe=['original','songfeng','boxing']
+
 // Same compact joint order and hierarchy as Misa 360, including both thumbs.
 const names=['Eye.R','Eye.L','Head','Index.R','Middle.R','Ring.R','Little.R','Palm.R','Forearm.R','UpperArm.R',
   'Index.L','Middle.L','Ring.L','Little.L','Palm.L','Forearm.L','UpperArm.L','Thumb.R','Spine',
@@ -71,7 +73,7 @@ function source(scene,model,actions,local){
       base+=count
     }
   }else{
-    mesh=silk
+    mesh=model==='all'?{}:silk
     let frames
     // A Gym project can ship three independent outfits with the same
     // choreography. Budget more keys for the standalone Tai Chi project.
@@ -87,7 +89,8 @@ function source(scene,model,actions,local){
       // The existing Gym source supplies the verified outfit and raw pose
       // chunks. Use its packer hook to avoid building a second renderer.
       const {meta,pack}=gymAssets(local,1,(id,groups)=>{
-        if(id===model)mesh=inspectCharacter(groups)
+        if(model==='all'&&wardrobe.includes(id))mesh[id]=inspectCharacter(groups)
+        else if(id===model)mesh=inspectCharacter(groups)
         return {descriptor:{id},bytes:Buffer.alloc(0)}
       })
       for(const {id,frames:count,fps} of meta.tracks.slice(1)){
@@ -256,24 +259,68 @@ function animation(doc,add,track,rope,loop){
   return anim
 }
 
+// Each outfit has its own rig under a visibility node. The animation
+// accessor cache, neutral pose, Turn and rope are shared. A single mounted
+// src avoids asynchronous resource swaps when crossing outfit boundaries.
+function combineOutfits(doc,add,meshes,initial,parent){
+  const root=doc.nodes[parent]
+  const offsets=[0],switches=[]
+  for(const [index,name] of wardrobe.entries()){
+    if(index){
+      const part={}
+      skin(part,add,meshes[name],initial)
+      const offset=doc.nodes.length
+      offsets.push(offset)
+      const [node,...bones]=part.nodes,rig=part.skins[0]
+      node.mesh=doc.meshes.push(part.meshes[0])-1
+      node.skin=doc.skins.push({...rig,skeleton:rig.skeleton+offset,joints:rig.joints.map(j=>j+offset)})-1
+      for(const b of bones){
+        b.name=name+'_'+b.name
+        if(b.children)b.children=b.children.map(j=>j+offset)
+      }
+      doc.nodes.push({...node,name},...bones)
+      doc.scenes[0].nodes.push(offset)
+    }
+    const visible=index?0:1
+    switches.push(doc.nodes.push({name:name+'Group',children:[doc.skins[index].skeleton],
+      scale:[visible,visible,visible]})-1)
+  }
+  root.children.splice(0,1,...switches)
+  doc.animations=wardrobe.flatMap((name,index)=>doc.animations.map(anim=>{
+    const a={...anim,name:name+'_'+anim.name,samplers:anim.samplers.slice(),
+      channels:anim.channels.map(({sampler,target})=>({sampler,target:target.node<parent?
+        {...target,node:target.node+offsets[index]}:target}))}
+    for(const [i,node] of switches.entries()){
+      const v=i===index?[1,1,1]:[0,0,0]
+      channel(a,add,node,'scale',[v,v],a.extras.fps/a.extras.frames,{step:true})
+    }
+    return a
+  }))
+}
+
 export function buildNativeMisaGlb(options={}){
   const {scene='eye',model=scene==='taichi'?'songfeng':'original',actions,bench=false,
-    turn=scene==='gym',loop=true,local,light='original'}=options
+    turn=scene==='gym',loop=true,local}=options
   if(actions!==undefined&&(!Array.isArray(actions)||!actions.length||new Set(actions).size!==actions.length))
     throw RangeError('Invalid Misa actions')
-  if(!['eye','360','gym','taichi'].includes(scene)||!['original','songfeng','boxing'].includes(model)||
-    typeof light!=='string'||[bench,turn,loop].some(v=>typeof v!=='boolean')||
+  if(!['eye','360','gym','taichi'].includes(scene)||!(scene==='gym'?[...wardrobe,'all']:scene==='taichi'?['songfeng']:['original']).includes(model)||
+    (options.light!==undefined&&options.light!=='original')||[bench,turn,loop].some(v=>typeof v!=='boolean')||
     (bench&&(scene!=='eye'||actions!==undefined||turn))||(local&&scene!=='gym'))
     throw RangeError('Invalid Misa options')
   const {mesh,tracks}=source(scene,model,bench?['Jog']:actions,local)
   const asset={version:'2.0',generator:'AIUI Mono3D'}
-  if(model==='songfeng'||tracks.some(t=>t.smooth))asset.copyright='Songfeng V3 and T24 motion, Mono3D demo use. See misa-taichi/ASSETS.md.'
+  if(model==='all'||model==='songfeng'||tracks.some(t=>t.smooth))asset.copyright='Songfeng V3 and T24 motion, Mono3D demo use. See misa-taichi/ASSETS.md.'
   const doc={asset,scene:0,accessors:[],bufferViews:[],animations:[],
     materials:[{name:'Rokid Green',doubleSided:true,pbrMetallicRoughness:{roughnessFactor:.82,metallicFactor:0}}]}
   const {add,finish}=writer(doc)
-  skin(doc,add,mesh,tracks[0].sample(0))
+  const initial=tracks[0].sample(0)
+  skin(doc,add,model==='all'?mesh.original:mesh,initial)
   const parent=doc.nodes.push({name:'Turn',children:[doc.skins[0].skeleton],rotation:yaw(bench?90:0)})-1
   doc.scenes=[{nodes:[0,parent]}]
+  if(options.still){
+    if(scene!=='eye'||turn||bench||actions?.length!==1)throw RangeError('Specify one Eye pose for a still')
+    return {glb:finish(),clips:[]}
+  }
   const rope=tracks.some(t=>t.id==='rope')?cordMesh(doc,add,parent):undefined
   const fixed=tracks.map(track=>animation(doc,add,track,rope,loop))
   // Leave headroom for the jump and explicitly restore unit scale on a
@@ -305,6 +352,7 @@ export function buildNativeMisaGlb(options={}){
     const q=doc.nodes[parent].rotation
     channel(anim,add,parent,'rotation',[q,q],anim.extras.fps/anim.extras.frames)
   }
+  if(model==='all')combineOutfits(doc,add,mesh,initial,parent)
   const clips=doc.animations.map(a=>a.name)
   // A named alias lets the Page replay a completed form without a timer,
   // a seek API or a new model. All samplers refer to the existing accessors.

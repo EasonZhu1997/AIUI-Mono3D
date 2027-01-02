@@ -8,9 +8,11 @@ import { bakeRows } from '../lib/rows.js'
 import { actor, width, height, greens } from '../examples/motion/space.js'
 import { misa } from '../examples/characters/misa-4062/render.mjs'
 
+const demoArgs=process.argv.slice(2)
+if(await (await import('./demo-route.mjs')).routeDemo('motion',demoArgs))process.exit(0)
 const read=path=>readFile(new URL('../'+path,import.meta.url))
 const source=async path=>(await read(path)).toString('utf8').replaceAll('\r\n','\n')
-const {values,positionals}=parseArgs({options:{space:{type:'boolean'}},allowPositionals:true})
+const {values,positionals}=parseArgs({args:demoArgs,options:{space:{type:'boolean'}},allowPositionals:true})
 if(positionals.length!==1||!positionals[0].trim())throw Error('node tools/motion.mjs <new-directory> [--space]')
 const dest=resolve(positionals[0])
 const license=await source('LICENSE')
@@ -76,7 +78,10 @@ for(const lang of ['zh','en','ja','fr']){
   await mkdir(join(folder,'assets'))
   const put=(p,d)=>writeFile(join(folder,p),d)
   const name='Mono3D '+scene.name+' '+lang.toUpperCase()
-  await put('agent.json',JSON.stringify({id:'develop.rokid.agent.'+randomUUID(),name,version:'0.1.0'}))
+  const id=randomUUID()
+  await mkdir(join(folder,'.aix'))
+  await put('.aix/agent-id',id+'\n')
+  await put('agent.json',JSON.stringify({id:'develop.rokid.agent.'+id,name,version:'0.1.0'}))
   await put('app.json',JSON.stringify({pages:['pages/index/index'],agentName:name,nativeVersion:'0.1.0',engine:'>=0.20.0'}))
   await put('pages/index/index.ink',ink.replace("'LANGUAGE'","'"+lang+"'"))
   await put('LICENSE',license)

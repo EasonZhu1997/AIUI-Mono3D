@@ -46,3 +46,22 @@ export function createProjects(root,lang='zh'){
   }
   gymProject(join(root,'gym'),lang)
 }
+
+// Keep the original Canvas drawing, head-controlled cube and checkpoint
+// player in createProjects. These three are independent 0.22 examples.
+export async function createInkStarters(root,lang='zh',target={}){
+  const {targetRenderer}=await import('./ink-target.mjs')
+  const decision=targetRenderer({...target,scene:'model'})
+  if(decision.renderer==='wasm'){
+    createProjects(root,lang)
+    return decision
+  }
+  const {buildInkProject}=await import('./ink-project.mjs')
+  mkdirSync(root)
+  for(const [kind,options] of Object.entries({
+    static:{scene:'eye',actions:['Jog'],still:true},
+    cube:{scene:'geometry',shape:{type:'box',width:.48,height:.48,depth:.48,tilt:-22,yaw:35}},
+    gym:{scene:'gym'}
+  }))await buildInkProject(join(root,kind),{...options,lang,ink:target.ink??'0.22.0',renderer:'native'})
+  return decision
+}

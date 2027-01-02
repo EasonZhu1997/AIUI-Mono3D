@@ -1,0 +1,7 @@
+{
+  "layers": [{"id":"runner", "asset":"original", "clip":"jog"}],
+  "triggers": [
+    {"key":"ArrowDown", "layer":"runner", "clip":"jogTurn"},
+    {"key":"ArrowUp", "layer":"runner", "clip":"jog"}
+  ]
+}
