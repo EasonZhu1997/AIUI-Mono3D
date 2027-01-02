@@ -29,7 +29,8 @@ function save(target,files){
 }
 
 function project(target,options,page,assets,selection,report={}){
-  const {scene,lang,local}=options
+  const {scene,lang}=options
+  const local=!!(options.local||options.glb)
   const id=randomUUID(),version=JSON.parse(source('package.json')).version
   const name='Mono3D '+scene+' '+lang.toUpperCase()+(local?' Local':'')
   const engine=selection.renderer==='native'||options.ink.includes('-rc.')?'>='+inkModelMinimum:'>=0.20.0'
@@ -46,7 +47,7 @@ function project(target,options,page,assets,selection,report={}){
   const script=files[output].match(/<script setup>([\s\S]*?)<\/script>/)[1]
   checkOfflineScript(script,scene,'module',selection.renderer==='native'?[]:['wx','../../assets/misa360.wasm'])
   save(target,files)
-  return {scene,engine,...selection,...report,assets:Object.fromEntries(Object.entries(assets)
+  return {scene,engine,local,...selection,...report,assets:Object.fromEntries(Object.entries(assets)
     .map(([name,b])=>[name,{bytes:b.length,sha256:hash(b)}]))}
 }
 
@@ -82,9 +83,9 @@ function bench(target,options,selection){
 
 function compatibility(target,options,selection){
   const {scene,lang,light,local,spatial,actions,model,paused}=options
-  if(options.bench)return bench(target,options,selection)
-  if(spatial||actions||model||paused||options.strictGreen===true)
+  if(spatial||actions||model||options.orbit||(!options.bench&&paused)||options.strictGreen===true)
     throw Error('No matching compatibility project for these options')
+  if(options.bench)return bench(target,options,selection)
   const lights=light==='original'?[]:['--light='+light]
   const builder={
     eye:['misa-360','--eye-v3',target,lang,'r2',...lights],
@@ -142,7 +143,10 @@ async function nativeProject(target,options,selection){
         items.push({src:'/'+file,clip,label})
       }
     }
-    markup='<model class="actor" src="{{src}}" width="448" height="294" stagemode="orbit" '+
+    // Orbit changes the initial camera on Ink Web. Keep calibrated views
+    // and preset turns free of the host's interactive orbit transform.
+    markup='<model class="actor" src="{{src}}" width="448" height="294" '+
+      (options.orbit?'stagemode="orbit" ':'')+
       (animated?'animation-name="{{clip}}" autoplay="{{playing}}" loop':'')+
       '><text class="alt">{{alt}}</text></model>'
   }
@@ -169,18 +173,27 @@ export async function buildInkProject(directory,input={}){
   if(typeof directory!=='string'||!directory.trim())throw Error('Expected a new Ink project directory')
   const target=resolve(directory)
   const options={scene:'eye',lang:'zh',ink:'0.22.0',light:'original',paused:false,bench:false,...input}
+  if(options.forms){
+    if(options.scene!=='taichi'||options.actions)throw RangeError('Use forms only with the full Tai Chi catalog')
+    options.actions=Array.from({length:24},(_,i)=>'q'+String(i+1).padStart(2,'0'))
+  }
   const {scene,lang,ink,light,model,actions,local,bench,renderer,requirements,available}=options
   if(!Object.hasOwn(labels,lang)||!['eye','360','gym','taichi','geometry','dynamic','model'].includes(scene))
     throw RangeError('Unknown Ink scene or language')
   if((!!options.glb)!==(scene==='model')||local&&scene!=='gym'||model&&(scene!=='gym'||!outfits.includes(model))||
-      actions&&scene==='geometry'||bench&&(scene!=='eye'||actions||light!=='original'))
+      actions&&['geometry','model','dynamic'].includes(scene)||bench&&(scene!=='eye'||actions||light!=='original'))
     throw RangeError('Incompatible Ink project options')
   if(typeof ink!=='string'||!/^\d+\.\d+\.\d+$/.test(ink)&&
       !(/^0\.22\.0-rc\.\d{14}$/.test(ink)&&ink>=inkModelMinimum))
     throw RangeError('Unsupported Ink host target')
   if(ink.startsWith('0.')&&Number(ink.split('.')[1])<20)throw RangeError('Ink 0.20 or later required')
   const mode=misaLight(light)
-  const exact=!!(mode&(255|2048))||mode&&options.exactLight
+  const requested=Object.keys(requirements??{}).filter(k=>requirements[k])
+  const unsupported=requested.find(k=>!['exactLighting','orbit'].includes(k))
+  if(unsupported)throw Error(unsupported+' requires a custom compatibility player, not a standalone project')
+  options.orbit=!!(options.orbit||requirements?.orbit)
+  if(bench&&options.orbit)throw Error('Orbit changes the benchmark camera')
+  const exact=!!(mode&(255|2048))||options.exactLight
   const selection=selectInkRenderer({scene,renderer,ink,available,compatible:!['model','geometry'].includes(scene),
     requirements:{...requirements,exactLighting:!!exact||!!requirements?.exactLighting}})
   if(selection.renderer==='unavailable')throw Error('Ink renderer unavailable: '+selection.reason)
