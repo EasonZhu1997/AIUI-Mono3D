@@ -18,7 +18,9 @@ export class HalfTurnMisa extends DirectMisa {
   invalidate(){
     super.invalidate()
     this.half=false
-    this.slow=0
+    this.votes=0
+    this.retryLimit=null
+    this.switched=null
     this.costs=[]
   }
   paintTurn(ctx,index,seconds,yaw,zoom,moving){
@@ -27,22 +29,45 @@ export class HalfTurnMisa extends DirectMisa {
       this.invalidate()
       this.liveOnly=live
     }
-    if(!live||this.half)return this.paint(ctx,index,seconds,yaw,0,zoom)
+    if(!live)return this.paint(ctx,index,seconds,yaw,0,zoom)
     const start=this.now()
     const painted=this.paint(ctx,index,seconds,yaw,0,zoom)
     if(!painted)return painted
-    const cost=this.now()-start
-    if(!Number.isFinite(cost)||cost<0){
-      this.slow=this.costs.length=0
+    const end=this.now(),cost=end-start
+    const samples=this.costs
+    if(!Number.isFinite(cost)||cost<0||this.switched!==null&&start<this.switched){
+      this.votes=samples.length=0
+      this.switched=null
       return painted
     }
-    const samples=this.costs
+    if(this.half&&this.switched===null)this.switched=start
+    // Count sustained evidence, not the magnitude of occasional stalls.
+    // Leave a 4 ms dead band (narrower for very small custom thresholds).
+    const size=this.half?32:16
+    const fast=this.threshold-Math.min(4,this.threshold/4)
     samples.push(cost)
-    if(samples.length===5){
-      const median=samples.slice().sort((a,b)=>a-b)[2]
-      samples.shift()
-      this.slow=median>this.threshold?this.slow+1:0
-      if(this.slow===3)this.half=true
+    this.votes+=this.half?cost<fast:cost>this.threshold
+    if(samples.length>size){
+      const old=samples.shift()
+      this.votes-=this.half?old<fast:old>this.threshold
+    }
+    if(samples.length===size&&this.votes>=size*7/8){
+      const age=this.switched===null?Infinity:end-this.switched
+      if(this.half){
+        if(age<1500)return painted
+        // If full rows failed immediately, the same cheap half rows are
+        // weak evidence. Require a further improvement or a sparse retry.
+        if(this.retryLimit!==null&&age<30000){
+          let better=0
+          for(const ms of samples)if(ms<=this.retryLimit)better++
+          if(better<28)return painted
+        }
+        const sorted=samples.slice().sort((a,b)=>a-b)
+        this.retryLimit=(sorted[15]+sorted[16])/2-1
+      }else if(age>=1500)this.retryLimit=null
+      this.half=!this.half
+      this.switched=end
+      this.votes=samples.length=0
     }
     return painted
   }

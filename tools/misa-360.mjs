@@ -20,8 +20,8 @@ if(spanLight&&!half)throw RangeError('--span-light requires --smooth-turn with a
 if(fullRows&&!smooth)throw RangeError('--no-half-rows requires --smooth-turn')
 if(smooth){
   if(!eye||profile!=='r2')throw RangeError('--smooth-turn requires eye-v3 r2')
-  if(extra.some(a=>a.startsWith('--duty-limit=')||a.startsWith('--turn-hz=')&&a!=='--turn-hz=30'))
-    throw RangeError('--smooth-turn uses a fixed 30 Hz cap without duty limiting')
+  if(extra.some(a=>a.startsWith('--duty-limit=')))throw RangeError('--smooth-turn excludes duty limiting')
+  if(extra.filter(a=>a.startsWith('--turn-hz=')).length>1)throw RangeError('Specify one turn cap')
 }
 const thresholds=extra.filter(a=>a.startsWith('--turn-threshold-ms='))
 const threshold=thresholds.length?Number(thresholds[0].split('=')[1]):26
@@ -41,7 +41,7 @@ if(dutyFlag!==undefined&&!(direct&&dutyLimit>=.2&&dutyLimit<=1))
   throw RangeError('--duty-limit needs a direct or timed eye-v3 profile and a value from 0.2 to 1')
 // Optional turn cap (Hz) for direct and timed pages. Absent means unchanged.
 const turnFlag=extra.find(a=>a.startsWith('--turn-hz='))
-const turnHz=smooth?30:turnFlag===undefined?null:Number(turnFlag.slice(10))
+const turnHz=turnFlag===undefined?null:Number(turnFlag.slice(10))
 if(turnFlag!==undefined&&!(direct&&Number.isInteger(turnHz)&&turnHz>=10&&turnHz<=40))
   throw RangeError('--turn-hz needs a direct or timed eye-v3 profile and an integer from 10 to 40')
 const compare=profile==='r2-zoom'||profile==='b'

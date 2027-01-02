@@ -489,6 +489,34 @@ test('Tai Chi retires native writes on hide or unload and restores once',async t
   assert(!host.timer&&!host.raf&&!page.loop)
 })
 
+test('smooth-turn follows direct submissions in either row mode, with or without a manual cap',async t=>{
+  for(const flags of [[],['--turn-hz=30']]){
+    const ref=await mount(t,'r2',{flags})
+    const smooth=await mount(t,'r2',{flags:['--smooth-turn',...flags]})
+    let cost=1
+    for(const {ctx,host} of [ref,smooth]){
+      const put=ctx.putImageData
+      ctx.putImageData=(...args)=>{put(...args);host.nowMs+=cost}
+      host.wake()
+    }
+    for(const ms of [1,34,1]){
+      cost=ms
+      const before=smooth.traffic.flushes
+      for(let i=0;i<96;i++){
+        const at=ref.host.nowMs+(ms===34?6:1000/48)
+        for(const {host} of [ref,smooth])host.pulse(at)
+        assert.equal(smooth.host.timer?.at,ref.host.timer?.at)
+        if(!ref.host.timer)continue
+        for(const {host} of [ref,smooth])host.wake()
+        assert.equal(smooth.traffic.flushes,ref.traffic.flushes)
+        assert.equal(smooth.page.yaw,ref.page.yaw)
+      }
+      assert.equal(smooth.page.actor.half,ms===34)
+      if(ms===1)assert(Math.abs(smooth.traffic.flushes-before-(flags.length?60:96))<=2)
+    }
+  }
+})
+
 test('smooth-turn restores a full frame on pause, stop and resume after hiding',async t=>{
   const {host,page,ctx}=await mount(t,'r2',{flags:['--smooth-turn']})
   const ref=new Misa360(eyeKernel()),put=ctx.putImageData
@@ -505,24 +533,24 @@ test('smooth-turn restores a full frame on pause, stop and resume after hiding',
     check(half)
   }
   const key=code=>page.onKeyUp({code})
-  for(let i=0;i<7;i++)tick(false)
+  for(let i=0;i<16;i++)tick(false)
   for(let id=1;id<=8;id++){
     tick(true,6001)
     assert.equal(page.mode,id%8)
     assert(page.actor.half)
     assert.equal(page.actor.used,0)
-    assert.equal(page.loop.stats().detail.turn.hz,30)
+    assert.equal(page.loop.stats().detail.turn,undefined)
   }
   key('KeyP')
   check(false)
   assert(!page.actor.half)
   key('KeyP')
-  for(let i=0;i<7;i++)tick(false)
+  for(let i=0;i<16;i++)tick(false)
   tick(true)
   page.onHide()
   ctx.pixels.fill(199)
   page.onShow()
-  for(let i=0;i<7;i++)tick(false)
+  for(let i=0;i<16;i++)tick(false)
   tick(true)
   for(let i=0;i<2;i++){
     key('Enter')
@@ -530,7 +558,7 @@ test('smooth-turn restores a full frame on pause, stop and resume after hiding',
     assert(!page.turn&&!page.actor.half)
     key('Space')
     check(false)
-    for(let j=0;j<6;j++)tick(false)
+    for(let j=0;j<15;j++)tick(false)
     tick(true)
   }
   key('ArrowRight')
@@ -546,10 +574,10 @@ test('opt-in span lighting stays out of fixed and paused frames',async t=>{
   function exact(){
     return view(ref.frame(page.mode,page.previous-page.start,page.yaw*Math.PI/180,0,.95))
   }
-  for(let i=0;i<8;i++){
+  for(let i=0;i<17;i++){
     if(!host.timer)host.pulse(host.nowMs+40)
     host.wake()
-    if(i<7)assert(view(ctx.pixels).equals(exact()))
+    if(i<16)assert(view(ctx.pixels).equals(exact()))
   }
   assert(page.actor.half&&!page.actor.used)
   const expected=exact()
@@ -563,9 +591,9 @@ test('opt-in span lighting stays out of fixed and paused frames',async t=>{
   }
 })
 
-test('smooth-turn with --no-half-rows uses exact short spans and the same 30 Hz page',async t=>{
-  const preset=await mount(t,'r2',{flags:['--smooth-turn','--no-half-rows']})
-  const manual=await mount(t,'r2',{flags:['--turn-hz=30','--turn-kernel']})
+test('smooth-turn with --no-half-rows uses exact short spans and the requested cap',async t=>{
+  const preset=await mount(t,'r2',{flags:['--smooth-turn','--no-half-rows','--turn-hz=24']})
+  const manual=await mount(t,'r2',{flags:['--turn-hz=24','--turn-kernel']})
   assert.equal(preset.ink,manual.ink)
   assert.equal(digest(preset.wasm),'ed262301336b412401a12fb30da0df585f9c07f3f5569d5a05674725332c2288')
   assert.equal(preset.page.actor.wasm.turn,undefined)
@@ -574,10 +602,10 @@ test('smooth-turn with --no-half-rows uses exact short spans and the same 30 Hz 
   ctx.putImageData=(...args)=>{put(...args);host.nowMs+=34}
   host.wake()
   for(let i=0;i<12;i++){
-    host.pulse(host.nowMs)
+    host.pulse(host.nowMs+10)
     if(host.timer)host.wake()
   }
-  assert.equal(page.loop.stats().detail.turn.hz,30)
+  assert.equal(page.loop.stats().detail.turn.hz,24)
   assert(page.loop.stats().detail.turn.frames>=10)
   assert(view(ctx.pixels).equals(color(page.actor.wasm)))
   page.onKeyUp({code:'Enter'})
@@ -588,7 +616,7 @@ test('smooth-turn with --no-half-rows uses exact short spans and the same 30 Hz 
 test('smooth-turn defaults to exact short spans across all eight actions',async t=>{
   const smooth=await mount(t,'r2',{flags:['--smooth-turn']})
   assert.equal(digest(smooth.wasm),'e20ccd189df5f3effe7f6f83dae118f5708f556e17e23d668c2a7fed0715f5e2')
-  const manual=await mount(t,'r2',{flags:['--turn-kernel','--turn-hz=30']})
+  const manual=await mount(t,'r2',{flags:['--turn-kernel']})
   assert(Buffer.byteLength(smooth.ink)<131072)
   assert.equal(smooth.page.actor.threshold,26)
   let cost=18
@@ -617,7 +645,7 @@ test('smooth-turn accepts a custom threshold and stays within the trace page lim
   assert.equal(page.actor.threshold,35.5)
   const put=ctx.putImageData
   ctx.putImageData=(...args)=>{put(...args);host.nowMs+=34}
-  for(let i=0;i<9;i++){
+  for(let i=0;i<24;i++){
     if(!host.timer)host.pulse(host.nowMs+40)
     host.wake()
     assert(!page.actor.half)
@@ -632,7 +660,8 @@ test('smooth-turn rejects incompatible rates, profiles and threshold combination
     join(root,'removed'),'zh','r2','--smooth-turn','--short-spans'],{stdio:'pipe'}),/Error: node tools\/misa-360/)
   for(const [profile,...flags] of [
     ['timed','--smooth-turn'],['b','--smooth-turn'],['r2-zoom','--smooth-turn'],
-    ['r2','--smooth-turn','--turn-hz=24'],['r2','--smooth-turn','--duty-limit=0.8'],
+    ['r2','--smooth-turn','--turn-hz=9'],['r2','--smooth-turn','--turn-hz=24','--turn-hz=30'],
+    ['r2','--smooth-turn','--duty-limit=0.8'],
     ['r2','--no-half-rows'],['r2','--turn-threshold-ms=25'],
     ['r2','--span-light'],['r2','--smooth-turn','--no-half-rows','--span-light'],
     ['r2','--smooth-turn','--no-half-rows','--turn-threshold-ms=25'],
