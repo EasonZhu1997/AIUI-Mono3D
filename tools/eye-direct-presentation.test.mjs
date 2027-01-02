@@ -567,7 +567,7 @@ test('smooth-turn with --no-half-rows uses exact short spans and the same 30 Hz 
   const preset=await mount(t,'r2',{flags:['--smooth-turn','--no-half-rows']})
   const manual=await mount(t,'r2',{flags:['--turn-hz=30','--turn-kernel']})
   assert.equal(preset.ink,manual.ink)
-  assert.equal(digest(preset.wasm),'3f079401d713f883c97dc7696f1ad827a756815d86b9057f0594ff6c8e8041cb')
+  assert.equal(digest(preset.wasm),'ed262301336b412401a12fb30da0df585f9c07f3f5569d5a05674725332c2288')
   assert.equal(preset.page.actor.wasm.turn,undefined)
   const {page,host,ctx}=preset
   const put=ctx.putImageData
@@ -587,7 +587,7 @@ test('smooth-turn with --no-half-rows uses exact short spans and the same 30 Hz 
 
 test('smooth-turn defaults to exact short spans across all eight actions',async t=>{
   const smooth=await mount(t,'r2',{flags:['--smooth-turn']})
-  assert.equal(digest(smooth.wasm),'5fc5b91c91143d8613e8a505a37f262bd6406c063996c35b7399833ffba6f117')
+  assert.equal(digest(smooth.wasm),'e20ccd189df5f3effe7f6f83dae118f5708f556e17e23d668c2a7fed0715f5e2')
   const manual=await mount(t,'r2',{flags:['--turn-kernel','--turn-hz=30']})
   assert(Buffer.byteLength(smooth.ink)<131072)
   assert.equal(smooth.page.actor.threshold,26)

@@ -22,13 +22,33 @@ node tools/misa-360.mjs --eye-v3 ../eye-threshold zh r2 --smooth-turn --turn-thr
 node tools/misa-360.mjs --eye-v3 ../eye-full zh r2 --smooth-turn --no-half-rows
 ```
 
-`--turn-threshold-ms` 接受正数，只能在自动半行开启时使用。`--smooth-turn --no-half-rows` 只编译全行路径。它与 `r2 --turn-kernel --turn-hz=30` 使用相同的页面脚本，Wasm 启用下述精确短跨度。去掉预设和附加参数可恢复普通 r2。可追加 `--trace`，不能同时指定其他转向上限或占空比限制。
+`--turn-threshold-ms` 接受正数，只能在自动半行开启时使用。`--smooth-turn --no-half-rows` 只编译全行路径。它与 `r2 --turn-kernel --turn-hz=30` 使用相同的页面脚本，Wasm 启用下述精确短跨度和整面遮挡排除。去掉预设和附加参数可恢复普通 r2。可追加 `--trace`，不能同时指定其他转向上限或占空比限制。
 
 ### 精确短跨度（流畅转向默认开启）
 
 选择 `--smooth-turn` 后，全行和半行都使用精确短跨度，包括 `--no-half-rows` 的全行模式。普通构建和单独使用 `--turn-kernel` 的构建保持原样。每组仍展开四个像素，写完每个像素就判断是否到达右边界。短跨度不再单独进入尾部循环，深测、插值次序和调色板不变。
 
-对照工具可调用 `buildTurn('r2',{half:true,shortSpans:true})` 复现预设，改为 `shortSpans:false` 可关闭精确短跨度，改为 `half:false` 可只编译全行。使用下文的 `turn-interp.mjs` 对照完整模块。另用 `node tools/turn-compare.mjs REFERENCE.wasm TRIAL.wasm full` 比对全行，末尾改为 `half` 核对半行的上传像素和深度。两个命令都使用全行参考核，分别覆盖 7,312 个姿态。
+对照工具可调用 `buildTurn('r2',{half:true,shortSpans:true})` 复现预设，改为 `shortSpans:false` 可同时关闭精确短跨度和新遮挡表，改为 `half:false` 可只编译全行。使用下文的 `turn-interp.mjs` 对照完整模块。另用 `node tools/turn-compare.mjs REFERENCE.wasm TRIAL.wasm full` 比对全行，末尾改为 `half` 核对半行的上传像素和深度。两个命令都使用全行参考核，分别覆盖 7,312 个姿态。
+
+### Jog 和 Easy 的整面遮挡排除
+
+`--smooth-turn` 在 0.95 倍的 Jog 和 Easy 转向中使用更细的遮挡表，全行和半行共用。只在原核已经选择移动扇区时生效，投影和面顺序都不变，仍然只在新深度严格大于已存深度时写入。固定视角、1.025 倍、其他六个动作和非零俯仰都沿用原路径。对照时传 `buildTurn('r2',{half:true,shortSpans:true,occlusion:false})`，可只关闭新表。
+
+[生成程序](turn-occlusion.mjs) 调用 [区间证明](miss-box.cpp)，对第 900–1349 行的每个姿态分别覆盖 32 个连续角区，使用 256 细分的区间界限。只有某个面在整个角区内都无样本，或它的每个可能样本都被严格更近的样本遮住时，才能清除该位。不能证明、可能等深或接近退化的面都会保留。半行取全行中的偶数行，因此全行中不可能获胜的面在半行中也不会获胜。
+
+每 32 个源面为一组，按各姿态在 32 个扇区的掩码差异分组压缩。Jog 和 Easy 各用一套字典，共用表项的姿态取按位并集，只会多留面。运行时再与原扇区和已有的 Jog 掩码相交。新增的 14,400 字节组号位于 `[262912,277312)`，Jog 的 220 个表项位于颜色区与动作数据之间的 `[1635840,1664000)`，Easy 的 94 个表项位于首段扇区表与投影区之间的 `[141536,153568)`。共增加 54,592 字节只读数据，内存仍为 43 页。页面脚本不变。
+
+在仓库根目录运行 `node examples/characters/misa-eye-v3/turn-occlusion.mjs`，用 C++17 离线重算完整角区，核对全部 460,800 次查表及文件摘要。此过程耗时较长。普通构建只读取并校验 `occlusion.bin`。运行 `MONO3D_ALL=1 node --test tools/eye-half-turn.test.mjs` 还会检查 450 行 × 32 个扇区的全行、半行、上传与缓存写入。
+
+用下文的 `turn-interp.mjs` 交错比较新表开启和关闭的完整模块。两组各五轮，默认 720 帧含 Jog 和 Easy，0.95 倍。表中为各组的单次线程 CPU P50，单位 ms。
+
+| 输入 | 全行 present | 半行 turn |
+| --- | ---: | ---: |
+| wasm3 第一组 | 1.285 → 1.158 | 0.782 → 0.708 |
+| wasm3 第二组 | 1.287 → 1.160 | 0.782 → 0.710 |
+| wasm3 另测纯 Jog，五轮 | 1.219 → 1.125 | 0.745 → 0.692 |
+
+默认输入的两组半行降幅为 9.45% 和 9.27%，V8 默认和仅 Liftoff 的全行、半行 P50 也都下降。半行仍高于 0.54 ms 的离线目标。以上仅为本机内核结果，不能推算眼镜帧率。
 
 ### 半行亮度近似（默认关闭）
 
