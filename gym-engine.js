@@ -889,6 +889,10 @@ async function loadCharacter(descriptor,source){
   }
   if(bindings!==mask)throw Error('Mesh bindings')
   w.init()
+  let light=d.light
+  if(light!==undefined&&(!Number.isInteger(light)||light<0||light>4095||typeof w.setLightV1!=='function'))
+    throw Error('Character lighting ABI')
+  if(light!==undefined)w.setLightV1(light)
   const output=d.scale===2?layout.rgba2x:layout.rgba
   const size=layout.width*layout.height*4*d.scale*d.scale
   let pose,camera,lines,pixels,installed,drawing=false
@@ -908,7 +912,7 @@ async function loadCharacter(descriptor,source){
     descriptor:d,
     // Lines contain world-space [ax,ay,az,bx,by,bz,green] records. Reuse
     // the same immutable array for a static scene. Rope endpoints follow hands.
-    frame(matrices,view,{scene,rope=-1}={}){
+    frame(matrices,view,{scene,rope=-1,lighting=d.light}={}){
       if(!w)throw Error('Disposed character')
       if(drawing)throw Error('Nested character frame')
       drawing=true
@@ -924,6 +928,12 @@ async function loadCharacter(descriptor,source){
              scene.length>lines.length||!characterFloats(scene,scene.length)))throw RangeError('Scene capacity')
           if(scene)lines.set(scene)
           installed=scene
+        }
+        if(lighting!==light){
+          if(d.light===undefined||!Number.isInteger(lighting)||lighting<0||lighting>4095)
+            throw RangeError('Character lighting')
+          w.setLightV1(lighting)
+          light=lighting
         }
         pose.set(matrices)
         camera.set(matrix)
@@ -4053,6 +4063,7 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
   const rack=new CharacterRack(meta.cast,d=>read(d.id),{capacity})
   let poses=gymTracks(meta,read,assets)
   const scale=meta.scale
+  let lighting=meta.cast[0].light
   if((scale!==1&&scale!==2)||meta.cast.some(d=>d.scale!==scale))throw Error('Gym scale')
   if(!Number.isFinite(blendMs)||blendMs<0)throw RangeError('Transition')
   const width=480*scale,height=352*scale,bytes=width*height*4
@@ -4096,7 +4107,7 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
     if(!cache)cycle?.clear()
     let pixels=cache&&cycle.get(actor,view,row,rope,pose)
     if(!pixels){
-      pixels=actor.frame(pose,view,{scene,rope})
+      pixels=actor.frame(pose,view,{scene,rope,lighting})
       if(cache)cycle.save(actor,view,row,rope,pose,pixels)
     }
     if(retain){
@@ -4290,6 +4301,16 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
         characters:rack.cache.size,...cycle&&{cycle:cycle.stats()}}
     },
     setLowPower:value=>loop.setLowPower?.(value),
+    setLighting(mode){
+      if(dead||mode===lighting)return false
+      if(!Number.isInteger(mode)||mode<0||mode>4095||meta.cast.some(d=>d.light===undefined))
+        throw RangeError('Gym lighting')
+      lighting=mode
+      ++paint
+      dirty()
+      if(active)loop.invalidate({surfaceLost:true})
+      return true
+    },
     pressure(){
       if(dead)return
       dirty()

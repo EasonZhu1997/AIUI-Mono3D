@@ -170,6 +170,7 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
   camera(yaw,pitch,zoom,turn)
   if(typeof turnStrips!=='boolean')throw RangeError('Invalid turn strip mode')
   if(blendWasm?.memory===wasm.memory)throw Error('Do not share mixer memory with the source')
+  if(blendWasm&&wasm.setLightV1)throw Error('The stock mixer cannot match R2 lighting')
   let actor=wasm.present?new DirectMisa(wasm):new Misa360(wasm)
   if(turnStrips&&wasm.present)actor.configure({turnStrips})
   const cache=reuse&&!liveOnly&&wasm.present?new RasterCache(reuse===true?{}:reuse):null
@@ -368,6 +369,16 @@ export function createEyePlayback(ctx,wasm,{yaw=0,pitch=0,zoom=.95,turn=0,blendW
   const power=createPowerHints(player.setLowPower)
   const controller={
     play,
+    setLighting(mode){
+      if(disposed)return false
+      if(!actor.setLighting)throw Error('Lighting requires R2 playback')
+      actor.setLighting(mode)
+      ++epoch
+      eye?.invalidate()
+      shared?.reset()
+      player.invalidate({surfaceLost:true})
+      return true
+    },
     // Repeated focus or state notifications must not pin row zero.
     select(id,settings){
       if(disposed||(selected===id&&!player.stats().stoppedByError))return false

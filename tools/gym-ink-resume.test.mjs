@@ -9,7 +9,8 @@ import {tmpdir} from 'node:os'
 import {setImmediate as drain} from 'node:timers/promises'
 import {gymProject} from '../examples/characters/misa-gym/generate.mjs'
 import {groups} from '../examples/characters/misa-eye-v3/model.mjs'
-import {packCharacter} from './character.mjs'
+import {createLitPacker,packCharacter} from './character.mjs'
+import {misaLight} from 'aiui-mono3d/misa-light'
 import {layeredPage} from './aix-layers/pages.mjs'
 import {Clock,plane} from './playback-fixtures.mjs'
 
@@ -82,6 +83,32 @@ function register(t,storage=disk(),make=current,options={}){
   }
   return {page,ready,key,host,ctx,puts,wx}
 }
+
+test('generated Gym invalidates retained frames and rope cycles on a lighting change',async t=>{
+  const all=misaLight('enhanced'),pack=await createLitPacker(all)
+  const a=register(t),b=register(t,disk(),build(false,pack))
+  const gym=await a.ready(),lit=await b.ready()
+  for(const g of [gym,lit])g.pause(true)
+  for(const sport of [1,2,3]){
+    for(const g of [gym,lit]){
+      assert(await g.select(sport))
+      g.seek(.21)
+      g.seek(.27)
+      g.seek(.21)
+      // The first miss only observes the camera. Revisit an admitted row.
+      g.seek(.27)
+    }
+    if(sport===3)assert(lit.report().cycle.hits>0)
+    const enhanced=b.puts.at(-1)
+    assert.notEqual(enhanced,a.puts.at(-1))
+    assert(lit.setLighting(0))
+    assert.equal(b.puts.at(-1),a.puts.at(-1))
+    assert(lit.setLighting(all))
+    assert.equal(b.puts.at(-1),enhanced)
+    assert(!lit.setLighting(all))
+  }
+  assert.throws(()=>gym.setLighting(all),RangeError)
+})
 
 test('generated Gym restores the first and only Canvas upload across all motions and outfits',async t=>{
   for(let sport=0;sport<4;sport++)for(let model=0;model<3;model++){

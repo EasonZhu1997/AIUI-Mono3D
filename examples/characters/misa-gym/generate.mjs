@@ -49,9 +49,9 @@ export function gymProject(target,lang='zh',local,packActor,{retained=false}={})
   save('pages/index/index.ink',page)
 }
 
-export function gymOffline(lang='auto',local){
+export function gymOffline(lang='auto',local,packActor){
   if(lang!=='auto'&&!Object.hasOwn(labels,lang))throw Error('Gym locale')
-  const {files,meta}=gymAssets(local,2)
+  const {files,meta}=gymAssets(local,2,packActor)
   const {engine}=bundle(local)
   const b64=bytes=>Buffer.from(bytes).toString('base64')
   // Store each classic entry once. The Tai Chi dialog can still open its

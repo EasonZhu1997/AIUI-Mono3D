@@ -17,6 +17,20 @@ npm ci --ignore-scripts --prefix examples/characters/misa-live
 npm run demo:misa-eye-v3 -- ../eye-smooth ja r2 --smooth-turn
 ```
 
+**Gym と eye-v3 R2 の照明オプション**
+
+上記の手順で指定版の AssemblyScript 0.27.31 を用意します。リポジトリのルートで、毎回新しい出力先を指定してください。
+
+```sh
+npm run demo:gym -- ../gym-light ja --light=enhanced
+npm run preview:gym -- ../gym-light.html ja --light=enhanced
+npm run demo:misa-eye-v3 -- ../eye-light ja r2 --light=enhanced
+```
+
+`enhanced` は主光と弱い補助光、1 ピクセルの輪郭線、足を上げると薄れる足元の光を有効にします。`--light=dual,left,outline=120,contact` のようにカンマで組み合わせます。`dual` は `key` と `fill` を同時に使い、`left` は光の向きを左右反転します。`outline` の強さは 1～255 で、初期値は 160 です。不要な項目はリストから外します。
+
+`--light` を省くか `original` を指定すると、従来の表示に戻ります。R2 は引き続き高速な全行カーネルを使います。元の R2 カーネルには `--stock-kernel` で戻せます。照明は描画負荷を増やしますが、フレーム制御は変わりません。実機の所要時間は未測定です。 [実行時の切り替え](RENDERING.md#misa-light)
+
 [Misa Live Mesh · 1,765 面のウォームアップ](misa-live/README.ja.md)
 
 [Misa 4,062](misa-4062/) は頂点カラーを使い、正面から見た 8 種類の動作を収録しています。[端末内キャッシュ版](../../reports/dynamic.ja.md) と[事前描画版](../../reports/motion.ja.md)を試せます。モデルの背面は一部省略しています。

@@ -17,8 +17,8 @@ export function instrumentGym(page){
   replace('function schedule(at){',
     "function schedule(at){return recording.time('schedule',()=>registerTimer(at))}\n  function registerTimer(at){")
   replace('result=draw(frame)','result=recording.draw(draw,frame)')
-  replace('actor.frame(pose,view,{scene,rope})',
-    'recording.raster(()=>actor.frame(pose,view,{scene,rope}))')
+  replace('actor.frame(pose,view,{scene,rope,lighting})',
+    'recording.raster(()=>actor.frame(pose,view,{scene,rope,lighting}))')
   // A prepared raster can supply a *new* upload. Only Playback decides
   // whether an already committed surface is unchanged.
   if(page.includes('function matchesGymInput('))

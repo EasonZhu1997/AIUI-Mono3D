@@ -17,6 +17,20 @@ npm ci --ignore-scripts --prefix examples/characters/misa-live
 npm run demo:misa-eye-v3 -- ../eye-smooth en r2 --smooth-turn
 ```
 
+**Optional lighting for Gym and eye-v3 R2**
+
+Use the pinned AssemblyScript 0.27.31 setup above. Run from the repository root and give each build a new path.
+
+```sh
+npm run demo:gym -- ../gym-light en --light=enhanced
+npm run preview:gym -- ../gym-light.html en --light=enhanced
+npm run demo:misa-eye-v3 -- ../eye-light en r2 --light=enhanced
+```
+
+`enhanced` combines a key and weak fill, a fine one-pixel outline and a contact glow that fades as each foot lifts. Pick effects with a comma list such as `--light=dual,left,outline=120,contact`. Use `key` or `fill` separately or `dual` for both. `left` mirrors the lights. `outline` takes an intensity of 1–255 and defaults to 160. Omit any effect to disable it.
+
+Omit `--light` or use `original` for the prebuilt original look. R2 keeps its fast full-row kernel. Add `--stock-kernel` to restore the earlier R2 kernel. Lighting adds render time without changing the frame policy. Device timings are unverified. [Runtime controls](RENDERING.md#misa-light)
+
 [Misa Live Mesh · 1,765-triangle warm-up](misa-live/README.en.md)
 
 [Misa 4,062](misa-4062/) uses vertex colours and includes eight motions for fixed front views. Try [on-device caching](../../reports/dynamic.en.md) or [pre-rendered playback](../../reports/motion.en.md). The back of the mesh is incomplete.

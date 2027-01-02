@@ -291,6 +291,12 @@ function validateStill(actor,row,rect,token){
 // Shrinking to the guarded band clears both old margins once. The band itself
 // includes transparent pixels from the full, freshly cleared render.
 export class DirectMisa extends Misa360 {
+  setLighting(mode){
+    if(!Number.isInteger(mode)||mode<0||mode>4095||!this.wasm?.setLightV1)
+      throw RangeError('R2 lighting')
+    this.wasm.setLightV1(mode)
+    this.invalidate()
+  }
   configure({turnStrips=false,...options}={}){
     if(typeof turnStrips!=='boolean')throw RangeError('Invalid turn strip mode')
     super.configure(options)

@@ -1,6 +1,7 @@
 // Reuse the Live mesh, lights and depth plane. World segments and coach
 // share the same orbit, eye rotation, projection and depth comparison.
 import {init as setup,skin,draw} from '../misa-live/live'
+import {finishLight} from '../misa-live/lighting'
 const pose:i32=6000,cam:i32=5400,depth:i32=280000,rgba:i32=isDefined(MISA_RETINA)?3000000:960000
 const width:i32=isDefined(MISA_RETINA)?960:480,height:i32=isDefined(MISA_RETINA)?704:352
 const cx:f32=isDefined(MISA_RETINA)?480:240
@@ -120,6 +121,7 @@ export function render(cosine:f32,sine:f32,n:i32,rope:f32):i32{
   }
   skin(cx,cy,focal,eye,dist,0)
   draw(width,height)
+  if(isDefined(MISA_LIGHT))finishLight(width,height,1,cx,cy,focal,f(cam+4),f(cam+20),f(cam+36),false)
   for(let i=0;i<n;i++){
     const p=269336+i*28
     segment(f(p),f(p+4),f(p+8),f(p+12),f(p+16),f(p+20),min<i32>(255,max<i32>(1,i32(f(p+24)))))

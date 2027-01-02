@@ -17,6 +17,20 @@ npm ci --ignore-scripts --prefix examples/characters/misa-live
 npm run demo:misa-eye-v3 -- ../eye-smooth fr r2 --smooth-turn
 ```
 
+**Éclairage facultatif pour Gym et eye-v3 R2**
+
+Préparez AssemblyScript 0.27.31 comme indiqué plus haut. Exécutez les commandes à la racine du dépôt avec un nouveau chemin pour chaque compilation.
+
+```sh
+npm run demo:gym -- ../gym-light fr --light=enhanced
+npm run preview:gym -- ../gym-light.html fr --light=enhanced
+npm run demo:misa-eye-v3 -- ../eye-light fr r2 --light=enhanced
+```
+
+`enhanced` combine une lumière principale et un léger éclairage d’appoint, un contour d’un pixel et une lueur au sol qui s’estompe quand le pied se lève. Séparez les effets par des virgules, par exemple `--light=dual,left,outline=120,contact`. `dual` active à la fois `key` et `fill`. `left` inverse leur direction. L’intensité de `outline` va de 1 à 255 et vaut 160 par défaut. Retirez un effet de la liste pour le désactiver.
+
+Omettez `--light` ou utilisez `original` pour retrouver le rendu précompilé. R2 conserve le noyau rapide qui dessine toutes les lignes. Ajoutez `--stock-kernel` pour revenir au premier noyau R2. L’éclairage augmente le temps de rendu sans modifier la cadence cible. Le coût sur les lunettes reste à mesurer. [Commandes en cours de lecture](RENDERING.md#misa-light)
+
 Pour la démonstration en 3D temps réel à 1 765 triangles, consultez [Misa Live Mesh](misa-live/README.fr.md). [Misa 4 062](misa-4062/README.md#français) propose huit mouvements en vue frontale avec couleurs par sommet et dos partiel. Comparez le [cache local](../../reports/dynamic.fr.md) au [prérendu](../../reports/motion.fr.md).
 
 Les GLB ci-dessous contiennent textures et animations. Ouvrez un fichier dans une visionneuse compatible, puis choisissez une séquence. Pour une silhouette de course légère sur RG, essayez la [compétence pour agents](../../README.fr.md#compétence-pour-agents).

@@ -1,9 +1,10 @@
 // RG R2. Specialization of speed.ts for the dedicated eye-v3 surface.
-// Fixed lighting, full projection, identical f32 operation order and depth test.
+// Full projection. Optional lighting never alters positions or the depth test.
 import {init as setup,pose} from './kernel'
 
 import {visible} from '../misa-eye-v3/sides'
 import {scan} from '../misa-live/turn'
+import {lightMode,shade,finishLight,glowLeft,glowRight,glowTop,glowBottom} from '../misa-live/lighting'
 export {pose}
 const vertices:i32=869,faces:i32=1000
 export function init():void{
@@ -92,6 +93,15 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
       bits&=bits-1
       const at=idx+i*12
       face(load<i32>(at),load<i32>(at+4),load<i32>(at+8),w,h,i+1)
+    }
+  }
+  if(isDefined(MISA_LIGHT)){
+    const focal=min<f32>(f32(h)/2.55,f32(w)/2.38)*5.6*zoom
+    finishLight(w,isDefined(MISA_HALF_ROWS)?176:h,isDefined(MISA_HALF_ROWS)?2:1,
+      f32(w)*.5,f32(h)*.5,focal,0,c,d,true)
+    if(glowLeft<144||glowRight>=336){
+      wide=true
+      if(isDefined(MISA_HALF_ROWS))return 0
     }
   }
   return rgba
@@ -248,7 +258,8 @@ function skin(cx:f32,cy:f32,zoom:f32):void{
    const rim=max<f32>(0,1-abs(front)),r2=rim*rim
    const spec=max<f32>(0,.66*diffuse+.42*front)
    const s2=spec*spec,s4=s2*s2,s8=s4*s4
-   const light=f32(tone)*(.49+.58*diffuse)+(tone<26?<f32>6:61)*r2*r2+(tone<26?<f32>11:tone<90?<f32>43:15)*s8*s8
+   let light=f32(tone)*(.49+.58*diffuse)+(tone<26?<f32>6:61)*r2*r2+(tone<26?<f32>11:tone<90?<f32>43:15)*s8*s8
+   if(isDefined(MISA_LIGHT)&&id>=2&&(lightMode&768))light=shade(tone,a*u+b*r+c*w,d*u+e*r+g*w,front,r2,light)
    store<f32>(v+12,min<f32>(255,max<f32>(3,light)))
    p+=28;v+=16
   }while(p<end&&load<u16>(p+24)==id)
@@ -279,6 +290,10 @@ export function present(frame:i32,a:f32,b:f32,c:f32,d:f32,z:f32,save:bool):i32{
     const x=f(p),y=f(p+4)
     left=min<f32>(left,x);right=max<f32>(right,x)
     top=min<f32>(top,y);bottom=max<f32>(bottom,y)
+  }
+  if(isDefined(MISA_LIGHT)){
+    left=min(left,f32(glowLeft));right=max(right,f32(glowRight))
+    top=min(top,f32(glowTop));bottom=max(bottom,f32(glowBottom))
   }
   if(left<1||right>479||top<1||bottom>351)return band()
   const l=i32(left)-1,r=i32(right)+2,t=i32(top)-1,bm=i32(bottom)+2

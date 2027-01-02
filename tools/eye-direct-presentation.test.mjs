@@ -11,6 +11,7 @@ import test from 'node:test'
 import {createDirectShowcase} from '../lib/rg-direct.js'
 import {DirectMisa} from '../examples/characters/misa-360/direct.js'
 import {Misa360} from '../examples/characters/misa-360/misa.js'
+import {misaLight} from 'aiui-mono3d/misa-light'
 import {MisaTaiChi} from '../examples/characters/misa-taichi/actor.js'
 import {Clock,eyeKernel} from './playback-fixtures.mjs'
 import {color,depth,transferStage,view} from './raster-transfer-fixtures.mjs'
@@ -88,6 +89,31 @@ test('direct R2 turn kernels preserve every stock Jog submission and resume afte
   }
 })
 
+test('the R2 page presents the enhanced kernel and switches back at a paused pose',async t=>{
+  const a=await mount(t,'r2')
+  const b=await mount(t,'r2',{flags:['--light=enhanced']})
+  const original=await mount(t,'r2',{flags:['--light=original']})
+  assert(original.wasm.equals(a.wasm))
+  assert.equal(original.ink,a.ink)
+  assert.equal(a.ink,b.ink)
+  assert.equal(typeof b.page.actor.wasm.setLightV1,'function')
+  for(const p of [a,b])p.host.wake()
+  assert(!view(a.ctx.pixels).equals(view(b.ctx.pixels)))
+  for(const p of [a,b]){
+    p.page.onKeyUp({code:'Enter'})
+    p.page.onKeyUp({code:'KeyP'})
+  }
+  const initial=Buffer.from(b.ctx.pixels)
+  const all=misaLight('enhanced')
+  for(const mode of [0,all,0]){
+    b.page.actor.setLighting(mode)
+    b.page.loop.invalidate()
+    assert(view(b.ctx.pixels).equals(mode?initial:view(a.ctx.pixels)))
+    assert(depth(a.page.actor.wasm).equals(depth(b.page.actor.wasm)))
+  }
+  assert.throws(()=>a.page.actor.setLighting(all),RangeError)
+})
+
 test('stock kernel supports R2 tracing and scheduling but rejects other kernels and profiles',async t=>{
   const flags=['--turn-hz=30','--duty-limit=0.8']
   const a=await mount(t,'r2',{trace:true,flags})
@@ -96,7 +122,7 @@ test('stock kernel supports R2 tracing and scheduling but rejects other kernels 
   assert(b.wasm.equals(readFileSync(new URL('../examples/characters/misa-eye-v3/r2.wasm',import.meta.url))))
   const root=mkdtempSync(join(tmpdir(),'stock-rejected-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
-  for(const [profile,...extra] of [['r2','--smooth-turn'],['r2','--turn-kernel'],['timed'],['r2-zoom'],['b'],['stock']])
+  for(const [profile,...extra] of [['r2','--light=enhanced'],['r2','--smooth-turn'],['r2','--turn-kernel'],['timed'],['r2-zoom'],['b'],['stock']])
     assert.throws(()=>execFileSync(process.execPath,['tools/misa-360.mjs','--eye-v3',
       join(root,profile),'zh',profile,'--stock-kernel',...extra],{stdio:'pipe'}),/RangeError: --stock-kernel/)
 })
