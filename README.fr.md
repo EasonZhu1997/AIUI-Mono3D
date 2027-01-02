@@ -19,6 +19,8 @@ Sur les lunettes Rokid, **AIUI Mono3D** donne du relief à vos scènes 3D en ver
 
 En production, choisissez une tenue et les seuls mouvements nécessaires. `npm run dist:ink -- ../jog gym --model=original --actions=jog --lang=fr`
 
+**Combien de triangles prévoir ?** Sur RG1, commencez vers 200 000 pour un personnage en rotation. À 300 000, un seul essai de 15 s a donné 59,53 FPS. La cadence sur la durée reste à vérifier. Testez à part les maillages partagés. [Mesures sur RG1, RG2 et Ink Web et vérification de votre GLB](reports/rg-native.fr.md)
+
 <a id="découvrir-le-dépôt"></a>
 <a id="laboratoire-denregistrement"></a>
 
