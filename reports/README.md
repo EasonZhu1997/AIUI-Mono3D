@@ -6,6 +6,7 @@
 
 | 场景 | 来源与时间 | 结论或用途 | 数据与复算 |
 | --- | --- | --- | --- |
+| [原生模型面数与同屏人数](rg-native.md) | RG1、RG2、Ink Web，2027-01-02 | 单人转身先试约 20 万面，分开评估多人共享网格与桌面载入 | [单人](rg-native/single.csv)、[同屏](rg-native/scenes.csv)、[模型与包体](rg-native/models.csv)、[桌面](rg-native/ink-web.csv)、[减面对照](rg-native/silhouettes.csv) |
 | [离线运动馆面板](gym-stats-1121170.md) | M1 Pro，Chrome 159，0.16.1，2026-12-26 至 27 | 按相同输入核对开关成本、样式重算、滚动 P95 和提交速率 | [复测步骤](../tools/GYM-STATS.md)、[早期样本](gym-stats.md) |
 | [动态缓存](dynamic.md) | RG，Misa Live 0.3.1，2026-12-20 | 以实际图层时间计数，区分缓存与转头 | [明细](dynamic-rg.json)、[空间轨迹](spatial-rg.json) |
 | [实时热身](rg-live-mesh.md) | 静置 RG，2026-12-21 | 90 秒热身有 6 次帧间隔超过 35 ms | [数据](rg-live-mesh.json) |
@@ -75,6 +76,10 @@
 | [rg-live-mesh.fr.md](rg-live-mesh.fr.md) | Rokid RG | Canvas Boost 0.4.0，应用版本未记录 | 2026-12-21 | 未复测 | 平均 48.73 FPS，6 次间隔超过 35 ms |
 | [rg-live-mesh.ja.md](rg-live-mesh.ja.md) | Rokid RG | Canvas Boost 0.4.0，应用版本未记录 | 2026-12-21 | 未复测 | 平均 48.73 FPS，6 次间隔超过 35 ms |
 | [rg-live-mesh.md](rg-live-mesh.md) | Rokid RG | Canvas Boost 0.4.0，应用版本未记录 | 2026-12-21 | 未复测 | 平均 48.73 FPS，6 次间隔超过 35 ms |
+| [rg-native.en.md](rg-native.en.md) | RG1, RG2, Ink Web | Mono3D 0.21.0 | 2027-01-02 | 仅复算 | RG1 单人 300,000 面一圈 59.53 FPS，32 个共享实例两机均接近 60 FPS |
+| [rg-native.fr.md](rg-native.fr.md) | RG1, RG2, Ink Web | Mono3D 0.21.0 | 2027-01-02 | 仅复算 | RG1 单人 300,000 面一圈 59.53 FPS，32 个共享实例两机均接近 60 FPS |
+| [rg-native.ja.md](rg-native.ja.md) | RG1, RG2, Ink Web | Mono3D 0.21.0 | 2027-01-02 | 仅复算 | RG1 单人 300,000 面一圈 59.53 FPS，32 个共享实例两机均接近 60 FPS |
+| [rg-native.md](rg-native.md) | RG1, RG2, Ink Web | Mono3D 0.21.0 | 2027-01-02 | 仅复算 | RG1 单人 300,000 面一圈 59.53 FPS，32 个共享实例两机均接近 60 FPS |
 | [rg-realtime.en.md](rg-realtime.en.md) | Rokid RG | Mono3D 0.14.0 / Canvas Boost 0.4.0 | 未记录 | 未复测 | 双缓冲收益随场景和阶段变化 |
 | [rg-realtime.fr.md](rg-realtime.fr.md) | Rokid RG | Mono3D 0.14.0 / Canvas Boost 0.4.0 | 未记录 | 未复测 | 双缓冲收益随场景和阶段变化 |
 | [rg-realtime.ja.md](rg-realtime.ja.md) | Rokid RG | Mono3D 0.14.0 / Canvas Boost 0.4.0 | 未记录 | 未复测 | 双缓冲收益随场景和阶段变化 |
@@ -99,6 +104,12 @@
 | [rg-comparison.json](rg-comparison.json) | [rg-comparison.md](rg-comparison.md) | a995e97dc36488ebe46b1f2b4b79c0bf440498e281c7a3974b7f00d11587beaf |
 | [rg-live-mesh.json](rg-live-mesh.json) | [rg-live-mesh.md](rg-live-mesh.md) | 7a60b2f948649d9e53126f22d2e040757b73c7341871066d30fdf089d4a97fd1 |
 | [rg-live-mesh.svg](rg-live-mesh.svg) | [rg-live-mesh.md](rg-live-mesh.md) | 3045602057d02d8711db3d1022e013e17148ecf9f86f1cdd270b2f360d47ec9d |
+| [rg-native/ink-web.csv](rg-native/ink-web.csv) | [rg-native.md](rg-native.md) | e8ae37a6a0620d199f372674957de30b7b9937c1332482fb054dbcdf9d25eafe |
+| [rg-native/models.csv](rg-native/models.csv) | [rg-native.md](rg-native.md) | f3a8dc15de907f9a85f4e97c765886f84cc74da1ac69c1514d25cd6c257eaf7a |
+| [rg-native/rg1.svg](rg-native/rg1.svg) | [rg-native.md](rg-native.md) | 110b9fb71cff8439e9277e7b3ad8ac6df6ff368d49d6b04d6596beed53e9396f |
+| [rg-native/scenes.csv](rg-native/scenes.csv) | [rg-native.md](rg-native.md) | 1e4e872064c3dd8e8011e1205abf49abcc8612de3585bba8d8466778705da311 |
+| [rg-native/silhouettes.csv](rg-native/silhouettes.csv) | [rg-native.md](rg-native.md) | 5bdd8668291ea73d69575c1d3ad86352c644361566026d9c4fea5948caa73b20 |
+| [rg-native/single.csv](rg-native/single.csv) | [rg-native.md](rg-native.md) | 8bcafd234ef90d139c7b0fbb1e23e375f2696f7ad887efba879e0a06d5de4a5a |
 | [rg-realtime.json](rg-realtime.json) | [rg-realtime.md](rg-realtime.md) | 8a6cf288adcea405b33a422951ec16e064a089a56c58669c37aaea56213f41cf |
 | [rg-recording.json](rg-recording.json) | [录屏与帧率.md](%E5%BD%95%E5%B1%8F%E4%B8%8E%E5%B8%A7%E7%8E%87.md) | 11071483aad483040b891031a6502c2238d0c2c338b5cf337bf104e9c0710988 |
 | [rg-styles/misa.png](rg-styles/misa.png) | [rg-style-guide.md](rg-style-guide.md) | 005cab089f97d112a114c2f8ca951495cf44835a6489b8708430428da7ca5145 |

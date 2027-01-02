@@ -19,6 +19,8 @@ Build 3D apps for Rokid AI Glasses with **AIUI Mono3D**, using shading and occlu
 
 For production, select one outfit and only the actions you need. `npm run dist:ink -- ../jog gym --model=original --actions=jog --lang=en`
 
+**How many triangles?** Start around 200,000 for one rotating character on RG1. At 300,000, one 15 s trial reached 59.53 FPS. Sustained rates can vary. Test shared meshes separately. [RG1, RG2 and Ink Web results and how to check your GLB](reports/rg-native.en.md)
+
 <a id="recording-lab"></a>
 
 ## Quick start

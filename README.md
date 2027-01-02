@@ -19,6 +19,8 @@
 
 生产建议只打包需要的单装和动作。 `npm run dist:ink -- ../jog gym --model=original --actions=jog --lang=zh`
 
+**模型用多少面？** RG1 单人转身可先试约 20 万面。30 万面的一次 15 秒实测为 59.53 FPS，不能保证持续帧率。多人共享网格要另测。[查看 RG1、RG2 与 Ink Web 实测，验证自己的 GLB](reports/rg-native.md)
+
 <a id="快速入口"></a>
 <a id="录屏实验室"></a>
 

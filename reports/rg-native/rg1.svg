@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="238" viewBox="0 0 432 238" role="img" aria-labelledby="title desc">
+  <title id="title">RG1 · 1 × 15 s · FPS</title>
+  <desc id="desc">One rotating mesh with full attributes. Triangle count and layer presentations per second. 203,536 at 59.73, 300,000 at 59.53, 400,000 at 53.67, 600,000 at 36.93.</desc>
+  <rect width="432" height="238" rx="10" fill="#f4f7fb"/>
+  <g font-family="Arial, sans-serif" font-size="18" fill="#132e45">
+    <text x="16" y="30" font-weight="bold">RG1 · 1 × 15 s</text>
+    <text x="414" y="30" text-anchor="end" font-weight="bold">FPS</text>
+    <path d="M16 43H416" stroke="#b8c7d6"/>
+    <path d="M104 53V197 M224 53V197 M344 53V197" stroke="#acbdcd"/>
+    <g fill="#096958">
+      <rect x="104" y="60" width="238.92" height="22"/>
+      <rect x="104" y="96" width="238.12" height="22"/>
+      <rect x="104" y="132" width="214.68" height="22"/>
+      <rect x="104" y="168" width="147.72" height="22"/>
+    </g>
+    <g text-anchor="end">
+      <text x="91" y="77">203,536</text>
+      <text x="91" y="113">300,000</text>
+      <text x="91" y="149">400,000</text>
+      <text x="91" y="185">600,000</text>
+    </g>
+    <g text-anchor="end" font-weight="bold">
+      <text x="414" y="77">59.73</text>
+      <text x="414" y="113">59.53</text>
+      <text x="414" y="149">53.67</text>
+      <text x="414" y="185">36.93</text>
+    </g>
+    <g text-anchor="middle" fill="#3e566d" font-size="16">
+      <path d="M49 206l9 16H40z" fill="none" stroke="#3e566d" stroke-width="2"/>
+      <text x="104" y="221">0</text>
+      <text x="224" y="221">30</text>
+      <text x="344" y="221">60</text>
+    </g>
+  </g>
+</svg>
