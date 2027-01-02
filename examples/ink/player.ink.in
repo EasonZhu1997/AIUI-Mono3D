@@ -1,0 +1,103 @@
+<script def>{"navigationBarTitleText":"Mono3D","description":"View a model, change the selected clip and pause or resume playback","schema":{"data":{"type":"object","properties":{}}}}</script>
+<script setup>
+// ENGINE
+const config=/* CONFIG */null
+const ui=config.ui
+const alternate=config.standalone?ui.error:ui.alt
+function hintFor(p){
+  if(p.failed)return alternate
+  if(!config.animated)return config.items.length>1?ui.select:config.orbit?ui.drag:''
+  const action=p.playing?ui.pause:ui.play
+  return config.items.length>1?action:action.split(' · ').pop()
+}
+export default {
+  data:{clip:'',src:'',label:'',playing:false,index:0,failed:false,mounted:false,
+    hint:ui.loading,replayLabel:'',replayable:false,spaceLabel:ui.enter,alt:alternate},
+  onLoad(){
+    const {decision,player}=openInkPlayback({scene:config.scene,
+      items:config.items,paused:config.paused,
+      write:patch=>{
+        if(this.dead)return
+        const hint=hintFor(patch)
+        if(patch.clip!==undefined){
+          patch.replayable=config.scene==='taichi'&&/^q/.test(patch.clip)
+          patch.replayLabel=patch.replayable?ui.replay:''
+        }
+        this.setData({...patch,mounted:patch.mounted!==false&&!patch.failed,hint})
+      },
+      onEvent:(s,reason)=>console.log('MONO '+JSON.stringify(['state',s.clip,s.playing,performance.now(),reason]))
+    })
+    console.log('MONO '+JSON.stringify(['route',decision.renderer,decision.reason]))
+    if(!player){
+      this.setData({failed:true,hint:alternate})
+      return
+    }
+    this.player=player
+    // SPACE
+  },
+  onShow(){
+    if(this.dead||this.visible)return
+    this.visible=true
+    this.player?.show()
+  },
+  onHide(){
+    if(this.dead||!this.visible)return
+    this.visible=false
+    this.player?.hide()
+    this.space?.exit()
+  },
+  onUnload(){
+    this.dead=true
+    this.visible=false
+    this.player?.dispose()
+    this.space?.dispose()
+    this.space=this.player=null
+  },
+  onKeyUp(event){
+    if(!this.visible||!this.player||event.repeat)return
+    if(event.code==='KeyR'&&this.data.replayable)this.replay()
+    else if(event.code==='Enter')this.toggle()
+    else if(event.code==='ArrowDown')this.player.step(1)
+    else if(event.code==='ArrowUp')this.player.step(-1)
+    else return
+    event.preventDefault()
+  },
+  toggle(){
+    if(!this.visible||!this.player)return
+    if(config.animated)this.player.pause(!this.player.status().paused)
+    else this.player.step()
+  },
+  replay(){
+    if(!this.visible||!this.player||!this.data.replayable)return
+    const {clip}=this.player.status()
+    this.setData({clip:this.data.clip===clip?clip+'Replay':clip})
+    this.player.pause(false)
+    console.log('MONO '+JSON.stringify(['replay',clip]))
+  },
+  toggleSpace(){
+    if(!this.visible||!this.space)return
+    if(this.space.active)this.space.exit()
+    else if(this.space.state==='idle')this.space.enter()
+  }
+}
+</script>
+<page>
+  <view class="body">
+    <view ink:if="{{mounted}}" class="stage"><!-- STAGE --></view>
+    <text class="label">{{label}}</text>
+    <text class="hint" bindtap="toggle">{{hint}}</text>
+    <text ink:if="{{replayable}}" class="replay" bindtap="replay">{{replayLabel}}</text>
+    <!-- SPACE BUTTON -->
+  </view>
+</page>
+<style>
+.body,.stage{position:relative;width:480px;height:352px;background-color:#000;}
+.label,.hint,.space,.alt{position:absolute;left:16px;top:5px;color:#00ee00;font-size:17px;}
+.label{width:448px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hint,.space{top:324px;font-size:16px;color:#00c900;}
+.space{left:352px;}
+.replay{position:absolute;left:370px;top:5px;color:#00dc00;font-size:16px;}
+.alt{top:132px;width:380px;}
+.actor{position:absolute;left:32px;top:32px;}
+.inkLights{}
+</style>

@@ -6,6 +6,8 @@
 
 从仓库根目录用 Node 22 或 24 执行。每段沿用同一个 shell，遇到报错就停止。保留当前工作，建议在临时副本运行。浏览器检查使用本机 Chrome 或 Chromium，可用 `CHROME_BIN` 指定可执行文件。
 
+Ink 0.22 首选原生 GPU。用 npm run build:ink -- ../eye eye 创建项目，npm run dist:native -- ../native zh 批量打包。旧宿主可加 --renderer=wasm 单独构建。demo:* 和 dist:local 保留原兼容控制。见 [接入与迁移](NATIVE-INK.md)。
+
 ## 三个可复制的离线模板
 
 ```sh

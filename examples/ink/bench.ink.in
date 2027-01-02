@@ -1,0 +1,68 @@
+<script def>{"navigationBarTitleText":"Mono3D · Jog","schema":{"data":{"type":"object","properties":{}}}}</script>
+<script setup>
+import wx from 'wx'
+import model from '../../assets/misa360.wasm'
+// ENGINE
+const config=/* CONFIG */null
+const ui=config.ui
+export default {
+  data:{clip:'Bench',playing:false,hint:ui.loading},
+  async onReady(){
+    if(this.dead||this.loading)return
+    this.loading=true
+    try{
+      const {instance}=await WebAssembly.instantiate(await model.arrayBuffer(),{})
+      if(this.dead)return
+      const ctx=wx.createCanvasContext('stage')
+      if(!ctx)throw Error('Canvas')
+      this.actor=new DirectMisa(instance.exports).configure({reuse:false,sharedUpload:false})
+      this.origin=this.elapsed=0
+      this.loop=createDirectShowcase(ctx,(screen,elapsed)=>{
+        this.elapsed=elapsed
+        const row=Math.floor((elapsed-this.origin)%25*60+1e-6)
+        const yaw=this.data.clip==='Bench'?90+24*Math.min(15,Math.max(0,row/60-5)):90
+        const painted=this.actor.paint(screen,6,row%150/60,yaw*Math.PI/180,0,.95)
+        if(painted===false&&!this.actor.reuse)return {discarded:true}
+      },{onError:(_,{fatal})=>{if(fatal)this.fail()}})
+      this.loop.setPaused(true)
+      this.change(!config.paused)
+      if(this.visible)this.loop.show()
+    }catch{this.fail()}
+  },
+  change(playing,clip=this.data.clip){
+    const reset=clip!==this.data.clip
+    this.setData({clip,playing,hint:playing?ui.pause:ui.play})
+    if(reset){
+      this.origin=this.elapsed
+      this.actor.invalidate()
+      this.loop.invalidate()
+    }
+    this.loop.setPaused(!playing)
+    console.log('MONO '+JSON.stringify(['state',clip,playing,performance.now(),reset?'select':'playback']))
+  },
+  onShow(){if(!this.dead){this.visible=true;this.loop?.show()}},
+  onHide(){this.visible=false;this.loop?.hide()},
+  release(){
+    this.loop?.dispose()
+    this.actor?.dispose()
+    this.actor=this.loop=null
+  },
+  fail(){this.release();if(!this.dead)this.setData({playing:false,hint:ui.error})},
+  onUnload(){this.dead=true;this.release()},
+  onKeyUp(event){
+    if(!this.visible||!this.loop||event.repeat)return
+    if(event.code==='Enter')this.change(!this.data.playing)
+    else if(event.code==='ArrowUp'||event.code==='ArrowDown')
+      this.change(this.data.playing,this.data.clip==='Bench'?'Jog':'Bench')
+    else return
+    event.preventDefault()
+  }
+}
+</script>
+<page><view class="body"><canvas id="stage" width="480" height="352" class="screen"/><text class="label">{{clip}}</text><text class="hint">{{hint}}</text></view></page>
+<style>
+.body{position:relative;width:480px;height:352px;background-color:#000;}
+.screen{position:absolute;left:0;top:0;width:480px;height:352px;}
+.label,.hint{position:absolute;left:16px;top:5px;color:#00ee00;font-size:17px;}
+.hint{top:324px;font-size:16px;color:#00c900;}
+</style>

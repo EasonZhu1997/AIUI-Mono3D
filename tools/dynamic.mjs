@@ -46,7 +46,10 @@ function build(target,locale){
   write(join(target,'LICENSE'),license)
   write(join(target,'pages/index/index.ink'),page.replaceAll("'LANGUAGE'","'"+locale+"'"))
   const name=(replay?'Misa Replay ':spatial?'Misa 3DoF ':'Misa Live ')+locale.toUpperCase(),version=spatial?'0.4.0':'0.3.1'
-  write(join(target,'agent.json'),JSON.stringify({id:'develop.rokid.agent.'+randomUUID(),name,version}))
+  const id=randomUUID()
+  mkdir(join(target,'.aix'))
+  write(join(target,'.aix/agent-id'),id+'\n')
+  write(join(target,'agent.json'),JSON.stringify({id:'develop.rokid.agent.'+id,name,version}))
   write(join(target,'app.json'),JSON.stringify({pages:['pages/index/index'],agentName:name,nativeVersion:version,engine:'>=0.20.0'}))
 }
 if(lang)build(dest,lang)

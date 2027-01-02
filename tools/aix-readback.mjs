@@ -7,7 +7,7 @@ import {dirname,resolve,join} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const require=createRequire(import.meta.url)
-export function verifyAix(pkg,app,dest){
+export function verifyAix(pkg,app,dest,engine='>=0.20.0'){
   const cli=process.env.AIX_CLI||'aix'
   const bin=cli.includes('/')?cli:execFileSync('which',[cli],{encoding:'utf8'}).trim()
   const {AixReaderWasm,calculate_package_id}=require(join(dirname(realpathSync(bin)),'pkg/reader/aix_web.js'))
@@ -43,10 +43,15 @@ export function verifyAix(pkg,app,dest){
     assert.equal(pages[0].name,config.pages[0])
     assert.deepEqual(pages[0].size,{width:480,height:352})
     assert.equal(reader.get_engine(),config.engine)
+    assert.equal(config.engine,engine)
+    const native=engine==='>=0.22.0-rc.20261226144220'
+    assert(native||engine==='>=0.20.0')
     const supports={}
-    for(const version of ['0.19.0','0.20.0','0.21.1','0.22.0']){
+    for(const version of ['0.19.0','0.20.0','0.21.1','0.22.0',...native?
+      ['0.22.0-rc.20261226144219','0.22.0-rc.20261226144220','0.22.1']:[]]){
       supports[version]=reader.supports_engine(version)
-      assert.equal(supports[version],version!=='0.19.0')
+      assert.equal(supports[version],native?
+        ['0.22.0','0.22.0-rc.20261226144220','0.22.1'].includes(version):version!=='0.19.0')
     }
     mkdirSync(dest)
     for(const name of names){
