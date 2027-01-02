@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {bundleModules,fitInkPage} from './bundle.mjs'
 import {parse} from './vendor/acorn/acorn.mjs'
 import {instrumentEye} from './rg-trace/eye-probe.mjs'
+import {misaLight} from '../lib/misa-light.js'
 const eye=process.argv[2]==='--eye-v3'
 const title=eye?'Misa eye-v3':'Misa 360'
 const [target,lang='zh',profile='stock',...extra]=process.argv.slice(eye?3:2)
@@ -30,6 +31,10 @@ if(thresholds.length&&(!half||thresholds.length>1||
   throw RangeError('--turn-threshold-ms requires a positive value and automatic half rows')
 const turnKernel=smooth||eye&&['timed','r2'].includes(profile)&&extra.includes('--turn-kernel')
 const stockKernel=extra.includes('--stock-kernel')
+const lights=extra.filter(a=>a.startsWith('--light='))
+if(lights.length&&(lights.length!==1||!eye||profile!=='r2'))throw RangeError('--light requires eye-v3 r2')
+const light=lights.length?misaLight(lights[0].slice(8)):0
+if(stockKernel&&light)throw RangeError('--stock-kernel excludes enhanced lighting')
 if(stockKernel&&(!eye||profile!=='r2'||turnKernel))
   throw RangeError('--stock-kernel requires eye-v3 r2 without --smooth-turn or --turn-kernel')
 // Optional timed-page readout step in whole degrees. 1 is the unchanged default.
@@ -51,10 +56,10 @@ const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
 const accepted=a=>direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||
   timed&&a.startsWith('--angle-step=')||turnKernel&&a==='--turn-kernel'||a==='--stock-kernel'||
-  smooth&&(a==='--smooth-turn'||a==='--no-half-rows'||a==='--span-light'||a===thresholds[0])
+  a===lights[0]||smooth&&(a==='--smooth-turn'||a==='--no-half-rows'||a==='--span-light'||a===thresholds[0])
 if(!target?.trim()||!Object.hasOwn(translations,lang)||!extra.every(accepted)||new Set(extra).size!==extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--stock-kernel r2 only] [--smooth-turn [--span-light] [--no-half-rows | --turn-threshold-ms=N] r2 only] [--turn-kernel timed or r2 only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--light=enhanced|original|LIST r2 only] [--stock-kernel r2 only] [--smooth-turn [--span-light] [--no-half-rows | --turn-threshold-ms=N] r2 only] [--turn-kernel timed or r2 only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
@@ -111,9 +116,9 @@ const variant=profile==='r2'&&!stockKernel?'r2-turn':direct?(profile==='b'?'b':'
 // the full model and every motion, including transitions outside Jog.
 async function fullTurnKernel(){
   const {buildTurn}=await import('../examples/characters/misa-eye-v3/turn-build.mjs')
-  return (await buildTurn('r2',{half,shortSpans:smooth,spanLight})).bytes
+  return (await buildTurn('r2',{half,shortSpans:smooth||!turnKernel,spanLight,light:light||undefined})).bytes
 }
-const wasm=turnKernel
+const wasm=turnKernel||light
   ?await fullTurnKernel()
   :read(eye?'examples/characters/misa-eye-v3/'+variant+'.wasm':base+(buffered?'speed.wasm':'misa360.wasm'))
 if(!WebAssembly.validate(wasm))throw Error('Invalid Misa 360 kernel')

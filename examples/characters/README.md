@@ -17,6 +17,20 @@ npm ci --ignore-scripts --prefix examples/characters/misa-live
 npm run demo:misa-eye-v3 -- ../eye-smooth zh r2 --smooth-turn
 ```
 
+**可选光影 · Gym 与 eye-v3 R2**
+
+先按上面的命令准备锁定的 AssemblyScript 0.27.31。在仓库根目录为每次构建指定新路径。
+
+```sh
+npm run demo:gym -- ../gym-light zh --light=enhanced
+npm run preview:gym -- ../gym-light.html zh --light=enhanced
+npm run demo:misa-eye-v3 -- ../eye-light zh r2 --light=enhanced
+```
+
+`enhanced` 同时开启主光和弱补光、单像素描边、随抬脚淡出的接触微光。用逗号组合开关，例如 `--light=dual,left,outline=120,contact`。`dual` 可拆为 `key` 和 `fill`，`left` 对调光向。`outline` 的强度为 1–255，默认 160。省略列表中的项目即可单独关闭。
+
+省略 `--light` 或选 `original` 恢复预编译原画。R2 仍用全行快速核，加 `--stock-kernel` 可恢复原核。增强会增加绘制耗时，帧率策略不变，真机耗时待测。 [运行时切换](RENDERING.md#misa-light)
+
 想改动作或研究网格，请下载下表中的 GLB。四份文件均按 glTF 2.0 导出，每份都内嵌贴图与动作，可单独拖入支持 glTF 的 3D 工具。想在 RG 上先试接近 60 FPS 的轻量骨架，可从 [AI Skill](../../README.md#ai-skill) 开始。
 
 **[Misa 4,062 · 8 个动作 / 8 motions / 8 動作](misa-4062/)**　·　[简体中文](../../reports/dynamic.md) · [English](../../reports/dynamic.en.md) · [日本語](../../reports/dynamic.ja.md) · [Français](../../reports/dynamic.fr.md)

@@ -33,6 +33,41 @@ aix preview ../eye-r2-zh.aix
 
 模拟器支持对应按键时，P 暂停或恢复，方向键转动，Enter 切换自转。使用独立 Wasm 实例和独占画布。`Misa360.paint()` 的调用参数保持不变。直接使用 JS 时可通过 `actor.configure({reuse:true})` 开启复用，`actor.invalidate()` 清空状态，`actor.configure()` 恢复默认。`frame()` 返回可变视图。外部改写模型、光照或共享内存后应换回原版并重建实例。裁剪后的提交只适合渲染器独占的画布。
 
+## Misa Light
+
+[Gym](misa-gym/README.md) 和 [eye-v3 R2](misa-eye-v3/README.md) 可在生成时指定光影。先按[四语指南](README.md)准备 `misa-live` 锁定的 AssemblyScript 0.27.31。每次使用新目录，首次绘制即可看到所选效果。
+
+```sh
+npm run demo:gym -- ../gym-light zh --light=enhanced
+npm run demo:misa-eye-v3 -- ../eye-light zh r2 --light=enhanced
+npm run demo:misa-eye-v3 -- ../eye-left zh r2 --light=dual,left,outline=120,contact --smooth-turn
+aix check ../eye-light
+aix pack ../eye-light -o ../eye-light.aix
+npm run test:shading
+```
+
+- `enhanced` 等于 `dual,outline,contact`。只写需要的项。单独用 `key` 更换主光，`fill` 给原光加弱补光，`dual` 同时启用，加 `left` 左右翻转。
+- `outline=1` 到 `outline=255` 选择调色板亮度，简写 `outline` 为 160。仅描近侧约一像素，头部最高 84，避开眼部暗线。半行模式沿用隔行复制，细线可能变粗。
+- `contact` 用公开 Misa 骨架的两只鞋估计地面接触，鞋底从 2 cm 抬到 4.7 cm 逐渐熄灭。只画在空白处，不改逆深度。场景线和跳绳仍按深度绘制。该效果不检测真实地面。
+- 省略参数或用 `--light=original` 可恢复原有构建。R2 默认仍用 `r2-turn.wasm`。恢复更早的 `r2.wasm` 用 `--stock-kernel`，不与增强或流畅转向合用。光影不会自动开启半行或改变帧率策略，额外开销须在目标设备上复测。
+
+### 运行时切换 · Runtime controls
+
+仅带光影的构建支持切换。用播放器的接口清除旧画面和缓存。模式由应用持有，重建播放器后按需重设。下列调用分别对应各个入口。
+
+```js
+import {misaLight} from 'aiui-mono3d/misa-light'
+
+const mode = misaLight('dual,outline=120,contact')
+gym.setLighting(mode)                 // createGym
+eye.setLighting(misaLight('original')) // createEyePlayback
+actor.frame(pose, view, {lighting: mode}) // loadCharacter, one frame
+```
+
+生成的 Ink 中可直接传预先算好的整数，原画为 `0`，增强为 `2976`。Gym 调用 `this.gym.setLighting(0)`。R2 页面先调用 `this.actor.setLighting(0)`，再调用 `this.loop.invalidate()`。请勿绕过播放器直接写 Wasm 状态。R2 的原画混合器 `blendWasm` 不支持增强构建。
+
+自定义构建可用 `await createLitPacker(mode, scale)`（从 `aiui-mono3d/character/build` 导入，Gym 的 `scale` 为 1 或 2）或 `await buildTurn('r2', {shortSpans:true, light:mode})`（见 [turn-build.mjs](misa-eye-v3/turn-build.mjs)）。构建时传 `0` 可得到初始原画、运行时可切换的模块。发行质量工具按名称校验预编译字节，R2 使用 `fastR2:true`，手写 `kernel:'r2'`、R2-zoom 和 timed 仍使用原核。增强包直接使用自己的模块。
+
 ## 复现 B 的遮挡筛选
 
 ```sh

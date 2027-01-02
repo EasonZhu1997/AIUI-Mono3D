@@ -2,6 +2,8 @@
 
 [渲染选项、对照与回退 / Rendering profiles](../RENDERING.md)
 
+[R2 双光、细描边和脚底微光 · Optional lighting](../RENDERING.md#misa-light) 可用 `r2 --light=enhanced` 开启。需要本地编译器，默认构建保持原画。
+
 [定稿网格](remake1000.json) · [可动 GLB](Misa-eye-v3.glb) · [渲染模块](misa-eye-v3.wasm) · [SHA-256](SHA256SUMS) · [MIT 许可](../../../LICENSE)
 
 **1,000 个三角面，869 个分组顶点，86 个材质与关节分组。** 正面看，角色自己的右手在画面左侧。右食指有一枚深色细戒，双腕无表。双眼各有 23 面，眼白、瞳孔、高光和上缘分别占 6、10、4 和 3 面。

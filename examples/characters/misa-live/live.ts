@@ -1,6 +1,7 @@
 // Single-channel 3D mesh rasterizer for Misa. One mutable colour plane, one z-buffer.
 // All addresses are byte offsets in the module's fixed heap.
 import {scan} from './turn'
+import {lightMode,shade} from './lighting'
 const rig:i32=4096,cam:i32=5400,base:i32=8192
 const vert:i32=153600,idx:i32=220000,depth:i32=280000,rgba:i32=isDefined(MISA_RETINA)?3000000:960000
 @inline function f(p:i32):f32{return load<f32>(p)}
@@ -61,7 +62,8 @@ export function skin(cx:f32,cy:f32,zoom:f32,eye:f32,dist:f32,angle:f32):void{
    const rim=max<f32>(0,1-abs(front)),r2=rim*rim
    const spec=max<f32>(0,.66*diffuse+.42*front)
    const s2=spec*spec,s4=s2*s2,s8=s4*s4
-   const light=f32(tone)*(.49+.58*diffuse)+(tone<26?<f32>6:61)*r2*r2+(tone<26?<f32>11:tone<90?<f32>43:15)*s8*s8
+   let light=f32(tone)*(.49+.58*diffuse)+(tone<26?<f32>6:61)*r2*r2+(tone<26?<f32>11:tone<90?<f32>43:15)*s8*s8
+   if(isDefined(MISA_LIGHT)&&id>=2&&(lightMode&768))light=shade(tone,a*u+b*r+c*w,d*u+e*r+g*w,front,r2,light)
    store<f32>(v+12,min<f32>(255,max<f32>(3,light)))
    p+=28;v+=16
   }while(p<end&&load<u16>(p+24)==id)

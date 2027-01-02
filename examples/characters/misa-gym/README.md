@@ -10,6 +10,8 @@
 
 ## 生成
 
+[可选双光、细描边和脚底微光 · Optional lighting](../RENDERING.md#misa-light) 支持在下方 `demo:gym`、`preview:gym` 命令末尾加 `--light=enhanced`。需要下方锁定的本地编译器。默认构建和 `dist:local` 保持原画。
+
 在仓库根目录用 Node.js 22 或 24 运行。目录或文件须为新路径。完整打包需要官方 @yodaos-pkg/aix-cli 1.0.0，可用 AIX_CLI 指向其可执行文件。
 
 ```sh

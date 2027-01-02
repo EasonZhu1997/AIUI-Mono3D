@@ -71,12 +71,13 @@ export function buildTurnProbe(){
 
 async function compileTurn(profile,{
   scan=true,mask=profile==='r2',comparisonOnly=false,half=false,shortSpans=false,spanLight=false,
-  occlusion=shortSpans
+  occlusion=shortSpans,light
 }={},probe){
   if(!(turnProfiles.includes(profile)||profile==='b'&&comparisonOnly===true)||typeof scan!=='boolean'||typeof mask!=='boolean'||
      typeof half!=='boolean'||typeof shortSpans!=='boolean'||(half||shortSpans)&&(!mask||!scan)||
      typeof occlusion!=='boolean'||occlusion&&!shortSpans||
      typeof spanLight!=='boolean'||spanLight&&!half||
+     light!==undefined&&(profile!=='r2'||!Number.isInteger(light)||light<0||light>4095)||
      mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
   const [name,pages,full,jog]=input[profile]
   const original=read(name+'.wasm')
@@ -84,6 +85,7 @@ async function compileTurn(profile,{
   const flags=profile==='stock'?['--use','MISA_DOUBLE_SIDED=1']:['--disable','nontrapping-f2i']
   if(profile==='b')flags.push('--use','MISA_MISS=1')
   if(scan)flags.push('--use','MISA_TURN=1')
+  if(light!==undefined)flags.push('--use','MISA_LIGHT='+light)
   if(shortSpans)flags.push('--use','MISA_SHORT_SPANS=1')
   const extra=[]
   if(mask){
@@ -107,13 +109,16 @@ async function compileTurn(profile,{
   assert.equal(asc.version,'0.27.31')
   let core
   const dir=fileURLToPath(new URL('../misa-360/',import.meta.url))
-  const result=await asc.main([half?'half.ts':profile==='stock'?'kernel.ts':'cpu.ts','--baseDir',dir,...flags,
+  const entry=half?'half.ts':profile==='stock'?'kernel.ts':'cpu.ts'
+  const result=await asc.main([entry,'--baseDir',dir,...flags,
     '--runtime','stub','--initialMemory',String(pages),'--maximumMemory',String(pages),
     '--noAssert','-O3','--outFile','turn.wasm'],{
     // File-local constants specialize both loops without changing the
     // full-row modules or adding a mode check in the inner scan loop.
-    ...(half&&{readFile(name,root){
+    ...((half||light!==undefined)&&{readFile(name,root){
       const reduced='const MISA_HALF_ROWS=true\n'+(spanLight?'const MISA_SPAN_LIGHT=true\n':'')
+      if(light!==undefined&&name===entry)
+        return read('../misa-360/'+entry).toString()+"\nexport {setLightV1} from '../misa-live/lighting'\n"
       if(probe&&name==='half.ts')return read('../misa-360/half.ts').toString()+'\n'+read('turn-probe.ts')
       if(name==='half-cpu.ts'){
         const cpu=read('../misa-360/cpu.ts').toString()

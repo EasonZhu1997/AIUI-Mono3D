@@ -36,25 +36,37 @@ function withSegments(core,segments){
   if(!found)parts.push(section(11,Buffer.concat([leb(segments.length),...segments])))
   return Buffer.concat(parts)
 }
-// Explicit 1x build only. Compile once for all outfits, entirely in memory.
+// Compile once for all outfits, entirely in memory.
 // The stock packing path never imports a compiler or changes the shared core.
 export async function createClippedPacker(){
+  return compileGym(1,['--use','MISA_CLIP_SEGMENTS=1'])
+}
+export async function createLitPacker(light,scale=1){
+  if(!Number.isInteger(light)||light<0||light>4095||(scale!==1&&scale!==2))
+    throw RangeError('Gym lighting or scale')
+  return compileGym(scale,['--use','MISA_LIGHT='+light],light)
+}
+async function compileGym(size,flags,light){
   const cwd=new URL('../examples/characters/misa-gym/',import.meta.url)
   const compiler=new URL('../misa-live/node_modules/assemblyscript/dist/asc.js',cwd)
   if(!existsSync(compiler))throw Error('Missing local misa-live AssemblyScript 0.27.31 compiler')
   const asc=await import(compiler)
   if(asc.version!=='0.27.31')throw Error('Expected the misa-live AssemblyScript 0.27.31 compiler')
   let program
-  const {error}=await asc.main(['kernel.ts','--baseDir',fileURLToPath(cwd),
-    '--use','MISA_CLIP_SEGMENTS=1','--use','MISA_DOUBLE_SIDED=1','--runtime','stub',
-    '--initialMemory','25','--maximumMemory','25','--noAssert','-O3','--outFile','segments.wasm'],
-    {writeFile(name,data){if(name==='segments.wasm')program=Buffer.from(data)}})
-  if(error)throw error
+  const pages=size===2?'88':'25'
+  if(size===2)flags.push('--use','MISA_RETINA=1')
+  const {error,stderr}=await asc.main([light===undefined?'kernel.ts':'lit.ts','--baseDir',fileURLToPath(cwd),
+    ...flags,'--use','MISA_DOUBLE_SIDED=1','--runtime','stub',
+    '--initialMemory',pages,'--maximumMemory',pages,'--noAssert','-O3','--outFile','gym.wasm'],
+    {writeFile(name,data){if(name==='gym.wasm')program=Buffer.from(data)}})
+  if(error)throw Error(stderr.toString())
   if(!program||WebAssembly.Module.imports(new WebAssembly.Module(program)).length)
     throw Error('Expected a standalone Gym kernel')
   return (id,groups,{scale=1}={})=>{
-    if(scale!==1)throw RangeError('Clipped segments require a 1x character')
-    return assemble(id,groups,scale,program)
+    if(scale!==size)throw RangeError('Expected a '+size+'x character')
+    const packed=assemble(id,groups,scale,program)
+    if(light!==undefined)packed.descriptor.light=light
+    return packed
   }
 }
 export function packCharacter(id,groups,{scale=1}={}){

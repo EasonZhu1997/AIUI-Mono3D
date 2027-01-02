@@ -33,6 +33,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
   const rack=new CharacterRack(meta.cast,d=>read(d.id),{capacity})
   let poses=gymTracks(meta,read,assets)
   const scale=meta.scale
+  let lighting=meta.cast[0].light
   if((scale!==1&&scale!==2)||meta.cast.some(d=>d.scale!==scale))throw Error('Gym scale')
   if(!Number.isFinite(blendMs)||blendMs<0)throw RangeError('Transition')
   const width=480*scale,height=352*scale,bytes=width*height*4
@@ -76,7 +77,7 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
     if(!cache)cycle?.clear()
     let pixels=cache&&cycle.get(actor,view,row,rope,pose)
     if(!pixels){
-      pixels=actor.frame(pose,view,{scene,rope})
+      pixels=actor.frame(pose,view,{scene,rope,lighting})
       if(cache)cycle.save(actor,view,row,rope,pose,pixels)
     }
     if(retain){
@@ -270,6 +271,16 @@ export function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=creat
         characters:rack.cache.size,...cycle&&{cycle:cycle.stats()}}
     },
     setLowPower:value=>loop.setLowPower?.(value),
+    setLighting(mode){
+      if(dead||mode===lighting)return false
+      if(!Number.isInteger(mode)||mode<0||mode>4095||meta.cast.some(d=>d.light===undefined))
+        throw RangeError('Gym lighting')
+      lighting=mode
+      ++paint
+      dirty()
+      if(active)loop.invalidate({surfaceLost:true})
+      return true
+    },
     pressure(){
       if(dead)return
       dirty()
