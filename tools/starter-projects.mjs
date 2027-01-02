@@ -18,7 +18,7 @@ export function starterInk(kind,{forProbe=false}={}){
   const scripts=[...template.matchAll(/<script setup>([\s\S]*?)<\/script>/g)]
   if(scripts.length!==1||scripts[0][1].split('// ENGINE').length!==2)
     throw Error(file+': expected one setup script with one // ENGINE marker')
-  const setup=scripts[0][1].replace('// ENGINE',()=>bundleModules(sources[kind]))
+  const setup=scripts[0][1].replace('// ENGINE',()=>bundleModules([...sources[kind],'lib/ink-gate.js']))
   if(/<\/script/i.test(setup))throw Error(file+': invalid embedded script')
   checkOfflineScript(setup,file,'module',kind==='cube'?['wx','../../assets/mono3d.wasm']:['wx'])
   const page=template.replace(scripts[0][1],()=>setup)
@@ -45,4 +45,23 @@ export function createProjects(root,lang='zh'){
     write('pages/index/index.ink',page)
   }
   gymProject(join(root,'gym'),lang)
+}
+
+// Keep the original Canvas drawing, head-controlled cube and checkpoint
+// player in createProjects. These three are independent 0.22 examples.
+export async function createInkStarters(root,lang='zh',target={}){
+  const {targetRenderer}=await import('./ink-target.mjs')
+  const decision=targetRenderer({...target,scene:'model'})
+  if(decision.renderer==='wasm'){
+    createProjects(root,lang)
+    return decision
+  }
+  const {buildInkProject}=await import('./ink-project.mjs')
+  mkdirSync(root)
+  for(const [kind,options] of Object.entries({
+    static:{scene:'eye',actions:['Jog'],still:true},
+    cube:{scene:'geometry',shape:{type:'box',width:.48,height:.48,depth:.48,tilt:-22,yaw:35}},
+    gym:{scene:'gym'}
+  }))await buildInkProject(join(root,kind),{...options,lang,ink:target.ink??'0.22.0',renderer:'native'})
+  return decision
 }

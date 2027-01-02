@@ -147,7 +147,7 @@ async function eyePage(profile,{measurement}={}){
   const code='const model={arrayBuffer:()=>'+packedModule(prefix,model(),{
     extras,tail:[pack(track,step,1,3,dense)],faceStride:dense?2:6,compactMesh:dense})+'}'
   page=change(page,"import model from '../../assets/misa360.wasm'",code)
-  page=change(page,'// ENGINE',bundleModules(modules))
+  page=change(page,'// ENGINE',bundleModules([...modules,'lib/ink-gate.js']))
   page=change(page,'/* LOCALE */null',json(JSON.parse(text(base+'ui.json')).zh))
   page=change(page,'<image class="logo" src="/assets/icon.png"/>','')
   page=change(page,'zoom:1.025,/* CADENCE */hz:44,','yaw:'+angle+',zoom:1.025,hz:44,')
@@ -232,9 +232,11 @@ async function gymPage(action,options){
     'motion:{arrayBuffer:()=>('+motionFile.toString()+')('+json([...prefix])+','+selected.length+','+start+','+decode+')}}'
   let page=stagePage(text(gym+'index.ink.in'),'gym',true)
   for(const id of Object.keys(files))page=change(page,"import "+id+" from '../../assets/"+id+".wasm'\n",'')
-  page=change(page,'// ENGINE',gymEngine())
+  page=change(page,'// ENGINE',gymEngine(undefined,['lib/ink-gate.js']))
   page=change(page,'/* LOCALE */null',json(JSON.parse(text(gym+'ui.json')).zh))
-  page=change(page,'/* META */null',json(meta))
+  // This probe embeds one actor (checked by the cast catalog) and one
+  // motion module. Do not inline the file receipts for absent modules.
+  page=change(page,'/* META */null',json({...meta,files:{motion:meta.files.motion}}))
   page=change(page,'const assets={songfeng,original,boxing,taichi,motion}',code)
   page=change(page,'<image class="logo" src="/assets/word.png" mode="aspectFit"/>','')
   page=change(page,'const track=meta.tracks[sport]','const track=meta.tracks[sport]\n'+

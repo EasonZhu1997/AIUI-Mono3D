@@ -5,10 +5,13 @@ import {parseArgs} from 'node:util'
 import {bundleModules,checkInlinePage} from './bundle.mjs'
 import {cubePage} from '../examples/cube-lab/build.mjs'
 import {gymOffline} from '../examples/characters/misa-gym/generate.mjs'
-import {createProjects,runnerModules} from './starter-projects.mjs'
+import {createInkStarters,runnerModules} from './starter-projects.mjs'
 
-const {positionals:[out,lang,...extra],values:{projects}}=parseArgs({
-  options:{projects:{type:'boolean'}},allowPositionals:true})
+const {positionals:[out,lang,...extra],values}=parseArgs({
+  options:{projects:{type:'boolean'},renderer:{type:'string'},host:{type:'string'},
+    'no-native':{type:'boolean'},preview:{type:'boolean'}},allowPositionals:true})
+const {projects}=values
+if(!projects&&Object.keys(values).length)throw Error('Ink options require --projects')
 if(!out?.trim()||extra.length||lang!==undefined&&!['zh','en','ja','fr'].includes(lang))
   throw Error('node tools/create-starters.mjs <new directory> [zh|en|ja|fr] [--projects]')
 if(lstatSync(out,{throwIfNoEntry:false}))throw Error('EEXIST: choose a new directory')
@@ -34,8 +37,15 @@ const files={'static.html':still,'cube.html':cubePage(),'gym.html':gymOffline(la
   LICENSE:read('LICENSE'),'ASSETS.md':read('examples/characters/misa-taichi/ASSETS.md'),
   'THREE-LICENSE.txt':read('examples/characters/THREE-LICENSE.txt')}
 for(const [file,html] of Object.entries(files))if(file.endsWith('.html'))checkInlinePage(file,html)
+let target
+if(projects){
+  const {targetArgs,targetRenderer}=await import('./ink-target.mjs')
+  const route=targetArgs(process.argv.slice(2))
+  target={...route.target,requirements:{headTracking:!route.preview}}
+  console.log(JSON.stringify(targetRenderer({...target,scene:'model'})))
+}
 mkdirSync(resolve(out))
 for(const [file,source] of Object.entries(files))writeFileSync(join(out,file),source,{flag:'wx'})
-if(projects)createProjects(join(out,'projects'),lang)
+if(projects)await createInkStarters(join(out,'projects'),lang,target)
 console.log(Object.keys(files).join('\n'))
 if(projects)console.log('projects/static\nprojects/cube\nprojects/gym')

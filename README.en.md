@@ -15,6 +15,10 @@ Build 3D apps for Rokid AI Glasses with **AIUI Mono3D**, using shading and occlu
 
 </div>
 
+**Ink 0.22**　From a current source checkout, run `npm run build:ink -- ../eye eye --lang=en` for a native Ink 0.22 project. Use Up/Down to change clips and Enter to pause or resume. Keep the original player for precise timing, head tracking or angle steps. Each package has one renderer. If it fails, open a separate compatibility build manually. [Migration matrix](docs/NATIVE-INK.en.md)
+
+For production, select one outfit and only the actions you need. `npm run dist:ink -- ../jog gym --model=original --actions=jog --lang=en`
+
 <a id="recording-lab"></a>
 
 ## Quick start

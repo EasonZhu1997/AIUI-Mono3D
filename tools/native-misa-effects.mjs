@@ -98,12 +98,15 @@ export async function bakeNativeAccents(glb,mode=2048){
     !doc.animations?.length||doc.nodes.some(n=>n.name==='Contact.R'))
     throw Error('Expected an unmodified native Misa rig')
   const {scene,animations}=await loadModel(glb)
-  let obj
-  scene.traverse(o=>{if(o.isSkinnedMesh&&!obj)obj=o})
-  if(!obj)throw Error('Missing Misa skin')
-  const {skinIndex}=obj.geometry.attributes
-  const feet=[19,22].map(j=>Array.from({length:skinIndex.count},(_,i)=>i).filter(i=>skinIndex.getX(i)===j))
-  if(feet.some(a=>!a.length))throw Error('Missing Misa shoes')
+  const shoes=[]
+  scene.traverse(obj=>{
+    if(!obj.isSkinnedMesh)return
+    const {skinIndex}=obj.geometry.attributes
+    const feet=[19,22].map(j=>Array.from({length:skinIndex.count},(_,i)=>i).filter(i=>skinIndex.getX(i)===j))
+    if(feet.some(a=>!a.length))throw Error('Missing Misa shoes')
+    shoes.push({obj,feet})
+  })
+  if(shoes.length!==doc.skins.length)throw Error('Missing Misa skin')
   const {add,finish}=writer(doc,bin),mesh=disc(doc,add)
   // Keep rest bounds inside the actor. Extending them to y=0 reframes the model.
   const nodes=['Contact.R','Contact.L'].map(name=>doc.nodes.push({name,mesh,translation:[0,1,0],scale:[.00001,.00001,1]})-1)
@@ -111,8 +114,17 @@ export async function bakeNativeAccents(glb,mode=2048){
   const mixer=new AnimationMixer(scene)
   for(const [i,clip] of animations.entries()){
     const a=doc.animations[i],{fps,frames}=a.extras??{}
+    // Replays share every channel, including the two baked contact discs.
+    if(a.name.endsWith('Replay')){
+      const original=doc.animations.find(b=>b.name===a.name.slice(0,-6))
+      if(!original)throw Error('Missing original motion')
+      a.samplers=original.samplers
+      a.channels=original.channels
+      continue
+    }
     if(!Number.isInteger(frames)||frames<1||!Number.isFinite(fps)||fps<=0||
       Math.fround(frames/fps)!==clip.duration)throw Error('Expected Misa frame metadata')
+    const {obj,feet}=shoes[shoes.length===1?0:['original','songfeng','boxing'].indexOf(a.name.split('_')[0])]
     const grid=a.samplers.find(s=>doc.accessors[s.input].count===frames+1)
     const action=mixer.clipAction(clip).setLoop(LoopOnce,1).play()
     action.clampWhenFinished=true

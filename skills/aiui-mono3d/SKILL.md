@@ -8,6 +8,8 @@ license: MIT
 
 **简体中文** · [English](SKILL.en.md) · [日本語](SKILL.ja.md) · [Français](SKILL.fr.md)
 
+原生项目需完整仓库，独立技能继续生成原有 Canvas 页。 `node tools/create-starters.mjs ./native zh --projects --renderer=auto` · [迁移矩阵](../../docs/NATIVE-INK.md)
+
 ## 选择入口
 
 - 只有技能目录时，用下方 `scripts/create.mjs`。界面支持 `--lang zh`（默认）或 `--lang fr`。已有页面先用 [check-page.mjs](scripts/check-page.mjs) 核对画布，再看[静态角色](references/pages.md#static)和 [Ink 生命周期](references/pages.md#ink)。

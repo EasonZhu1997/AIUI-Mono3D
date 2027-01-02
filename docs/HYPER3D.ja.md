@@ -4,6 +4,10 @@
 
 Hyper3D の Web サイト、CLI、MCP、ほかのツールから保存した GLB を同じ `import` で読み込めます。ネット接続は開発機で明示的に有効にした API コマンドだけが使用します。通常のインストール、テスト、サンプル、グラスには Hyper3D のアカウント、SDK、キーは不要です。
 
+オフライン取り込みに `--renderer auto --pack` を追加します。`mesh.json` の `ink`、`aiui.readback` と、動作選択時は `motion-aiui.readback` を確認します。不透明モデルはネイティブで回転と選択した骨格アニメーションを再生できます。マスク素材には `--renderer wasm` を指定します。 [移行表](NATIVE-INK.ja.md)
+
+**Honey · MASK**  `npm run hyper3d -- import examples/characters/monkey-v3/Honey.glb ../honey-compat --preset character --renderer wasm --clip 0`
+
 ## オフラインで回転表示する
 
 `tools/glb/hyper3d/` を含むソースのルートから Node.js 22 または 24 で実行します。v0.21.0 の配布アーカイブにはこのツールは含まれていません。既存の GLB ツール用の依存パッケージを準備してください。npm キャッシュがそろっていればインストール時に `--offline` を追加できます。

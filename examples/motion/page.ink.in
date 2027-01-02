@@ -8,11 +8,12 @@ const clock=()=>typeof performance!=='undefined'&&performance.now?performance.no
 export default {
   data:{brand:scene.name,title:text.loading,seq:'',hint:''},
   async onReady(){
+    if(inkBlocked(this,true))return
     try{
       const player=await motionPlayer({
         ctx:wx.createCanvasContext('stage'),clips:scene.clips,palette:scene.palette,
         kernel:await kernel.arrayBuffer(),bytes:i=>clips[i].arrayBuffer(),clock,
-        request:cb=>requestAnimationFrame(cb),cancel:id=>cancelAnimationFrame(id),
+        request:cb=>requestAnimationFrame(t=>{if(!inkBlocked(this))cb(t)}),cancel:id=>cancelAnimationFrame(id),
         update:s=>{
           const title=s.error?text.failed:text.list[scene.clips[s.action].id]
           const state=String(s.action)+(s.paused?'p':'')+title
@@ -25,13 +26,14 @@ export default {
             hint:text.swipe+'  ·  '+action})
         }
       })
-      if(this.dead){player.dispose();return}
+      if(this.dead||inkBlocked(this,true)){player.dispose();return}
       this.player=player
       if(!this.hidden)player.show(scene.first)
       else this.pending=true
     }catch(e){if(!this.dead)this.setData({title:text.failed})}
   },
   onShow(){
+    if(!inkShow(this))return
     this.hidden=false
     if(this.player){
       if(this.pending){this.pending=false;this.player.show(scene.first)}
@@ -41,6 +43,7 @@ export default {
   onHide(){this.hidden=true;if(this.player)this.player.hide()},
   onUnload(){this.dead=true;if(this.player)this.player.dispose();this.player=null},
   onKeyUp(e){
+    if(inkBlocked(this))return false
     if(e.repeat||!this.player||this.hidden)return
     const k=e.code
     if(k==='Enter'||k==='NumpadEnter'||k==='Space')this.player.toggle()

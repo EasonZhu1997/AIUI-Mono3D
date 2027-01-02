@@ -9,7 +9,9 @@ import {motions} from '../examples/characters/misa-4062/render.mjs'
 
 const replay=process.argv[2]==='--trajectory'
 const spatial=replay||process.argv[2]==='--spatial'
-const [dir,lang,...extra]=process.argv.slice(spatial?3:2),langs=['zh','en','ja','fr']
+const demoArgs=process.argv.slice(spatial?3:2)
+if(await (await import('./demo-route.mjs')).routeDemo(replay?'trajectory':spatial?'spatial':'dynamic',demoArgs))process.exit(0)
+const [dir,lang,...extra]=demoArgs,langs=['zh','en','ja','fr']
 if(!dir?.trim()||extra.length||(lang!==undefined&&!langs.includes(lang)))
   throw Error('node tools/dynamic.mjs [--spatial|--trajectory] <new directory> [zh|en|ja|fr]')
 const dest=resolve(dir)
@@ -32,7 +34,7 @@ const clips=motions.map(([id,count,x,y,width,height])=>{
 const modules=['lib/host-capabilities.js','lib/pose-cache.js','lib/transition.js','lib/playback-jobs.js','lib/dynamic.js',
                'examples/motion/labels.js','examples/dynamic/player.js']
 if(spatial)modules.push('lib/mono3d.js','lib/spatial.js','lib/orientation.js',replay?'examples/dynamic/trajectory.js':'examples/dynamic/tracking.js')
-const engine=bundleModules(modules,spatial?[]:['lib/spatial.js#createSpatialLayer'])
+const engine=bundleModules([...modules,'lib/ink-gate.js'],spatial?[]:['lib/spatial.js#createSpatialLayer'])
 const code='/*\n'+license.trim()+'\n*/\nconst scene='+JSON.stringify({name:'Misa',clips})+'\n'+engine
 const page=stagePage(text('examples/dynamic/index.ink.in'),'dynamic').replace('// ENGINE',()=>code)
   .replace('/* TRACKING */null',replay?

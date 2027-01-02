@@ -185,6 +185,11 @@ test('guides: localized entry points distinguish a pinned install from a source 
       assert.ok(readme.includes(']('+link+')'),lang+' → '+link)
     assert.ok(guide.includes(release)&&guide.includes('](../examples/debug-panel/README.md)'),lang)
     assert.deepEqual(guide.split('```sh\n')[1]?.split('\n```')[0].split('\n'),[
+      'node tools/create-starters.mjs ./native '+lang+' --projects --renderer=auto',
+      'node tools/check-starter-projects.mjs ./native/projects'
+    ],lang)
+    assert.ok(guide.includes('](NATIVE-INK'+suffix+'.md)'))
+    assert.deepEqual(guide.split('```sh\n')[2]?.split('\n```')[0].split('\n'),[
       'node tools/create-starters.mjs ./starters '+lang+' --projects',
       'node tools/check-starter-projects.mjs ./starters/projects',
       'node '+skill+'scripts/check-page.mjs ./starters/projects/cube/pages/index/index.ink stage'

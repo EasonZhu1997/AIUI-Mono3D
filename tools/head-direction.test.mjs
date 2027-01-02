@@ -1,6 +1,7 @@
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {stagePage} from './quality-input.mjs'
+import {bundleModules} from './bundle.mjs'
 import {replayHead} from './rg-trace/head-replay.mjs'
 import assert from 'node:assert/strict'
 import {SceneCamera,rotationView} from '../lib/camera.js'
@@ -153,6 +154,7 @@ test('direction replay rejects translations, drops late samples and records synt
 test('Ink releases on sensor label failure or synchronous blur before first show',async()=>{
   const src=readFileSync(new URL('../examples/dynamic/index.ink.in',import.meta.url),'utf8')
   const body=stagePage(src,'dynamic',true).split('<script setup>')[1].split('</script>')[0]
+    .replace('// ENGINE',()=>bundleModules(['lib/ink-gate.js']))
     .replace(/^import .*$/gm,'').replace('export default {','return {')
     .replace('/* TRACKING */null','tracker').replaceAll("'LANGUAGE'","'en'")
   const create=Function('wx','tracker','livePlayer','kernel','model','labels','scene','bindHostEvents','console',body)

@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {existsSync,mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -57,6 +58,36 @@ test('refuse existing directories and symlinks without changing old identities',
   assert.equal(readFileSync(file,'utf8'),'prior identities')
 })
 
+// Opt in with the official CLI. Mutate only a private fixture. Exercise
+// both the retained project and the compressed file independently of JSON.
+if(process.env.MONO3D_TEST_AIX==='1')test('native dist:local --check verifies all identities and exact package bytes',t=>{
+  const out=join(temporary(t),'batch')
+  const run=(...extra)=>execFileSync(process.execPath,['tools/distribute.mjs',out,'taichi',
+    '--renderer=auto','--no-preview',...extra],{stdio:'pipe'})
+  run()
+  const index=join(out,'AIX.json'),original=readFileSync(index)
+  const records=JSON.parse(original)
+  assert.equal(records.length,4)
+  run('--check')
+  assert.deepEqual(readFileSync(index),original)
+  for(const key of ['agent','uuid','package_id']){
+    const altered=JSON.parse(original)
+    altered[0].readback[key]=records[1][key]
+    writeFileSync(index,JSON.stringify(altered,null,2)+'\n')
+    assert.throws(()=>run('--check'),/Stale AIX.json/)
+    writeFileSync(index,original)
+  }
+  const id=join(out,records[0].project,'.aix/agent-id'),saved=readFileSync(id)
+  writeFileSync(id,readFileSync(join(out,records[1].project,'.aix/agent-id')))
+  assert.throws(()=>run('--check'))
+  writeFileSync(id,saved)
+  const file=join(out,records[0].file),bytes=readFileSync(file)
+  writeFileSync(file,bytes.subarray(0,64))
+  assert.throws(()=>run('--check'))
+  writeFileSync(file,bytes)
+  run('--check')
+})
+
 // Opt in with a completed distribution. No rebuild, CLI or changes to its files.
 if(process.env.MONO3D_TEST_NATIVE_DIST)test('verify the generated index and retained Reader outputs',()=>{
   const root=process.env.MONO3D_TEST_NATIVE_DIST
@@ -76,9 +107,10 @@ if(process.env.MONO3D_TEST_NATIVE_DIST)test('verify the generated index and reta
       assert.equal(r.bytes,read(r.file).length)
       assert.equal(r.sha256,sha(read(r.file)))
       assert.equal(r.uuid,read(r.extracted+'/VERSION').toString())
+      for(const key of ['agent','uuid','package_id'])assert.equal(r.readback[key],r[key])
       assert.equal(r.agent,JSON.parse(read(r.extracted+'/agent.json')).id)
       assert.equal(r.readback.files.some(f=>f.endsWith('.wasm')),false)
-      assert.equal(Object.keys(r.models).length,r.scene==='geometry'?0:r.scene==='gym'?3:1)
+      assert.equal(Object.keys(r.models).length,r.scene==='geometry'?0:1)
       for(const [path,model] of Object.entries(r.models))
         assert.deepEqual(inspectNativeModel(read(r.extracted+'/'+path)),model)
     }

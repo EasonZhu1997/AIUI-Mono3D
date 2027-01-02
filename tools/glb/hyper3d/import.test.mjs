@@ -190,7 +190,7 @@ async function ink(dir,early=false){
   let id=0,flushes=0
   const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
     putImageData:image=>frames.push(Buffer.from(image.data)),flush:()=>flushes++}
-  const scope={wx:{createCanvasContext:()=>ctx},requestAnimationFrame:fn=>{queued.set(id,fn);return id++},
+  const scope={navigator:{renderingEnabled:true},wx:{createCanvasContext:()=>ctx},requestAnimationFrame:fn=>{queued.set(id,fn);return id++},
     cancelAnimationFrame:n=>queued.delete(n)}
   const source=ink.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import (\w+) from '([^']+)'/gm,(_,key,path)=>{
     if(key!=='wx')scope[key]=new Blob([read(dir,path.replace('../../',''))])
@@ -212,8 +212,13 @@ async function ink(dir,early=false){
   assert.equal(frames.length,1)
   assert.equal(flushes,1)
   const stale=queued.get(0)
-  page.onHide()
+  scope.navigator.renderingEnabled=false
+  queued.delete(0)
+  stale()
+  page.onShow()
   assert.equal(queued.size,0)
+  assert.equal(frames.length,1)
+  scope.navigator.renderingEnabled=true
   page.onShow()
   page.onShow()
   stale()
@@ -273,4 +278,44 @@ test('zeroed skin weights and non-increasing animation keys fail before Three ca
   await assert.rejects(convert(zero,settings),/weight sum/)
   const time=corrupt((d,view)=>view(d.animations[0].samplers[0].input).writeFloatLE(0,4))
   await assert.rejects(convert(time,settings),/increasing/)
+})
+
+test('offline build veto applies to both renderers before writing or packing',async t=>{
+  const {build}=await import('./build.mjs')
+  const out=join(temp(t),'blocked')
+  for(const renderer of ['native','auto','wasm']){
+    await assert.rejects(build(sample(),out,{...settings,renderer,renderingEnabled:false,pack:true}),/rendering-disabled/)
+    assert(!existsSync(out))
+  }
+})
+
+test('offline Ink import keeps orbit and selected skin in isolated GLBs, with no source names',async t=>{
+  const dir=temp(t),file=join(dir,'input.glb'),out=join(dir,'result')
+  writeFileSync(file,edit(doc=>{
+    for(const m of doc.materials)m.alphaMode='OPAQUE'
+    doc.animations[0].name='private-binding'
+  },readFileSync(honey)))
+  const report=await run(['import',file,out,'--preset','character','--clip','0','--renderer','auto'])
+  assert.equal(report.ink.renderer,'native')
+  assert.equal(report.local,true)
+  assert(report.warnings.some(w=>w.includes('BIN')))
+  for(const [folder,clip] of [['aiui','Orbit'],['motion-aiui','Clip0']]){
+    const root=join(out,folder)
+    const data=read(root,'assets/actor.glb')
+    const doc=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)))
+    assert.deepEqual(doc.animations.map(a=>a.name),[clip])
+    assert.equal(doc.skins.length,1)
+    assert(!data.includes('private-binding'))
+    assert.doesNotMatch(read(root,'pages/index/index.ink').toString(),/\.wasm|private-binding/)
+  }
+  assert(!JSON.stringify(report).includes('private-binding'))
+  const blocked=join(dir,'blocked')
+  await assert.rejects(run(['import',honey,blocked,'--preset','character','--rest','--renderer','native']),/material/)
+  assert(!existsSync(blocked))
+  await assert.rejects(run(['import',honey,blocked,'--preset','character','--rest',
+    '--host','0.22.0-rc.20261226144220','--renderer','auto']),/stable Ink/)
+  assert(!existsSync(blocked))
+  const fallback=await run(['import',honey,blocked,'--preset','character','--rest','--renderer','auto'])
+  assert.equal(fallback.ink.reason,'material')
+  assert(existsSync(join(blocked,'aiui/assets/orbit.wasm')))
 })

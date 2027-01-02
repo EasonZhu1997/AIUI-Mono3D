@@ -15,7 +15,9 @@
 
 </div>
 
-Ink 0.22 首选原生 GPU。用 npm run build:ink -- ../eye eye 创建项目，npm run dist:native -- ../native zh 批量打包。旧宿主可加 --renderer=wasm 单独构建。demo:* 和 dist:local 保留原兼容控制。见 [接入与迁移](docs/NATIVE-INK.md)。
+**Ink 0.22**　在当前完整源码根目录，先用 `npm run build:ink -- ../eye eye` 生成 Ink 0.22 原生工程。上下换动作，确认暂停或继续。精确时钟、头动与逐角控制用原兼容页。每包只带一套渲染实现，运行中失败须手动打开另建的兼容包。 [迁移矩阵](docs/NATIVE-INK.md)
+
+生产建议只打包需要的单装和动作。 `npm run dist:ink -- ../jog gym --model=original --actions=jog --lang=zh`
 
 <a id="快速入口"></a>
 <a id="录屏实验室"></a>

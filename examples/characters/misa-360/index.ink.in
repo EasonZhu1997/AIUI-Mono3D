@@ -7,10 +7,14 @@ const ui=/* LOCALE */null
 export default {
   data:{name:'__TITLE__',hint:ui.hint,angle:'0°'},
   async onReady(){
+    if(inkBlocked(this,true))return
     if(this.dead||this.loading||this.loop)return
     this.loading=true
     try{
-      const result=await WebAssembly.instantiate(await model.arrayBuffer(),{})
+      const bytes=await model.arrayBuffer()
+      if(inkBlocked(this,true))return
+      const result=await WebAssembly.instantiate(bytes,{})
+      if(inkBlocked(this,true))return
       if(this.dead)return
       const ctx=wx.createCanvasContext('stage')
       if(this.dead)return
@@ -34,7 +38,7 @@ export default {
         }
         const painted=this.actor.paint(screen,m,elapsed-this.start,this.yaw*Math.PI/180,0,__ZOOM__)
         if(painted===false&&!this.actor?.reuse)return {discarded:true}
-      },{buffered:__BUFFERED__})
+      },{buffered:__BUFFERED__,host:inkTiming(this,probeTiming())})
       if(!this.hidden)this.resume()
     }catch(e){
       this.loop?.dispose()
@@ -67,6 +71,7 @@ export default {
       this.point.hide(this.mode*6000+(this.previous-this.start)*1000,!!this.paused)
   },
   onShow(){
+    if(!inkShow(this))return
     if(this.dead||this.hidden===false)return
     this.hidden=false
     this.actor?.invalidate()
@@ -78,6 +83,7 @@ export default {
     try{this.onHide()}finally{this.loop?.dispose();this.loop=this.actor=this.point=null}
   },
   onKeyUp(event){
+    if(inkBlocked(this))return false
     const {code,repeat}=event
     if(this.hidden||this.dead||repeat)return
     if(code==='Backspace'){this.point?.discard();return}

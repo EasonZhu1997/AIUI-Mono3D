@@ -10,7 +10,7 @@ const help=`Mono3D · optional Hyper3D / Rodin developer tool (Node 22 or 24)
   npm ci --ignore-scripts --prefix tools/glb      # existing optional GLB dependencies
   npm run hyper3d -- sample surveyor.glb          # original offline MIT robot
   npm run hyper3d -- import surveyor.glb NEW_DIR [--preset prop|character|coach]
-      [--allow-over] [--rest | --clip INDEX]
+      [--allow-over] [--rest | --clip INDEX] [--renderer auto|native|wasm] [--host VERSION] [--pack]
   npm run hyper3d -- generate (--prompt TEXT | --image PNG_JPEG_WEBP ...) [--tier Gen-2.5-Low]
   npm run hyper3d -- polygen (--model FILE.glb | --asset UUID | --prompt TEXT | --image FILE ...) [--faces N]
   npm run hyper3d -- rig (--model FILE.glb | --asset UUID) [--animation human_000017]
@@ -34,7 +34,7 @@ const imports=['preset','allow-over','rest','clip']
 const online=['online','job','timeout']
 const submit=[...online,'confirm-charge','preset']
 const flags={
-  sample:[],import:imports,
+  sample:[],import:[...imports,'renderer','host','no-native','pack'],
   generate:[...submit,'prompt','image','tier'],
   polygen:[...submit,'model','asset','prompt','image','faces'],
   rig:[...submit,'model','asset','animation'],
@@ -53,7 +53,7 @@ export async function run(args,io={fetch:globalThis.fetch,sleep:delay,now:Date.n
   const [command,...rest]=args
   check(Object.hasOwn(flags,command),'Unknown command. See --help')
   const options=Object.fromEntries(flags[command].map(k=>[k,{
-    type:['online','confirm-charge','allow-over','rest'].includes(k)?'boolean':'string',multiple:k==='image'
+    type:['online','confirm-charge','allow-over','rest','no-native','pack'].includes(k)?'boolean':'string',multiple:k==='image'
   }]))
   let parsed
   try{parsed=parseArgs({args:rest,options,allowPositionals:true,tokens:true})}
@@ -75,7 +75,8 @@ export async function run(args,io={fetch:globalThis.fetch,sleep:delay,now:Date.n
   }
   if(command==='import'){
     const build=await builder()
-    return build(readLocal(positionals[0]),positionals[1],settings)
+    return build(readLocal(positionals[0]),positionals[1],{...settings,renderer:o.renderer,
+      ink:o.host,available:!o['no-native'],pack:o.pack})
   }
   return cloud(command,o,settings,{...io,build:async(...args)=>(await builder())(...args)})
 }

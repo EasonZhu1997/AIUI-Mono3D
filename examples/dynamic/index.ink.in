@@ -1,4 +1,4 @@
-<script def>{"navigationBarTitleText":"Mono3D"}</script>
+<script def>{"navigationBarTitleText":"Mono3D","schema":{"data":{"type":"object","properties":{}}}}</script>
 <script setup>
 import wx from 'wx'
 import kernel from '../../assets/live.wasm'
@@ -9,11 +9,13 @@ const clock=()=>typeof performance!=='undefined'&&performance.now?performance.no
 export default {
   data:{brand:scene.name,title:text.loading,seq:'',hint:''},
   async onReady(){
+    if(inkBlocked(this,true))return
     try{
       const spatial=/* TRACKING */null
       const player=await livePlayer({
         ctx:wx.createCanvasContext('stage'),clips:scene.clips,spatial,
         kernel:await kernel.arrayBuffer(),model:await model.arrayBuffer(),clock,
+        canRender:()=>!inkBlocked(this),
         request:typeof requestAnimationFrame==='function'?cb=>requestAnimationFrame(cb):null,
         cancel:typeof cancelAnimationFrame==='function'?id=>cancelAnimationFrame(id):null,
         onError:(_,{fatal})=>{
@@ -34,7 +36,7 @@ export default {
             hint:text.swipe+'  ·  '+action})
         }
       })
-      if(this.dead){player.dispose();return}
+      if(this.dead||inkBlocked(this,true)){player.dispose();return}
       this.spatial=spatial
       this.player=player
       const unbind=bindHostEvents(wx,{onMemoryWarning:()=>player.pressure(),onFocusChange:value=>{
@@ -52,17 +54,20 @@ export default {
     }
   },
   resume(){
-    if(!this.player||this.running||this.dead||this.hidden||this.blurred)return
+    if(!this.player||this.running||this.dead||this.hidden||this.blurred||inkBlocked(this))return
     const session=this.running={}
     try{
       this.spatial?.start()
-      if(this.running===session)this.player.show()
+      if(this.running===session&&!inkBlocked(this))this.player.show()
     }catch(e){
       if(this.running===session)this.suspend()
       throw e
     }
   },
-  onShow(){this.hidden=false;this.resume()},
+  onShow(){
+    if(!inkShow(this))return
+    this.hidden=false;this.resume()
+  },
   suspend(){
     this.running=false
     try{this.player?.hide()}finally{if(!this.running)this.spatial?.stop()}
@@ -78,6 +83,7 @@ export default {
   },
   onMemoryWarning(){if(this.player)this.player.pressure()},
   onKeyUp(e){
+    if(inkBlocked(this))return false
     if(e.repeat||!this.player||this.hidden||this.blurred)return
     const k=e.code
     if(k==='Enter'||k==='NumpadEnter'||k==='Space')this.player.toggle()

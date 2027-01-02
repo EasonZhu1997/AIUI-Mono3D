@@ -4,6 +4,8 @@
 
 Choose a local preview, a drawing layer for an existing page, or a separate scene. Keep the host’s app identity, controls and frame loop. A preview requires no deployment.
 
+Native projects need the full repository. The standalone skill keeps its Canvas templates. `node tools/create-starters.mjs ./native en --projects --renderer=auto` · [Migration matrix](../../docs/NATIVE-INK.en.md)
+
 ## Standalone skill
 
 Use Node.js 22 or 24. Replace `<skill>` with this directory and choose a new folder under an existing parent. The generator uses the Node standard library. Its UI supports `--lang zh` (default) and `--lang fr` only.

@@ -3,7 +3,7 @@
 import {identity,prefix} from './rg-identity.mjs'
 import {bundleModules} from './bundle.mjs'
 import {execFileSync} from 'node:child_process'
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {motions} from '../examples/characters/misa-4062/render.mjs'
@@ -73,12 +73,10 @@ const page=read('examples/rg-realtime.ink.in')
   .replace('ORDER',horse?'012210':'012210120021201102')
   .replace('PERIOD',horse?'12000':'6000')
 execFileSync(process.execPath,[fileURLToPath(new URL(tool,import.meta.url)),dir,'zh'])
-// The dynamic builder already pins its fresh identity. Verify before
-// replacing it with the caller's retained RG identity, never a stale ID.
-if(!horse){
-  const fresh=JSON.parse(readFileSync(join(dir,'agent.json'))).id
-  if(prefix+readFileSync(join(dir,'.aix/agent-id'),'utf8').trim()!==fresh)throw Error('Dynamic identity mismatch')
-}
+// Both source generators pin their identity. Check it before applying an
+// explicitly retained RG identity.
+const fresh=JSON.parse(readFileSync(join(dir,'agent.json'))).id
+if(prefix+readFileSync(join(dir,'.aix/agent-id'),'utf8').trim()!==fresh)throw Error('Generator identity mismatch')
 const write=(file,data)=>writeFileSync(join(dir,file),data)
 write('pages/index/index.ink',page)
 write('LICENSE',license)
@@ -90,6 +88,4 @@ for(const [file,key] of [['agent.json','name'],['app.json','agentName']]){
 }
 // The CLI reads the bare ID from this file independently of agent.json.
 const id=identity(dir,name)
-mkdirSync(join(dir,'.aix'),{recursive:true})
-if(horse)writeFileSync(join(dir,'.aix/agent-id'),id.slice(prefix.length)+'\n',{flag:'wx'})
-else if(original)write('.aix/agent-id',id.slice(prefix.length)+'\n')
+if(original)write('.aix/agent-id',id.slice(prefix.length)+'\n')

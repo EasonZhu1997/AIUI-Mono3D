@@ -6,12 +6,14 @@ import wx from 'wx'
 export default {
   data:{message:'Mono3D…'},
   onShow(){
+    if(!inkShow(this))return
     this.visible=true
     this.resume()
   },
   onReady(){
-    buildScene().then(scene=>{
-      if(this.closed)return
+    if(inkBlocked(this,true))return
+    buildScene(this).then(scene=>{
+      if(!scene||this.closed||inkBlocked(this,true))return
       const ctx=wx.createCanvasContext('stage')
       const image=ctx.createImageData(480,352)
       if(image.data.byteLength!==480*352*4)throw Error('Canvas size')
@@ -33,6 +35,7 @@ export default {
     const next=()=>{
       if(!this.visible||this.ticket!==ticket)return
       this.raf=null
+      if(inkBlocked(this))return
       try{
         const now=Date.now()
         if(previous!=null)this.elapsed=(this.elapsed+Math.max(0,now-previous))%this.duration

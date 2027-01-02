@@ -117,6 +117,10 @@ for(const lang of languages)test('offline release source '+name+' '+lang,t=>{
   }else{
     const id=profile==='taichi'?'taichi':'misa360',path='assets/'+id+'.wasm'
     checkPlayer(ink,profile,lang,[id])
+    if(['stock','buffered'].includes(profile)&&lang==='zh'){
+      const wrong=ink.replace('},{buffered:'+(profile==='buffered'), '},{buffered:'+(profile!=='buffered'))
+      assert.throws(()=>checkPlayer(wrong,profile,lang,[id]),/Wrong buffer mode/)
+    }
     if(profile==='r2'&&lang==='zh'){
       assert.throws(()=>checkPlayer(ink,'r2-zoom',lang,[id]),/Wrong view/)
       assert.throws(()=>checkPlayer(ink,profile,'fr',[id]),/Wrong locale/)

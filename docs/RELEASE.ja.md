@@ -6,10 +6,18 @@
 
 リポジトリのルートで Node 22 または 24 を使います。すべて同じシェルで実行し、エラーが出たら停止してください。作業中の変更を守るため、一時コピーを推奨します。Chrome または Chromium が見つからない場合は、実行ファイルを `CHROME_BIN` に指定します。
 
+## ネイティブ版の生成と読み戻し
+
+最新のソース一式のルートで `npm run build:ink -- ../eye eye --lang=ja` を実行すると、Ink 0.22 のネイティブ版ができます。上下で動作を切り替え、決定で一時停止と再生を切り替えます。厳密な時刻、頭の動き、角度指定には従来版を使ってください。各パッケージの描画方式は一つです。失敗時は別途作成した互換版を手動で開きます。 [移行表](NATIVE-INK.ja.md)
+
+二つの `dist:local` コマンドの両方に `--renderer=auto` を追加すると、4 言語で新規 ID の 24 パッケージを生成して再検査できます。従来の 32 パッケージと公開済み ID には以下の互換版を使います。
+
 ## コピーして使える 3 つのテンプレート
 
 ```sh
 out=$(mktemp -d)
+node tools/create-starters.mjs "$out/native" --projects --renderer=auto
+node tools/check-starter-projects.mjs "$out/native/projects"
 node tools/create-starters.mjs "$out/start" --projects
 node tools/check-starters.mjs "$out/start"
 node tools/check-starter-projects.mjs "$out/start/projects"
@@ -55,6 +63,7 @@ node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```sh
 test -x "$AIX_CLI"
 export GITHUB_SHA=$(git rev-parse HEAD)
+AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/native/projects" --pack "$out/native-readback"
 AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/start/projects" --pack "$out/readback"
 (cd "$out/readback" && shasum -a 256 --check SHA256SUMS)
 AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview

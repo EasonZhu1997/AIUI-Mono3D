@@ -120,7 +120,7 @@ async function build(){
   replace('if(elapsed-this.start>=6){this.start=elapsed;this.mode=(this.mode+1)%8}','')
   replace('createPlaybackCheckpoint(wx,{profile:', 'createPlaybackCheckpoint(null,{profile:')
   replace('this.loop=createDirectShowcase(ctx,','this.check=recovery(this,ctx)\n      this.loop=createDirectShowcase(ctx,')
-  replace('},{buffered:false})','},{onSubmit:this.check.submit,onError:this.check.fail})')
+  replace('},{buffered:false,host:','},{onSubmit:this.check.submit,onError:this.check.fail,host:')
   replace('if(!this.hidden)this.resume()', 'if(!this.hidden&&!this.interrupted)this.resume()')
   replace('  onHide(){',"  onHide(){this.interrupted=true;this.check?.stop('interrupted');")
   replace('  onShow(){','  onShow(){if(this.interrupted||this.check?.closed)return;')

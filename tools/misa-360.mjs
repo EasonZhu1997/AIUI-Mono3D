@@ -7,8 +7,10 @@ import {parse} from './vendor/acorn/acorn.mjs'
 import {instrumentEye} from './rg-trace/eye-probe.mjs'
 import {misaLight} from '../lib/misa-light.js'
 const eye=process.argv[2]==='--eye-v3'
+const demoArgs=process.argv.slice(eye?3:2)
+if(await (await import('./demo-route.mjs')).routeDemo(eye?'eye':'360',demoArgs))process.exit(0)
 const title=eye?'Misa eye-v3':'Misa 360'
-const [target,lang='zh',profile='stock',...extra]=process.argv.slice(eye?3:2)
+const [target,lang='zh',profile='stock',...extra]=demoArgs
 const buffered=profile==='buffered'
 const timed=eye&&['timed','adaptive','performance'].includes(profile)
 const direct=timed||eye&&['r2','r2-zoom','b'].includes(profile)
@@ -88,7 +90,7 @@ function trimNotes(source){
   }})
   return result+source.slice(start)
 }
-const bundle=bundleModules([...modules,'lib/playback-checkpoint.js'])
+const bundle=bundleModules([...modules,'lib/playback-checkpoint.js','lib/ink-gate.js'])
 const src=timed?trimNotes(bundle):bundle
 const duty=(dutyLimit===null?'':',dutyLimit:'+dutyLimit)+(turnHz===null?'':',turnHz:'+turnHz+(timed?'':',turning:()=>!!this.turn'))
 const cadence0=profile==='performance'?'hz:40,performance:true,sustainedLoad:true,reuse:{limit:8388608,adaptive:true}':

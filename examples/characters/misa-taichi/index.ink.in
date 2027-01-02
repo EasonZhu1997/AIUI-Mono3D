@@ -7,16 +7,17 @@ const ui=/* LOCALE */null
 export default {
   data:{name:'Misa',angle:'0°',hint:ui.hint},
   async onReady(){
+    if(inkBlocked(this,true))return
     if(this.dead||this.loading||this.loop)return
     this.loading=true
     try{
       const bytes=await model.arrayBuffer()
-      if(this.dead)return
+      if(this.dead||inkBlocked(this,true))return
       // The build binds the complete Wasm digest. Also reject an HD or
       // stripped module substituted by an adapter after package readback.
       this.bundled=bytes.byteLength===/* WASM_BYTES */0
       const result=await WebAssembly.instantiate(bytes,{})
-      if(this.dead)return
+      if(this.dead||inkBlocked(this,true))return
       const ctx=wx.createCanvasContext('stage')
       if(this.dead)return
       if(!ctx)throw Error('stage')
@@ -36,7 +37,7 @@ export default {
           if(token!==this.actor?.epoch)return
         }
         this.actor.paint(screen,this.time,this.yaw,121)
-      })
+      },{host:inkTiming(this,probeTiming())})
       if(!this.hidden)this.syncPause()
       if(!this.hidden)this.loop.show()
       if(!this.hidden)this.restoring=false
@@ -87,6 +88,7 @@ export default {
     if(!this.hidden&&!this.syncing)this.restoring=false
   },
   onShow(){
+    if(!inkShow(this))return
     if(this.dead||this.hidden===false)return
     this.hidden=false
     this.reconcile()
@@ -107,6 +109,7 @@ export default {
     }
   },
   onKeyUp(event){
+    if(inkBlocked(this))return false
     const exit=this.exiting
     const {code,repeat}=event
     if(this.dead||this.hidden||repeat||exit!==this.exiting)return

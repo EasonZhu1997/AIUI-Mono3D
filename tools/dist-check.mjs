@@ -56,5 +56,5 @@ export function checkPlayer(page,profile,lang,modules){
     assert(setup[1].includes('this.loop=createEyePlayback(')&&setup[1].includes('zoom:1.025,hz:44,'),
       'Wrong timed player')
   }else if(profile==='stock'||profile==='buffered')
-    assert(setup[1].includes('},{buffered:'+(profile==='buffered')+'})'),'Wrong buffer mode: '+profile)
+    assert(setup[1].includes('},{buffered:'+(profile==='buffered')+',host:inkTiming(this,probeTiming())})'),'Wrong buffer mode: '+profile)
 }

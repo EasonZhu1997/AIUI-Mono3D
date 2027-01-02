@@ -1,7 +1,9 @@
 import {writeFileSync} from 'node:fs'
 import {checkInlinePage} from './bundle.mjs'
 import {gymProject,gymOffline} from '../examples/characters/misa-gym/generate.mjs'
-const args=process.argv.slice(2)
+const demoArgs=process.argv.slice(2)
+if(demoArgs[0]!=='--html'&&await (await import('./demo-route.mjs')).routeDemo('gym',demoArgs))process.exit(0)
+const args=demoArgs
 const html=args[0]==='--html'
 if(html)args.shift()
 const retained=!html&&args[0]==='--retained'

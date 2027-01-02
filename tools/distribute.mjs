@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os'
 import {resolve,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
+import {targetArgs,targetRenderer} from './ink-target.mjs'
 import {verifyAix} from './aix-readback.mjs'
 import {writeAssets} from './assets.mjs'
 import {readProfiles,projectArgs,languages} from './profiles.mjs'
@@ -18,23 +19,31 @@ import {report} from './bench-report.mjs'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const read=f=>readFileSync(join(root,f))
 const {version}=JSON.parse(read('package.json'))
-const args=process.argv.slice(2)
+const {rest:args,preview,pack,target}=targetArgs(process.argv.slice(2))
 const verify=args.at(-1)==='--check'
 if(verify)args.pop()
 const skipPreview=args.at(-1)==='--no-preview'
 if(skipPreview)args.pop()
 const [dest,filter='all',...rest]=args
-const usage='npm run dist:local -- <directory> [all|legacy|taichi|gym] [--identity-from AIX.json] [--no-preview] [--check]'
+const usage='npm run dist:local -- <directory> [all|legacy|taichi|gym] [--renderer=auto|native|wasm] [--host=VERSION] [--identity-from AIX.json] [--no-preview] [--check]'
 if(dest==='--help'&&process.argv.length===3){
   console.log(usage+'\nRequires local aix and Reader 1.0.0 (AIX_CLI or PATH). Default group is all.\n'+
+    'With --renderer=auto, build standalone clip previews on 0.22. Omit for full legacy controls.\n'+
     'Only for public Mono3D updates: all --identity-from <v0.16.1 AIX.json> retains the pinned agent IDs.\n'+
     'Build in a new directory. Use --no-preview to skip the SDK registry lookup.\n'+
     'Append --check with the same options to verify an existing build offline without replacing it.')
   process.exit(0)
 }
-if(!dest?.trim()||dest.startsWith('-')||!['all','legacy','taichi','gym'].includes(filter)||
+if(pack||!dest?.trim()||dest.startsWith('-')||!['all','legacy','taichi','gym'].includes(filter)||
    rest.length&&(rest.length!==2||rest[0]!=='--identity-from'||filter!=='all'||!rest[1].trim()))
   throw Error(usage)
+const decision=targetRenderer({...target,scene:'model',requirements:{
+  releaseIdentity:!!rest.length,legacyControls:!preview||filter==='legacy'}})
+console.log('dist:local',decision.renderer,decision.reason)
+if(decision.renderer==='native'){
+  const {nativeBatch}=await import('./distribute-native.mjs')
+  await nativeBatch(dest,{verify,group:filter,ink:target.ink})
+}else{
 const profiles=readProfiles()
 const local=process.env.MONO3D_LOCAL_GYM
 if(local&&filter!=='gym')throw Error('Local inputs require the isolated gym build')
@@ -151,4 +160,5 @@ if(verify){
 }else{
   mkdirSync(out)
   distribute(out)
+}
 }

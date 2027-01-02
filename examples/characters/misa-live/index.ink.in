@@ -8,8 +8,12 @@ const centered=transform()
 export default {
   data:{title:'Misa',mode:'',hint:ui.loading},
   async onReady(){
+    if(inkBlocked(this,true))return
     try{
-      const instance=await WebAssembly.instantiate(await model.arrayBuffer(),{})
+      const bytes=await model.arrayBuffer()
+      if(inkBlocked(this,true))return
+      const instance=await WebAssembly.instantiate(bytes,{})
+      if(inkBlocked(this,true))return
       if(this.dead)return
       this.screen=wx.createCanvasContext('stage')
       this.misa=new Misa((instance.instance||instance).exports,this.screen)
@@ -39,11 +43,12 @@ export default {
       }
       const view=this.sensor.view()
       this.misa.paint(ctx,index,seconds%30,view||centered)
-    })
+    },{host:inkTiming(this,probeTiming())})
     if(this.limited)this.loop.pressure()
     if(!this.hidden)this.onShow()
   },
   onShow(){
+    if(!inkShow(this))return
     this.hidden=false
     if(this.loop&&!this.active){
       this.active=true
@@ -74,6 +79,7 @@ export default {
     this.misa=this.sensor=this.screen=this.trim=null
   },
   onKeyUp({code,repeat}){
+    if(inkBlocked(this))return false
     if(this.done&&!this.hidden&&!this.dead&&!repeat&&['Enter','NumpadEnter','Space'].includes(code))this.begin()
   }
 }
