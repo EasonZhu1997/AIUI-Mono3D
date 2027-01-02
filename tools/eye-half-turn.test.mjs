@@ -142,16 +142,21 @@ test('turn quality ignores short bursts, recovers in motion and resists oscillat
   for(const burst of [[30,36,41,34,32],Array(10).fill(34)])
     assert.deepEqual(replay(i=>burst[i-41]??19),[])
   assert.deepEqual(replay(()=>34),[enter])
-  assert.deepEqual(replay(i=>i<=60?34:19),[enter,[88,3499,false]])
+  for(const slow of [18,20]){
+    assert.deepEqual(replay((i,half)=>half?slow:34,3000),[enter])
+    assert.deepEqual(replay((i,half)=>i<=60?(half?slow:34):(half?12:19)),[enter,[88,3492,false]])
+  }
   assert.deepEqual(replay(i=>i%2?25:27),[])
   assert.deepEqual(replay((i,half)=>half?(i%2?21:23):34),[enter])
   assert.deepEqual(replay((i,half)=>half?33:34),[enter])
   // Even an immediate improvement must last through the minimum stay.
   // A failed return needs fresh evidence or a much later retry.
-  const relapse=[enter,[54,2140,false],[70,2794,true]]
-  assert.deepEqual(replay((i,half)=>half?20:34,822),[...relapse,[821,32820,false]])
-  assert.deepEqual(replay((i,half)=>i>120?19:half?20:34),[...relapse,[148,5899,false]])
-  assert.deepEqual(replay(i=>i<=60?34:23,120,28),[enter,[88,3503,false]])
+  const relapse=[enter,[54,2134,false],[70,2794,true]]
+  assert.deepEqual(replay((i,half)=>half?14:34,822),[...relapse,[821,32814,false]])
+  assert.deepEqual(replay((i,half)=>i>120?(half?12:19):(half?14:34)),[...relapse,[148,5892,false]])
+  // At T=28 the recovery cutoff is 16.8 ms, above the default 15.6 ms.
+  assert.deepEqual(replay((i,half)=>half?16:34),[enter])
+  assert.deepEqual(replay((i,half)=>i<=60?(half?17:34):(half?16:23),120,28),[enter,[88,3496,false]])
 })
 
 test('half rows never enter the cache and fixed views restore full detail',()=>{

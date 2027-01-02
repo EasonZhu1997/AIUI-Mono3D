@@ -42,9 +42,9 @@ export class HalfTurnMisa extends DirectMisa {
     }
     if(this.half&&this.switched===null)this.switched=start
     // Count sustained evidence, not the magnitude of occasional stalls.
-    // Leave a 4 ms dead band (narrower for very small custom thresholds).
+    // Half rows can be cheap even when full rows are still too slow.
     const size=this.half?32:16
-    const fast=this.threshold-Math.min(4,this.threshold/4)
+    const fast=this.threshold*.6
     samples.push(cost)
     this.votes+=this.half?cost<fast:cost>this.threshold
     if(samples.length>size){
