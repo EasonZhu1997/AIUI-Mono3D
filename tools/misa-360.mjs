@@ -90,7 +90,7 @@ function trimNotes(source){
   }})
   return result+source.slice(start)
 }
-const bundle=bundleModules([...modules,'lib/playback-checkpoint.js'])
+const bundle=bundleModules([...modules,'lib/playback-checkpoint.js','lib/ink-gate.js'])
 const src=timed?trimNotes(bundle):bundle
 const duty=(dutyLimit===null?'':',dutyLimit:'+dutyLimit)+(turnHz===null?'':',turnHz:'+turnHz+(timed?'':',turning:()=>!!this.turn'))
 const cadence0=profile==='performance'?'hz:40,performance:true,sustainedLoad:true,reuse:{limit:8388608,adaptive:true}':

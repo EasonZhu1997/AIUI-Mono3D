@@ -7,7 +7,7 @@ const scene=defineScene({camera:{mode:'head'},layers:[{asset:'cube',clip:'turn'}
 export default {
   data:{hint:''},
   onReady(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(inkBlocked(this,true))return
     if(this.ready||this.dead)return
     this.ready=true
     return this.open()
@@ -18,15 +18,15 @@ export default {
     this.needCanvas=false
     try{
       const bytes=await kernel.arrayBuffer()
-      if(this.dead)return
+      if(this.dead||inkBlocked(this,true))return
       // Only a failed context request is retryable. Never poll for a canvas.
       this.needCanvas=true
       const ctx=wx.createCanvasContext('stage')
       if(!ctx)throw Error('Canvas')
       this.needCanvas=false
       if(this.dead)return
-      const player=await openCube(ctx,bytes,{scene,surface:{exclusive:true,retained:true},onError:()=>this.error()})
-      if(this.dead)return player.dispose()
+      const player=await openCube(ctx,bytes,{scene,host:inkTiming(this,probeTiming()),surface:{exclusive:true,retained:true},onError:()=>this.error()})
+      if(this.dead||inkBlocked(this,true))return player.dispose()
       this.player=player
       if(this.data.hint)this.setData({hint:''})
       if(!this.dead&&!this.hidden)player.show()
@@ -35,7 +35,7 @@ export default {
   },
   error(){if(!this.dead)this.setData({hint:'Cube error'})},
   onShow(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(!inkShow(this))return
     if(this.dead)return
     const resume=this.hidden
     this.hidden=false

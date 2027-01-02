@@ -356,8 +356,8 @@ export function buildNativeMisaGlb(options={}){
   const clips=doc.animations.map(a=>a.name)
   // A named alias lets the Page replay a completed form without a timer,
   // a seek API or a new model. All samplers refer to the existing accessors.
-  if(scene==='taichi'&&options.replayForms)
-    for(const a of doc.animations.slice())if(/^q/.test(a.name))
-      doc.animations.push({...a,name:a.name+'Replay'})
+  for(const a of doc.animations.slice())if(
+    scene==='taichi'&&options.replayForms&&/^q/.test(a.name)||options.replayClips?.includes(a.name))
+    doc.animations.push({...a,name:a.name+'Replay'})
   return {glb:finish(),clips}
 }

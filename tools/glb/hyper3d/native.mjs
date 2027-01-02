@@ -6,7 +6,7 @@ import {Problem} from './common.mjs'
 
 // Only called after the normal converter has validated all ranges, scene
 // references, skin weights, indices, animation times and the face budget.
-export function importRoute(bytes,{renderer,ink,clip,available}){
+export function importRoute(bytes,{renderer,ink,clip,available,renderingEnabled,assetReady}){
   const {doc}=container(bytes)
   const requirements={
     // The original command promises the software turntable and baked rows.
@@ -15,8 +15,11 @@ export function importRoute(bytes,{renderer,ink,clip,available}){
       m.emissiveTexture||m.emissiveFactor?.some(x=>x))||!!doc.extensionsUsed?.length,
     interpolation:doc.animations?.[clip]?.samplers.some(s=>s.interpolation==='CUBICSPLINE')
   }
-  try{return targetRenderer({scene:'model',renderer,ink,available,requirements})}
-  catch{throw new Problem('Unsupported target, material or clip. Use --renderer wasm with stable Ink 0.20+ for exact imports.')}
+  try{return targetRenderer({scene:'model',renderer,ink,available,renderingEnabled,assetReady,requirements})}
+  catch(error){
+    if(/stable Ink|rendering-disabled/.test(error.message))throw new Problem(error.message)
+    throw new Problem('Unsupported target, material or clip. Use --renderer wasm with stable Ink 0.20+ for exact imports.')
+  }
 }
 
 // Preserve BIN, textures, inverse bind matrices and original node indices.

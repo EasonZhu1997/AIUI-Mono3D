@@ -54,7 +54,7 @@ function inkModule(file,storage){
 
 // Use the parser's token boundaries (including regex and template literals).
 export function gymInkEngine(onModule,{storage=false}={}){
-  const modules=[...files,'lib/playback-checkpoint.js','examples/characters/misa-gym/checkpoint.js']
+  const modules=[...files,'lib/ink-gate.js','lib/playback-checkpoint.js','examples/characters/misa-gym/checkpoint.js']
   const original=bundleModules(modules,[],{load:file=>inkModule(file,storage),onModule}),tokens=[]
   const before=parse(original,{ecmaVersion:'latest',onToken:tokens})
   let output='',pos=0

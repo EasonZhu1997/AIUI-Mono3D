@@ -8,7 +8,7 @@ import {compileFunction} from 'node:vm'
 import {openInkScene,openInkStage,openInkPlayback,selectInkRenderer} from 'aiui-mono3d'
 import {openInkScene as sceneAPI} from 'aiui-mono3d/scene'
 import {openInkStage as stageAPI} from 'aiui-mono3d/stage'
-import {buildInkProject} from 'aiui-mono3d/ink/build'
+import {buildInkProject,inkModel} from 'aiui-mono3d/ink/build'
 import {buildNativeMisaGlb} from 'aiui-mono3d/ink/misa'
 import {parseGlb} from './glb-audit.mjs'
 import {packInkProject} from './ink-pack.mjs'
@@ -33,7 +33,8 @@ const descriptor={layers:[{id:'runner',asset:'original',clip:'jog'}],
 function mount(root,host=nav){
   const clock=new Clock(),ctx=transferStage()
   const scope={navigator:host,performance:clock,console:{log(){}},wx:{createCanvasContext:()=>{ctx.opens++;return ctx}}}
-  Object.assign(ctx,{opens:0,save(){},restore(){},beginPath(){},setTransform(){}})
+  scope.WebAssembly={...WebAssembly,instantiate(...args){ctx.instances++;return WebAssembly.instantiate(...args)}}
+  Object.assign(ctx,{instances:0,opens:0,save(){},restore(){},beginPath(){},setTransform(){}})
   for(const key of ['setTimeout','clearTimeout','requestAnimationFrame','cancelAnimationFrame'])
     scope[key]=clock[key].bind(clock)
   const script=page(root).match(/<script setup>([\s\S]*?)<\/script>/)[1]
@@ -52,7 +53,8 @@ test('public Scene and Stage dispatch one owner and keep mandatory adapter contr
   assert.equal(sceneAPI,openInkScene)
   assert.equal(stageAPI,openInkStage)
   for(const open of [openInkScene,openInkStage]){
-    const writes=[],options={assets:{original:{src:'/actor.glb',clips:['jog','jogTurn']}},
+    const events=[],writes=[],options={assets:{original:{src:'/actor.glb',clips:['jog','jogTurn','jogTurnReplay'],
+      replays:{jogTurn:'jogTurnReplay'}}},onEvent:e=>events.push(e),
       write:patch=>writes.push(patch),wasm:assert.fail}
     const {decision,player}=open(descriptor,options,nav)
     assert.equal(decision.renderer,'native')
@@ -61,6 +63,14 @@ test('public Scene and Stage dispatch one owner and keep mandatory adapter contr
     player.onKeyUp({code:'ArrowDown'})
     assert.equal(writes.at(-1).clip,'jogTurn')
     assert(!writes.at(-1).playing)
+    assert(player.dispatch('swipe',1))
+    assert.equal(writes.at(-1).clip,'jogTurnReplay')
+    assert(player.dispatch('voice','jogTurn'))
+    assert.equal(writes.at(-1).clip,'jogTurn')
+    assert(!player.dispatch('gesture','nod'))
+    assert.deepEqual(events.map(e=>[e.type,e.layer,e.source]),['ArrowDown','swipe','voice'].map(s=>['select','runner',s]))
+    assert.equal(open(descriptor,{...options,assets:{original:{src:'/a.glb',clips:['jog','jogTurn']}},
+      wasm:d=>d.reason},nav).player,'replay')
     player.reject(player.status().generation)
     assert(player.status().failed)
     player.dispose()
@@ -95,6 +105,42 @@ test('project compiler preserves initial pose, keys and clip catalog or refuses 
   for(const scene of [{...descriptor,camera:{mode:'simulate'}},{...descriptor,markers:[{id:'beat',clip:'jog',row:1}]},
     {layers:[{asset:'original',clip:'jog'},{asset:'boxing',clip:'jog'}]}])
     await assert.rejects(buildInkProject(path('bad'),{scene:'gym',descriptor:scene,stage:true}),/original Scene or Stage/)
+  assert(!existsSync(path('bad')))
+})
+
+test('descriptor replay aliases retrigger the same form, keep pause and leave unbound arrows alone',async t=>{
+  const path=workspace(t)
+  const form={layers:[{id:'a',asset:'taichi',clip:'q01'}],triggers:[{key:'Enter',layer:'a',clip:'q01'}]}
+  for(const paused of [false,true]){
+    const dir=path(String(paused))
+    const built=await buildInkProject(dir,{scene:'taichi',descriptor:form,stage:true,paused})
+    assert.equal(built.items[0].replay,'q01Replay')
+    const {p}=mount(dir)
+    let used=0
+    for(const code of ['Enter','Enter','KeyR','ArrowUp','KeyR']){
+      const before=p.data.clip
+      p.onKeyUp({code,preventDefault(){used++}})
+      assert.equal(p.data.clip,code==='ArrowUp'?before:before==='q01'?'q01Replay':'q01')
+      assert.equal(p.data.playing,!paused)
+    }
+    assert.equal(used,4)
+    p.onUnload()
+    const catalog={src:'/actor.glb',...inkModel(read(dir,'assets/actor.glb'))}
+    const writes=[]
+    const {player}=openInkStage(form,{assets:{taichi:catalog},write:w=>writes.push(w),paused},nav)
+    player.show()
+    assert(player.dispatch('gesture','nod'))
+    assert.equal(writes.at(-1).clip,'q01Replay')
+    assert.equal(writes.at(-1).playing,!paused)
+    assert(player.dispatch('voice','q01'))
+    assert.equal(writes.at(-1).clip,'q01')
+    player.dispose()
+  }
+  const glb=readFileSync('examples/characters/misa-360/Misa.glb')
+  const model={layers:[{asset:'model',clip:'Hello'}],triggers:[{key:'Enter',clip:'Hello'}]}
+  await assert.rejects(buildInkProject(path('bad'),{scene:'model',glb,descriptor:model}),/replay alias/)
+  await assert.rejects(buildInkProject(path('bad'),{still:true,ink:'0.21.1'}),/Eye pose/)
+  await assert.rejects(buildInkProject(path('bad'),{still:true,actions:['Jog'],ink:'0.21.1'}),/compatibility/)
   assert(!existsSync(path('bad')))
 })
 
@@ -204,6 +250,69 @@ test('host rendering veto prevents compatibility context creation, uploads and f
       control.p.onUnload()
     }
   }
+})
+
+test('revocation during load, delayed start and playback retires outstanding host work',async t=>{
+  const path=workspace(t)
+  for(const key of ['bench','360','timed']){
+    const dir=path(key)
+    if(key==='timed')cli('misa-360','--eye-v3',dir,'zh','timed')
+    else await buildInkProject(dir,key==='bench'?{bench:true,renderer:'wasm'}:{scene:key,ink:'0.21.1'})
+    const host={...nav,renderingEnabled:true}
+    const {p,clock,ctx}=mount(dir,host)
+    const ready=p.onReady()
+    host.renderingEnabled=false
+    await ready
+    await new Promise(resolve=>setImmediate(resolve))
+    clock.advance(200)
+    clock.pulse(210)
+    assert.deepEqual([ctx.instances,ctx.opens,clock.timer,clock.raf],[0,0,null,null],key)
+    host.renderingEnabled=true
+    p.onShow()
+    clock.advance(370)
+    for(let i=0;i<100&&!ctx.opens;i++)await new Promise(resolve=>setTimeout(resolve,2))
+    for(let i=1;i<=3;i++){clock.advance(370+i*40);clock.pulse(370+i*40)}
+    const before=ctx.traffic.flushes
+    assert(before>0,key)
+    host.renderingEnabled=false
+    for(let i=1;i<=3;i++){clock.advance(490+i*40);clock.pulse(490+i*40)}
+    assert.deepEqual([ctx.traffic.flushes,clock.timer,clock.raf],[before,null,null],key)
+    p.onShow()
+    host.renderingEnabled=true
+    p.onShow()
+    for(let i=1;i<=3;i++){clock.advance(610+i*40);clock.pulse(610+i*40)}
+    assert(ctx.traffic.flushes>before,key)
+    assert.equal(ctx.instances,1,key)
+    p.onUnload()
+    if(key==='timed'){
+      const late=mount(dir,host)
+      host.renderingEnabled=false
+      late.p.onReady()
+      late.clock.advance(240)
+      assert.deepEqual([late.ctx.instances,late.clock.timer,late.clock.raf],[0,null,null])
+      late.p.onUnload()
+    }
+  }
+  const dir=path('native')
+  await buildInkProject(dir,{scene:'360'})
+  const host={...nav,renderingEnabled:false}
+  const {p}=mount(dir,host)
+  assert(!p.data.mounted&&!p.data.playing)
+  host.renderingEnabled=true
+  p.onShow()
+  assert(p.data.playing)
+  p.onHide()
+  host.renderingEnabled=false
+  p.onShow()
+  assert(!p.data.playing)
+  host.renderingEnabled=true
+  p.onShow()
+  assert(p.data.playing)
+  p.toggle()
+  p.onHide()
+  p.onShow()
+  assert(!p.data.playing)
+  p.onUnload()
 })
 
 test('legacy demos and starters honor the same disabled host before opening a Canvas',async t=>{

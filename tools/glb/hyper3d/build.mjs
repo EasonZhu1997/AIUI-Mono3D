@@ -34,7 +34,7 @@ function project(files,report,payload,kernel){
   const {vertices,faces,budget}=report
   const scene=live?'return turntable(kernel,bytes,'+JSON.stringify({vertices,faces})+')':
     'const player=new SequencePlayer(bytes)\n  return {clip:'+!orbit+',seconds:player.count/player.fps,frame:t=>player.seek(Math.floor(t*player.count))}'
-  const build=src=>'async function buildScene(){\n  '+src+'\n  '+scene+'\n}'
+  const build=(src,arg='')=>'async function buildScene('+arg+'){\n  '+src+'\n  '+scene+'\n}'
   const embedded=(key,b)=>"const "+key+"=decode('"+Buffer.from(b).toString('base64')+"')\n  "
   const html=template('preview.html.in')
     .replace('MODE_LABEL',orbit?(live?'Live mesh · 360°':'Baked orbit · 360°'):'Baked clip '+report.motion.clip+' · fixed view')
@@ -56,7 +56,7 @@ function project(files,report,payload,kernel){
   const source=(live?'const kernel=await engine.arrayBuffer()\n  ':'')+
     'const bytes=new Uint8Array(await asset.arrayBuffer(),'+offset+')'
   const ink=fitInkPage(template('page.ink.in').replace('// ASSETS',declarations)
-    .replace('// ENGINE',()=>bundle+'\n'+build(source)),folder)
+    .replace('// ENGINE',()=>bundle+'\n'+bundleModules(['lib/ink-gate.js'])+'\n'+build(source+'\n  if(inkBlocked(page,true))return','page')),folder)
   checkOfflineScript(ink.match(/<script setup>([\s\S]*?)<\/script>/)[1],folder,'module',imports)
   files.set(folder+'/pages/index/index.ink',ink)
   files.set(folder+'/assets/'+asset,data)
@@ -90,6 +90,7 @@ async function motion(model,clip,files,report){
 }
 
 export async function build(bytes,out,options){
+  if(options.renderingEnabled===false)throw new Problem('Ink rendering-disabled')
   out=localPath(out)
   let result
   try{result=await convert(bytes,options)}
@@ -99,6 +100,10 @@ export async function build(bytes,out,options){
   }
   const {mesh,model,report}=result
   report.ink=importRoute(bytes,options)
+  if(report.ink.renderer==='native'){
+    report.local=true
+    report.warnings.push('Local preview only. Source BIN may retain unused animation data and textures. Do not redistribute.')
+  }
   report.sourceBytes=bytes.length
   report.sourceSha256=sha(bytes)
   report.meshBytes=mesh.length
@@ -170,7 +175,8 @@ export async function build(bytes,out,options){
     let engine='>=0.20.0'
     if(native){
       const built=await buildInkProject(project,{scene:'model',glb:models.get(folder),
-        strictGreen:true,renderer:'native',ink:options.ink??'0.22.0'})
+        strictGreen:true,renderer:'native',ink:options.ink??'0.22.0',available:options.available,
+        renderingEnabled:options.renderingEnabled,assetReady:options.assetReady})
       engine=built.engine
     }
     if(options.pack)(report.packages??={})[folder]=packInkProject(project,engine)

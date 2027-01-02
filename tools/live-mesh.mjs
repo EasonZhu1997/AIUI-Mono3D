@@ -24,7 +24,7 @@ if(!WebAssembly.validate(bytes))throw Error('Invalid Misa kernel')
 const license=text('LICENSE')+'\nAIUI Canvas Boost 0.4.0\n'+text('vendor/canvas-boost/LICENSE')
 const modules=['lib/matrix.js','lib/orientation.js','examples/dynamic/tracking.js',
   'lib/host-capabilities.js','lib/canvas-boost-host.js','vendor/canvas-boost/canvas-boost.js','lib/showcase.js',here+'misa-motion.js',here+'misa.js']
-const engine=bundleModules(modules)
+const engine=bundleModules([...modules,'lib/ink-gate.js'])
 const page=text(here+'index.ink.in').replace('// ENGINE',()=>'/*\n'+license+'*/\n'+engine)
 
 function build(target,language){

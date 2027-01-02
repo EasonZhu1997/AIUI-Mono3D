@@ -18,7 +18,7 @@ export function starterInk(kind,{forProbe=false}={}){
   const scripts=[...template.matchAll(/<script setup>([\s\S]*?)<\/script>/g)]
   if(scripts.length!==1||scripts[0][1].split('// ENGINE').length!==2)
     throw Error(file+': expected one setup script with one // ENGINE marker')
-  const setup=scripts[0][1].replace('// ENGINE',()=>bundleModules(sources[kind]))
+  const setup=scripts[0][1].replace('// ENGINE',()=>bundleModules([...sources[kind],'lib/ink-gate.js']))
   if(/<\/script/i.test(setup))throw Error(file+': invalid embedded script')
   checkOfflineScript(setup,file,'module',kind==='cube'?['wx','../../assets/mono3d.wasm']:['wx'])
   const page=template.replace(scripts[0][1],()=>setup)

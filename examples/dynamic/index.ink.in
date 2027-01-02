@@ -9,13 +9,13 @@ const clock=()=>typeof performance!=='undefined'&&performance.now?performance.no
 export default {
   data:{brand:scene.name,title:text.loading,seq:'',hint:''},
   async onReady(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(inkBlocked(this,true))return
     try{
       const spatial=/* TRACKING */null
       const player=await livePlayer({
         ctx:wx.createCanvasContext('stage'),clips:scene.clips,spatial,
         kernel:await kernel.arrayBuffer(),model:await model.arrayBuffer(),clock,
-        request:typeof requestAnimationFrame==='function'?cb=>requestAnimationFrame(cb):null,
+        request:typeof requestAnimationFrame==='function'?cb=>requestAnimationFrame(t=>{if(!inkBlocked(this))cb(t)}):null,
         cancel:typeof cancelAnimationFrame==='function'?id=>cancelAnimationFrame(id):null,
         onError:(_,{fatal})=>{
           if(!fatal||this.dead||this.player?.stats().visible)return
@@ -35,7 +35,7 @@ export default {
             hint:text.swipe+'  ·  '+action})
         }
       })
-      if(this.dead){player.dispose();return}
+      if(this.dead||inkBlocked(this,true)){player.dispose();return}
       this.spatial=spatial
       this.player=player
       const unbind=bindHostEvents(wx,{onMemoryWarning:()=>player.pressure(),onFocusChange:value=>{
@@ -64,7 +64,7 @@ export default {
     }
   },
   onShow(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(!inkShow(this))return
     this.hidden=false;this.resume()
   },
   suspend(){

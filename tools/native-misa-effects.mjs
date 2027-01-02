@@ -114,6 +114,14 @@ export async function bakeNativeAccents(glb,mode=2048){
   const mixer=new AnimationMixer(scene)
   for(const [i,clip] of animations.entries()){
     const a=doc.animations[i],{fps,frames}=a.extras??{}
+    // Replays share every channel, including the two baked contact discs.
+    if(a.name.endsWith('Replay')){
+      const original=doc.animations.find(b=>b.name===a.name.slice(0,-6))
+      if(!original)throw Error('Missing original motion')
+      a.samplers=original.samplers
+      a.channels=original.channels
+      continue
+    }
     if(!Number.isInteger(frames)||frames<1||!Number.isFinite(fps)||fps<=0||
       Math.fround(frames/fps)!==clip.duration)throw Error('Expected Misa frame metadata')
     const {obj,feet}=shoes[shoes.length===1?0:['original','songfeng','boxing'].indexOf(a.name.split('_')[0])]

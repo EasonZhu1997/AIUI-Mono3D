@@ -8,11 +8,11 @@ const text=/* LOCALE */null
 export default {
   data:{title:text.loading,mode:'',hint:text.hint},
   async onReady(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(inkBlocked(this,true))return
     try{
       const model=await WebAssembly.instantiate(await scene.arrayBuffer(),{})
       const room=await preparePasture((model.instance||model).exports,await kernel.arrayBuffer())
-      if(this.dead)return
+      if(this.dead||inkBlocked(this,true))return
       const screen=wx.createCanvasContext('stage')
       const image=screen.createImageData(480,352)
       const pixels=new Uint8Array(image.data.buffer,image.data.byteOffset,image.data.byteLength)
@@ -34,7 +34,7 @@ export default {
         room.frame(camera,[d,x,p,y+.24*Math.sin(t*Math.PI/2)],t,1)
         pixels.set(room.renderer.pixels)
         ctx.putImageData(image,0,0)
-      },{buffered:this.buffered,onMode:(mode,reason)=>{
+      },{buffered:this.buffered,host:inkTiming(this,probeTiming()),onMode:(mode,reason)=>{
         this.setData({mode:reason?text.fallback:text[mode]})
       }})
       this.trim=()=>this.showcase?.pressure()
@@ -47,7 +47,7 @@ export default {
     }
   },
   onShow(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(!inkShow(this))return
     this.hidden=false;this.showcase?.show()
   },
   onHide(){this.hidden=true;this.showcase?.hide()},

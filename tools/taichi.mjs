@@ -22,7 +22,7 @@ if(html){
   writeFileSync(target,offline(locale),{flag:'wx'})
 }else{
   const name='Misa Tai Chi '+lang.toUpperCase(),uuid=randomUUID()
-  const engine='/*\n'+license+'*/\n'+bundleModules(['lib/host-capabilities.js','lib/playback-jobs.js',
+  const engine='/*\n'+license+'*/\n'+bundleModules(['lib/ink-gate.js','lib/host-capabilities.js','lib/playback-jobs.js',
     'lib/rg-direct.js','lib/playback-checkpoint.js',base+'actor.js'])
   // Private to this release, locale and complete 24-form motion source.
   const profile='taichi-1.'+createHash('sha256').update(JSON.stringify([version,lang]))

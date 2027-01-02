@@ -99,12 +99,20 @@ export function inkModel(bytes,actions){
     throw Error('Invalid Ink animation')
   if(actions&&(!Array.isArray(actions)||!actions.length||new Set(actions).size!==actions.length||
       actions.some(name=>!names.includes(name))))throw Error('Unknown or repeated Ink clip')
-  return {clips:actions??names,materials:json.materials??[],warnings:warn.map(w=>w.id)}
+  const animations=new Map((json.animations??[]).map(a=>[a.name,a]))
+  const replays={}
+  for(const [name,anim] of animations){
+    const alias=animations.get(name+'Replay')
+    if(alias&&JSON.stringify(alias.channels)===JSON.stringify(anim.channels)&&
+       JSON.stringify(alias.samplers)===JSON.stringify(anim.samplers))
+      Object.defineProperty(replays,name,{value:alias.name,enumerable:true})
+  }
+  return {clips:actions??names,replays,materials:json.materials??[],warnings:warn.map(w=>w.id)}
 }
 
 function bench(target,options,selection){
   const folder='examples/characters/misa-360/'
-  const engine=bundleModules(['lib/host-capabilities.js','lib/playback-jobs.js','lib/rg-direct.js',
+  const engine=bundleModules(['lib/ink-gate.js','lib/host-capabilities.js','lib/playback-jobs.js','lib/rg-direct.js',
     folder+'misa.js',folder+'direct.js'])
   const page=source('examples/ink/bench.ink.in').replace('// ENGINE',()=>engine)
     .replace('/* CONFIG */null',()=>literal({ui:labels[options.lang],paused:options.paused}))
@@ -163,7 +171,8 @@ async function nativeProject(target,options,selection){
     else if(scene==='dynamic')bytes=read('examples/characters/misa-4062/Misa.glb')
     else{
       const {buildNativeMisaGlb}=await import('./native-misa-glb.mjs')
-      const result=await buildNativeMisaGlb({scene,model:outfit,bench,local,actions,turn:!bench&&!options.still,still:options.still,replayForms:true})
+      const result=await buildNativeMisaGlb({scene,model:outfit,bench,local,actions,turn:!bench&&!options.still,still:options.still,replayForms:true,
+        replayClips:options.plan?.replayClips})
       bytes=result.glb
       if(options.nativeContact){
         const {bakeNativeAccents}=await import('./native-misa-effects.mjs')
@@ -181,16 +190,19 @@ async function nativeProject(target,options,selection){
     for(const clip of checked.clips.length?checked.clips:['']){
       const [style,title]=outfit==='all'?clip.split('_'):[outfit,clip]
       const label=style?gym.models[outfits.indexOf(style)]+' · '+title:clip||'Mono3D'
-      items.push({src:'/'+file,clip,label})
+      const replay=Object.hasOwn(checked.replays,clip)&&checked.replays[clip]
+      items.push({src:'/'+file,clip,label,...replay&&{replay}})
     }
     if(options.plan){
       const selected=options.plan.clips.map(name=>items.find(item=>item.clip===name))
       if(selected.some(item=>!item))throw Error('Unknown scene clip')
+      if(selected.some(item=>options.plan.replayClips.includes(item.clip)&&!item.replay))
+        throw Error('Repeated triggers need a verified replay alias or the original Scene or Stage adapter')
       items.splice(0,items.length,...selected)
     }
     // Individual forms end at the next form's opening pose. Only the full
     // Tai Chi routine returns to its own start, including the turn preset.
-    const loop=scene==='taichi' ? "loop=\"{{clip==='taichi'||clip==='taichiTurn'}}\"" : 'loop'
+    const loop=scene==='taichi' ? "loop=\"{{clip==='taichi'||clip==='taichiTurn'||clip==='taichiReplay'||clip==='taichiTurnReplay'}}\"" : 'loop'
     // Orbit changes the initial camera on Ink Web. Keep calibrated views
     // and preset turns free of the host's interactive orbit transform.
     markup='<model class="actor" src="{{src}}" width="448" height="294" '+
@@ -243,7 +255,7 @@ export async function buildInkProject(directory,input={}){
   if((!!options.glb)!==(scene==='model')||local&&scene!=='gym'||model!==undefined&&(scene!=='gym'||!outfits.includes(model))||
       actions&&['geometry','model','dynamic'].includes(scene)||bench&&(scene!=='eye'||actions||options.light!=='original'))
     throw RangeError('Incompatible Ink project options')
-  if(options.still&&(scene!=='eye'||options.plan||options.nativeContact))throw RangeError('Use one Eye pose for a still')
+  if(options.still&&(scene!=='eye'||options.plan||options.nativeContact||bench||actions?.length!==1))throw RangeError('Use one Eye pose for a still')
   if(options.shape&&(options.layers||scene!=='geometry'))throw RangeError('Expected a single geometry shape')
   if(scene==='model')checkMaterials(parseGlb(options.glb).json.materials)
   if(options.layers&&scene!=='geometry')throw RangeError('Static layers require geometry')

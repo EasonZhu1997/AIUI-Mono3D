@@ -5,11 +5,11 @@ import wx from 'wx'
 export default {
   data:{hint:''},
   onReady(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(inkBlocked(this,true))return
     this.ready=true;this.draw()
   },
   onShow(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(!inkShow(this))return
     this.hidden=false;this.draw()
   },
   onHide(){this.hidden=true;this.painted=false;this.paint=null},

@@ -34,7 +34,7 @@ const clips=motions.map(([id,count,x,y,width,height])=>{
 const modules=['lib/host-capabilities.js','lib/pose-cache.js','lib/transition.js','lib/playback-jobs.js','lib/dynamic.js',
                'examples/motion/labels.js','examples/dynamic/player.js']
 if(spatial)modules.push('lib/mono3d.js','lib/spatial.js','lib/orientation.js',replay?'examples/dynamic/trajectory.js':'examples/dynamic/tracking.js')
-const engine=bundleModules(modules,spatial?[]:['lib/spatial.js#createSpatialLayer'])
+const engine=bundleModules([...modules,'lib/ink-gate.js'],spatial?[]:['lib/spatial.js#createSpatialLayer'])
 const code='/*\n'+license.trim()+'\n*/\nconst scene='+JSON.stringify({name:'Misa',clips})+'\n'+engine
 const page=stagePage(text('examples/dynamic/index.ink.in'),'dynamic').replace('// ENGINE',()=>code)
   .replace('/* TRACKING */null',replay?

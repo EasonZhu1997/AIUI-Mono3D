@@ -25,11 +25,11 @@ export default {
     this.point=assets.motion?/* RECOVERY */null:null
   },
   onReady(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(inkBlocked(this,true))return
     if(!this.dead){this.ready=true;return this.boot()}
   },
   onShow(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(!inkShow(this))return
     if(this.dead||this.visible)return
     const visit=this.visit={}
     this.visible=true
@@ -53,7 +53,7 @@ export default {
     if('id' in ticket)try{clearTimeout(ticket.id)}catch{}
   },
   boot(){
-    if(this.dead||!this.visible||this.gym||this.starting)return
+    if(this.dead||!this.visible||this.gym||this.starting||inkBlocked(this))return
     const visit=this.visit
     this.starting=true
     try{
@@ -66,7 +66,7 @@ export default {
       if(this.dead)return
       this.resume=saved
       if(this.visit!==visit)return
-      this.gym=createGym(ctx,{meta:catalog,...saved,cycleBytes:16*1024*1024,read:id=>assets[id].arrayBuffer(),onChange:s=>this.hud(s),
+      this.gym=createGym(ctx,{meta:catalog,...saved,host:inkTiming(this,playbackHost()),cycleBytes:16*1024*1024,read:id=>assets[id].arrayBuffer(),onChange:s=>this.hud(s),
         onError:(_,{fatal})=>{
           if(!fatal||this.dead)return
           this.failed=true

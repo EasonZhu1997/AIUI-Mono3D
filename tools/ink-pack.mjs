@@ -38,6 +38,8 @@ export function readInkPackage(project,copy,engine){
   const file=project+'.aix'
   const proof=verifyAix(file,project,copy,engine)
   const agent=JSON.parse(readFileSync(join(copy,'agent.json'))).id
+  if(agent!=='develop.rokid.agent.'+readFileSync(join(project,'.aix/agent-id'),'utf8').trim())
+    throw Error('Ink project identity mismatch')
   const data=readFileSync(file)
   const {package_id,version:uuid}=JSON.parse(readFileSync(join(copy,'META-INF/aix/manifest.json')))
   return {...proof,agent,uuid,package_id,bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')}
