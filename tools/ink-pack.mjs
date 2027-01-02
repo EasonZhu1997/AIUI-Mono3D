@@ -29,7 +29,15 @@ export function packInkProject(path,engine){
   const check=JSON.parse(execFileSync(bin,['check',project,'--format','json']))
   if(check.diagnostics?.length!==0)throw Error(JSON.stringify(check.diagnostics))
   execFileSync(bin,['pack',project,'-o',file])
+  return readInkPackage(project,copy,engine)
+}
+
+// Always reconstruct the receipt from the exact AIX, including during
+// --check. The index is an assertion, never the source of an identity.
+export function readInkPackage(project,copy,engine){
+  const file=project+'.aix'
   const proof=verifyAix(file,project,copy,engine)
+  const agent=JSON.parse(readFileSync(join(copy,'agent.json'))).id
   const data=readFileSync(file)
   const {package_id,version:uuid}=JSON.parse(readFileSync(join(copy,'META-INF/aix/manifest.json')))
   return {...proof,agent,uuid,package_id,bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')}

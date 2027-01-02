@@ -220,7 +220,7 @@ async function nativeProject(target,options,selection){
 export async function buildInkProject(directory,input={}){
   if(typeof directory!=='string'||!directory.trim())throw Error('Expected a new Ink project directory')
   const target=resolve(directory)
-  const options={scene:'eye',lang:'zh',light:'original',paused:false,bench:false,...input,ink:input.ink??'0.22.0'}
+  const options={scene:'eye',lang:'zh',light:'original',paused:false,bench:false,...input,ink:input.ink===undefined?'0.22.0':input.ink}
   if(Object.hasOwn(input,'plan'))throw Error('Use descriptor for Scene or Stage')
   if(options.descriptor!==undefined){
     if(options.actions||options.forms||options.bench||options.model||options.orbit||options.requirements?.orbit||

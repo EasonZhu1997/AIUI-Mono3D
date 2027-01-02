@@ -8,11 +8,10 @@ import {pathToFileURL} from 'node:url'
 import {runInNewContext} from 'node:vm'
 import {inkModelMinimum} from '../lib/ink-renderer.js'
 import {buildInkProject,inkModel} from './ink-project.mjs'
-import {packInkProject} from './ink-pack.mjs'
+import {packInkProject,readInkPackage} from './ink-pack.mjs'
 import {parseGlb} from './glb-audit.mjs'
 import {tmpdir} from 'node:os'
 import {compareFiles,inventory} from './dist-check.mjs'
-import {verifyAix} from './aix-readback.mjs'
 import {languages} from './profiles.mjs'
 
 const scenes=['geometry','eye','360','gym','taichi','dynamic']
@@ -169,9 +168,8 @@ export async function nativeBatch(dest,{filter='all',group='all',verify=false,in
         let proof
         if(verify){
           compareFiles(generated,project,true)
-          const data=readFileSync(project+'.aix')
           const copy=generated+'.readback'
-          proof={...verifyAix(project+'.aix',project,copy,built.engine),bytes:data.length,sha256:sha(data)}
+          proof=readInkPackage(project,copy,built.engine)
           compareFiles(copy,project+'.readback')
         }else proof=packInkProject(project,built.engine)
         const record={name:stem+'.aix',file:path+'.aix',project:path,extracted:path+'.readback',

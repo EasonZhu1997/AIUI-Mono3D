@@ -12,6 +12,7 @@ const controls={eye:'exactYaw','360':'exactYaw',gym:'headTracking',taichi:'seek'
 // option is a request for that exact implementation even on a new host.
 export async function routeDemo(kind,args){
   const {target,rest,preview,pack}=targetArgs(args)
+  const explicit=rest.length!==args.length
   const scene=kind==='motion'?'dynamic':kind
   const lights=rest.filter(a=>a.startsWith('--light='))
   const positional=rest.filter(a=>!a.startsWith('--'))
@@ -24,6 +25,8 @@ export async function routeDemo(kind,args){
   const light=lights[0]?.slice(8)??'original'
   const selection=targetRenderer({...target,scene,light,requirements})
   if(selection.renderer==='wasm'){
+    if(explicit&&simple&&kind==='eye'&&lights.length&&dir)
+      rest.splice(0,rest.length,dir,lang??'zh','r2',...lights)
     if(pack&&(!dir||batch||['live','showcase','trajectory','spatial'].includes(kind)&&!lang))
       throw Error('Select one compatibility project with a language before packing')
     if(pack){
@@ -34,7 +37,7 @@ export async function routeDemo(kind,args){
       writeFileSync(1,JSON.stringify({...selection,package:result})+'\n')
       return true
     }
-    if(rest.length!==args.length)console.log(JSON.stringify(selection))
+    if(explicit)console.log(JSON.stringify(selection))
     args.splice(0,args.length,...rest)
     return false
   }

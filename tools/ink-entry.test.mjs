@@ -82,6 +82,7 @@ test('public Scene and Stage dispatch one owner and keep mandatory adapter contr
 
 test('project compiler preserves initial pose, keys and clip catalog or refuses incompatible Stage semantics',async t=>{
   const path=workspace(t)
+  await assert.rejects(buildInkProject(path('bad'),{ink:null}),/host target/)
   const result=await buildInkProject(path('ok'),{scene:'gym',descriptor,stage:true})
   assert.deepEqual(result.items.map(i=>i.clip),['jog','jogTurn'])
   const {p,key}=mount(path('ok'))
@@ -137,6 +138,9 @@ test('old profiles retain exact controls, explicit previews never mix renderers'
   assert.match(page(path('r2')),/yaw\*Math.PI/)
   assert.throws(()=>cli('misa-360','--eye-v3',path('bad'),'zh','timed','--renderer=native'),/courseClock/)
   assert(!existsSync(path('bad')))
+  const light=cli('misa-360','--eye-v3',path('light'),'zh','--renderer=auto','--light=enhanced')
+  assert.match(light,/exactLighting/)
+  assert.match(page(path('light')),/misa360\.wasm/)
   cli('taichi',path('tc'),'en','--renderer=auto','--host=0.21.1')
   assert.match(page(path('tc')),/taichi.wasm/)
   cli('dynamic',path('live'),'fr','--renderer=native')
