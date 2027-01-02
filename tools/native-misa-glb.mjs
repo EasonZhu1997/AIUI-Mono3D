@@ -276,6 +276,12 @@ export function buildNativeMisaGlb(options={}){
   doc.scenes=[{nodes:[0,parent]}]
   const rope=tracks.some(t=>t.id==='rope')?cordMesh(doc,add,parent):undefined
   const fixed=tracks.map(track=>animation(doc,add,track,rope,loop))
+  // Leave headroom for the jump and explicitly restore unit scale on a
+  // clip change. The cord and skeleton share this parent and the same clock.
+  if(rope!==undefined)for(const a of fixed){
+    const v=a.name==='rope'?[.88,.88,.88]:[1,1,1]
+    channel(a,add,parent,'scale',[v,v],a.extras.fps/a.extras.frames,{step:true})
+  }
   if(bench){
     // Ten exact Jog cycles and a 5 s hold on either side of the 15 s turn.
     const track=tracks[0]

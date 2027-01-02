@@ -150,6 +150,8 @@ test('Gym retains four sports for each outfit and shares turn data',t=>{
         const c=anim.channels.find(c=>c.target.node===node&&c.target.path===path)
         return data.arrays[anim.samplers[c.sampler].output]
       }
+      const zoom=anim.name.startsWith('rope') ? .88 : 1
+      assert(track(28,'scale').every(v=>Math.abs(v-zoom)<1e-6))
       const scales=track(29,'scale')
       assert(anim.name.startsWith('rope')?scales.every(x=>x>0):scales.every(x=>x===0))
       const turns=track(28,'rotation').filter((_,i)=>i%4===1)
