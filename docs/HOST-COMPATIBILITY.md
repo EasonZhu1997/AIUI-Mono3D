@@ -82,7 +82,7 @@ export async function mount({ctx,draw,manifest,version,read,initial,events,onMod
 | 编号 | 宿主与范围 | 如何探测 | 降级或拒收条件 | 本版验证 | 离线断言 |
 | --- | --- | --- | --- | --- | --- |
 | API-PROBE | 共用能力入口 | 六项画布和四项存储、传感器入口 | 探针异常时报告不可用，不主动写画布或启动传感器 | 模拟，待实测真实 API 和权限 | [host-capabilities:16](../tools/host-capabilities.test.mjs#L16) |
-| RG-SENSOR | Rokid AI glasses · 3DoF | 校验方向传感器、焦点和校准状态 | 失焦停传感器并拒绝输入，恢复后重新校准 | 模拟，待实测权限和焦点 | [head-direction:71](../tools/head-direction.test.mjs#L71) |
+| RG-SENSOR | Rokid AI glasses · 3DoF | 校验方向传感器、焦点和校准状态 | 失焦停传感器并拒绝输入，恢复后重新校准 | 模拟，待实测权限和焦点 | [head-direction:72](../tools/head-direction.test.mjs#L72) |
 | RG-INK | Rokid · Ink Canvas | 屏幕禁用提交、图案和备用面 | 报告 no-flush，播放、暂停及失效重绘均不调用禁用方法 | 模拟，待实测原生呈现 | [host-scene-adapters:194](../tools/host-scene-adapters.test.mjs#L194) |
 | RG-UPLOAD | Rokid · ImageData | 独占、同步、构造器别名及实际 put | 只有明确授权才可借用，拒绝视图则用原生图片 | 模拟，待实测异步读取及合成器所有权 | [eye-live-upload:76](../tools/eye-live-upload.test.mjs#L76) |
 | RG-UNKNOWN | Rokid · 未声明上传寿命 | 由绑定器核查实际申请的选项 | 不申请别名，不自动启用共享视图或保留画面 | 模拟，待实测合成器所有权与读取寿命 | [host-mount:108](../tools/host-mount.test.mjs#L108) |
