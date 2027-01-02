@@ -36,7 +36,7 @@ test('the demo builder rejects unsupported or missing imports before replacing a
   for(const file of ['tools/demo.mjs','tools/bundle.mjs','tools/gym-bundle.mjs','tools/gym-entry.mjs','assets/mono3d.wasm','tools/horse-kernel.mjs',
     'package.json','tools/profiles.mjs','tools/profiles.json','tools/quality-input.mjs','assets/brand/mark.svg','assets/brand/mono3d-dark.svg','demo.html',
     'examples/scanout.js','examples/replay.js','examples/replay.ink.in','examples/lab.html.in','examples/orbit.js',
-    'examples/tubes.js']){
+    'examples/tubes.js','examples/lab-report.js']){
     const src=new URL('../'+file,import.meta.url)
     if(existsSync(src))copyFileSync(src,join(cwd,file))
   }

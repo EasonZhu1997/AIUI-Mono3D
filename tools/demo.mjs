@@ -47,7 +47,7 @@ function template(file,parts){
 const page=template('examples/lab.html.in',{
   __VERSION__:version,__LOGO__:read('assets/brand/mono3d-dark.svg'),
   __MARK__:readFileSync('assets/brand/mark.svg').toString('base64'),
-  "'WASM'":"'"+kernel.toString('base64')+"'",'// BUNDLE':bundleModules(files)
+  "'WASM'":"'"+kernel.toString('base64')+"'",'// BUNDLE':bundleModules([...files,'examples/lab-report.js'])
 })
 const ink=template('examples/replay.ink.in',{
   BINARY:JSON.stringify([...kernel]),'// BUNDLE':bundleModules([...files,'lib/host-capabilities.js','examples/scanout.js','examples/replay.js'])
