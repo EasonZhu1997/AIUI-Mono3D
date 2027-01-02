@@ -41,18 +41,21 @@ async function mount(t,profile,{raf=true,trace=false,flags=[]}={}){
   return {host,ctx,page,traffic:ctx.traffic,ink,wasm}
 }
 
-test('direct R2 turn kernel preserves every Jog submission and resumes after stopping',async t=>{
-  for(const flags of [[],['--turn-hz=30']]){
-    const a=await mount(t,'r2',{flags})
-    const b=await mount(t,'r2',{flags:[...flags,'--turn-kernel']})
+test('direct R2 turn kernels preserve every stock Jog submission and resume after stopping',async t=>{
+  for(const flags of [[],['--turn-hz=30']])for(const optional of [false,true]){
+    const a=await mount(t,'r2',{flags:[...flags,'--stock-kernel']})
+    const b=await mount(t,'r2',{flags:optional?[...flags,'--turn-kernel']:flags})
     assert.equal(a.ink,b.ink)
     assert.equal(digest(a.wasm),'5bb6049e28b71df0780952058571de844a4c8fd0a31c249c03c6c586c5cef2cb')
-    assert.equal(digest(b.wasm),'8520554b673e8065808eb4fc067d9cce5cdc59773b93fa7114af1755bf1abd02')
+    assert.equal(digest(b.wasm),optional?'8520554b673e8065808eb4fc067d9cce5cdc59773b93fa7114af1755bf1abd02':
+      'ed262301336b412401a12fb30da0df585f9c07f3f5569d5a05674725332c2288')
+    assert.equal(b.page.actor.wasm.turn,undefined)
     const check=()=>{
       assert.equal(a.traffic.flushes,b.traffic.flushes)
       assert.equal(a.page.previous,b.page.previous)
       assert.equal(a.page.yaw,b.page.yaw)
       assert.equal(a.page.actor.recalled,b.page.actor.recalled)
+      assert.equal(a.page.actor.used,b.page.actor.used)
       assert(view(a.ctx.pixels).equals(view(b.ctx.pixels)))
       assert(color(a.page.actor.wasm).equals(color(b.page.actor.wasm)))
       assert(depth(a.page.actor.wasm).equals(depth(b.page.actor.wasm)))
@@ -83,6 +86,19 @@ test('direct R2 turn kernel preserves every Jog submission and resumes after sto
     assert(a.page.actor.recalled)
     for(const {page} of [a,b])assert.equal(page.loop.stats().lastError,null)
   }
+})
+
+test('stock kernel supports R2 tracing and scheduling but rejects other kernels and profiles',async t=>{
+  const flags=['--turn-hz=30','--duty-limit=0.8']
+  const a=await mount(t,'r2',{trace:true,flags})
+  const b=await mount(t,'r2',{trace:true,flags:[...flags,'--stock-kernel']})
+  assert.equal(a.ink,b.ink)
+  assert(b.wasm.equals(readFileSync(new URL('../examples/characters/misa-eye-v3/r2.wasm',import.meta.url))))
+  const root=mkdtempSync(join(tmpdir(),'stock-rejected-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  for(const [profile,...extra] of [['r2','--smooth-turn'],['r2','--turn-kernel'],['timed'],['r2-zoom'],['b'],['stock']])
+    assert.throws(()=>execFileSync(process.execPath,['tools/misa-360.mjs','--eye-v3',
+      join(root,profile),'zh',profile,'--stock-kernel',...extra],{stdio:'pipe'}),/RangeError: --stock-kernel/)
 })
 
 test('turn kernel stays unavailable for other direct and timed variants',t=>{

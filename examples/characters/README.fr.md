@@ -8,7 +8,9 @@
 
 [Misa eye-v3](misa-eye-v3/README.md) · Complément facultatif avec 869 sommets, une bague à l’index droit et les poignets nus
 
-La [rotation fluide](misa-eye-v3/TURN.md) est désactivée par défaut. Les huit mouvements utilisent l’affichage direct sans plafond supplémentaire, quel que soit le mode de rendu. La charge CPU peut augmenter. Ajoutez `--turn-hz=30` pour rétablir la limite précédente. Si le rendu reste lent, le moteur dessine une ligne sur deux et la duplique. Les traits fins peuvent paraître discontinus ou plus épais. Le rendu intégral reprend dès que le dessin redevient durablement rapide, même en pleine rotation, ou immédiatement à l’arrêt ou en pause. Ajoutez `--no-half-rows` pour conserver toutes les lignes ou réglez les deux seuils avec `--turn-threshold-ms=26`.
+`r2` utilise désormais un noyau précompilé qui dessine toutes les lignes à l’identique, sans changer la cadence. Ajoutez `--stock-kernel` pour revenir au noyau R2 d’origine. Sur un petit échantillon relevé sur RG1 à vitesse normale, le temps médian de rendu de toutes les lignes est passé d’environ 19,1 à 16,5 ms. Le gain sur RG2 reste à mesurer. Le moteur ne peut pas corriger un ralentissement général de l’appareil.
+
+La [rotation fluide](misa-eye-v3/TURN.md) est désactivée par défaut. Les huit mouvements utilisent l’affichage direct sans plafond supplémentaire, quel que soit le mode de rendu. La charge CPU peut augmenter. Ajoutez `--turn-hz=30` pour rétablir la limite précédente. Si le rendu reste lent, le moteur dessine une ligne sur deux et la duplique. Les traits fins peuvent paraître discontinus ou plus épais. Le rendu intégral reprend dès que le dessin redevient durablement rapide, même en pleine rotation, ou immédiatement à l’arrêt ou en pause. Ajoutez `--no-half-rows` pour conserver toutes les lignes ou réglez les deux seuils avec `--turn-threshold-ms=26`. Le seuil de retour vaut 60 % du seuil de déclenchement, soit 15,6 ms par défaut. Ce réglage réduit les retours prématurés sans accélérer le rendu de chaque image.
 
 ```sh
 npm ci --ignore-scripts --prefix examples/characters/misa-live

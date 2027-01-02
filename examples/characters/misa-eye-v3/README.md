@@ -26,7 +26,9 @@ aix pack ../eye-v3-zh -o ../eye-v3-zh.aix
 aix preview ../eye-v3-zh.aix
 ```
 
-直接呈现页可选[流畅转向](TURN.md)。安装 `examples/characters/misa-live` 的构建依赖后，运行 `npm run demo:misa-eye-v3 -- ../eye-smooth zh r2 --smooth-turn`。全行和半行都不额外限帧，CPU 占用可能上升。加 `--turn-hz=30` 可恢复原来的转向上限。持续慢帧时会隔行绘制，细线可能断续或变粗。耗时持续回落后可在转向中恢复全行，停转或暂停立即恢复。加 `--no-half-rows` 可保持全行。
+运行 `npm run demo:misa-eye-v3 -- ../eye-r2 zh r2` 可生成直接呈现页。默认读取预生成的 `r2-turn.wasm`，始终绘制全行，画面、调度和帧率上限不变。加 `--stock-kernel` 可恢复 `r2.wasm`，不能与 `--smooth-turn` 或 `--turn-kernel` 同用。
+
+可选的[流畅转向](TURN.md)默认关闭。安装 `examples/characters/misa-live` 的构建依赖后，运行 `npm run demo:misa-eye-v3 -- ../eye-smooth zh r2 --smooth-turn`。全行和半行都不额外限帧，CPU 占用可能上升。加 `--turn-hz=30` 可恢复原来的转向上限。持续慢帧时会隔行绘制，细线可能断续或变粗。半行绘制耗时持续低于恢复门槛（默认 15.6 ms）后可在转向中恢复全行，停转或暂停立即恢复。加 `--no-half-rows` 可保持全行。
 
 ## 接入已有工程
 

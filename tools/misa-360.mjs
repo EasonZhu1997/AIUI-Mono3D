@@ -29,6 +29,9 @@ if(thresholds.length&&(!half||thresholds.length>1||
     !/^--turn-threshold-ms=[0-9]+(\.[0-9]+)?$/.test(thresholds[0])||!Number.isFinite(threshold)||threshold<=0))
   throw RangeError('--turn-threshold-ms requires a positive value and automatic half rows')
 const turnKernel=smooth||eye&&['timed','r2'].includes(profile)&&extra.includes('--turn-kernel')
+const stockKernel=extra.includes('--stock-kernel')
+if(stockKernel&&(!eye||profile!=='r2'||turnKernel))
+  throw RangeError('--stock-kernel requires eye-v3 r2 without --smooth-turn or --turn-kernel')
 // Optional timed-page readout step in whole degrees. 1 is the unchanged default.
 const stepFlag=extra.find(a=>a.startsWith('--angle-step='))
 const angleStep=stepFlag===undefined?1:Number(stepFlag.slice(13))
@@ -47,11 +50,11 @@ if(turnFlag!==undefined&&!(direct&&Number.isInteger(turnHz)&&turnHz>=10&&turnHz<
 const compare=profile==='r2-zoom'||profile==='b'
 const translations=JSON.parse(readFileSync(new URL('../examples/characters/misa-360/ui.json',import.meta.url)))
 const accepted=a=>direct&&(a==='--trace'||a.startsWith('--duty-limit=')||a.startsWith('--turn-hz='))||
-  timed&&a.startsWith('--angle-step=')||turnKernel&&a==='--turn-kernel'||
+  timed&&a.startsWith('--angle-step=')||turnKernel&&a==='--turn-kernel'||a==='--stock-kernel'||
   smooth&&(a==='--smooth-turn'||a==='--no-half-rows'||a==='--span-light'||a===thresholds[0])
 if(!target?.trim()||!Object.hasOwn(translations,lang)||!extra.every(accepted)||new Set(extra).size!==extra.length||
     (!direct&&!buffered&&!['stock','reuse'].includes(profile)))
-  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--smooth-turn [--span-light] [--no-half-rows | --turn-threshold-ms=N] r2 only] [--turn-kernel timed or r2 only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
+  throw Error('node tools/misa-360.mjs [--eye-v3] <new directory> [zh|en|ja|fr] [stock|reuse|buffered|eye-v3 only: r2|r2-zoom|b|timed|adaptive|performance] [--trace] [--stock-kernel r2 only] [--smooth-turn [--span-light] [--no-half-rows | --turn-threshold-ms=N] r2 only] [--turn-kernel timed or r2 only] [--angle-step=N timed only] [--duty-limit=0.2..1] [--turn-hz=10..40]')
 const read=f=>readFileSync(new URL('../'+f,import.meta.url))
 const text=f=>read(f).toString('utf8').replaceAll('\r\n','\n')
 const base='examples/characters/misa-360/'
@@ -103,7 +106,7 @@ if(half){
   page=page.replace(actor,'new HalfTurnMisa((result.instance||result).exports,'+threshold+')')
     .replace(paint,'this.actor.paintTurn(screen,m,elapsed-this.start,this.yaw*Math.PI/180,.95,this.turn&&!this.paused)')
 }
-const variant=direct?(profile==='b'?'b':'r2'):'misa-eye-v3'
+const variant=profile==='r2'&&!stockKernel?'r2-turn':direct?(profile==='b'?'b':'r2'):'misa-eye-v3'
 // Keep the optional build tool out of ordinary builds. The playlist needs
 // the full model and every motion, including transitions outside Jog.
 async function fullTurnKernel(){

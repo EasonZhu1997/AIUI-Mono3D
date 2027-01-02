@@ -81,13 +81,30 @@ test('smooth-turn checks all three mask regions and preserves moving, fixed and 
   check(899,.35,.95)
 })
 
-test('short spans preserve both renderers and the default builds',async()=>{
+test('prebuilt direct R2 preserves fixed views and cache writes across all eight motions',()=>{
+  const read=name=>readFileSync(new URL('../examples/characters/misa-eye-v3/'+name,import.meta.url))
+  const a=open({bytes:read('r2.wasm')}),b=open({bytes:read('r2-turn.wasm')})
+  a.init();b.init()
+  assert.deepEqual(Object.keys(b),Object.keys(a))
+  assert.equal(b.memory.buffer.byteLength,a.memory.buffer.byteLength)
+  const packed=w=>Buffer.from(w.memory.buffer,2540000,192*352*4)
+  const box=w=>Buffer.from(w.memory.buffer,74000,16)
+  const step=process.env.MONO3D_ALL==='1'?1:25
+  for(let row=0;row<1350;row+=step)for(const yaw of [0,Math.PI/2])for(const save of [false,true]){
+    const args=[row,Math.cos(yaw),Math.sin(yaw),1,0,.95,save]
+    assert.equal(b.present(...args),a.present(...args))
+    for(const plane of [color,depth,packed,box])assert(plane(a).equals(plane(b)),args.join(','))
+  }
+})
+
+test('short spans preserve both renderers and reproduce the default R2 kernel',async()=>{
   for(const [profile,opts] of [['stock',{}],['r2',{scan:false}],['r2',{mask:false}],['r2',{shortSpans:1}]])
     await assert.rejects(buildTurn(profile,{shortSpans:true,...opts}),RangeError)
   for(const half of [false,true]){
     const ref=half?trial:base
     assert((await buildTurn('r2',{half,shortSpans:false})).bytes.equals(ref.bytes))
     const {bytes}=await buildTurn('r2',{half,shortSpans:true})
+    if(!half)assert(bytes.equals(readFileSync(new URL('../examples/characters/misa-eye-v3/r2-turn.wasm',import.meta.url))))
     assert(!bytes.equals(ref.bytes))
     const degrees=process.env.MONO3D_ALL==='1'?1:15
     compareTurn(base.bytes,bytes,{full:true,degrees})
@@ -142,16 +159,21 @@ test('turn quality ignores short bursts, recovers in motion and resists oscillat
   for(const burst of [[30,36,41,34,32],Array(10).fill(34)])
     assert.deepEqual(replay(i=>burst[i-41]??19),[])
   assert.deepEqual(replay(()=>34),[enter])
-  assert.deepEqual(replay(i=>i<=60?34:19),[enter,[88,3499,false]])
+  for(const slow of [18,20]){
+    assert.deepEqual(replay((i,half)=>half?slow:34,3000),[enter])
+    assert.deepEqual(replay((i,half)=>i<=60?(half?slow:34):(half?12:19)),[enter,[88,3492,false]])
+  }
   assert.deepEqual(replay(i=>i%2?25:27),[])
   assert.deepEqual(replay((i,half)=>half?(i%2?21:23):34),[enter])
   assert.deepEqual(replay((i,half)=>half?33:34),[enter])
   // Even an immediate improvement must last through the minimum stay.
   // A failed return needs fresh evidence or a much later retry.
-  const relapse=[enter,[54,2140,false],[70,2794,true]]
-  assert.deepEqual(replay((i,half)=>half?20:34,822),[...relapse,[821,32820,false]])
-  assert.deepEqual(replay((i,half)=>i>120?19:half?20:34),[...relapse,[148,5899,false]])
-  assert.deepEqual(replay(i=>i<=60?34:23,120,28),[enter,[88,3503,false]])
+  const relapse=[enter,[54,2134,false],[70,2794,true]]
+  assert.deepEqual(replay((i,half)=>half?14:34,822),[...relapse,[821,32814,false]])
+  assert.deepEqual(replay((i,half)=>i>120?(half?12:19):(half?14:34)),[...relapse,[148,5892,false]])
+  // At T=28 the recovery cutoff is 16.8 ms, above the default 15.6 ms.
+  assert.deepEqual(replay((i,half)=>half?16:34),[enter])
+  assert.deepEqual(replay((i,half)=>i<=60?(half?17:34):(half?16:23),120,28),[enter,[88,3496,false]])
 })
 
 test('half rows never enter the cache and fixed views restore full detail',()=>{
