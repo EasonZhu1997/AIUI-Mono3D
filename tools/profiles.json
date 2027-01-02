@@ -9,7 +9,7 @@
   ],
   "Misa-eye-v3-R2": [
     "r2",
-    "misa-eye-v3/r2.wasm"
+    "misa-eye-v3/r2-turn.wasm"
   ],
   "Misa-eye-v3-R2-zoom": [
     "r2-zoom",

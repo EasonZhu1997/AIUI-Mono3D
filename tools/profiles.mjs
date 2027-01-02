@@ -2,11 +2,11 @@
 import {lstatSync,readFileSync} from 'node:fs'
 
 // Public package names bind to CLI behavior as well as bytes. In particular
-// R2, zoom and timed use the same kernel and must not be interchangeable.
+// zoom and timed use the same kernel and must not be interchangeable.
 const variants={
   stock:['Misa-360','misa-360/misa360.wasm'],
   buffered:['Misa-360-buffered','misa-360/speed.wasm'],
-  r2:['Misa-eye-v3-R2','misa-eye-v3/r2.wasm'],
+  r2:['Misa-eye-v3-R2','misa-eye-v3/r2-turn.wasm'],
   'r2-zoom':['Misa-eye-v3-R2-zoom','misa-eye-v3/r2.wasm'],
   b:['Misa-eye-v3-B','misa-eye-v3/b.wasm'],
   timed:['Misa-eye-v3-timed','misa-eye-v3/r2.wasm'],

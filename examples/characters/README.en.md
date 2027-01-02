@@ -8,7 +8,9 @@
 
 [Misa eye-v3](misa-eye-v3/README.md) · Optional example with 869 vertices, a right index ring and bare wrists
 
-[Smooth turns](misa-eye-v3/TURN.md) are off by default. All eight motions use direct presentation with no extra frame cap in either row mode. This can increase CPU use. Add `--turn-hz=30` to restore the previous cap. Sustained slow drawing triggers alternate-row rendering. Duplicated rows may make thin lines look broken or thicker. Full detail returns once drawing stays fast again, even while rotating, or immediately on stop or pause. Add `--no-half-rows` to keep all rows or adjust both thresholds with `--turn-threshold-ms=26`.
+`r2` now uses a prebuilt full-row kernel with identical pixels and scheduling. Add `--stock-kernel` to restore the original R2 kernel. In a small RG1 sample at normal speed, median full-row paint time fell from about 19.1 to 16.5 ms. RG2 remains untested. The engine cannot fix a device-wide slowdown.
+
+[Smooth turns](misa-eye-v3/TURN.md) are off by default. All eight motions use direct presentation with no extra frame cap in either row mode. This can increase CPU use. Add `--turn-hz=30` to restore the previous cap. Sustained slow drawing triggers alternate-row rendering. Duplicated rows may make thin lines look broken or thicker. Full detail returns once drawing stays fast again, even while rotating, or immediately on stop or pause. Add `--no-half-rows` to keep all rows or adjust both thresholds with `--turn-threshold-ms=26`. The recovery threshold is 60% of the entry threshold (15.6 ms by default). This reduces premature switches without speeding up individual frames.
 
 ```sh
 npm ci --ignore-scripts --prefix examples/characters/misa-live

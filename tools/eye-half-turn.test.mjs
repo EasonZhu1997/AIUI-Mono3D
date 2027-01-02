@@ -81,13 +81,30 @@ test('smooth-turn checks all three mask regions and preserves moving, fixed and 
   check(899,.35,.95)
 })
 
-test('short spans preserve both renderers and the default builds',async()=>{
+test('prebuilt direct R2 preserves fixed views and cache writes across all eight motions',()=>{
+  const read=name=>readFileSync(new URL('../examples/characters/misa-eye-v3/'+name,import.meta.url))
+  const a=open({bytes:read('r2.wasm')}),b=open({bytes:read('r2-turn.wasm')})
+  a.init();b.init()
+  assert.deepEqual(Object.keys(b),Object.keys(a))
+  assert.equal(b.memory.buffer.byteLength,a.memory.buffer.byteLength)
+  const packed=w=>Buffer.from(w.memory.buffer,2540000,192*352*4)
+  const box=w=>Buffer.from(w.memory.buffer,74000,16)
+  const step=process.env.MONO3D_ALL==='1'?1:25
+  for(let row=0;row<1350;row+=step)for(const yaw of [0,Math.PI/2])for(const save of [false,true]){
+    const args=[row,Math.cos(yaw),Math.sin(yaw),1,0,.95,save]
+    assert.equal(b.present(...args),a.present(...args))
+    for(const plane of [color,depth,packed,box])assert(plane(a).equals(plane(b)),args.join(','))
+  }
+})
+
+test('short spans preserve both renderers and reproduce the default R2 kernel',async()=>{
   for(const [profile,opts] of [['stock',{}],['r2',{scan:false}],['r2',{mask:false}],['r2',{shortSpans:1}]])
     await assert.rejects(buildTurn(profile,{shortSpans:true,...opts}),RangeError)
   for(const half of [false,true]){
     const ref=half?trial:base
     assert((await buildTurn('r2',{half,shortSpans:false})).bytes.equals(ref.bytes))
     const {bytes}=await buildTurn('r2',{half,shortSpans:true})
+    if(!half)assert(bytes.equals(readFileSync(new URL('../examples/characters/misa-eye-v3/r2-turn.wasm',import.meta.url))))
     assert(!bytes.equals(ref.bytes))
     const degrees=process.env.MONO3D_ALL==='1'?1:15
     compareTurn(base.bytes,bytes,{full:true,degrees})

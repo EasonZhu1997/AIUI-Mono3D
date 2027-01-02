@@ -201,7 +201,7 @@ test('B and its R2 comparison generate identical camera and scheduling code, wit
   assert.equal(a,b)
   assert.match(b,/this\.turn=false/)
   assert.match(b,/Math\.PI\/180,0,1\.025\)/)
-  assert.match(generate('r2','r2'),/Math\.PI\/180,0,\.95\)/)
+  assert.match(generate('r2','r2-turn'),/Math\.PI\/180,0,\.95\)/)
   assert.doesNotMatch(generate('stock','misa-eye-v3'),/DirectMisa/)
   assert.throws(()=>execFileSync(process.execPath,[cmd,join(temp,'wrong'),'zh','b'],{stdio:'pipe'}))
 })

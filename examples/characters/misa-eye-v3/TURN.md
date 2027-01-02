@@ -1,6 +1,32 @@
 # eye-v3 连续转向对照
 
-这是显式选择的离线构建。原有三个 Wasm 保持原样。两臂使用同一套播放器、调度和上传代码。回退时重新选同组 B 臂或原有 Wasm。不要把完整模型和只有 Jog 数据的调试模块混用。
+## 直接呈现的 R2 默认画全行
+
+`--eye-v3 … r2` 直接读取预生成的 `r2-turn.wasm`，无需编译工具。它为八个动作启用精确短跨度，转向时还会排除能证明被遮挡的面。页面脚本、调度、帧率上限和固定机位缓存策略不变。省略配置名仍生成 `stock` 页面。`timed`、`r2-zoom` 等配置保持原样。
+
+```sh
+node tools/misa-360.mjs --eye-v3 ../eye-r2 zh r2
+node tools/misa-360.mjs --eye-v3 ../eye-original-r2 zh r2 --stock-kernel
+```
+
+`--stock-kernel` 仅供直接呈现的 `r2` 使用，改读原有的 `r2.wasm`。可搭配 `--trace`、`--turn-hz` 和 `--duty-limit`。与 `--smooth-turn` 或 `--turn-kernel` 同用会报错。半行相关选项仍要求 `--smooth-turn`。
+
+此前 RG1 常速时只有 1 页原核和 2 页未触发半行的流畅转向可比。全行绘制中位耗时从约 19.1 ms 降到约 16.5 ms（16.6、16.3 ms）。这是少量样本，RG2 和整机变慢期间的收益未测。引擎能减少绘制工作量，无法消除整机变慢的原因。
+
+### 重建与核对
+
+从仓库根目录运行。以下命令在本地另存一份生成物，与仓库中的文件逐字节对比。
+
+```sh
+npm ci --ignore-scripts --prefix examples/characters/misa-live
+mkdir -p .gym-local
+node --input-type=module -e 'import {buildTurn} from "./examples/characters/misa-eye-v3/turn-build.mjs"; import {writeFileSync} from "node:fs"; writeFileSync(".gym-local/r2-turn.wasm",(await buildTurn("r2",{half:false,shortSpans:true})).bytes)'
+cmp .gym-local/r2-turn.wasm examples/characters/misa-eye-v3/r2-turn.wasm
+node tools/turn-compare.mjs examples/characters/misa-eye-v3/r2.wasm examples/characters/misa-eye-v3/r2-turn.wasm full
+node tools/turn-interp.mjs --rounds=5 present=examples/characters/misa-eye-v3/r2.wasm present=examples/characters/misa-eye-v3/r2-turn.wasm
+```
+
+本机 wasm3 连续转向对照使用下文的 720 帧输入，交错运行五轮。单次调用的线程 CPU 时间 P50 从 1.424 降到 1.168 ms，P95 从 1.613 降到 1.377 ms。7,312 个姿态的像素和深度逐位一致。Wasm 从 1,049,582 增至 1,119,671 字节，四语常规页和跟踪页的 `.ink` 与原版逐字节相同，最大 89,172 字节。用 AIX CLI 1.0.0 打包，八个包分别增加 28,254 至 28,260 字节。每次构建会生成独立标识，包大小可能略有波动。
 
 ## 流畅转向（直接呈现，默认关闭）
 
@@ -31,23 +57,23 @@ node tools/misa-360.mjs --eye-v3 ../eye-full zh r2 --smooth-turn --no-half-rows
 
 `--turn-threshold-ms=T` 接受正数，只能在自动半行开启时使用。进入时比较是否大于 T，恢复时比较是否小于 `0.6 × T` 毫秒。例如设为 28 ms 时，恢复门槛为 16.8 ms。
 
-`--smooth-turn --no-half-rows` 只编译全行路径。它与相同限帧设置下的 `r2 --turn-kernel` 使用相同的页面脚本，Wasm 启用下述精确短跨度和整面遮挡排除。去掉预设和附加参数可恢复普通 r2。可追加 `--trace`。
+`--smooth-turn --no-half-rows` 只编译全行路径。在限帧设置相同时，它与默认 `r2` 生成相同的脚本和 Wasm。可追加 `--trace`。
 
-### 精确短跨度（流畅转向默认开启）
+### 精确短跨度（默认 R2 和流畅转向）
 
-选择 `--smooth-turn` 后，全行和半行都使用精确短跨度，包括 `--no-half-rows` 的全行模式。普通构建和单独使用 `--turn-kernel` 的构建保持原样。每组仍展开四个像素，写完每个像素就判断是否到达右边界。短跨度不再单独进入尾部循环，深测、插值次序和调色板不变。
+选择 `--smooth-turn` 后，全行和半行都使用精确短跨度，包括 `--no-half-rows` 的全行模式。默认 `r2` 使用同一全行路径。单独使用 `--turn-kernel` 时仍编译原来的对照核。每组仍展开四个像素，写完每个像素就判断是否到达右边界。短跨度不再单独进入尾部循环，深测、插值次序和调色板不变。
 
 对照工具可调用 `buildTurn('r2',{half:true,shortSpans:true})` 复现预设，改为 `shortSpans:false` 可同时关闭精确短跨度和新遮挡表，改为 `half:false` 可只编译全行。使用下文的 `turn-interp.mjs` 对照完整模块。另用 `node tools/turn-compare.mjs REFERENCE.wasm TRIAL.wasm full` 比对全行，末尾改为 `half` 核对半行的上传像素和深度。两个命令都使用全行参考核，分别覆盖 7,312 个姿态。
 
 ### Jog 和 Easy 的整面遮挡排除
 
-`--smooth-turn` 在 0.95 倍的 Jog 和 Easy 转向中使用更细的遮挡表，全行和半行共用。只在原核已经选择移动扇区时生效，投影和面顺序都不变，仍然只在新深度严格大于已存深度时写入。固定视角、1.025 倍、其他六个动作和非零俯仰都沿用原路径。对照时传 `buildTurn('r2',{half:true,shortSpans:true,occlusion:false})`，可只关闭新表。
+默认 `r2` 和 `--smooth-turn` 在 0.95 倍的 Jog 和 Easy 转向中使用更细的遮挡表，全行和半行共用。只在原核已经选择移动扇区时生效，投影和面顺序都不变，仍然只在新深度严格大于已存深度时写入。固定视角、1.025 倍、其他六个动作和非零俯仰都沿用原路径。对照时传 `buildTurn('r2',{half:true,shortSpans:true,occlusion:false})`，可只关闭新表。
 
 [生成程序](turn-occlusion.mjs) 调用 [区间证明](miss-box.cpp)，对第 900–1349 行的每个姿态分别覆盖 32 个连续角区，使用 256 细分的区间界限。只有某个面在整个角区内都无样本，或它的每个可能样本都被严格更近的样本遮住时，才能清除该位。不能证明、可能等深或接近退化的面都会保留。半行取全行中的偶数行，因此全行中不可能获胜的面在半行中也不会获胜。
 
 每 32 个源面为一组，按各姿态在 32 个扇区的掩码差异分组压缩。Jog 和 Easy 各用一套字典，共用表项的姿态取按位并集，只会多留面。运行时再与原扇区和已有的 Jog 掩码相交。新增的 14,400 字节组号位于 `[262912,277312)`，Jog 的 220 个表项位于颜色区与动作数据之间的 `[1635840,1664000)`，Easy 的 94 个表项位于首段扇区表与投影区之间的 `[141536,153568)`。共增加 54,592 字节只读数据，内存仍为 43 页。页面脚本不变。
 
-在仓库根目录运行 `node examples/characters/misa-eye-v3/turn-occlusion.mjs`，用 C++17 离线重算完整角区，核对全部 460,800 次查表及文件摘要。此过程耗时较长。普通构建只读取并校验 `occlusion.bin`。运行 `MONO3D_ALL=1 node --test tools/eye-half-turn.test.mjs` 还会检查 450 行 × 32 个扇区的全行、半行、上传与缓存写入。
+在仓库根目录运行 `node examples/characters/misa-eye-v3/turn-occlusion.mjs`，用 C++17 离线重算完整角区，核对全部 460,800 次查表及文件摘要。此过程耗时较长。重新编译快速核时只读取并校验 `occlusion.bin`，默认 `r2` 页面构建直接使用预生成的 Wasm。运行 `MONO3D_ALL=1 node --test tools/eye-half-turn.test.mjs` 还会检查 450 行 × 32 个扇区的全行、半行、上传与缓存写入。
 
 用下文的 `turn-interp.mjs` 交错比较新表开启和关闭的完整模块。两组各五轮，默认 720 帧含 Jog 和 Easy，0.95 倍。表中为各组的单次线程 CPU P50，单位 ms。
 
@@ -77,7 +103,7 @@ node tools/misa-360.mjs --eye-v3 ../eye-full zh r2 --smooth-turn --no-half-rows
 
 ## 多动作产品页的可选配置
 
-安装下列构建依赖后，运行 `node tools/misa-360.mjs --eye-v3 ../eye-turn ja timed --turn-kernel --turn-hz=30`。可将 ja 换成 zh、en、fr，附加 `--trace` 生成测量版。直接呈现页可用 `node tools/misa-360.mjs --eye-v3 ../eye-turn-r2 zh r2 --turn-hz=30 --turn-kernel`。仅 timed 和 r2 支持 `--turn-kernel`，它把完整 R2 模型和所有动作写到 assets/misa360.wasm。独立 Jog 对照页的切片不能替代此文件。仅去掉 `--turn-kernel` 可对比相同限速下的原内核，同时去掉两个选项即可恢复各自的默认调度（timed 为 44 Hz，r2 跟随显示回调）。30 Hz 是转向调度上限，实际显示帧率需设备测量。
+安装下列构建依赖后，运行 `node tools/misa-360.mjs --eye-v3 ../eye-turn ja timed --turn-kernel --turn-hz=30`。可将 ja 换成 zh、en、fr，附加 `--trace` 生成测量版。直接呈现页可用 `node tools/misa-360.mjs --eye-v3 ../eye-turn-r2 zh r2 --turn-hz=30 --turn-kernel`。仅 timed 和 r2 支持 `--turn-kernel`，它把完整 R2 模型和所有动作写到 assets/misa360.wasm。独立 Jog 对照页的切片不能替代此文件。在相同限速下对比原核时，timed 去掉 `--turn-kernel`，r2 将它替换为 `--stock-kernel`。去掉限速参数即可恢复各自的默认调度（timed 为 44 Hz，r2 跟随显示回调）。30 Hz 是转向调度上限，实际显示帧率需设备测量。
 
 ## 构建
 
