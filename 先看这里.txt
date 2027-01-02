@@ -1,6 +1,6 @@
 ﻿AIUI 单绿 3D 引擎 v0.21.0 · MIT
 
-Ink 0.22 首选原生 GPU。用 npm run build:ink -- ../eye eye 创建项目，npm run dist:native -- ../native zh 批量打包。旧宿主可加 --renderer=wasm 单独构建。demo:* 和 dist:local 保留原兼容控制。见 docs/NATIVE-INK.md。
+Ink 0.22 首选原生 GPU。用 npm run build:ink -- ../eye eye 创建项目，npm run dist:native -- ../native zh 批量打包。旧宿主可加 --renderer=wasm 单独构建。demo:* 和 dist:local 保留原兼容控制。简单预览可加 --renderer=auto，旧宿主或精确控制请显式用 --renderer=wasm。每包单核，运行中失败需手动另开兼容包。见 docs/NATIVE-INK.md。
 
 简体中文  README.md
 English   README.en.md

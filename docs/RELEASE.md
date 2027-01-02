@@ -6,12 +6,18 @@
 
 从仓库根目录用 Node 22 或 24 执行。每段沿用同一个 shell，遇到报错就停止。保留当前工作，建议在临时副本运行。浏览器检查使用本机 Chrome 或 Chromium，可用 `CHROME_BIN` 指定可执行文件。
 
-Ink 0.22 首选原生 GPU。用 npm run build:ink -- ../eye eye 创建项目，npm run dist:native -- ../native zh 批量打包。旧宿主可加 --renderer=wasm 单独构建。demo:* 和 dist:local 保留原兼容控制。见 [接入与迁移](NATIVE-INK.md)。
+## 原生项目与读回
+
+在当前完整源码根目录，先用 `npm run build:ink -- ../eye eye` 生成 Ink 0.22 原生工程。上下换动作，确认暂停或继续。精确时钟、头动与逐角控制用原兼容页。每包只带一套渲染实现，运行中失败须手动打开另建的兼容包。 [迁移矩阵](NATIVE-INK.md)
+
+生成原生批次并复核时，将 `--renderer=auto` 同时加到两条 `dist:local` 命令。四语共 24 包，身份全新。原 32 包和已发身份继续用下面的兼容命令。
 
 ## 三个可复制的离线模板
 
 ```sh
 out=$(mktemp -d)
+node tools/create-starters.mjs "$out/native" --projects --renderer=auto
+node tools/check-starter-projects.mjs "$out/native/projects"
 node tools/create-starters.mjs "$out/start" --projects
 node tools/check-starters.mjs "$out/start"
 node tools/check-starter-projects.mjs "$out/start/projects"
@@ -57,6 +63,7 @@ node tools/check-gym-panel.mjs "$out/dev/index.html"
 ```sh
 test -x "$AIX_CLI"
 export GITHUB_SHA=$(git rev-parse HEAD)
+AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/native/projects" --pack "$out/native-readback"
 AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/start/projects" --pack "$out/readback"
 (cd "$out/readback" && shasum -a 256 --check SHA256SUMS)
 AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview

@@ -4,6 +4,10 @@
 
 已有 GLB，直接从第一步开始。Hyper3D 网页、官方 CLI、MCP 和其他工具导出的文件共用一个入口。只有开发机上明确启用的 API 命令会联网。Mono3D 的默认安装、示例、测试和眼镜端均无需 Hyper3D 账户、SDK 或密钥。
 
+离线导入可加 `--renderer auto --pack`。检查 `mesh.json` 的 `ink`、`aiui.readback` 及选片时的 `motion-aiui.readback`。不透明模型使用原生转台和所选骨骼动作。遮罩材质请指定 `--renderer wasm`。 [迁移矩阵](NATIVE-INK.md)
+
+**Honey · MASK**  `npm run hyper3d -- import examples/characters/monkey-v3/Honey.glb ../honey-compat --preset character --renderer wasm --clip 0`
+
 ## 1. 在本机看模型
 
 使用包含 `tools/glb/hyper3d/` 的完整源码，在根目录运行 Node.js 22 或 24。旧版 v0.21.0 下载包未包含这个工具。只需准备仓库已有的 GLB 工具依赖。npm 缓存齐全时可在安装命令后加 `--offline`。

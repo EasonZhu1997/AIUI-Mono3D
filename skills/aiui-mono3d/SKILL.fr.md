@@ -2,6 +2,8 @@
 
 [简体中文](SKILL.md) · [English](SKILL.en.md) · [日本語](SKILL.ja.md) · **Français**
 
+Les projets natifs nécessitent le dépôt complet. La compétence autonome conserve les modèles Canvas. `node tools/create-starters.mjs ./native fr --projects --renderer=auto` · [Tableau de migration](../../docs/NATIVE-INK.fr.md)
+
 ## Choisir un point de départ
 
 - Avec la compétence seule, utilisez `scripts/create.mjs`. L’interface accepte `--lang zh` par défaut ou `--lang fr`. Pour une page existante, vérifiez le canevas avec [check-page.mjs](scripts/check-page.mjs) puis adaptez [la pose fixe](references/pages.md#static) ou [la page Ink](references/pages.md#ink).

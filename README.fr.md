@@ -15,6 +15,10 @@ Sur les lunettes Rokid, **AIUI Mono3D** donne du relief à vos scènes 3D en ver
 
 </div>
 
+**Ink 0.22**　Dans les sources actuelles, lancez `npm run build:ink -- ../eye eye --lang=fr` pour créer un projet natif Ink 0.22. Haut et Bas changent le mouvement. Entrée suspend ou reprend la lecture. Gardez le lecteur d’origine pour le minutage précis, le suivi de tête ou les angles exacts. Chaque paquet utilise un seul moteur. En cas d’échec, ouvrez manuellement un paquet compatible distinct. [Tableau de migration](docs/NATIVE-INK.fr.md)
+
+En production, choisissez une tenue et les seuls mouvements nécessaires. `npm run dist:ink -- ../jog gym --model=original --actions=jog --lang=fr`
+
 <a id="découvrir-le-dépôt"></a>
 <a id="laboratoire-denregistrement"></a>
 

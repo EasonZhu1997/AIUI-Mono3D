@@ -4,6 +4,10 @@
 
 La commande `import` accepte les GLB du site Hyper3D, de la CLI, de MCP ou d’un autre exportateur. Seules les commandes API activées expressément sur la machine de développement utilisent le réseau. L’installation courante, les exemples, les tests et les lunettes fonctionnent sans compte Hyper3D, SDK ni clé.
 
+Pour l’import hors ligne, ajoutez `--renderer auto --pack`. Vérifiez `ink` dans `mesh.json`, `aiui.readback` et, si vous choisissez un mouvement, `motion-aiui.readback`. Les modèles opaques utilisent la rotation native et l’animation de squelette choisie. Pour un masque, précisez `--renderer wasm`. [Tableau de migration](NATIVE-INK.fr.md)
+
+**Honey · MASK**  `npm run hyper3d -- import examples/characters/monkey-v3/Honey.glb ../honey-compat --preset character --renderer wasm --clip 0`
+
 ## Voir le modèle hors ligne
 
 Utilisez Node.js 22 ou 24 à la racine des sources contenant `tools/glb/hyper3d/`. L’archive de la version v0.21.0 est antérieure à cet outil. Installez une fois les dépendances existantes des outils GLB. Ajoutez `--offline` à l’installation si le cache npm est complet.

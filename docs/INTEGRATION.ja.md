@@ -8,7 +8,18 @@ Ink では `createPlaybackCheckpoint` で再開位置を一度だけ保存し、
 
 手元のモデルは[任意の Hyper3D / GLB ツール](HYPER3D.ja.md)で単色緑のメッシュに変換できます。回転表示やスキン付きアニメーションの Ink プロジェクトをオフラインで作成でき、キーは不要です。
 
-## 新しいページ
+## ネイティブ版で始める
+
+最新のソース一式のルートで `npm run build:ink -- ../eye eye --lang=ja` を実行すると、Ink 0.22 のネイティブ版ができます。上下で動作を切り替え、決定で一時停止と再生を切り替えます。厳密な時刻、頭の動き、角度指定には従来版を使ってください。各パッケージの描画方式は一つです。失敗時は別途作成した互換版を手動で開きます。 [移行表](NATIVE-INK.ja.md)
+
+```sh
+node tools/create-starters.mjs ./native ja --projects --renderer=auto
+node tools/check-starter-projects.mjs ./native/projects
+```
+
+`--renderer=auto` で静止モデル、ドラッグで回せる立方体、ジムの動作選択画面を生成します。以下の従来のコマンドでは Canvas、3DoF、メニューを維持します。
+
+## Canvas と従来の操作
 
 以下のコマンドは `v0.21.0` のソース一式から実行します。スキル単体のインストールにはリポジトリのツールが含まれないため、ソース ZIP を展開してください。ファイルの生成と検査には npm パッケージの事前インストール、AIX CLI、ブラウザーは不要です。リリース版 `v0.16.1` には `check-page.mjs`、3 つのテンプレート、[画質設定](../examples/stage-lab/QUALITY.md)、[単体のデバッグパネル](../examples/debug-panel/README.md)は含まれません。
 

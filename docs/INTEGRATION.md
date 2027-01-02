@@ -8,7 +8,18 @@
 
 有自己的模型？用[可选的 Hyper3D / GLB 工具](HYPER3D.md)把本地 GLB 转成单绿网格，直接看旋转效果，或从蒙皮动作生成独立 Ink 工程。离线导入无需密钥。
 
-## 新页面
+## 原生起步
+
+在当前完整源码根目录，先用 `npm run build:ink -- ../eye eye` 生成 Ink 0.22 原生工程。上下换动作，确认暂停或继续。精确时钟、头动与逐角控制用原兼容页。每包只带一套渲染实现，运行中失败须手动打开另建的兼容包。 [迁移矩阵](NATIVE-INK.md)
+
+```sh
+node tools/create-starters.mjs ./native zh --projects --renderer=auto
+node tools/check-starter-projects.mjs ./native/projects
+```
+
+`--renderer=auto` 为静态角色、拖动立方体和运动馆选片生成原生页。下面的旧命令保留 Canvas、3DoF 和原菜单。
+
+## 旧版 Canvas 和完整交互
 
 以下命令使用 `v0.21.0` 的完整源码。单独安装技能只包含技能目录，运行仓库工具前请解压源码包。生成和检查文件无需预装 npm 包、AIX CLI 或浏览器。发布版 `v0.16.1` 没有 `check-page.mjs`、这三个模板、[画质档位](../examples/stage-lab/QUALITY.md)和[独立调试面板](../examples/debug-panel/README.md)。
 

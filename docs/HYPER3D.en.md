@@ -4,6 +4,10 @@
 
 Models from the Hyper3D website, CLI, MCP or another exporter all enter through `import`. Only developer commands explicitly enabled for API access use the network. The default install, tests, examples and glasses need no Hyper3D account, SDK or key.
 
+For offline import add `--renderer auto --pack`. Check `ink` in `mesh.json`, `aiui.readback` and, for a selected clip, `motion-aiui.readback`. Opaque models get a native turntable and selected skeletal motion. Use `--renderer wasm` for masked materials. [Migration matrix](NATIVE-INK.en.md)
+
+**Honey · MASK**  `npm run hyper3d -- import examples/characters/monkey-v3/Honey.glb ../honey-compat --preset character --renderer wasm --clip 0`
+
 ## Offline orbit
 
 Use Node.js 22 or 24 at the root of a checkout containing `tools/glb/hyper3d/`. The v0.21.0 release archive predates this tool. Install the existing GLB tool dependencies once. With a warm npm cache, add `--offline` to the install command.

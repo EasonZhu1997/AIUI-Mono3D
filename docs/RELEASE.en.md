@@ -6,10 +6,18 @@
 
 Run from the repository root with Node 22 or 24. Use the same shell throughout and stop on errors. Work in a temporary copy to preserve local edits. Set `CHROME_BIN` if the browser checks cannot find a local Chrome or Chromium executable.
 
+## Native projects and readback
+
+From a current source checkout, run `npm run build:ink -- ../eye eye --lang=en` for a native Ink 0.22 project. Use Up/Down to change clips and Enter to pause or resume. Keep the original player for precise timing, head tracking or angle steps. Each package has one renderer. If it fails, open a separate compatibility build manually. [Migration matrix](NATIVE-INK.en.md)
+
+Add `--renderer=auto` to both `dist:local` commands to build and recheck 24 packages with new identities across four languages. Keep the compatibility commands below for the original 32 packages and retained IDs.
+
 ## Three standalone starters
 
 ```sh
 out=$(mktemp -d)
+node tools/create-starters.mjs "$out/native" --projects --renderer=auto
+node tools/check-starter-projects.mjs "$out/native/projects"
 node tools/create-starters.mjs "$out/start" --projects
 node tools/check-starters.mjs "$out/start"
 node tools/check-starter-projects.mjs "$out/start/projects"
@@ -55,6 +63,7 @@ Set `AIX_CLI` to the absolute path of the official `@yodaos-pkg/aix-cli@1.0.0` e
 ```sh
 test -x "$AIX_CLI"
 export GITHUB_SHA=$(git rev-parse HEAD)
+AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/native/projects" --pack "$out/native-readback"
 AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/start/projects" --pack "$out/readback"
 (cd "$out/readback" && shasum -a 256 --check SHA256SUMS)
 AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview

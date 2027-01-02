@@ -8,7 +8,18 @@ In Ink, use `createPlaybackCheckpoint` for one-time recovery. Pass `startMs` to 
 
 Have a model? The [optional Hyper3D / GLB tool](HYPER3D.en.md) converts local GLBs to green meshes, previews an orbit and bakes skinned clips into standalone Ink projects. Offline import needs no key.
 
-## New page
+## Start with native Ink
+
+From a current source checkout, run `npm run build:ink -- ../eye eye --lang=en` for a native Ink 0.22 project. Use Up/Down to change clips and Enter to pause or resume. Keep the original player for precise timing, head tracking or angle steps. Each package has one renderer. If it fails, open a separate compatibility build manually. [Migration matrix](NATIVE-INK.en.md)
+
+```sh
+node tools/create-starters.mjs ./native en --projects --renderer=auto
+node tools/check-starter-projects.mjs ./native/projects
+```
+
+`--renderer=auto` builds a still, an orbit cube and a Gym clip selector. The older commands below retain Canvas, 3DoF and the original menus.
+
+## Canvas and original controls
 
 Run these commands from the full `v0.21.0` source tree. Installing the skill alone gives you only the skill directory. Extract the source ZIP to use the repository tools. Generating and checking files requires no installed npm package, AIX CLI or browser. The `v0.16.1` release lacks `check-page.mjs`, the three starters, [quality profiles](../examples/stage-lab/QUALITY.md) and the [standalone debug panel](../examples/debug-panel/README.md).
 

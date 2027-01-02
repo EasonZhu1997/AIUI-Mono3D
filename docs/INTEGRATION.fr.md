@@ -8,7 +8,18 @@ Dans Ink, utilisez `createPlaybackCheckpoint` pour reprendre la lecture une seul
 
 Vous avez déjà un modèle ? [L’outil facultatif Hyper3D / GLB](HYPER3D.fr.md) convertit un GLB local en maillage monochrome vert, affiche une rotation et prépare un projet Ink pour les animations de squelette. L’import hors ligne ne demande aucune clé.
 
-## Nouvelle page
+## Démarrer en mode natif
+
+Dans les sources actuelles, lancez `npm run build:ink -- ../eye eye --lang=fr` pour créer un projet natif Ink 0.22. Haut et Bas changent le mouvement. Entrée suspend ou reprend la lecture. Gardez le lecteur d’origine pour le minutage précis, le suivi de tête ou les angles exacts. Chaque paquet utilise un seul moteur. En cas d’échec, ouvrez manuellement un paquet compatible distinct. [Tableau de migration](NATIVE-INK.fr.md)
+
+```sh
+node tools/create-starters.mjs ./native fr --projects --renderer=auto
+node tools/check-starter-projects.mjs ./native/projects
+```
+
+`--renderer=auto` crée un modèle fixe, un cube à faire pivoter et un sélecteur de mouvements Gym. Les anciennes commandes ci-dessous conservent Canvas, la 3DoF et les menus.
+
+## Canvas et commandes d’origine
 
 Exécutez ces commandes dans les sources complètes de la version `v0.21.0`. L’installation du skill fournit uniquement son dossier. Extrayez les sources pour utiliser les outils du dépôt. La génération et la vérification des fichiers ne nécessitent ni paquet npm préinstallé, ni CLI AIX, ni navigateur. La version `v0.16.1` ne contient pas `check-page.mjs`, les trois modèles, les [profils de qualité](../examples/stage-lab/QUALITY.md) ni le [panneau de diagnostic autonome](../examples/debug-panel/README.md).
 

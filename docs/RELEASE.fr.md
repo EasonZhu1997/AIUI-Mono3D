@@ -6,10 +6,18 @@
 
 Depuis la racine du dépôt, utilisez Node 22 ou 24. Gardez le même terminal et arrêtez-vous à la première erreur. Une copie temporaire protège les modifications en cours. Si les tests ne trouvent pas Chrome ou Chromium, indiquez le chemin de l’exécutable local dans `CHROME_BIN`.
 
+## Projets natifs et relecture
+
+Dans les sources actuelles, lancez `npm run build:ink -- ../eye eye --lang=fr` pour créer un projet natif Ink 0.22. Haut et Bas changent le mouvement. Entrée suspend ou reprend la lecture. Gardez le lecteur d’origine pour le minutage précis, le suivi de tête ou les angles exacts. Chaque paquet utilise un seul moteur. En cas d’échec, ouvrez manuellement un paquet compatible distinct. [Tableau de migration](NATIVE-INK.fr.md)
+
+Ajoutez `--renderer=auto` aux deux commandes `dist:local` pour produire et contrôler 24 paquets dans quatre langues avec de nouveaux identifiants. Pour les 32 paquets et leurs identifiants historiques, gardez les commandes de compatibilité ci-dessous.
+
 ## Trois modèles autonomes à copier
 
 ```sh
 out=$(mktemp -d)
+node tools/create-starters.mjs "$out/native" --projects --renderer=auto
+node tools/check-starter-projects.mjs "$out/native/projects"
 node tools/create-starters.mjs "$out/start" --projects
 node tools/check-starters.mjs "$out/start"
 node tools/check-starter-projects.mjs "$out/start/projects"
@@ -55,6 +63,7 @@ Affectez à `AIX_CLI` le chemin absolu de l’exécutable officiel `@yodaos-pkg/
 ```sh
 test -x "$AIX_CLI"
 export GITHUB_SHA=$(git rev-parse HEAD)
+AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/native/projects" --pack "$out/native-readback"
 AIX_CLI="$AIX_CLI" node tools/check-starter-projects.mjs "$out/start/projects" --pack "$out/readback"
 (cd "$out/readback" && shasum -a 256 --check SHA256SUMS)
 AIX_CLI="$AIX_CLI" npm run dist:local -- "$out/dist" all --no-preview
