@@ -15,6 +15,13 @@ export function init():void{
     for(let i=248384;i<262912;i++)h=(h^load<u8>(i))*16777619
     if(h!=0x7dfb8c3e)unreachable()
   }
+  if(isDefined(MISA_OCCLUSION)){
+    let h:u32=2166136261
+    for(let i=262912;i<277312;i++)h=(h^load<u8>(i))*16777619
+    for(let i=1635840;i<1664000;i++)h=(h^load<u8>(i))*16777619
+    for(let i=141536;i<153568;i++)h=(h^load<u8>(i))*16777619
+    if(h!=0x1f2050fa)unreachable()
+  }
   setup()
 }
 const idx:i32=220000,depth:i32=280000,rgba:i32=960000
@@ -33,7 +40,7 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
   // Walk set bits in the same order as the source mesh, without touching
   // hidden faces. Other cameras keep both sides of every triangle.
   // A build-only ID pass collects winning face indices without any pruning.
-  let codes=0,sectorWord=0
+  let codes=0,sectorWord=0,fineCodes=0,fineWord=0
   let mask=isDefined(MISA_CLASSIFY)?0:visible(a,b,c,d,zoom,w,h,frame)
   if(!isDefined(MISA_CLASSIFY)&&!mask&&w==480&&h==352&&c==1&&d==0&&(zoom==<f32>.95||zoom==<f32>1.025)&&abs(a*a+b*b-1)<.000001){
     mask=sector(a,b,frame)
@@ -42,6 +49,13 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
     if(isDefined(MISA_TURN_MASK)&&u32(frame-900)<150){
       codes=248384+((frame-900)<<5)
       sectorWord=253184+(((mask-202768)&4095)>>5)
+    }
+    // The finer proof only covers the default moving camera. Each code
+    // represents one complete pose row and one 32-face source word.
+    if(isDefined(MISA_OCCLUSION)&&frame>=900&&zoom==<f32>.95){
+      const base=frame<1050?202768:232000
+      fineCodes=262912+((frame-900)<<5)
+      fineWord=(frame<1050?1635840:141536)+(((mask-base)&4095)>>5)
     }
     // Only refine a moving R2 sector. Keep the exact camera, pose,
     // fixed-view masks, clipping, ties and 1.025x path unchanged.
@@ -71,6 +85,8 @@ export function render(frame:i32,a:f32,b:f32,c:f32,d:f32,zoom:f32,w:i32,h:i32):i
     if(isDefined(MISA_MISS)&&extra)bits&=load<u32>(extra+group*4)
     if(isDefined(MISA_TURN_MASK)&&codes)
       bits&=load<u32>(sectorWord+(i32(load<u8>(codes+group))<<7))
+    if(isDefined(MISA_OCCLUSION)&&fineCodes)
+      bits&=load<u32>(fineWord+(i32(load<u8>(fineCodes+group))<<7))
     while(bits){
       const i=(group<<5)+i32(ctz(bits))
       bits&=bits-1

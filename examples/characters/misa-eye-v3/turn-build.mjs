@@ -42,7 +42,7 @@ function jogMask(table){
 }
 
 // Trusted modules above end with one active data section, with fewer
-// than 128 segments. Prepending our segment keeps all existing offsets,
+// than 128 segments. Prepending our segments keeps all existing offsets,
 // mesh bytes, full motion rows and selected page chunks unchanged.
 function data(bytes,extra){
   let p=8
@@ -51,8 +51,8 @@ function data(bytes,extra){
     let size=0,shift=0
     do{size|=(bytes[p]&127)<<shift;shift+=7}while(bytes[p++]&128)
     if(id===11){
-      assert(p+size===bytes.length&&bytes[p]<127)
-      const body=extra?Buffer.concat([leb(bytes[p]+1),extra,bytes.subarray(p+1)]):bytes.subarray(p)
+      assert(p+size===bytes.length&&bytes[p]+extra.length<128)
+      const body=Buffer.concat([leb(bytes[p]+extra.length),...extra,bytes.subarray(p+1)])
       return Buffer.concat([Buffer.from([11]),leb(body.length),body])
     }
     p+=size
@@ -70,10 +70,12 @@ export function buildTurnProbe(){
 }
 
 async function compileTurn(profile,{
-  scan=true,mask=profile==='r2',comparisonOnly=false,half=false,shortSpans=false,spanLight=false
+  scan=true,mask=profile==='r2',comparisonOnly=false,half=false,shortSpans=false,spanLight=false,
+  occlusion=shortSpans
 }={},probe){
   if(!(turnProfiles.includes(profile)||profile==='b'&&comparisonOnly===true)||typeof scan!=='boolean'||typeof mask!=='boolean'||
      typeof half!=='boolean'||typeof shortSpans!=='boolean'||(half||shortSpans)&&(!mask||!scan)||
+     typeof occlusion!=='boolean'||occlusion&&!shortSpans||
      typeof spanLight!=='boolean'||spanLight&&!half||
      mask&&profile!=='r2'||!mask&&!scan)throw RangeError('Invalid turn profile')
   const [name,pages,full,jog]=input[profile]
@@ -83,13 +85,23 @@ async function compileTurn(profile,{
   if(profile==='b')flags.push('--use','MISA_MISS=1')
   if(scan)flags.push('--use','MISA_TURN=1')
   if(shortSpans)flags.push('--use','MISA_SHORT_SPANS=1')
-  let extra
+  const extra=[]
   if(mask){
     const table=read('turn.bin')
     assert.equal(hash(table),'d7b47b06a860b5e285ed665379d8f3496eaf6b02339ee18bbddd5d4c84359a76')
     assert.equal(table.length,4800+76*128)
-    extra=segment(248384,jogMask(table))
+    extra.push(segment(248384,jogMask(table)))
     flags.push('--use','MISA_TURN_MASK=1')
+  }
+  if(occlusion){
+    const table=read('occlusion.bin')
+    assert.equal(hash(table),'c3ad9af6e8ab21d8fbbc5a38b73e41fd75fabb3569384e20dbcaffe9778e9c3d')
+    assert.equal(table.length,14400+(220+94)*128)
+    // Codes follow the original turn table. Jog words fit between RGBA
+    // and tracks, Easy words between the first sectors and projections.
+    extra.push(segment(262912,table.subarray(0,14400)),
+      segment(1635840,table.subarray(14400,42560)),segment(141536,table.subarray(42560)))
+    flags.push('--use','MISA_OCCLUSION=1')
   }
   const asc=await import('../misa-live/node_modules/assemblyscript/dist/asc.js')
   assert.equal(asc.version,'0.27.31')
