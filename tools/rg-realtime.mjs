@@ -73,6 +73,12 @@ const page=read('examples/rg-realtime.ink.in')
   .replace('ORDER',horse?'012210':'012210120021201102')
   .replace('PERIOD',horse?'12000':'6000')
 execFileSync(process.execPath,[fileURLToPath(new URL(tool,import.meta.url)),dir,'zh'])
+// The dynamic builder already pins its fresh identity. Verify before
+// replacing it with the caller's retained RG identity, never a stale ID.
+if(!horse){
+  const fresh=JSON.parse(readFileSync(join(dir,'agent.json'))).id
+  if(prefix+readFileSync(join(dir,'.aix/agent-id'),'utf8').trim()!==fresh)throw Error('Dynamic identity mismatch')
+}
 const write=(file,data)=>writeFileSync(join(dir,file),data)
 write('pages/index/index.ink',page)
 write('LICENSE',license)
@@ -85,4 +91,5 @@ for(const [file,key] of [['agent.json','name'],['app.json','agentName']]){
 // The CLI reads the bare ID from this file independently of agent.json.
 const id=identity(dir,name)
 mkdirSync(join(dir,'.aix'),{recursive:true})
-writeFileSync(join(dir,'.aix/agent-id'),id.slice(prefix.length)+'\n',{flag:'wx'})
+if(horse)writeFileSync(join(dir,'.aix/agent-id'),id.slice(prefix.length)+'\n',{flag:'wx'})
+else if(original)write('.aix/agent-id',id.slice(prefix.length)+'\n')

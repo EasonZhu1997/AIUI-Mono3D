@@ -32,7 +32,7 @@ function project(target,options,page,assets,selection,report={}){
   const {scene,lang}=options
   const local=!!(options.local||options.glb)
   const id=randomUUID(),version=JSON.parse(source('package.json')).version
-  const name='Mono3D '+scene+' '+lang.toUpperCase()+(local?' Local':'')
+  const name='Mono3D '+(selection.renderer==='native'?'Native ':'Wasm ')+scene+' '+lang.toUpperCase()+(local?' Local':'')
   const engine=selection.renderer==='native'||options.ink.includes('-rc.')?'>='+inkModelMinimum:'>=0.20.0'
   const license=source('LICENSE')+'\n'+source('examples/characters/misa-taichi/ASSETS.md')+
     (local?'\nLocal review only. Do not redistribute imported assets.\n':'')
@@ -56,10 +56,33 @@ function project(target,options,page,assets,selection,report={}){
 export function inkModel(bytes,actions){
   const {info,fail,warn}=auditGlb(bytes)
   const {json,bin}=parseGlb(bytes)
+  const size=json.buffers?.[0]?.byteLength
+  const uint=n=>Number.isSafeInteger(n)&&n>=0
+  const valid=(list,i)=>uint(i)&&i<list?.length
   if(fail.length||!info.triangles||!bin||json.buffers?.length!==1||
-     json.buffers[0].byteLength>bin.length||json.bufferViews?.some(v=>
-       v.buffer!==0||!(v.byteLength>0)||(v.byteOffset??0)<0||(v.byteOffset??0)+v.byteLength>bin.length))
+     !uint(size)||size>bin.length||bin.length-size>3||json.bufferViews?.some(v=>
+       v.buffer!==0||!uint(v.byteOffset??0)||!uint(v.byteLength)||!v.byteLength||
+       (v.byteOffset??0)+v.byteLength>size))
     throw Error('Unsupported or incomplete Ink GLB '+fail.map(x=>x.id).join(','))
+  // Stride separates adjacent elements. Matrix columns start on 4-byte
+  // boundaries and the last column need not have trailing padding.
+  for(const a of json.accessors??[]){
+    if(a.bufferView===undefined)continue
+    const v=valid(json.bufferViews,a.bufferView)&&json.bufferViews[a.bufferView]
+    const unit=({5120:1,5121:1,5122:2,5123:2,5125:4,5126:4})[a.componentType]
+    const rows=({SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT2:2,MAT3:3,MAT4:4})[a.type]
+    const columns=String(a.type).startsWith('MAT')?rows:1
+    const width=rows*unit,step=columns===1?width:4*Math.ceil(width/4)
+    const offset=a.byteOffset??0,stride=v?.byteStride??step*columns
+    if(!v||!uint(width)||!uint(offset)||!uint(a.count)||!a.count||!uint(stride)||
+       stride<step*columns||offset+(a.count-1)*stride+(columns-1)*step+width>v.byteLength)
+      throw Error('Invalid Ink GLB accessor range')
+  }
+  for(const a of json.animations??[]){
+    if(a.samplers.some(s=>!valid(json.accessors,s.input)||!valid(json.accessors,s.output))||
+       a.channels.some(c=>!valid(a.samplers,c.sampler)||!valid(json.nodes,c.target.node)))
+      throw Error('Invalid Ink GLB animation reference')
+  }
   if(warn.some(x=>['primitive-mode','sparse','joints-1','buffers','image-format'].includes(x.id)))
     throw Error('Unsupported Ink model features '+warn.map(x=>x.id).join(','))
   const names=info.clips.map(x=>x.name)
@@ -100,10 +123,11 @@ function compatibility(target,options,selection){
   execFileSync(process.execPath,[join(root,'tools',tool+'.mjs'),...args],
     {cwd:root,env:{...process.env,MONO3D_LOCAL_GYM:local||''}})
   const file=join(target,'app.json'),app=JSON.parse(readFileSync(file))
-  if(options.ink.includes('-rc.')){
-    app.engine='>='+inkModelMinimum
-    writeFileSync(file,JSON.stringify(app))
-  }
+  const agentFile=join(target,'agent.json'),agent=JSON.parse(readFileSync(agentFile))
+  agent.name=app.agentName='Mono3D Wasm '+scene+' '+lang.toUpperCase()+(local?' Local':'')
+  if(options.ink.includes('-rc.'))app.engine='>='+inkModelMinimum
+  writeFileSync(file,JSON.stringify(app))
+  writeFileSync(agentFile,JSON.stringify(agent))
   return {scene,...selection,engine:app.engine}
 }
 
@@ -111,14 +135,17 @@ async function nativeProject(target,options,selection){
   const {scene,lang,model,local,actions,light,spatial,paused,bench,strictGreen}=options
   const {nativeLighting}=await import('../lib/native-light.js')
   const assets={},items=[],warnings=[],materials=[]
-  const ui=labels[lang]
+  const ui=labels[lang],standalone=scene==='geometry'||scene==='model'
   let markup='',styles='',animated=false
   if(scene==='geometry'){
-    const {buildNativeGeometry}=await import('./native-geometry.mjs')
-    const geometry=buildNativeGeometry({fallbackText:ui.alt})
+    const {buildNativeGeometry,buildNativeMeshScene}=await import('./native-geometry.mjs')
+    const geometry=options.layers?buildNativeMeshScene({layers:options.layers},{fallbackText:ui.error}):
+      buildNativeGeometry({fallbackText:ui.error})
+    if(geometry.fallback)throw Error('Use the Stage renderer: '+geometry.reason)
+    Object.assign(assets,geometry.files)
     markup=geometry.markup
     styles=geometry.wxss
-    for(const clip of geometry.clips)items.push({clip,src:''})
+    for(const clip of geometry.clips??['Mono3D'])items.push({clip,src:''})
   }else{
     const models=scene==='gym'&&!model?outfits:[model]
     const gym=JSON.parse(source('examples/characters/misa-gym/ui.json'))[lang]
@@ -128,8 +155,13 @@ async function nativeProject(target,options,selection){
       else if(scene==='dynamic')bytes=read('examples/characters/misa-4062/Misa.glb')
       else{
         const {buildNativeMisaGlb}=await import('./native-misa-glb.mjs')
-        const result=await buildNativeMisaGlb({scene,model:outfit,bench,local,actions,turn:!bench,light})
+        const result=await buildNativeMisaGlb({scene,model:outfit,bench,local,actions,turn:!bench,light,replayForms:true})
         bytes=result.glb
+        if(options.nativeContact){
+          const {bakeNativeAccents}=await import('./native-misa-effects.mjs')
+          bytes=await bakeNativeAccents(bytes,misaLight(light)|2048)
+          warnings.push('Projected shoe contact adds two draws per frame')
+        }
         names=result.clips
       }
       const checked=inkModel(bytes,names??actions)
@@ -143,11 +175,14 @@ async function nativeProject(target,options,selection){
         items.push({src:'/'+file,clip,label})
       }
     }
+    // Individual forms end at the next form's opening pose. Only the full
+    // Tai Chi routine returns to its own start, including the turn preset.
+    const loop=scene==='taichi' ? "loop=\"{{clip==='taichi'||clip==='taichiTurn'}}\"" : 'loop'
     // Orbit changes the initial camera on Ink Web. Keep calibrated views
     // and preset turns free of the host's interactive orbit transform.
     markup='<model class="actor" src="{{src}}" width="448" height="294" '+
       (options.orbit?'stagemode="orbit" ':'')+
-      (animated?'animation-name="{{clip}}" autoplay="{{playing}}" loop':'')+
+      (animated?'animation-name="{{clip}}" autoplay="{{playing}}" '+loop:'')+
       '><text class="alt">{{alt}}</text></model>'
   }
   const lighting=nativeLighting({scene:scene==='dynamic'?'eye':scene,
@@ -161,11 +196,11 @@ async function nativeProject(target,options,selection){
     })`
   const page=source('examples/ink/player.ink.in')
     .replace('// ENGINE',()=>bundleModules(modules))
-    .replace('/* CONFIG */null',()=>literal({items,ui,scene,animated,paused:!animated||paused}))
+    .replace('/* CONFIG */null',()=>literal({items,ui,scene,animated,standalone,orbit:options.orbit||scene==='geometry',paused:!animated||paused}))
     .replace('// SPACE',()=>spatial?session:'')
     .replace('<!-- SPACE BUTTON -->',spatial?'<text class="space" bindtap="toggleSpace">{{spaceLabel}}</text>':'')
     .replace('<!-- STAGE -->',()=>markup)
-    .replace('/* STYLE */',()=>lighting.wxss+styles)
+    .replace('.inkLights{}',()=>lighting.wxss+styles)
   return project(target,options,page,assets,selection,{items,warnings,lighting})
 }
 
@@ -187,6 +222,7 @@ export async function buildInkProject(directory,input={}){
       !(/^0\.22\.0-rc\.\d{14}$/.test(ink)&&ink>=inkModelMinimum))
     throw RangeError('Unsupported Ink host target')
   if(ink.startsWith('0.')&&Number(ink.split('.')[1])<20)throw RangeError('Ink 0.20 or later required')
+  if(options.layers&&scene!=='geometry')throw RangeError('Static layers require geometry')
   const mode=misaLight(light)
   const requested=Object.keys(requirements??{}).filter(k=>requirements[k])
   const unsupported=requested.find(k=>!['exactLighting','orbit'].includes(k))
@@ -194,8 +230,11 @@ export async function buildInkProject(directory,input={}){
   options.orbit=!!(options.orbit||requirements?.orbit)
   if(bench&&options.orbit)throw Error('Orbit changes the benchmark camera')
   const exact=!!(mode&(255|2048))||options.exactLight
-  const selection=selectInkRenderer({scene,renderer,ink,available,compatible:!['model','geometry'].includes(scene),
+  const selection=selectInkRenderer({scene,renderer,ink,available,
+    assetReady:options.assetReady,renderingEnabled:options.renderingEnabled,compatible:!['model','geometry'].includes(scene),
     requirements:{...requirements,exactLighting:!!exact||!!requirements?.exactLighting}})
+  if(options.nativeContact&&(selection.renderer!=='native'||options.orbit||options.spatial||
+      !['eye','360','gym','taichi'].includes(scene)))throw Error('Projected contact requires a fixed native Misa preview')
   if(selection.renderer==='unavailable')throw Error('Ink renderer unavailable: '+selection.reason)
   return selection.renderer==='wasm'?compatibility(target,options,selection):nativeProject(target,options,selection)
 }

@@ -299,5 +299,11 @@ export function buildNativeMisaGlb(options={}){
     const q=doc.nodes[parent].rotation
     channel(anim,add,parent,'rotation',[q,q],anim.extras.fps/anim.extras.frames)
   }
-  return {glb:finish(),clips:doc.animations.map(a=>a.name)}
+  const clips=doc.animations.map(a=>a.name)
+  // A named alias lets the Page replay a completed form without a timer,
+  // a seek API or a new model. All samplers refer to the existing accessors.
+  if(scene==='taichi'&&options.replayForms)
+    for(const a of doc.animations.slice())if(/^q/.test(a.name))
+      doc.animations.push({...a,name:a.name+'Replay'})
+  return {glb:finish(),clips}
 }

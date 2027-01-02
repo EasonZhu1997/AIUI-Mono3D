@@ -1,6 +1,6 @@
 {
-  "zh":{"loading":"正在载入","play":"上下换片 · 确认播放","pause":"上下换片 · 确认暂停","select":"上下换项 · 拖动转向","enter":"进入空间","exit":"退出空间","error":"加载失败","alt":"无法显示，请打开兼容版","denied":"空间不可用"},
-  "en":{"loading":"Loading","play":"Up/down · Enter to play","pause":"Up/down · Enter to pause","select":"Up/down · Drag to orbit","enter":"Enter AR","exit":"Exit AR","error":"Load failed","alt":"Unavailable. Open the compatible build.","denied":"AR unavailable"},
-  "ja":{"loading":"読み込み中","play":"上下で切替 · 決定で再生","pause":"上下で切替 · 決定で停止","select":"上下で切替 · ドラッグで回転","enter":"空間へ","exit":"終了","error":"読込失敗","alt":"表示できません。互換版を開いてください","denied":"空間未対応"},
-  "fr":{"loading":"Chargement","play":"Haut/bas · Valider pour lire","pause":"Haut/bas · Valider pour suspendre","select":"Haut/bas · Glisser pour tourner","enter":"Ouvrir RA","exit":"Quitter RA","error":"Échec du chargement","alt":"Indisponible. Ouvrez la version compatible.","denied":"RA indisponible"}
+  "zh":{"loading":"正在载入","play":"上下换片 · 确认播放","pause":"上下换片 · 确认暂停","select":"上下换项 · 拖动转向","enter":"进入空间","exit":"退出空间","error":"加载失败","alt":"无法显示，请打开兼容版","denied":"空间不可用","replay":"重播","drag":"拖动转向"},
+  "en":{"loading":"Loading","play":"Up/down · Enter to play","pause":"Up/down · Enter to pause","select":"Up/down · Drag to orbit","enter":"Enter AR","exit":"Exit AR","error":"Load failed","alt":"Unavailable. Open the compatible build.","denied":"AR unavailable","replay":"Replay","drag":"Drag to orbit"},
+  "ja":{"loading":"読み込み中","play":"上下で切替 · 決定で再生","pause":"上下で切替 · 決定で停止","select":"上下で切替 · ドラッグで回転","enter":"空間へ","exit":"終了","error":"読込失敗","alt":"表示できません。互換版を開いてください","denied":"空間未対応","replay":"再生","drag":"ドラッグで回転"},
+  "fr":{"loading":"Chargement","play":"Haut/bas · Valider pour lire","pause":"Haut/bas · Valider pour suspendre","select":"Haut/bas · Glisser pour tourner","enter":"Ouvrir RA","exit":"Quitter RA","error":"Échec du chargement","alt":"Indisponible. Ouvrez la version compatible.","denied":"RA indisponible","replay":"Rejouer","drag":"Glisser pour tourner"}
 }
