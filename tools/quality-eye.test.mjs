@@ -40,6 +40,29 @@ test('all eight existing names resolve without pretending to support buffered or
   assert.throws(()=>make({profile:qualityProfile()}),/eye profile/)
 })
 
+test('the R2 release pins the full-row turn kernel independently of zoom, timed and manual R2',()=>{
+  const fast=releaseQuality('Misa-eye-v3-R2').profile
+  const zoom=releaseQuality('Misa-eye-v3-R2-zoom').profile
+  const timed=releaseQuality('Misa-eye-v3-timed').profile
+  const paths=[]
+  const cache=qualityKernels(path=>{paths.push(path);return read(path)})
+  const {player,ctx}=make({kernels:cache,profile:fast})
+  player.play(6)
+  assert(ctx.flushes>0)
+  for(const p of [zoom,timed,profile,fast])cache.open(p)
+  assert.deepEqual(paths,['misa-eye-v3/r2-turn.wasm','misa-eye-v3/r2.wasm'])
+  assert.equal(cache.stats().hits,3)
+  for(const [config,wrong] of [[fast,paths[1]],[zoom,paths[0]]])
+    assert.throws(()=>qualityKernels(()=>read(wrong)).open(config),/mismatch/)
+  const corrupt=read(paths[0])
+  corrupt[corrupt.length-1]^=1
+  assert.throws(()=>qualityKernels(()=>corrupt).open(fast),/mismatch/)
+  assert.throws(()=>releaseQuality('Misa-eye-v3-R2',{fastR2:false}),/identity/)
+  assert.throws(()=>qualityProfile({...profile,fastR2:1}),RangeError)
+  assert.throws(()=>qualityProfile({...profile,kernel:'b',fastR2:true}),RangeError)
+  player.dispose();cache.dispose()
+})
+
 test('immutable code is bounded and reused, all memory is fresh even for the exact same kernel',()=>{
   const cache=qualityKernels(read,{capacity:2})
   const a=cache.open(profile)
