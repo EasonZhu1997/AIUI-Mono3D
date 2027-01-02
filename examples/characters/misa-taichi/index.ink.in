@@ -109,6 +109,7 @@ export default {
     }
   },
   onKeyUp(event){
+    if(inkBlocked(this))return false
     const exit=this.exiting
     const {code,repeat}=event
     if(this.dead||this.hidden||repeat||exit!==this.exiting)return

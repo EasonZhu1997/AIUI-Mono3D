@@ -68,6 +68,7 @@ export default {
   fail(){this.release();if(!this.dead)this.setData({playing:false,hint:ui.error})},
   onUnload(){this.dead=true;this.visible=false;this.release()},
   onKeyUp(event){
+    if(inkBlocked(this))return false
     if(!this.visible||!this.loop||event.repeat)return
     if(event.code==='Enter')this.change(!this.data.playing)
     else if(event.code==='ArrowUp'||event.code==='ArrowDown')

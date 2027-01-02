@@ -22,7 +22,7 @@ export function stagePage(page,kind,enabled=process.env.MONO3D_STAGE_INPUT!=='0'
   const gesture=process.env.MONO3D_STAGE_INPUT==='1'
     ?"\n  onHeadGesture(e){return this.dispatch('gesture',e?.gesture)},":''
   return page.replace('export default {',()=>keys+'\nexport default {')
-    .replace(header,`  dispatch(type,value){return stagePageInput(this,${gym},type,value${gym?'':',scene.clips'})},${gesture}
+    .replace(header,`  dispatch(type,value){return !inkBlocked(this)&&stagePageInput(this,${gym},type,value${gym?'':',scene.clips'})},${gesture}
 ${header}
     return stageKeyUp((t,v)=>this.dispatch(t,v),e,'${kind}')
   },

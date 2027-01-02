@@ -30,13 +30,14 @@ const nav={versions:{ink:'0.22.1'}}
 const descriptor={layers:[{id:'runner',asset:'original',clip:'jog'}],
   triggers:[{key:'ArrowDown',layer:'runner',clip:'jogTurn'}]}
 
-function mount(root,host=nav){
+function mount(root,host=nav,setup){
   const clock=new Clock(),ctx=transferStage()
-  const scope={navigator:host,performance:clock,console:{log(){}},wx:{createCanvasContext:()=>{ctx.opens++;return ctx}}}
-  scope.WebAssembly={...WebAssembly,instantiate(...args){ctx.instances++;return WebAssembly.instantiate(...args)}}
+  const scope={navigator:host,performance:clock,console:{log(){},error(){}},wx:{createCanvasContext:()=>{ctx.opens++;return ctx}}}
+  scope.WebAssembly={__proto__:WebAssembly,instantiate(...args){ctx.instances++;return WebAssembly.instantiate(...args)}}
   Object.assign(ctx,{instances:0,opens:0,save(){},restore(){},beginPath(){},setTransform(){}})
   for(const key of ['setTimeout','clearTimeout','requestAnimationFrame','cancelAnimationFrame'])
     scope[key]=clock[key].bind(clock)
+  setup?.(scope,ctx)
   const script=page(root).match(/<script setup>([\s\S]*?)<\/script>/)[1]
     .replace(/^import (\w+) from '([^']+)'/gm,(_,name,file)=>{
       if(file!=='wx')scope[name]=new Blob([read(root,file.replace('../../',''))])
@@ -91,6 +92,32 @@ test('public Scene and Stage dispatch one owner and keep mandatory adapter contr
   assert.equal(selectInkRenderer({ink:'0.22.0',light:'dual'}).renderer,'native')
 })
 
+test('public players recheck rendering on show and input without changing adapters',()=>{
+  for(const open of [openInkPlayback,openInkScene,openInkStage]){
+    const host={...nav,renderingEnabled:true},writes=[]
+    const options={
+      assets:{original:{src:'/a.glb',clips:['jog','jogTurn','again'],replays:{jogTurn:'again'}}},
+      write:p=>writes.push(p),wasm:assert.fail}
+    const {player}=open===openInkPlayback?open({...options,items:[{src:'/a.glb',clip:'jog'}]},host):open(descriptor,options,host)
+    player.show()
+    player.hide()
+    host.renderingEnabled=false
+    assert.equal(player.show(),false)
+    assert.equal(writes.at(-1).playing,false)
+    host.renderingEnabled=true
+    player.show()
+    player.pause()
+    host.renderingEnabled=false
+    assert.equal(player.pause(false),false)
+    assert(!player.status().visible)
+    assert(player.status().paused)
+    host.renderingEnabled=true
+    player.show()
+    assert.equal(writes.at(-1).playing,false)
+    player.dispose()
+  }
+})
+
 test('project compiler preserves initial pose, keys and clip catalog or refuses incompatible Stage semantics',async t=>{
   const path=workspace(t)
   await assert.rejects(buildInkProject(path('bad'),{ink:null}),/host target/)
@@ -108,6 +135,24 @@ test('project compiler preserves initial pose, keys and clip catalog or refuses 
   assert(!existsSync(path('bad')))
 })
 
+test('ordinary Tai Chi replay restarts and resumes a paused form',async t=>{
+  const dir=workspace(t)('forms')
+  await buildInkProject(dir,{scene:'taichi',forms:true,paused:true})
+  const {p,key,clock}=mount(dir)
+  assert.equal(p.data.playing,false)
+  const clip=p.data.clip
+  key('KeyR');key('KeyR')
+  assert.equal(p.data.clip,clip+'Replay')
+  assert(p.data.playing)
+  clock.pulse(17)
+  key('Enter')
+  assert(!p.data.playing)
+  p.replay()
+  assert(p.data.playing)
+  assert.equal(p.data.clip,clip)
+  p.onUnload()
+})
+
 test('descriptor replay aliases retrigger the same form, keep pause and leave unbound arrows alone',async t=>{
   const path=workspace(t)
   const form={layers:[{id:'a',asset:'taichi',clip:'q01'}],triggers:[{key:'Enter',layer:'a',clip:'q01'}]}
@@ -115,15 +160,27 @@ test('descriptor replay aliases retrigger the same form, keep pause and leave un
     const dir=path(String(paused))
     const built=await buildInkProject(dir,{scene:'taichi',descriptor:form,stage:true,paused})
     assert.equal(built.items[0].replay,'q01Replay')
-    const {p}=mount(dir)
+    const {p,clock}=mount(dir)
     let used=0
     for(const code of ['Enter','Enter','KeyR','ArrowUp','KeyR']){
       const before=p.data.clip
       p.onKeyUp({code,preventDefault(){used++}})
       assert.equal(p.data.clip,code==='ArrowUp'?before:before==='q01'?'q01Replay':'q01')
       assert.equal(p.data.playing,!paused)
+      clock.pulse(clock.now()+17)
     }
     assert.equal(used,4)
+    for(const code of ['Enter','KeyR'])for(const count of [2,3]){
+      const before=p.data.clip,generation=p.player.status().generation
+      for(let i=0;i<count;i++)p.onKeyUp({code,preventDefault(){used++}})
+      assert.equal(p.data.clip,before==='q01'?'q01Replay':'q01')
+      assert.equal(p.player.status().generation,generation+1)
+      assert.equal(p.data.playing,!paused)
+      clock.pulse(clock.now()+17)
+    }
+    p.onKeyUp({code:'Enter',preventDefault(){}})
+    p.onHide()
+    assert.equal(clock.raf,null)
     p.onUnload()
     const catalog={src:'/actor.glb',...inkModel(read(dir,'assets/actor.glb'))}
     const writes=[]
@@ -136,6 +193,18 @@ test('descriptor replay aliases retrigger the same form, keep pause and leave un
     assert.equal(writes.at(-1).clip,'q01')
     player.dispose()
   }
+  const other=path('other')
+  await buildInkProject(other,{scene:'taichi',descriptor:{...form,triggers:[
+    ...form.triggers,{key:'ArrowDown',layer:'a',clip:'q02'}]},stage:true,paused:true})
+  const {p,key,clock}=mount(other)
+  key('Enter');key('Enter');key('ArrowDown')
+  assert.equal(p.data.clip,'q02')
+  assert(!p.data.playing)
+  assert.equal(clock.raf,null)
+  key('KeyR');key('KeyR')
+  assert.equal(p.data.clip,'q02Replay')
+  p.onUnload()
+  assert.equal(clock.raf,null)
   const glb=readFileSync('examples/characters/misa-360/Misa.glb')
   const model={layers:[{asset:'model',clip:'Hello'}],triggers:[{key:'Enter',clip:'Hello'}]}
   await assert.rejects(buildInkProject(path('bad'),{scene:'model',glb,descriptor:model}),/replay alias/)
@@ -313,6 +382,147 @@ test('revocation during load, delayed start and playback retires outstanding hos
   p.onShow()
   assert(!p.data.playing)
   p.onUnload()
+})
+
+test('3DoF retires timers, display jobs and simulated sensors before refocus or redraw',async t=>{
+  const dir=workspace(t)('spatial')
+  cli('dynamic','--spatial',dir,'en')
+  for(const mode of ['timer','display','throw']){
+    const host={...nav,renderingEnabled:true}
+    let starts=0,stops=0,focus
+    const {p,ctx,clock}=mount(dir,host,(scope,ctx)=>{
+      Object.assign(ctx,{translate(){},scale(){},drawImage(){},rotate(){}})
+      scope.Canvas=class{getContext(){return transferStage()}}
+      scope.wx.onFocusChange=fn=>{focus=fn;return ()=>{focus=null}}
+      scope.AbsoluteOrientationSensor=class{
+        addEventListener(){}
+        removeEventListener(){}
+        start(){starts++}
+        stop(){stops++}
+      }
+      if(mode==='timer')scope.requestAnimationFrame=scope.cancelAnimationFrame=undefined
+      if(mode==='throw')scope.requestAnimationFrame=()=>{throw Error('no display')}
+    })
+    const tick=base=>{for(let i=0;i<3;i++){clock.advance(base+i*40);clock.pulse(base+i*40)}}
+    await p.onReady()
+    tick(0)
+    const first=ctx.traffic.flushes
+    assert(first>1,mode)
+    host.renderingEnabled=false
+    tick(120);tick(240)
+    assert.deepEqual([ctx.traffic.flushes,clock.raf,clock.timer,starts,stops],[first,null,null,1,1],mode)
+    host.renderingEnabled=true
+    p.onShow()
+    tick(360)
+    const resumed=ctx.traffic.flushes
+    assert(resumed>first,mode)
+    focus(false)
+    host.renderingEnabled=false
+    focus(true)
+    tick(480)
+    assert.deepEqual([ctx.traffic.flushes,clock.raf,clock.timer,starts,stops],[resumed,null,null,2,2],mode)
+    host.renderingEnabled=true
+    p.onShow();p.onShow()
+    tick(600)
+    assert(ctx.traffic.flushes>resumed,mode)
+    p.onUnload()
+    assert.deepEqual([starts,stops,focus],[3,3,null])
+  }
+})
+
+test('suspended input cannot resume or redraw paused pages until a permitted show',async t=>{
+  const path=workspace(t)
+  for(const name of ['bench','360','timed','native']){
+    const dir=path(name),host={...nav,renderingEnabled:true}
+    if(name==='timed')cli('misa-360','--eye-v3',dir,'zh','timed')
+    else await buildInkProject(dir,name==='native'?{scene:'360'}:
+      name==='bench'?{bench:true,renderer:'wasm'}:{scene:'360',renderer:'wasm'})
+    const {p,key,clock,ctx}=mount(dir,host)
+    await p.onReady?.()
+    const native=name==='native',pause=name==='bench'||native?'Enter':'KeyP'
+    for(let i=0;!native&&!ctx.opens&&i<100;i++)await new Promise(resolve=>setTimeout(resolve,2))
+    clock.advance(200)
+    clock.pulse(210)
+    key(pause)
+    const paused=()=>native?p.player.status().paused:name==='bench'?!p.intent:p.paused
+    assert(paused(),name)
+    const before=[ctx.traffic.puts,ctx.traffic.flushes,p.data.clip]
+    host.renderingEnabled=false
+    key('ArrowDown')
+    key(pause)
+    if(native){p.toggle();p.replay()}
+    clock.advance(310)
+    clock.pulse(320)
+    assert(paused(),name)
+    assert.deepEqual([ctx.traffic.puts,ctx.traffic.flushes,p.data.clip],before,name)
+    assert.deepEqual([clock.timer,clock.raf],[null,null],name)
+    host.renderingEnabled=true
+    p.onShow()
+    assert(paused(),name)
+    key(pause)
+    assert(!paused(),name)
+    p.onUnload()
+  }
+})
+
+test('revoking an outstanding Cube or Gym load suppresses the first upload and permits one restart',async t=>{
+  const path=workspace(t)
+  cli('create-starters',path('start'),'zh','--projects')
+  {
+    const host={...nav,renderingEnabled:true}
+    const {p,ctx}=mount(path('start/projects/cube'),host,scope=>{
+      const instantiate=scope.WebAssembly.instantiate
+      scope.WebAssembly.instantiate=(...args)=>{
+        const result=instantiate(...args)
+        host.renderingEnabled=false
+        scope.WebAssembly.instantiate=instantiate
+        return result
+      }
+    })
+    await p.onReady()
+    assert.deepEqual([ctx.instances,ctx.traffic.flushes],[1,0])
+    assert(!p.player)
+    host.renderingEnabled=true
+    p.onShow();p.onShow()
+    for(let i=0;!p.player&&i<100;i++)await new Promise(resolve=>setTimeout(resolve,2))
+    assert(p.player)
+    assert.equal(ctx.instances,2)
+    p.onUnload()
+  }
+  for(const name of ['cube','gym']){
+    const dir=path('start/projects/'+name),host={...nav,renderingEnabled:true}
+    const {p,key,clock,ctx}=mount(dir,host)
+    const pending=p.onReady()
+    host.renderingEnabled=false
+    await pending
+    clock.advance(200)
+    clock.pulse(210)
+    assert.deepEqual([ctx.traffic.puts,ctx.traffic.flushes,clock.timer,clock.raf],[0,0,null,null],name)
+    assert.equal(ctx.instances,0,name)
+    if(name==='cube')assert.equal(ctx.opens,0)
+    host.renderingEnabled=true
+    await p.onShow()
+    for(let i=0;i<100&&!ctx.traffic.flushes;i++){
+      await new Promise(resolve=>setTimeout(resolve,2))
+      clock.advance(220+i*20)
+      clock.pulse(230+i*20)
+    }
+    assert(ctx.traffic.flushes>0,name+' '+JSON.stringify(p.data))
+    assert.equal(ctx.opens,1,name)
+    const pause=name==='cube'?'Enter':'KeyP'
+    key(pause)
+    const before=ctx.traffic.puts
+    host.renderingEnabled=false
+    key(pause)
+    key('KeyR')
+    if(p.dispatch)assert.equal(p.dispatch('voice','model'),false)
+    assert.equal(ctx.traffic.puts,before,name)
+    host.renderingEnabled=true
+    await p.onShow()
+    assert(name==='cube'?p.paused:p.gym.status().paused,name)
+    assert.equal(ctx.opens,1,name)
+    p.onUnload()
+  }
 })
 
 test('legacy demos and starters honor the same disabled host before opening a Canvas',async t=>{

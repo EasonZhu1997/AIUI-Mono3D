@@ -213,7 +213,7 @@ async function nativeProject(target,options,selection){
   const lighting=nativeLighting({scene:scene==='dynamic'?'eye':scene,
     light,strictGreen:strictGreen??scene!=='model',materials})
   if(lighting.fallback.length)throw Error('Unsupported native lighting: '+JSON.stringify(lighting.fallback))
-  const modules=['lib/misa-light.js','lib/ink-renderer.js']
+  const modules=['lib/misa-light.js','lib/ink-renderer.js','lib/ink-gate.js']
   if(spatial)modules.push('lib/stage-keys.js','lib/ring-input.js','lib/xr-space.js')
   const session=`this.space=createSpaceSession({
       onChange:({active})=>{if(!this.dead)this.setData({spaceLabel:active?ui.exit:ui.enter})},

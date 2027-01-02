@@ -43,6 +43,7 @@ export default {
   onHide(){this.hidden=true;if(this.player)this.player.hide()},
   onUnload(){this.dead=true;if(this.player)this.player.dispose();this.player=null},
   onKeyUp(e){
+    if(inkBlocked(this))return false
     if(e.repeat||!this.player||this.hidden)return
     const k=e.code
     if(k==='Enter'||k==='NumpadEnter'||k==='Space')this.player.toggle()

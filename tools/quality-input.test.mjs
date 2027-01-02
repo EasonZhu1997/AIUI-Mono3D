@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {inkBlocked} from '../lib/ink-gate.js'
 import {stagePage} from './quality-input.mjs'
 
 // Real template handlers with instrumented player methods. The generated
@@ -12,8 +13,8 @@ function page(kind){
   const page=stagePage(text,kind,true)
   assert.throws(()=>stagePage(page,kind,true),/Unexpected/)
   const body=page.split('<script setup>')[1].split('</script>')[0]
-  const app=Function('ui','scene','text',body.slice(body.indexOf('// ENGINE')+9)
-    .replace(/^const (ui|assets|catalog|text)=.*$/gm,'').replace('export default {','return {'))({},{},{})
+  const app=Function('inkBlocked','ui','scene','text',body.slice(body.indexOf('// ENGINE')+9)
+    .replace(/^const (ui|assets|catalog|text)=.*$/gm,'').replace('export default {','return {'))(inkBlocked,{},{},{})
   const calls=[],events=[],dispatch=app.dispatch.bind(app)
   app.dispatch=(type,value)=>{events.push([type,value]);return dispatch(type,value)}
   app.visible=true

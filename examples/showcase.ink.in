@@ -59,6 +59,7 @@ export default {
     this.trim=null
   },
   onKeyUp({code,repeat}){
+    if(inkBlocked(this))return false
     if(!this.showcase||this.hidden||repeat)return
     if(['Enter','NumpadEnter','Space'].includes(code)){
       this.buffered=!this.buffered

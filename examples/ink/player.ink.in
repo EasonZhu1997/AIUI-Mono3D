@@ -43,7 +43,7 @@ export default {
     // SPACE
   },
   onShow(){
-    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return this.onHide()
+    if(inkBlocked(this))return
     if(this.dead||this.visible)return
     if(this.blocked)this.onLoad()
     this.visible=!this.blocked
@@ -63,7 +63,7 @@ export default {
     this.space=this.player=null
   },
   onKeyUp(event){
-    if(!this.visible||!this.player||event.repeat)return
+    if(inkBlocked(this)||!this.visible||!this.player||event.repeat)return
     if(event.code==='KeyR'&&this.data.replayable){
       if(!this.replay())return
     }else if(config.keys){
@@ -80,16 +80,18 @@ export default {
     event.preventDefault()
   },
   toggle(){
-    if(!this.visible||!this.player)return
+    if(inkBlocked(this)||!this.visible||!this.player)return
     if(config.animated)this.player.pause(!this.player.status().paused)
     else this.player.step()
   },
   replay(){
-    if(!this.visible||!this.player||!this.data.replayable)return
-    return this.player.trigger(this.player.status().index)
+    if(inkBlocked(this)||!this.visible||!this.player||!this.data.replayable)return
+    const restarted=this.player.trigger(this.player.status().index)
+    if(restarted&&!config.keys)this.player.pause(false)
+    return restarted
   },
   toggleSpace(){
-    if(!this.visible||!this.space)return
+    if(inkBlocked(this)||!this.visible||!this.space)return
     if(this.space.active)this.space.exit()
     else if(this.space.state==='idle')this.space.enter()
   }

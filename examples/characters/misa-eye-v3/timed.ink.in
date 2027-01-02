@@ -83,12 +83,12 @@ export default {
     }finally{this.loading=false}
   },
   onKeyUp(event){
+    if(inkBlocked(this))return false
     if(!this.visible||this.dead)return
     // A host getter or redraw may hide, unload or complete a newer key.
     const {loop,intent}=this
     const current=(token=intent)=>this.intent===token&&this.loop===loop
     if(event.repeat||!current())return
-    // The optional action layer also consumes this key and forwards cancellation.
     const e={code:event.code,preventDefault:()=>event.preventDefault?.()}
     if(!current())return
     if(e.code==='Backspace'){this.intent={};this.point.discard();return}

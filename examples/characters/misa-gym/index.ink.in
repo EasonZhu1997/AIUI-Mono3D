@@ -66,7 +66,12 @@ export default {
       if(this.dead)return
       this.resume=saved
       if(this.visit!==visit)return
-      this.gym=createGym(ctx,{meta:catalog,...saved,host:inkTiming(this,playbackHost()),cycleBytes:16*1024*1024,read:id=>assets[id].arrayBuffer(),onChange:s=>this.hud(s),
+      this.gym=createGym(ctx,{meta:catalog,...saved,canRender:()=>!inkBlocked(this),host:inkTiming(this,playbackHost()),cycleBytes:16*1024*1024,onChange:s=>this.hud(s),
+        read:async id=>{
+          const bytes=await assets[id].arrayBuffer()
+          inkBlocked(this)
+          return bytes
+        },
         onError:(_,{fatal})=>{
           if(!fatal||this.dead)return
           this.failed=true
@@ -112,6 +117,7 @@ export default {
   },
   onBack(){this.exit={};this.resume=null;this.point?.discard();return false},
   onKeyUp(e){
+    if(inkBlocked(this))return false
     const visit=this.visit,exit=this.exit
     const current=()=>visit===this.visit&&exit===this.exit
     if(!this.visible||this.dead||!e||e.repeat||!current())return false

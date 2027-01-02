@@ -90,12 +90,14 @@ test('timed uses the full R2 turn kernel only by explicit request',async t=>{
 test('direct trace preserves turn and duty controls in the generated page',async t=>{
   const root=mkdtempSync(join(tmpdir(),'eye-direct-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
+  await assert.rejects(build(root,'r2',true,'--turn-hz=41'),/turn-hz/)
+  await assert.rejects(build(root,'r2',true,'--duty-limit=1.1'),/duty-limit/)
   for(const profile of ['r2','r2-zoom','b']){
     for(const flags of [['--turn-hz=30'],['--duty-limit=0.8'],['--duty-limit=0.8','--turn-hz=30']]){
       const spec=await build(root,profile,true,...flags)
       const expected='buffered:false,trace:eyeProbe'+(flags.includes('--duty-limit=0.8')?',dutyLimit:0.8':'')+
         (flags.includes('--turn-hz=30')?',turnHz:30,turning:()=>!!this.turn':'')
-      assert.equal(spec.ink.split(expected+'})').length,2)
+      assert.equal(spec.ink.split(expected+',host:inkTiming(this,probeTiming())})').length,2)
       const {host,page,ctx}=await start(spec)
       host.wake()
       assert(ctx.flushes&&page.trace)

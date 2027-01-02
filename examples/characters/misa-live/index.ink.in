@@ -79,6 +79,7 @@ export default {
     this.misa=this.sensor=this.screen=this.trim=null
   },
   onKeyUp({code,repeat}){
+    if(inkBlocked(this))return false
     if(this.done&&!this.hidden&&!this.dead&&!repeat&&['Enter','NumpadEnter','Space'].includes(code))this.begin()
   }
 }

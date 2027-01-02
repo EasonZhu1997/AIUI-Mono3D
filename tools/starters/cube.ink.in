@@ -31,7 +31,10 @@ export default {
       if(this.data.hint)this.setData({hint:''})
       if(!this.dead&&!this.hidden)player.show()
     }catch{this.player?.dispose();this.player=null;this.error()}
-    finally{this.loading=false}
+    finally{
+      this.loading=false
+      if(this.retryInk)this.ready=false
+    }
   },
   error(){if(!this.dead)this.setData({hint:'Cube error'})},
   onShow(){
@@ -45,6 +48,7 @@ export default {
   onHide(){this.hidden=true;this.player?.hide()},
   onUnload(){this.dead=true;this.player?.dispose();this.player=null},
   onKeyUp(e){
+    if(inkBlocked(this))return false
     if(this.hidden||this.dead||e.repeat)return
     if(!this.player){
       if(!this.needCanvas||this.loading||e.code!=='Enter')return

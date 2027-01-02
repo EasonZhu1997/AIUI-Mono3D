@@ -4052,7 +4052,7 @@ function matchesGymInput(saved,values){
 // matrices, never the view, a wall clock or the number of Canvas flushes.
 function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayback,startMs=0,
   scene=studioLines(),onChange=()=>{},onSubmit,onError,onView,onHold,layer,capacity=2,host,assets,adaptive=false,hz=adaptive?40:44,
-  phaseMs,lowPowerHz,sustainedLoad,performance:policy,surface,cycleBytes=0,blendMs=100,metrics=new PlaybackMetrics()}={}){
+  phaseMs,lowPowerHz,sustainedLoad,performance:policy,surface,canRender,cycleBytes=0,blendMs=100,metrics=new PlaybackMetrics()}={}){
   if(meta.cast.length!==gymModels.length||meta.cast.some((d,i)=>d.id!==gymModels[i])||
     meta.tracks.length!==gymSports.length||meta.tracks.some((d,i)=>d.id!==gymSports[i]))
     throw Error('Gym catalog')
@@ -4157,7 +4157,7 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
     onSubmit?.(frame,info)
   }
   function draw(frame){
-    if(!active||dead||!visible)return false
+    if(!active||dead||!visible||canRender?.()===false)return false
     const token=++paint,view=camera.view()
     if(token!==paint)return false
     let pose=frame.poseKey
@@ -4219,7 +4219,9 @@ function createGym(ctx,{meta,read,camera=new SceneCamera(),schedule=createPlayba
     if(!Number.isInteger(sport)||!gymSports[sport]||!Number.isInteger(model)||!gymModels[model])
       throw RangeError('Gym selection')
     const token=++request
-    const valid=()=>token===request&&visible&&!dead
+    // A load can publish its first frame synchronously, before any clock
+    // callback. Let the host retire the visit before publication as well.
+    const valid=()=>token===request&&visible&&!dead&&canRender?.()!==false
     try{
       const inputAt=now()
       if(token!==request)return false
