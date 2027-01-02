@@ -8,6 +8,7 @@ const text=/* LOCALE */null
 export default {
   data:{title:text.loading,mode:'',hint:text.hint},
   async onReady(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     try{
       const model=await WebAssembly.instantiate(await scene.arrayBuffer(),{})
       const room=await preparePasture((model.instance||model).exports,await kernel.arrayBuffer())
@@ -45,7 +46,10 @@ export default {
       console.error('Mono3D showcase',String(error))
     }
   },
-  onShow(){this.hidden=false;this.showcase?.show()},
+  onShow(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    this.hidden=false;this.showcase?.show()
+  },
   onHide(){this.hidden=true;this.showcase?.hide()},
   onMemoryWarning(){this.limited=true;this.showcase?.pressure()},
   onUnload(){

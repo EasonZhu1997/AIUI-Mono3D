@@ -30,9 +30,10 @@ const nav={versions:{ink:'0.22.1'}}
 const descriptor={layers:[{id:'runner',asset:'original',clip:'jog'}],
   triggers:[{key:'ArrowDown',layer:'runner',clip:'jogTurn'}]}
 
-function mount(root){
+function mount(root,host=nav){
   const clock=new Clock(),ctx=transferStage()
-  const scope={navigator:nav,performance:clock,console:{log(){}},wx:{createCanvasContext:()=>ctx}}
+  const scope={navigator:host,performance:clock,console:{log(){}},wx:{createCanvasContext:()=>{ctx.opens++;return ctx}}}
+  Object.assign(ctx,{opens:0,save(){},restore(){},beginPath(){},setTransform(){}})
   for(const key of ['setTimeout','clearTimeout','requestAnimationFrame','cancelAnimationFrame'])
     scope[key]=clock[key].bind(clock)
   const script=page(root).match(/<script setup>([\s\S]*?)<\/script>/)[1]
@@ -44,7 +45,7 @@ function mount(root){
   p.setData=patch=>Object.assign(p.data,patch)
   p.onLoad?.()
   p.onShow()
-  return {p,key:code=>p.onKeyUp({code,preventDefault(){}}),clock}
+  return {p,ctx,key:code=>p.onKeyUp({code,preventDefault(){}}),clock}
 }
 
 test('public Scene and Stage dispatch one owner and keep mandatory adapter contracts',()=>{
@@ -172,6 +173,80 @@ for(const renderer of ['native','wasm'])test(renderer+' Bench starts side-on, pa
     assert.equal(p.data.playing,paused)
     p.onUnload()
     assert.equal(clock.raf,null)
+  }
+})
+
+test('host rendering veto prevents compatibility context creation, uploads and frame requests',async t=>{
+  const path=workspace(t)
+  for(const [key,options] of Object.entries({
+    bench:{bench:true},'360':{scene:'360'},eye:{},gym:{scene:'gym'},taichi:{scene:'taichi'},dynamic:{scene:'dynamic'}
+  })){
+    const dir=path(key)
+    await buildInkProject(dir,{renderer:'wasm',...options})
+    const {p,clock,ctx}=mount(dir,{...nav,renderingEnabled:false})
+    await p.onReady()
+    p.onHide()
+    p.onShow()
+    assert.equal(clock.timer,null,key)
+    assert.equal(clock.raf,null,key)
+    clock.advance(300)
+    for(let i=1;i<=3;i++)clock.pulse(300+i*50)
+    p.onUnload()
+    assert.deepEqual([ctx.opens,ctx.traffic.puts,ctx.traffic.flushes,clock.timer,clock.raf],[0,0,0,null,null],key)
+    if(['bench','360'].includes(key)){
+      const control=mount(dir,{...nav,renderingEnabled:true})
+      await control.p.onReady()
+      for(let i=1;i<=3;i++){
+        control.clock.advance(i*50)
+        control.clock.pulse(i*50)
+      }
+      assert(control.ctx.traffic.puts>0&&control.ctx.traffic.flushes>0,key+' '+JSON.stringify(control.ctx.traffic))
+      control.p.onUnload()
+    }
+  }
+})
+
+test('legacy demos and starters honor the same disabled host before opening a Canvas',async t=>{
+  const path=workspace(t)
+  cli('misa-360','--eye-v3',path('timed'),'zh','timed','--renderer=auto')
+  cli('live-mesh',path('live'),'en')
+  cli('showcase',path('showcase'),'zh')
+  cli('create-starters',path('start'),'zh','--projects')
+  for(const name of ['timed','live','showcase','start/projects/cube','start/projects/static','start/projects/gym']){
+    const {p,clock,ctx}=mount(path(name),{...nav,renderingEnabled:false})
+    await p.onReady()
+    assert.deepEqual([clock.timer,clock.raf,ctx.opens],[null,null,0],name)
+    p.onUnload()
+  }
+})
+
+test('legacy engine ranges cannot target prerelease hosts',async t=>{
+  const path=workspace(t),ink='0.22.0-rc.20261226144220'
+  for(const [name,...args] of [['misa-360',path('bad'),'zh','--pack'],['distribute',path('bad'),'all','--no-preview'],
+    ['create-starters',path('bad'),'zh','--projects'],['gym',path('bad'),'zh']]){
+    assert.throws(()=>cli(name,...args,'--renderer=wasm','--host='+ink),/stable Ink/)
+    assert(!existsSync(path('bad')))
+  }
+  for(const renderer of ['wasm','native']){
+    const built=await buildInkProject(path(renderer),{scene:'360',renderer,ink})
+    assert.equal(built.engine,'>='+ink)
+    assert.equal(JSON.parse(read(path(renderer),'app.json')).engine,'>='+ink)
+  }
+})
+
+test('Gym includes only requested outfits and adds the cord only for rope',async t=>{
+  const path=workspace(t)
+  for(const model of [undefined,'original','songfeng','boxing']){
+    for(const action of ['jog','rope']){
+      const dir=path((model??'all')+action)
+      const built=await buildInkProject(dir,{scene:'gym',model,actions:[action]})
+      const {json}=parseGlb(read(dir,'assets/actor.glb'))
+      const count=model?1:3
+      assert.equal(json.skins.length,count)
+      assert.equal(json.meshes.length,count+Number(action==='rope'))
+      assert.equal(built.items.length,count*2)
+      assert(built.items.every(i=>i.clip.includes(action)))
+    }
   }
 })
 

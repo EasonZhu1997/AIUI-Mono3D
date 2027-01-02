@@ -252,7 +252,7 @@ export async function buildInkProject(directory,input={}){
   if(unsupported)throw Error(unsupported+' requires a custom compatibility player, not a standalone project')
   options.orbit=!!(options.orbit||requirements?.orbit)
   if(bench&&options.orbit)throw Error('Orbit changes the benchmark camera')
-  const selection=targetRenderer({...options,compatible:options.compatible!==false&&!['model','geometry'].includes(scene)&&!options.plan})
+  const selection=targetRenderer({...options,compatible:options.compatible!==false&&!['model','geometry'].includes(scene)&&!options.plan},{wasmRC:true})
   if(options.nativeContact&&(selection.renderer!=='native'||options.orbit||options.spatial||
       !['eye','360','gym','taichi'].includes(scene)))throw Error('Projected contact requires a fixed native Misa preview')
   const built=selection.renderer==='wasm'?compatibility(target,options,selection):await nativeProject(target,options,selection)

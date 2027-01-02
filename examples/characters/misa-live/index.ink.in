@@ -8,6 +8,7 @@ const centered=transform()
 export default {
   data:{title:'Misa',mode:'',hint:ui.loading},
   async onReady(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     try{
       const instance=await WebAssembly.instantiate(await model.arrayBuffer(),{})
       if(this.dead)return
@@ -44,6 +45,7 @@ export default {
     if(!this.hidden)this.onShow()
   },
   onShow(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     this.hidden=false
     if(this.loop&&!this.active){
       this.active=true

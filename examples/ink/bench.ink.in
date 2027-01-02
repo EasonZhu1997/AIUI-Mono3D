@@ -8,6 +8,7 @@ const ui=config.ui
 export default {
   data:{clip:'Bench',playing:false,hint:ui.loading},
   async onReady(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     if(this.dead||this.loading)return
     this.loading=true
     try{
@@ -42,6 +43,7 @@ export default {
     console.log('MONO '+JSON.stringify(['state',clip,playing,performance.now(),reset?'select':'playback']))
   },
   onShow(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     if(this.dead||this.visible)return
     this.visible=true
     if(this.loop){

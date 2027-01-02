@@ -9,6 +9,7 @@ const clock=()=>typeof performance!=='undefined'&&performance.now?performance.no
 export default {
   data:{brand:scene.name,title:text.loading,seq:'',hint:''},
   async onReady(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     try{
       const spatial=/* TRACKING */null
       const player=await livePlayer({
@@ -62,7 +63,10 @@ export default {
       throw e
     }
   },
-  onShow(){this.hidden=false;this.resume()},
+  onShow(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    this.hidden=false;this.resume()
+  },
   suspend(){
     this.running=false
     try{this.player?.hide()}finally{if(!this.running)this.spatial?.stop()}

@@ -23,6 +23,7 @@ function cancelOpen(page){
 export default {
   data:{name:'Misa eye-v3',angle:'0°',hint:ui.hint},
   onShow(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     if(this.dead||this.visible)return
     this.visible=true
     this.point??=createPlaybackCheckpoint(wx,{profile:/* RESUME */null,durationMs:48000})
@@ -37,7 +38,10 @@ export default {
       if(!ticket.page&&this.wait?.id!==ticket.id)try{clearTimeout(ticket.id)}catch{}
     }
   },
-  onReady(){this.open()},
+  onReady(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    this.open()
+  },
   async open(){
     cancelOpen(this)
     if(!this.visible||this.dead||this.wait||this.loop||this.loading)return

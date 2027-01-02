@@ -16,7 +16,7 @@ export function importRoute(bytes,{renderer,ink,clip,available}){
     interpolation:doc.animations?.[clip]?.samplers.some(s=>s.interpolation==='CUBICSPLINE')
   }
   try{return targetRenderer({scene:'model',renderer,ink,available,requirements})}
-  catch{throw new Problem('Unsupported target, material or clip. Use --renderer wasm for exact imports on Ink 0.20+.')}
+  catch{throw new Problem('Unsupported target, material or clip. Use --renderer wasm with stable Ink 0.20+ for exact imports.')}
 }
 
 // Preserve BIN, textures, inverse bind matrices and original node indices.

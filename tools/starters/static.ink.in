@@ -4,8 +4,14 @@ import wx from 'wx'
 // ENGINE
 export default {
   data:{hint:''},
-  onReady(){this.ready=true;this.draw()},
-  onShow(){this.hidden=false;this.draw()},
+  onReady(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    this.ready=true;this.draw()
+  },
+  onShow(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    this.hidden=false;this.draw()
+  },
   onHide(){this.hidden=true;this.painted=false;this.paint=null},
   onUnload(){this.dead=true;this.paint=null},
   draw(){

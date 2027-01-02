@@ -7,6 +7,7 @@ const ui=/* LOCALE */null
 export default {
   data:{name:'Misa',angle:'0°',hint:ui.hint},
   async onReady(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     if(this.dead||this.loading||this.loop)return
     this.loading=true
     try{
@@ -87,6 +88,7 @@ export default {
     if(!this.hidden&&!this.syncing)this.restoring=false
   },
   onShow(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     if(this.dead||this.hidden===false)return
     this.hidden=false
     this.reconcile()

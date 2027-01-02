@@ -296,6 +296,9 @@ test('offline Ink import keeps orbit and selected skin in isolated GLBs, with no
   const blocked=join(dir,'blocked')
   await assert.rejects(run(['import',honey,blocked,'--preset','character','--rest','--renderer','native']),/material/)
   assert(!existsSync(blocked))
+  await assert.rejects(run(['import',honey,blocked,'--preset','character','--rest',
+    '--host','0.22.0-rc.20261226144220','--renderer','auto']),/stable Ink/)
+  assert(!existsSync(blocked))
   const fallback=await run(['import',honey,blocked,'--preset','character','--rest','--renderer','auto'])
   assert.equal(fallback.ink.reason,'material')
   assert(existsSync(join(blocked,'aiui/assets/orbit.wasm')))

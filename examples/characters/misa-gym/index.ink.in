@@ -24,8 +24,12 @@ export default {
     this.focus=0;this.ready=false;this.visible=false
     this.point=assets.motion?/* RECOVERY */null:null
   },
-  onReady(){if(!this.dead){this.ready=true;return this.boot()}},
+  onReady(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
+    if(!this.dead){this.ready=true;return this.boot()}
+  },
   onShow(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     if(this.dead||this.visible)return
     const visit=this.visit={}
     this.visible=true

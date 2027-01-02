@@ -6,10 +6,12 @@ import wx from 'wx'
 export default {
   data:{message:'Mono3D…'},
   onShow(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     this.visible=true
     this.resume()
   },
   onReady(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     buildScene().then(scene=>{
       if(this.closed)return
       const ctx=wx.createCanvasContext('stage')

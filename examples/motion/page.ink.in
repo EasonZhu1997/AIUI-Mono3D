@@ -8,6 +8,7 @@ const clock=()=>typeof performance!=='undefined'&&performance.now?performance.no
 export default {
   data:{brand:scene.name,title:text.loading,seq:'',hint:''},
   async onReady(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     try{
       const player=await motionPlayer({
         ctx:wx.createCanvasContext('stage'),clips:scene.clips,palette:scene.palette,
@@ -32,6 +33,7 @@ export default {
     }catch(e){if(!this.dead)this.setData({title:text.failed})}
   },
   onShow(){
+    if(typeof navigator!=='undefined'&&navigator?.renderingEnabled===false)return
     this.hidden=false
     if(this.player){
       if(this.pending){this.pending=false;this.player.show(scene.first)}
