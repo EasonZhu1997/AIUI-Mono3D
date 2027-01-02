@@ -234,7 +234,9 @@ async function gymPage(action,options){
   for(const id of Object.keys(files))page=change(page,"import "+id+" from '../../assets/"+id+".wasm'\n",'')
   page=change(page,'// ENGINE',gymEngine(undefined,['lib/ink-gate.js']))
   page=change(page,'/* LOCALE */null',json(JSON.parse(text(gym+'ui.json')).zh))
-  page=change(page,'/* META */null',json(meta))
+  // This probe embeds one actor (checked by the cast catalog) and one
+  // motion module. Do not inline the file receipts for absent modules.
+  page=change(page,'/* META */null',json({...meta,files:{motion:meta.files.motion}}))
   page=change(page,'const assets={songfeng,original,boxing,taichi,motion}',code)
   page=change(page,'<image class="logo" src="/assets/word.png" mode="aspectFit"/>','')
   page=change(page,'const track=meta.tracks[sport]','const track=meta.tracks[sport]\n'+
