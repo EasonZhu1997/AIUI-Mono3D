@@ -55,7 +55,7 @@ function project(target,options,page,assets,selection,report={}){
 
 function checkMaterials(materials){
   if(!opaqueInkMaterials(materials))
-    throw Error('Ink 0.22 requires OPAQUE materials. For MASK or BLEND, use npm run hyper3d -- import FILE.glb NEW_DIR --renderer wasm --clip INDEX (or --rest), or bake:glb after checking alpha support.')
+    throw Error('Ink 0.22 requires OPAQUE materials. For MASK or BLEND use a separate compatibility build. For example, for Honey run npm run hyper3d -- import FILE.glb NEW_DIR --preset character --renderer wasm --clip 0 (or --rest). Select the matching preset and clip for other models.')
 }
 
 // 0.22 silently chooses the first animation on a typo. Reject missing or
