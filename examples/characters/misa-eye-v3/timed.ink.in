@@ -4,8 +4,7 @@ import wx from 'wx'
 import model from '../../assets/misa360.wasm'
 // ENGINE
 const ui=/* LOCALE */null
-// A host can keep a cancelled callback or reuse its numeric handle. Give
-// the callback only a detachable ticket, never the page or its next wait.
+// Keep only a detachable ticket on late callbacks.
 function delayedOpen(ticket){
   return ()=>{
     const page=ticket.page
@@ -65,7 +64,7 @@ export default {
           if(this.yaw===f.yaw&&this.last===id)return
           this.yaw=f.yaw
           const whole=(Math.round(this.yaw*180/Math.PI)%360+360)%360
-          // Step 1 is the historical readout. A larger step only repaints text.
+          // Quantize text only.
           const step=/* STEP */1,angle=step>1?Math.floor(whole/step)*step:whole
           if(this.degree===angle&&this.last===id)return
           const patch={}
