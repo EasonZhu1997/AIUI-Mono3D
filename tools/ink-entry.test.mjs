@@ -181,8 +181,8 @@ test('Honey alpha is rejected at direct import, descriptor, catalog and final pa
   assert(materials.some(m=>m.alphaMode==='MASK'))
   const scene={layers:[{asset:'model',clip:'KneeLift'}]}
   for(const descriptor of [undefined,scene])await assert.rejects(
-    buildInkProject(path('bad'),{scene:'model',glb,descriptor,stage:!!descriptor}),/OPAQUE.*hyper3d.*--preset character --renderer wasm --clip 0/)
-  assert.throws(()=>cli('ink',path('bad'),'model','--glb='+file,'--pack'),/OPAQUE.*hyper3d.*--preset character --renderer wasm --clip 0/)
+    buildInkProject(path('bad'),{scene:'model',glb,descriptor,stage:!!descriptor}),/OPAQUE[\s\S]*hyper3d.*--preset character --renderer wasm --clip 0/)
+  assert.throws(()=>cli('ink',path('bad'),'model','--glb='+file,'--pack'),/OPAQUE[\s\S]*hyper3d.*--preset character --renderer wasm --clip 0/)
   assert(!existsSync(path('bad'))&&!existsSync(path('bad.aix')))
   for(const list of [materials,[{alphaMode:'BLEND'}]]){
     assert(nativeLighting({materials:list}).blocked)

@@ -55,7 +55,7 @@ function project(target,options,page,assets,selection,report={}){
 
 function checkMaterials(materials){
   if(!opaqueInkMaterials(materials))
-    throw Error('Ink 0.22 requires OPAQUE materials. For MASK or BLEND use a separate compatibility build. For example, for Honey run npm run hyper3d -- import FILE.glb NEW_DIR --preset character --renderer wasm --clip 0 (or --rest). Select the matching preset and clip for other models.')
+    throw Error('Ink 0.22 requires OPAQUE materials. For MASK or BLEND use a separate compatibility build. After npm ci --ignore-scripts --prefix tools/glb, try this example in a fresh directory from the repository root. For other files select a matching --preset prop|character|coach and --clip INDEX or --rest.\nnpm run hyper3d -- import examples/characters/monkey-v3/Honey.glb ../honey-compat --preset character --renderer wasm --clip 0')
 }
 
 // 0.22 silently chooses the first animation on a typo. Reject missing or
